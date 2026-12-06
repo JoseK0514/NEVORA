@@ -19,7 +19,7 @@ for(const engine of ['chromium','webkit'])for(const kind of ['batch','manifest']
  let page=await context.newPage(),complete=false;const errors:string[]=[],checks:string[]=[];
  const observe=()=>{page.setDefaultTimeout(20000);page.on('pageerror',(error:Error)=>errors.push(error.message));};observe();
  try{
-  rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');await seedOwnedApp(app.database.executor);const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
+  rs.stubEnv('NEVORA_PAYROLL_ENABLED','true');await seedOwnedApp(app.database.executor,{payToolsEnabled:true});const fixture=await seedPayrollFixture(app.database.executor,{breaks:true,automaticPublish:false});
   await context.addInitScript(()=>{
    const wire:Wire={kind:'batch',armed:false,release:null,calls:[]};window.__exportRecovery=wire;const native=fetch.bind(window);
    window.fetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{

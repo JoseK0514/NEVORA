@@ -20,10 +20,11 @@ type AccrualCommand = {
   policyIds: { vacation: string; sick: string };
 };
 
-type StatutoryCommand = AccrualCommand & { action: 'preview' | 'post'; evidence: PuertoRicoAccrualEvidence };
+type PreviewExpectation = { policyCode: 'VACATION' | 'SICK'; policyId: string; qualifyingMinutes: number; awardMinutes: number; changeMinutes: number };
+type StatutoryCommand = AccrualCommand & { action: 'preview' | 'post'; evidence: PuertoRicoAccrualEvidence; expectedEntries?: PreviewExpectation[]; expectedVacationDeferred?: boolean };
 type FinalizedSource = {
   snapshot: unknown; occurredAt: string; employeeId: string; startDate: string; endDate: string;
-  asOf: string;
+  asOf: string; statutoryPeriodZone: string | null;
 };
 type AccrualEntry = {
   policyCode: 'VACATION' | 'SICK';
@@ -38,17 +39,21 @@ function review(...reasons: PuertoRicoReviewReason[]) {
   return { state: 'review_required' as const, reasons };
 }
 
+const finalizedPeriodZoneSql = `workspace_zone_for_interval(w.id,
+  COALESCE((t.snapshot->'periodBoundaries'->0->>'at')::timestamptz,t.start_date::timestamp AT TIME ZONE (t.snapshot->>'timeZone')),
+  COALESCE((t.snapshot->'periodBoundaries'->-1->>'at')::timestamptz,(t.end_date+1)::timestamp AT TIME ZONE (t.snapshot->>'timeZone')))`;
+
 // The workspace lock serializes accruals with settings and ledger writes. The
 // current finalized revision and employment dates are checked again at posting.
 // A probationary vacation credit can be added later to the same finalized card.
 const postAccrual = `
   WITH source AS (
-    SELECT t.*, (clock_timestamp() AT TIME ZONE w.time_zone)::date AS business_date
+    SELECT t.*, (clock_timestamp() AT TIME ZONE (t.snapshot->>'timeZone'))::date AS business_date
     FROM timecard_revisions t JOIN workspaces w ON w.id=t.workspace_id
     JOIN employees e ON e.id=t.employee_id JOIN locations home ON home.id=e.primary_location_id
     WHERE t.workspace_id=$1 AND home.workspace_id=$1 AND t.operation_id=$2 AND t.action='FINALIZE'
-    AND ($9::jsonb IS NULL OR (w.time_zone='America/Puerto_Rico'
-      AND extract(year FROM t.end_date)=extract(year FROM (clock_timestamp() AT TIME ZONE w.time_zone)::date)))
+    AND ($9::jsonb IS NULL OR (t.snapshot->>'timeZone'='America/Puerto_Rico' AND ${finalizedPeriodZoneSql}='America/Puerto_Rico'
+      AND extract(year FROM t.end_date)=extract(year FROM (clock_timestamp() AT TIME ZONE (t.snapshot->>'timeZone'))::date)))
   ), prior AS (
     SELECT a.* FROM pto_timecard_accrual_revisions a JOIN source t
       ON t.workspace_id=a.workspace_id AND t.operation_id=a.timecard_operation_id
@@ -114,6 +119,11 @@ const postAccrual = `
         AND (SELECT count(*) FROM changes)+(SELECT count(*) FROM prior WHERE NOT $10::boolean OR policy_code='SICK')
           = CASE WHEN $10::boolean THEN 1 ELSE 2 END
         AND NOT EXISTS (SELECT 1 FROM changes WHERE balance+change_minutes NOT BETWEEN 0 AND 2147483647)
+        AND ($12::jsonb IS NULL OR $12::jsonb = (SELECT jsonb_agg(jsonb_build_object(
+          'policyCode',x.policy_code,'policyId',x.policy_id,'qualifyingMinutes',x.qualifying_minutes,
+          'awardMinutes',x.award_minutes,'changeMinutes',x.change_minutes) ORDER BY x.policy_code)
+          FROM (SELECT policy_code,policy_id,qualifying_minutes,award_minutes,change_minutes FROM prior
+            UNION ALL SELECT policy_code,policy_id,$3::integer,award_minutes,change_minutes FROM changes) x))
         AS available
     FROM blocked
   ), journal AS (
@@ -149,13 +159,24 @@ const postAccrual = `
 
 function parseStatutoryCommand(value: unknown): StatutoryCommand | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { action, evidence, timecardOperationId, policyIds } = value as Record<string, unknown>;
+  const { action, evidence, timecardOperationId, policyIds, expectedEntries, expectedVacationDeferred } = value as Record<string, unknown>;
   if ((action !== 'preview' && action !== 'post') || !isWorkforceUuid(timecardOperationId) ||
       !policyIds || typeof policyIds !== 'object' || Array.isArray(policyIds)) return null;
   const { vacation, sick } = policyIds as Record<string, unknown>;
   const parsed = parsePuertoRicoAccrualEvidence(evidence);
+  const hasExpectation = expectedEntries !== undefined || expectedVacationDeferred !== undefined;
+  if (hasExpectation && (action !== 'post' || typeof expectedVacationDeferred !== 'boolean' || !Array.isArray(expectedEntries)
+    || expectedEntries.length !== (expectedVacationDeferred ? 1 : 2)
+    || new Set(expectedEntries.map(e => e?.policyCode)).size !== expectedEntries.length
+    || expectedEntries.some(e => !e || typeof e !== 'object' || !['SICK','VACATION'].includes(e.policyCode)
+      || (expectedVacationDeferred && e.policyCode !== 'SICK') || !isWorkforceUuid(e.policyId)
+      || ![e.qualifyingMinutes,e.awardMinutes,e.changeMinutes].every(Number.isSafeInteger)
+      || e.qualifyingMinutes < 0 || e.awardMinutes < 0))) return null;
   return parsed && isWorkforceUuid(vacation) && isWorkforceUuid(sick) && vacation !== sick
-    ? { action, evidence: parsed, timecardOperationId, policyIds: { vacation, sick } }
+    ? { action, evidence: parsed, timecardOperationId, policyIds: { vacation, sick },
+      ...(hasExpectation ? { expectedVacationDeferred: expectedVacationDeferred as boolean,
+        expectedEntries: (expectedEntries as PreviewExpectation[]).map(({policyCode,policyId,qualifyingMinutes,awardMinutes,changeMinutes}) =>
+          ({policyCode,policyId,qualifyingMinutes,awardMinutes,changeMinutes})).sort((a,b) => a.policyCode.localeCompare(b.policyCode)) } : {}) }
     : null;
 }
 
@@ -172,7 +193,8 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
     {
       text: `SELECT t.snapshot,t.occurred_at::text AS "occurredAt",t.employee_id AS "employeeId",
         t.start_date::text AS "startDate",t.end_date::text AS "endDate",
-        ((clock_timestamp() AT TIME ZONE w.time_zone)::date)::text AS "asOf"
+        ${finalizedPeriodZoneSql} AS "statutoryPeriodZone",
+        ((clock_timestamp() AT TIME ZONE (t.snapshot->>'timeZone'))::date)::text AS "asOf"
         FROM timecard_revisions t JOIN workspaces w ON w.id=t.workspace_id
         JOIN employees e ON e.id=t.employee_id JOIN locations home ON home.id=e.primary_location_id
         WHERE t.workspace_id=$1 AND home.workspace_id=$1 AND t.operation_id=$2 AND t.action='FINALIZE'`,
@@ -192,7 +214,7 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
 
   const recordedNanoseconds = BigInt(card.recordedNanoseconds);
   const breakNanoseconds = BigInt(card.breakNanoseconds);
-  if (statutory && card.timeZone !== 'America/Puerto_Rico') return review('COVERAGE_UNRESOLVED');
+  if (statutory && (card.timeZone !== 'America/Puerto_Rico' || source.statutoryPeriodZone !== 'America/Puerto_Rico')) return review('COVERAGE_UNRESOLVED');
   const calculation = statutory && dates && calculatePuertoRicoAccrual({
     ...source, ...dates, recordedNanoseconds, breakNanoseconds, evidence: statutory.evidence,
   });
@@ -201,6 +223,7 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
     Number((recordedNanoseconds - breakNanoseconds) / BigInt(60_000_000_000));
   const evidence = statutory ? JSON.stringify({ ...statutory.evidence, rule: PUERTO_RICO_PTO_RULE }) : null;
   const vacationDeferred = calculation?.vacationDeferred ?? false;
+  if (statutory?.expectedVacationDeferred !== undefined && statutory.expectedVacationDeferred !== vacationDeferred) return { state: 'conflict' } as const;
   const post = statutory?.action !== 'preview';
   const guards = workforceSessionGuards(proof, workspace, true, true);
   const locked = [
@@ -215,7 +238,7 @@ async function runTimecardAccrual(proof: SessionMutationProof, command: AccrualC
       {
         text: postAccrual,
         values: [workspace.id, timecardOperationId, qualifyingMinutes, policyIds.vacation, policyIds.sick, proof.employee.id,
-          calculation?.vacationMinutes ?? null, calculation?.sickMinutes ?? null, evidence, vacationDeferred, post],
+          calculation?.vacationMinutes ?? null, calculation?.sickMinutes ?? null, evidence, vacationDeferred, post, statutory?.expectedEntries ? JSON.stringify(statutory.expectedEntries) : null],
       },
       ...guards.slice(-2),
     ]);

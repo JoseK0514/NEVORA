@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { QuestionIcon } from '@phosphor-icons/react/dist/ssr/Question';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import type { PinActionResult,PinSaveStatus } from '@/app/app/employees/[employeeId]/clocker-pin/actions';
-import { BCard, BDoneMark, BState } from './owner-b/b-kit';
+import { BBusyLabel, BCard, BDoneMark, BState } from './owner-b/b-kit';
 import { ReturnToNext } from './team/return-to-next';
 import { clockerOwnerCopy, type ClockerOwnerLang } from './clocker-owner-copy';
 
@@ -130,7 +130,7 @@ export function ClockerPinForm({ employeeId, name = '', initialVersion, action, 
         <PinBoxes id="confirm-clocker-pin" name="confirmPin" label={t.pinConfirm} enterKeyHint="done" filled={lengths[1]} help="pin-help" inputRef={confirm} error={mismatch ? t.pinMismatch : undefined} onLength={n => { setMismatch(false); setLengths(current => [current[0], n]); }} />
         <p id="pin-help" className="ck-form__h">{t.pinHelp}</p>
       </fieldset>
-      <div className="ck-form__foot"><button type="submit" className="b-btn b-btn--teal" disabled={disabled}>{pending ? t.saving : t.pinSave}</button></div>
+      <div className="ck-form__foot"><button type="submit" className="b-btn b-btn--teal" disabled={disabled} aria-busy={pending || undefined}><BBusyLabel busy={pending} busyLabel={t.saving} indicator="dots">{t.pinSave}</BBusyLabel></button></div>
       <p role="status" className="b-sr">{pending ? t.pinSaving : ''}</p>
     </form>
   </BCard>;

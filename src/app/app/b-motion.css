@@ -126,13 +126,18 @@
 
   /* ---------- 2. Menus and popovers ---------- */
   @supports selector(:popover-open) {
+    html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { opacity: 1 !important; }
     @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
       html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings) { transform-origin: top right !important; }
       html body .app-shell[data-nv-b] .nevora-action-menu-popover.align-start { transform-origin: top left !important; }
       html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):popover-open {
         transition: opacity var(--b-dur-hover) var(--b-ease-out), transform var(--b-dur-hover) var(--b-ease-out) !important; animation: none !important;
       }
-      @starting-style { html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):popover-open { opacity: 0 !important; transform: var(--b-m-menu) !important; } }
+      html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { transition: transform var(--b-dur-hover) var(--b-ease-out) !important; }
+      @starting-style {
+        html body .app-shell[data-nv-b] .nevora-action-menu-popover:popover-open { transform: var(--b-m-menu) !important; }
+        html body .app-shell[data-nv-b] :is(.cm-insights__menu, .portal-device-settings):popover-open { opacity: 0 !important; transform: var(--b-m-menu) !important; }
+      }
       @supports (overlay: auto) {
         html body .app-shell[data-nv-b] :is(.nevora-action-menu-popover, .cm-insights__menu, .portal-device-settings):not(:popover-open) {
           opacity: 0 !important; transform: var(--b-m-menu) !important; pointer-events: none !important; animation: none !important;
@@ -209,11 +214,11 @@
    * opacity only, no travel, no scale. Exits stay immediate, so nothing ever waits on a fade. A dragged sheet still follows
    * the finger: only opacity transitions here, so its inline transform applies at once. Decided Nov 17, 2026. */
   @media (prefers-reduced-motion: reduce) {
-    html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
+    html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(#manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
     html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation):popover-open)::backdrop,
     html body .app-shell[data-nv-b] :is(.nevora-toast, .c-offline, .b-hero .b-offline):not([data-leaving]) { transition: opacity var(--b-dur-hover) linear !important; animation: none !important; }
     @starting-style {
-      html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
+      html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(#manager-more-navigation, .employee-more-navigation, .cm-insights__menu, .portal-device-settings):popover-open),
       html body .app-shell[data-nv-b] :is(dialog:is(.q-sheet, .cm-sheet, .pk-dialog, .wc-dialog, .command-finder)[open]:not([data-closing]), :is(.nevora-action-menu-popover, #manager-more-navigation, .employee-more-navigation):popover-open)::backdrop,
       html body .app-shell[data-nv-b] :is(.nevora-toast, .c-offline, .b-hero .b-offline):not([data-leaving]) { opacity: 0 !important; }
     }
@@ -239,4 +244,12 @@
       :is(#c-root, html) :is(.app-shell[data-nv-b], body) .b-callout:is([role="status"], [role="alert"]) { opacity: 0; }
     }
   }
+
+  /* ---------- Owner Profile waiting states (Dec 1, 2026) ---------- */
+  /* A link whose page is on its way (NavigationLink `waits`) keeps its pressed tint until the page arrives, so the press
+   * reads as taken through the shell's 300ms before the progress bar shows; the band's Back and Edit stay dimmed. Its
+   * marker is out of the flow, so a row never moves while it waits. */
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(a.q-row, a.c-row, .nevora-action-menu-item):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { background-image: linear-gradient(var(--b-press-tint), var(--b-press-tint)) !important; cursor: progress !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] :is(.q-nav__l, .q-nav__r):has(> .nv-link-pending):not(#p7a):not(#p7b):not(#p7c):not(#p7d):not(#p7e):not(#p7f):not(#p7g):not(#p7h) { opacity: .55 !important; cursor: progress !important; }
+  :is(#c-root, html) .nv-link-pending { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
 }

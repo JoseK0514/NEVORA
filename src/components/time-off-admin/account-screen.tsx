@@ -1,4 +1,5 @@
 "use client";
+import { useViewLang } from "@/components/owner-b/use-owner-lang";
 import { DiscardGuard } from "@/components/kit/discard-dialog";
 import { leaveWithDiscardGuard } from "@/components/kit/use-discard-guard";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -24,7 +25,7 @@ type Custody = { command: PostCommand; status: "sending" | "unknown" | "checking
 type Issue = "conflict" | "invalid" | "denied" | "signed_out";
 type Problem = "amount" | "below" | "date" | "note";
 
-export type AccountScreenProps = { employeeId: string; name: string; firstName: string; backHref: string; today: string; actors: Record<string, string>; actorId: string;
+export type AccountScreenProps = { employeeId: string; name: string; firstName: string; backHref: string; backLabel?: string; today: string; actors: Record<string, string>; actorId: string;
   lang?: PtoLang; initial?: { load?: Load; step?: Step; draft?: Draft; custody?: Custody; issue?: Issue } };
 const TITLE_ID = "pto-acc-title";
 
@@ -59,7 +60,8 @@ export function entryDetail(entry: PtoEntry, t: PtoCopy, actors: Record<string, 
 }
 
 export function AccountScreen(props: AccountScreenProps) {
-  const { employeeId, name, firstName, backHref, today, actors, actorId, lang = "en", initial } = props;
+  const { employeeId, name, firstName, backHref, backLabel = firstName, today, actors, actorId, lang: langProp, initial } = props;
+  const lang = useViewLang(langProp);
   const t = ptoCopy(lang);
   const [load, setLoad] = useState<Load>(initial?.load ?? { state: "loading" });
   const [step, setStep] = useState<Step>(initial?.step ?? "view");
@@ -67,25 +69,30 @@ export function AccountScreen(props: AccountScreenProps) {
   const [custody, setCustody] = useState<Custody | null>(initial?.custody ?? null);
   const [issue, setIssue] = useState<Issue | null>(initial?.issue ?? null);
   const [problems, setProblems] = useState<Problem[]>([]);
-  // The confirmed change: which balance, and what it is now (the sum the review showed, then the server's own figure).
-  const [landed, setLanded] = useState<{ code: string; minutes: number } | null>(null);
+  const [landed, setLanded] = useState<{ label: string; minutes?: number } | null>(null);
   const [said, setSaid] = useState("");
   const issueRef = useRef<HTMLDivElement>(null), problemRef = useRef<HTMLParagraphElement>(null), shownStep = useRef(step), doneRef = useRef<HTMLElement>(null);
 
   const fetchAll = useCallback(async (signal?: AbortSignal): Promise<Load> => {
     const [account, policies] = await Promise.all([readAccount(employeeId, signal), readPolicies(signal)]);
     if (account.kind === "ready" && policies.kind === "ready") return { state: "ready", data: { account: account.account, policies: policies.policies } };
-    const bad = account.kind !== "ready" ? account.kind : policies.kind !== "ready" ? policies.kind : "unavailable";
-    return bad === "unavailable" ? { state: "failed" } : { state: bad };
+    for (const state of ["signed_out", "denied"] as const) {
+      if (account.kind === state || policies.kind === state) return { state };
+    }
+    return { state: "failed" };
   }, [employeeId]);
-  const apply = useCallback((next: Load) => setLoad(old => next.state === "failed" && old.state === "ready" ? old : next), []);
-  const reload = useCallback(() => fetchAll().then(apply, () => undefined), [fetchAll, apply]);
+  const reload = useCallback(async () => {
+    setLoad({ state: "loading" });
+    try { setLoad(await fetchAll()); } catch { setLoad({ state: "failed" }); }
+  }, [fetchAll]);
   useEffect(() => {
     if (initial?.load) return;
     const controller = new AbortController();
-    fetchAll(controller.signal).then(next => { if (!controller.signal.aborted) apply(next); }, () => undefined);
+    fetchAll(controller.signal).then(next => { if (!controller.signal.aborted) setLoad(next); }, () => {
+      if (!controller.signal.aborted) setLoad({ state: "failed" });
+    });
     return () => controller.abort();
-  }, [fetchAll, apply, initial?.load]);
+  }, [fetchAll, initial?.load]);
   useEffect(() => {
     if (!custody || custody.status === "sending") return;
     const hold = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -141,16 +148,9 @@ export function AccountScreen(props: AccountScreenProps) {
     setCustody({ command, status: again ? "checking" : "sending" }); setIssue(null);
     const result = await sendSettings(command);
     if (result.kind === "saved") {
-      // The result's title takes focus (the step effect), so the live line stays empty: a result is said once. The same
-      // one reload as before; its balance replaces the review's sum in the fact line.
-      const code = command.policyCode, expected = (rows.find(r => r.code === code)?.minutes ?? 0) + command.quantity;
-      setCustody(null); setDraft(null); setStep("view"); setLanded({ code, minutes: expected }); setSaid("");
-      const next = await fetchAll().catch(() => null);
-      if (next) {
-        apply(next);
-        const fresh = next.state === "ready" ? next.data.account.balances.find(b => b.code === code) : undefined;
-        if (fresh) setLanded(old => old && old.code === code ? { code, minutes: fresh.balanceMinutes } : old);
-      }
+      setLanded({ label: labelOf(command.policyCode), minutes: result.balanceMinutes });
+      setCustody(null); setDraft(null); setStep("view"); setSaid("");
+      await reload();
       return;
     }
     if (result.kind === "unknown") { setCustody({ command, status: again ? "still_unknown" : "unknown" }); setSaid(t.unknownTitle); return; }
@@ -169,7 +169,7 @@ export function AccountScreen(props: AccountScreenProps) {
   if (custody && custody.status !== "sending") attention = <BState alert kind="paused" icon={<WarningIcon weight="bold" />} title={t.unknownTitle} line={custody.status === "still_unknown" ? t.stillUnknown : t.unknownBody}>
     <span className="rs-acts"><Act kind="ghost" busy={custody.status === "checking"} onClick={() => void send(custody.command, true)}>{custody.status === "checking" ? t.checking : t.checkAgain}</Act></span></BState>;
   else if (issue === "conflict") attention = <BState alert kind="paused" icon={<WarningIcon weight="bold" />} title={t.conflictTitle} line={t.conflictBody}>
-    <span className="rs-acts"><Act kind="ghost" onClick={() => { setIssue(null); setDraft(null); setStep("view"); setLoad({ state: "loading" }); void reload(); }}>{t.reload}</Act></span></BState>;
+    <span className="rs-acts"><Act kind="ghost" onClick={() => { setIssue(null); setDraft(null); setStep("view"); void reload(); }}>{t.reload}</Act></span></BState>;
   else if (issue === "invalid") attention = <BState alert kind="failed" title={t.invalidTitle} line={t.invalidBodyPost}><span className="rs-acts"><Act kind="text" onClick={() => { setIssue(null); setStep("edit"); }}>{t.close}</Act></span></BState>;
   else if (issue) attention = <BState alert kind="locked" title={issue === "denied" ? t.deniedTitle : t.signedOutTitle} line={issue === "denied" ? t.deniedBody : t.signedOutBody} action={issue === "signed_out" ? { label: t.signIn, href: "/login" } : undefined} />;
   const attentionCard = attention ? <div className="rs-issue" ref={issueRef} tabIndex={-1}><CorpCard ariaLabel={t.unknownTitle}>{attention}</CorpCard></div> : null;
@@ -181,9 +181,9 @@ export function AccountScreen(props: AccountScreenProps) {
   if (load.state === "loading") body = <CorpCard ariaLabel={t.balancesCard}><div className="rs-skel" role="status" aria-busy="true"><span className="rs-sr">{t.loadingAccount}</span>
     <span className="rs-skel__bar rs-skel__bar--head" aria-hidden="true" />{[42, 34, 40].map((w, i) => <span key={i} className="rs-skel__row" aria-hidden="true"><span className="rs-skel__bar rs-skel__bar--day" /><span className="rs-skel__bar" style={{ width: `${w}%` }} /></span>)}</div></CorpCard>;
   else if (load.state !== "ready") body = <div className="rs-state"><CorpCard ariaLabel={t.accountTitle}>{
-    load.state === "failed" ? <BState alert kind="failed" title={t.failedTitle} line={t.failedBody} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
+    load.state === "failed" ? <BState alert kind="failed" title={landed ? t.accountRefreshFailed : t.failedTitle} line={t.failedBody} action={{ retry: true, label: t.tryAgain, onClick: () => reload() }} />
     : load.state === "signed_out" ? <BState alert kind="locked" title={t.signedOutTitle} line={t.signedOutBody} action={{ label: t.signIn, href: "/login" }} />
-    : <BState kind="locked" title={t.deniedTitle} line={t.deniedBody} action={{ label: firstName, href: backHref }} />}</CorpCard></div>;
+    : <BState kind="locked" title={t.deniedTitle} line={t.deniedBody} action={{ label: backLabel, href: backHref }} />}</CorpCard></div>;
   else if (step === "edit" && draft) {
     const row = current(draft);
     const set = (patch: Partial<Draft>) => { const next = { ...draft, ...patch }; setDraft(next); if (problems.length) setProblems(draftProblems(next, current(next)?.minutes ?? 0, today)); };
@@ -240,8 +240,6 @@ export function AccountScreen(props: AccountScreenProps) {
     body = <>
       {attentionCard}
       <CorpCard id="pto-balances" label={t.balancesCard}>
-        {/* Final polish (finding 24): a save's result opens the card it changed: the done mark, what is now true, the fact. */}
-        {landed && !attention ? <BState kind="done" titleRef={doneRef} title={t.adjustSaved} line={t.adjustSavedLine(labelOf(landed.code), hoursText(landed.minutes))} /> : null}
         {rows.length ? <CorpRows label={t.balancesCard}>{rows.map(r => <li key={r.code}><CorpRow title={r.label} detail={r.enabled ? undefined : t.policyOff} value={hoursText(r.minutes)} valueTone="soft" /></li>)}</CorpRows>
           : <div className="pto-empty"><BCallout tone="grey" icon="empty" title={t.noPolicies} action={{ label: t.openPolicies, href: "/app/settings/time-off" }} /></div>}
         {rows.some(r => r.policy) ? <div className="rs-main"><Act kind={attention ? "ghost" : "teal"} disabled={busy || !!custody} onClick={() => startAdjust()}>{t.adjust}</Act></div> : null}
@@ -260,9 +258,12 @@ export function AccountScreen(props: AccountScreenProps) {
   }
 
   return <CorpPage className="c-page--narrow rs rs--c pto" labelledBy={TITLE_ID} lang={lang}>
-    <CorpNav back={{ href: backHref, label: firstName }} title={title} titleId="pto-acc-nav" phoneOnly />
+    <CorpNav back={{ href: backHref, label: backLabel }} title={title} titleId="pto-acc-nav" phoneOnly />
     <CorpTitle id={TITLE_ID} title={title} sub={stepLine ? `${name} · ${stepLine}` : name} wide focusTarget />
     <p className="rs-sr" role="status" aria-live="polite">{said}</p>
+    {landed && load.state !== "denied" && load.state !== "signed_out" ?
+      <CorpCard ariaLabel={t.adjustSaved}><BState kind="done" titleRef={doneRef} title={t.adjustSaved}
+        line={landed.minutes === undefined ? undefined : t.adjustSavedLine(landed.label, hoursText(landed.minutes))} /></CorpCard> : null}
     {body}
     {/* Leaving the flow with a typed amount or note that is not saved asks first (Nov 21, 2026). Review and Back are steps of
       the same flow and never ask; a save that is being checked keeps its own hold. */}

@@ -289,6 +289,7 @@ try {
     const page = await owner.newPage();
     activePage = page;
     page.setDefaultTimeout(15000);
+    await page.clock.install();
     async function expectClearedDuringRevalidation(trigger, status = 200) {
       let release;
       const waitForRelease = new Promise(resolve => { release = resolve; });
@@ -319,12 +320,15 @@ try {
     assert.doesNotMatch((await page.locator('.c-who .c-title__sub').first().innerText()).trim(), /\d{1,2}:\d{2}/, 'The subtitle is the day, without the read time');
     assert.equal(await page.locator('.attendance-review').count(), 0, 'review stays collapsed until opened');
     assert.equal(await page.getByText('Alexandria Attendance Review Employee With A Long Name').count(), 0);
-    await page.getByRole('button', { name: 'Clock-ins to check, 1 to review, collapsed', exact: true }).click();
+    const clockInsToCheck = page.getByRole('button', { name: /^Clock-ins to check 1 Times that don’t match the schedule or breaks$/, expanded: false });
+    await clockInsToCheck.click();
+    assert.equal(await page.getByRole('button', { name: /^Clock-ins to check 1 Times that don’t match the schedule or breaks$/, expanded: true }).count(), 1, 'Attendance review exposes its expanded state');
     await page.getByRole('heading', { name: /^Today’s clock-ins\s*1 to review$/, level: 2 }).waitFor();
     await page.getByText('Clock-in after scheduled start', { exact: true }).waitFor();
     checked(engine + ': attendance review opens from Who’s working');
-    // Same-document fragment change only: later reloads and remounts keep the review open through #review.
+    // Initialize the document at the deep link so Next owns the fragment during later router refreshes.
     await page.goto(app.url + '/app?view=attendance#review');
+    await page.reload({ waitUntil: 'networkidle' });
     assert.equal(new URL(page.url()).hash, '#review');
     const body = await page.locator('body').innerText();
     assert.match(body, /Alexandria Attendance Review Employee With A Long Name/);
@@ -409,11 +413,22 @@ try {
     assert.equal(await page.getByText('Nothing to review', { exact: true }).count(), 0);
     checked(engine + ': unavailable clears healthy empty state');
 
-    fixture = { status: 200, payload: { ...fixtureReady(), validForMs: 120 } };
-    await refresh.click();
-    await page.getByText('Clock-in after scheduled start', { exact: true }).waitFor();
-    await page.getByText('Attendance unavailable', { exact: true }).waitFor({ timeout: 3000 });
-    assert.equal(await page.getByText('Sign in again', { exact: true }).count(), 0);
+    const freshnessWindow = 120;
+    fixture = { status: 200, payload: { ...fixtureReady(), validForMs: freshnessWindow } };
+    // The short fixture window must start expiring only after the test can observe the ready state.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    try {
+      await refresh.click();
+      const warning = page.getByText('Clock-in after scheduled start', { exact: true });
+      await warning.waitFor();
+      await page.clock.runFor(freshnessWindow - 1);
+      assert.equal(await warning.isVisible(), true);
+      await page.clock.runFor(1);
+      await page.getByText('Attendance unavailable', { exact: true }).waitFor({ timeout: 3000 });
+      assert.equal(await page.getByText('Sign in again', { exact: true }).count(), 0);
+    } finally {
+      await page.clock.resume();
+    }
     checked(engine + ': expired source freshness is not mislabeled as sign-in failure');
 
     fixture = { status: 403, payload: { state: 'unavailable', reason: 'access_denied' } };
@@ -463,6 +478,9 @@ try {
     try {
       report.failureSurface = await activePage.evaluate(() => ({
         path: location.pathname,
+        search: location.search,
+        hash: location.hash,
+        reviewDisclosure: [...document.querySelectorAll('button[aria-expanded]')].filter(element => element.textContent?.includes('Clock-ins to check')).map(element => ({text:element.textContent,expanded:element.getAttribute('aria-expanded')})),
         visibility: document.visibilityState,
         online: navigator.onLine,
         attendanceSurfaces: document.querySelectorAll('.attendance-review').length,

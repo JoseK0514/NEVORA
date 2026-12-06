@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, rs } from '@rstest/core';
 import type { SqlStatement } from "@/lib/notifications/types";
 rs.mock("server-only", () => ({}));
+const pay=rs.hoisted(()=>({enabled:true}));
+rs.mock("@/lib/workspace-presentation/current.server",()=>({moduleEnabled:async()=>pay.enabled}));
 const mocks = rs.hoisted(() => ({ session: rs.fn(), proof: rs.fn(), query: rs.fn(), transaction: rs.fn() }));
 rs.mock("@/lib/auth/session", () => ({ getSession: mocks.session, requireSessionMutationProof: mocks.proof }));
 // Only DB transport and server session are replaced. Route, parsers, workspace
@@ -12,7 +14,7 @@ const rule = { thresholdMinutes: 7, comparison: "GT", effectiveFrom: "2030-10-07
 const command = { operationId: "11111111-1111-4111-8111-111111111111", expectedRevision: 0, locationId: null, settings: { version: 1, attendance: { lateness: rule } } };
 const request = (input: unknown) => new Request("https://nevora.invalid/api/company-policies", { method: "POST", headers: { "origin": "https://nevora.invalid", "content-type": "application/json", "x-nevora-company-policies": "1" }, body: JSON.stringify(input) });
 beforeEach(() => {
-  rs.resetAllMocks();
+  rs.resetAllMocks(); pay.enabled=true;
   rs.stubEnv("FUEL_PORTAL_ORIGIN", "https://nevora.invalid");
   mocks.session.mockResolvedValue(owner);
   mocks.proof.mockResolvedValue({ employee: owner, sessionTokenHash: "a".repeat(64) });
@@ -98,4 +100,25 @@ it("GET rejects missing/suspicious boundary headers and query parameters before 
   expect((await GET(readRequest({ "x-nevora-company-policies": "1" }, "?scope=private"))).status).toBe(400);
   expect(mocks.query).not.toHaveBeenCalled();
   expect(mocks.transaction).not.toHaveBeenCalled();
+});
+
+it('hides all historic pay values and preserves them when saving alerts with pay tools off', async () => {
+  pay.enabled=false;
+  const base={...savedRow,revision:1,changedKeys:['labor.rates','attendance.lateness'],settings:{version:1,labor:{rates:null,budgets:[],calculationMethod:{id:'private-method',revision:1}},attendance:{lateness:rule}}};
+  let stored:unknown=null;
+  mocks.transaction.mockImplementation(async (statements:SqlStatement[])=>statements.map(statement=>{
+    if(statement.text.includes('FROM nevora_company_policy_revisions'))return [base];
+    if(statement.text.includes('nevora_set_company_policy')){stored=JSON.parse(statement.values[5] as string); return [{result:{operationId:command.operationId,revision:2,locationId:null,changedKeys:['attendance.lateness','labor.rates'],changedAt:rule.effectiveFrom}}];}
+    return [];
+  }));
+  const history=await (await GET(readRequest())).json();
+  expect(history.history.revisions[0].state).toBe('valid');
+  expect(JSON.stringify(history)).not.toMatch(/private-method|labor.rates|budgets|calculationMethod/);
+  const edit={...command,expectedRevision:1,settings:{version:1,attendance:{lateness:null}}};
+  const saved=await POST(request(edit));
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).result.changedKeys).toEqual(['attendance.lateness']);
+  expect(stored).toEqual({...edit.settings,labor:base.settings.labor});
+  const forbidden=await POST(request({...edit,settings:{version:1,labor:{rates:[]}}}));
+  expect(forbidden.status).toBe(403);
 });

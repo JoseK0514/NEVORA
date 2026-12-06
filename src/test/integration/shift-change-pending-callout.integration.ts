@@ -6,6 +6,7 @@ import { createDisposableExchangeDatabase } from './local-postgres';
 import { fixtureShift, proof, seedShiftChanges } from './shift-change-fixture';
 import { executeShiftChange } from '../../lib/data/shift-changes';
 
+import { getCalloutShift } from '../../lib/data/exchanges';
 import { readShiftChangeHistory } from '../../lib/data/shift-change-history';
 
 let db: Awaited<ReturnType<typeof createDisposableExchangeDatabase>>;
@@ -28,12 +29,14 @@ it.each(['owner', 'terms'] as const)(
     }, db.executor);
     expect(first.status).toBe('pending');
     if (first.status !== 'pending') throw new Error('Initial report was not created');
+    expect((await getCalloutShift(shiftId, db.executor))?.reportId).toBe(first.requestId);
     const [original] = await query('SELECT source_terms FROM shift_callouts WHERE id=$1', [first.requestId]);
     const employeeId = change === 'owner' ? 'e2' : 'e1';
     expect(await updateShift({
       shiftId, employeeId, date: '2036-06-02', startTime: '09:00',
       endTime: '16:00', actorEmployeeId: 'owner',
     }, db.executor)).toBe(true);
+    expect((await getCalloutShift(shiftId, db.executor))?.reportId).toBeUndefined();
     const second = await executeShiftChange(proof(employeeId), {
       kind: 'SUBMIT_CALLOUT', operationId: randomUUID(), ...await reviewedFixtureSource(db.executor,shiftId),
       reasonCode: 'OTHER', reasonNote: 'Fresh current-assignment report',

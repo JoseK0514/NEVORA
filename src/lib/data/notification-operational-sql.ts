@@ -26,3 +26,11 @@ export function notificationOperationalGuard(employeeId:string,role:string,autho
  return {text:`SELECT(CASE WHEN EXISTS(SELECT 1 FROM (${notificationOperationalRecipientSql()}) access WHERE access.id=$1 AND access.role=$2 AND access.company AND access.authority=$3) THEN '1' ELSE 'notification_operational_authorization' END)::integer`,values:[employeeId,role,authority]};
 }
 export const isNotificationOperationalAuthorizationError=(error:unknown)=>!!(error&&typeof error==='object'&&'code'in error&&error.code==='22P02'&&'message'in error&&error.message==='invalid input syntax for type integer: "notification_operational_authorization"');
+
+/** Cheap canonical open exclusions belong before every bounded inbox scan.
+ * Request/availability SUMMARY rows are internal collection seeds; actual
+ * MANAGER_SUMMARY notices still require their full source/recipient check. */
+export function notificationVisibleCandidateSql(notification='n'):string{
+ return `${notification}.cancelled_at IS NULL AND ${notification}.due_at<=clock_timestamp() AND ${notification}.expires_at>clock_timestamp()
+ AND NOT(${notification}.purpose='SUMMARY' AND ${notification}.source_kind IN('TIME_OFF','EXCHANGE','CALLOUT','AVAILABILITY'))`;
+}

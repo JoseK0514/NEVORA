@@ -1,3 +1,5 @@
+import { moduleEnabled } from "@/lib/workspace-presentation/current.server";
+import { hasPaySettings, isAlertChange } from "@/lib/business-improvements/company-policies/alerts";
 import { parseCompanyPolicyCommand } from "@/lib/business-improvements/company-policies/model";
 import { getSession, requireSessionMutationProof } from "@/lib/auth/session";
 import {
@@ -20,8 +22,9 @@ export async function GET(request: Request) {
     const session = await getSession();
     if (!session) return correctionJson({ state: "unavailable" }, 401);
     if (session.role !== "OWNER") return correctionJson({ state: "unavailable" }, 403);
-    const history = await readCompanyPolicyHistory(await requireSessionMutationProof());
-    return correctionJson({ state: "ready", history });
+    const payTools = await moduleEnabled("payStatements");
+    const history = await readCompanyPolicyHistory(await requireSessionMutationProof(), undefined, payTools);
+    return correctionJson({ state: "ready", history, payTools });
   } catch {
     return correctionJson({ state: "unavailable" }, 503);
   }
@@ -54,11 +57,14 @@ export async function POST(request: Request) {
         400,
       );
     }
+    const alertsOnly = request.headers.get("x-nevora-policy-fields") === "alerts" || !(await moduleEnabled("payStatements"));
+    if (alertsOnly && hasPaySettings(command.settings)) return correctionJson({ state: "unavailable" }, 403);
     const result = await saveCompanyPolicy(
       await requireSessionMutationProof(),
-      command,
+      command, undefined, alertsOnly,
     );
-    return correctionJson({ state: "saved", result });
+    const receipt = alertsOnly ? { ...result, changedKeys: result.changedKeys.filter(isAlertChange) } : result;
+    return correctionJson({ state: "saved", result: receipt });
   } catch (error) {
     const message = String(error);
     return correctionJson(

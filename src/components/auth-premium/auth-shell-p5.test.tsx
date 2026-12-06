@@ -74,3 +74,32 @@ it('touch targets and the desktop rhythm are the shell\'s (PB-032, PB-028, PB-01
  expect(css).toMatch(/\.q-auth__links:not\(#ab-none\) \{ column-gap: var\(--b-space-20\) !important; margin: var\(--b-space-24\) var\(--b-space-16\) 0 !important; \}/);
  for(const rule of [/\.q-hd > p:not\(#ab-none\):not\(#ab-none2\) \{ margin-top: var\(--b-space-8\) !important; \}/,/\.q-hd:not\(#ab-none\):not\(#ab-none2\) \{ margin-bottom: var\(--b-space-24\) !important; \}/,/\.q-fl \+ \.q-fl:not\(#ab-none\):not\(#ab-none2\):not\(#ab-none3\) \{ margin-top: var\(--b-space-20\) !important; \}/,/\+ \.q-btn:not\(#ab-none\):not\(#ab-none2\):not\(#ab-none3\) \{ margin-top: var\(--b-space-24\) !important; \}/])expect(css).toMatch(rule);
 });
+
+/* Sign in (Jose, Dec 1, 2026): Welcome's illustration under the product line in the desktop panel, in a card on the
+ * panel's left edge; it replaces the support sentence (density rule 5: Welcome explains the product). Welcome keeps the
+ * illustration alone. */
+it.each(['en','es'] as const)('sign-in shows the product line, then the illustration card, and no support sentence, in %s',lang=>{
+ const t=AUTH_COPY[lang],art=<span data-art=""/>;
+ const signIn=renderToStaticMarkup(<QuietAuthShell lang={lang} t={t} brandArt={art} artWithLine><form/></QuietAuthShell>);
+ const panel=signIn.slice(signIn.indexOf('<aside class="q-auth__brand"'),signIn.indexOf('</aside>'));
+ expect(panel).toMatch(/q-auth__brandgroup[\s\S]*q-auth__line[\s\S]*q-auth__brandart q-auth__brandart--card[\s\S]*data-art=""[\s\S]*q-auth__proof/);
+ expect(panel).not.toContain(t.panelSupport);
+ const welcome=renderToStaticMarkup(<QuietAuthShell lang={lang} t={t} brandArt={art}><form/></QuietAuthShell>);
+ const welcomePanel=welcome.slice(welcome.indexOf('<aside class="q-auth__brand"'),welcome.indexOf('</aside>'));
+ expect(welcomePanel).not.toContain('q-auth__line');expect(welcomePanel).not.toContain('q-auth__brandart--card');
+ const plain=renderToStaticMarkup(<QuietAuthShell lang={lang} t={t}><form/></QuietAuthShell>);
+ expect(plain).toContain(t.panelSupport);
+});
+it('the sign-in illustration card shares the panel left edge and shrinks instead of scrolling the panel',()=>{
+ // The group never shrinks below its line (that let the line overlap the proof rows at 200% text); only the picture's
+ // height gives way, capped by what the panel has left.
+ expect(css).toMatch(/\.q-auth__brandgroup \{ display: flex; flex-direction: column; flex: none; margin: var\(--b-space-40\) 0; \}/);
+ expect(css).toMatch(/\.q-auth__brandart--card \{ display: flex; margin-top: var\(--b-space-24\); \}/);
+ expect(css).toMatch(/\.q-auth__brandart--card img \{ align-self: flex-start; width: auto; height: auto; max-width: min\(100%, 480px\); max-height: max\(0px, calc\(100dvh - 200px - 16rem\)\); margin: 0;[^}]*border-radius: var\(--b-radius-card\); background: var\(--b-glass\); outline: 1px solid var\(--b-glass-edge\); outline-offset: -1px; box-shadow: var\(--b-elev-2\); \}/);
+ expect(css).toMatch(/@media \(min-width: 1600px\) \{ :is\(#q-root, html\) \.q-auth__brandart--card img \{ max-width: min\(100%, 560px\); \} \}/);
+});
+it('sign-in passes the illustration with the line, eager on desktop, and the smallest file below 1024px',()=>{
+ const page=readFileSync(join(__dirname,'../../app/login/page.tsx'),'utf8');
+ expect(page).toMatch(/<QuietAuthShell lang=\{lang\} t=\{t\} artWithLine brandArt=\{<Image src="\/assets\/illustrations\/mobile-access-welcome\.png"/);
+ expect(page).toMatch(/alt=""\s+loading="eager" fetchPriority="high" sizes="\(min-width: 1600px\) 560px, [^"]*\(min-width: 1024px\) 320px, 1px"/);
+});

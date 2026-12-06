@@ -15,7 +15,7 @@ const employees: Employee[] = [
   { id: 'UNRELATED', firstName: 'Unrelated', lastName: 'Inactive', role: 'EMPLOYEE', active: false,
     positionIds: [], phone: '555-private-unrelated', email: 'unrelated@private.invalid', primaryLocationId: 'L1', eligibleLocationIds: ['L1'] },
 ];
-rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['OWNER','MANAGER'], requireRoles: async () => ({ id: 'M', role: 'MANAGER' }) }));
+rs.mock('@/lib/auth/permissions', () => ({ MANAGER_ROLES: ['OWNER','MANAGER'], canCreateAssignedShiftBatch: (role: string) => role === 'OWNER', requireRoles: async () => ({ id: 'M', role: 'MANAGER' }) }));
 rs.mock('@/lib/auth/session', () => ({ requireSessionMutationProof: async () => ({ employee: { id: 'M', role: 'MANAGER' }, sessionTokenHash: 'a'.repeat(64) }) }));
 rs.mock('@/lib/data/workspaces', () => ({ getWorkspace: async () => ({ id: 'W', timeZone: 'America/Puerto_Rico' }) }));
 rs.mock('@/lib/company-access/operational-scope.server', () => ({
@@ -31,7 +31,7 @@ rs.mock('@/app/app/schedule/actions', () => ({ createShiftAction: rs.fn(), updat
 rs.mock('@/lib/company-access/operational-read.server', () => ({ readOperationalShiftEditor: async () => { throw Error('Unexpected scoped reader'); }, readSchedulePendingChanges: async () => null }));
 beforeEach(() => { fixture.selected = 'ACTIVE'; fixture.denied = false; });
 
-const active = { id: 'ACTIVE', firstName: 'Active', lastName: 'Person', role: 'MANAGER', active: true, positionIds: ['P1'] };
+const active = { id: 'ACTIVE', firstName: 'Active', lastName: 'Person', role: 'MANAGER', active: true, positionIds: ['P1'], locationIds: ['L1','L2'] };
 it('add-shift serializes only active assignment choices, never contact or unrelated inactive rows', async () => {
   const page = await Add({ searchParams: Promise.resolve({ week: '2026-11-09', employeeId: 'UNRELATED' }) });
   const props = findElementProps<ScheduleShiftFormProps>(page, ScheduleShiftForm);

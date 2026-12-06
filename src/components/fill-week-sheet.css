@@ -1,0 +1,30 @@
+/* Fill the week (Jose, Nov 29, 2026): three choice cards and one solid button. Tokens only. */
+@layer nv-b {
+  .fw { display: flex; flex-direction: column; gap: var(--b-space-16, 16px); padding: var(--b-space-16, 16px) var(--b-inset, 18px) var(--b-space-24, 24px); }
+  .fw__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--b-space-12, 12px); }
+  :is(#c-root, html) body .fw__head h2 { margin: 0 !important; font-size: var(--b-fs-title, 1.25rem) !important; line-height: 1.3 !important; font-weight: 700 !important; letter-spacing: -0.01em; text-wrap: balance; }
+  .fw__x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--b-quiet, #F0F2F3); color: var(--b-ink, #111517); cursor: pointer; }
+  .fw__x svg { width: 18px; height: 18px; }
+  .fw__choices { display: flex; flex-direction: column; gap: var(--b-space-12, 12px); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .fw-choice { position: relative; display: flex; align-items: flex-start; gap: var(--b-space-12, 12px); padding: 14px; border-radius: 16px; box-shadow: inset 0 0 0 1px #D4D6D8; cursor: pointer; }
+  .fw-choice:has(input:checked) { box-shadow: inset 0 0 0 2px var(--b-teal, #0B6E69); background: #F7FBFA; }
+  .fw-choice:has(input:focus-visible) { outline: var(--b-focus-width, 2px) solid var(--b-teal, #0B6E69); outline-offset: 2px; }
+  .fw-choice[data-disabled] { opacity: .55; cursor: default; }
+  .fw-choice input { width: 22px; height: 22px; margin: 9px 0 0; accent-color: var(--b-teal, #0B6E69); flex: none; }
+  .fw-choice__ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--b-teal-50, #E8F3F1); color: var(--b-teal, #0B6E69); }
+  .fw-choice__ic svg { width: 20px; height: 20px; }
+  .fw-choice__tx { display: flex; flex-direction: column; min-width: 0; }
+  .fw-choice__tx span { color: var(--b-grey, #6A7176); font-size: 0.875rem; }
+  .fw__set { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin-top: -8px; color: var(--b-teal, #0B6E69); font-weight: 600; }
+  .fw__after { margin: 0; color: var(--b-grey, #6A7176); font-size: 0.875rem; }
+  .fw__saved { display: flex; flex-direction: column; gap: var(--b-space-12, 12px); }
+}
+
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open {
+  gap: var(--b-space-8);
+  min-height: var(--b-btn-h);
+}
+
+/* On the desktop band Fill the week is glass, or white while it is the week's one main action (nothing planned yet). */
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open:is(.b-btn--glass, .b-btn--white) { min-height: var(--b-btn-h-band); }
+:is(#c-root, html) .app-shell[data-nv-b] .fw-open > svg { flex: none; }

@@ -14,3 +14,11 @@ it('rejects self-claim and stale revisions',()=>{
 });
 it('refuses expired completion even after consent',()=>expect(decideShiftChangeTransition({...input,deadline:{...input.deadline,allowed:false}})).toEqual({status:'REFUSED',code:'DEADLINE'}));
 it('does not allow a manager to fabricate missing target consent',()=>expect(decideShiftChangeTransition({...input,request:{...input.request,status:'MANAGER_PENDING'},actor:{...input.actor,role:'MANAGER'},command:{...input.command,kind:'MANAGER_APPROVE'}})).toEqual({status:'REFUSED',code:'CONSENT_REQUIRED'}));
+
+
+it('manager closure ends coverage without changing assignments or reopening expired requests',()=>{
+ const closed={...input,actor:{...input.actor,role:'MANAGER' as const},command:{...input.command,kind:'MANAGER_CLOSE' as const}};
+ expect(decideShiftChangeTransition(closed)).toEqual({status:'NEXT',nextStatus:'CANCELLED',revision:input.request.revision+1,effects:['RELEASE_PARTICIPATION','APPEND_EVENT']});
+ expect(decideShiftChangeTransition({...closed,request:{...input.request,status:'EXPIRED'}})).toEqual({status:'REFUSED',code:'TERMINAL'});
+ expect(decideShiftChangeTransition({...closed,actor:input.actor})).toEqual({status:'REFUSED',code:'FORBIDDEN'});
+});

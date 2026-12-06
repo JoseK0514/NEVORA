@@ -10,7 +10,7 @@ rs.mock('@/lib/company-access/employee-profile.server',()=>({createEmployeeWithA
 rs.mock('@/lib/shift-changes/policy-form',()=>({parseOperationalProfileForm:rs.fn()}));
 rs.mock('@/lib/data/shift-change-policy',()=>({saveOperationalRuleProfile:rs.fn()}));
 rs.mock('@/lib/data/notification-transactions',()=>({neonNotificationExecutor:()=>({})}));
-import {createEmployeeFormAction,createEmployeeAction,saveEmployeeCoreProfileAction,saveEmployeeSchedulingProfileAction} from './actions';
+import {createEmployeeFormAction,createEmployeeAction,saveOwnProfileAction,saveEmployeeCoreProfileAction,saveEmployeeSchedulingProfileAction} from './actions';
 const receipt={operationId:'00000000-0000-4000-8000-000000000001',employeeId:'WORKER',updatedAt:'2026-10-05 12:00:00.123456+00',role:'EMPLOYEE',active:true,roleGeneration:'1',scopeRevision:0,scopeState:'UNASSIGNED',scope:null} as const;
 const saved:EmployeeCoreAccessResult={state:'saved',receipt};
 const profile={firstName:'Sam',lastName:'Rivera',phone:'7875550101',email:'sam@example.invalid',role:'EMPLOYEE',primaryLocationId:'west',active:true};
@@ -69,3 +69,22 @@ it('missing session never invokes either writer and service exceptions never cla
 // Unit-only admission I/O; real Company/current-scope behavior and rollback are
 // exercised in company-access-configuration.integration.ts.
 rs.mock('@/lib/company-access/operational-scope.server', ()=>({...rstestOriginal0,assertOperationalAccess:async()=>({scope:{mode:'COMPANY',locationIds:[]},workspace:{id:'w',name:'Fictional',active:true,timeZone:'America/New_York',createdAt:'',updatedAt:'version'}})}));
+
+it.each([{role:'EMPLOYEE',active:true},{role:'OWNER',active:false}])('rejects a Team change to the signed-in Owner’s own access',async profile=>{
+ m.role='OWNER';
+ expect((await saveEmployeeCoreProfileAction(form({...command,employeeId:'actor',profile}))).state).toBe('invalid');
+ expect(m.core).not.toHaveBeenCalled();
+});
+
+it('binds personal edits to the authenticated Owner and forwards only contact fields and the version',async()=>{
+ m.role='OWNER';
+ expect((await saveOwnProfileAction(form(command))).state).toBe('unavailable');
+ const own={...command,employeeId:'actor',profile:{...profile,role:'EMPLOYEE',active:false},employmentDates:{hireDate:'2020-01-01'}};
+ expect((await saveOwnProfileAction(form(own))).state).toBe('saved');
+ const written=m.core.mock.calls[0][1];
+ expect(written.profile).toMatchObject({role:'OWNER',active:true,phone:profile.phone});
+ expect(written.profile.primaryLocationId).not.toBe(profile.primaryLocationId);
+ expect(written).not.toHaveProperty('employmentDates');
+ m.role='MANAGER';expect((await saveOwnProfileAction(form(own))).state).toBe('unavailable');
+ expect(m.core).toHaveBeenCalledTimes(1);
+});

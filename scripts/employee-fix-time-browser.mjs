@@ -29,7 +29,7 @@ export const correctionPayload=request=>{const body=JSON.parse(request.postData(
 export const businessDay=(days,zone='America/Puerto_Rico')=>Temporal.Now.zonedDateTimeISO(zone).toPlainDate().subtract({days}).toString();
 
 export const MISSED_SHIFT_PATH='/app/my-time?view=corrections&edit=new';
-/** Opens "Fix a missed punch" (Missed a whole shift) and fills it. */
+/** Opens "Fix my time" (Missed a whole shift) and fills it. */
 export async function fillMissedShift(page,origin,fields){
  await page.goto(origin+MISSED_SHIFT_PATH,{waitUntil:'domcontentloaded'});
  return fillMissedShiftForm(page,fields);

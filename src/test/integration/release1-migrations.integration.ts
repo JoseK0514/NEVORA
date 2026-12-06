@@ -12,6 +12,57 @@ import {createDisposableFoundationDatabase} from './local-postgres';
 const indexSql=()=>readFile('db/migrations/0038_read_path_indexes.sql','utf8');
 type Database=Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
 async function owned<T>(run:(client:Client,database:Database)=>Promise<T>){const database=await createDisposableFoundationDatabase({mode:'current-runtime'}),client=new Client({connectionString:database.connectionString});try{await client.connect();return await run(client,database);}finally{await client.end();await database.dispose();}}
+
+// The historical fixtures end at 0084 at the latest. Keep later files out of
+// their initial schema so the upgrade exercises them with their prerequisites.
+const migrationsAfter0084 = [
+ '0085_issued_pay_statements.sql',
+ '0086_issued_statement_optional_metadata.sql',
+ '0087_timecard_transition_boundaries.sql',
+ '0088_shift_absence.sql',
+ '0089_schedule_plan_openings.sql',
+ '0090_schedule_opening_reductions_and_publication.sql',
+ '0091_open_shift_owner_confirmation.sql',
+ '0091_employee_memos.sql',
+ '0092_current_published_assignments.sql',
+ '0093_historical_timecard_corrections.sql',
+ '0094_finalized_correction_interlock.sql',
+ '0095_finalized_absence_details.sql',
+ '0096_employee_contact_email.sql',
+ '0097_employee_contact_revision.sql',
+ '0098_calendar_workspace_time_zone.sql',
+ '0099_employee_contact_email_confirmation.sql',
+ '0100_missed_clock_in_alert.sql',
+] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
+
+it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
+ const database=await createDisposableFoundationDatabase({mode:'empty'});
+ const client=new Client({connectionString:database.connectionString});
+ const migration='0096_employee_contact_email.sql';
+ const revisionMigration='0097_employee_contact_revision.sql';
+ // 0099 reads contact_email in its functions, so it follows the two files under test, as in BASE_MIGRATIONS.
+ const confirmationMigration='0099_employee_contact_email_confirmation.sql';
+ const source='R1-CONTACT',registered='registered@example.invalid',contact='preferred@example.invalid';
+ try {
+  await client.connect();
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration&&file!==confirmationMigration)){
+   await client.query(await readFile('db/migrations/'+file,'utf8'));
+  }
+  await client.query(
+   "INSERT INTO employees(id,first_name,last_name,phone,email,role,primary_location_id) VALUES($1,'Fictional','Upgrade','7875550140',$2,'EMPLOYEE','loc-1')",
+   [source,registered],
+  );
+  for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
+  await client.query(await readFile('db/migrations/'+migration,'utf8'));
+  await client.query('UPDATE employees SET contact_email=$2 WHERE id=$1',[source,contact]);
+  await client.query(await readFile('db/migrations/'+revisionMigration,'utf8'));
+  await client.query(await readFile('db/migrations/'+confirmationMigration,'utf8'));
+  expect((await client.query(
+   'SELECT email,contact_email,contact_updated_at,GREATEST(updated_at,contact_updated_at)=updated_at AS same_revision FROM employees WHERE id=$1',[source],
+  )).rows).toEqual([{email:registered,contact_email:contact,contact_updated_at:null,same_revision:true}]);
+ }finally{await client.end();await database.dispose();}
+});
+
 it('rejects a same-name index with a different definition before skipping it',()=>owned(async client=>{
  await client.query('DROP INDEX time_entries_clock_out_idx; CREATE INDEX time_entries_clock_out_idx ON time_entries(clock_in_at)');
  await expect(client.query(await indexSql())).rejects.toThrow('release1_read_index_definition_mismatch');
@@ -41,23 +92,44 @@ it('refuses an actual interrupted concurrent index without silently dropping or 
 
 it.each([
  ['release 1 indexes', ['0038_read_path_indexes.sql','0039_native_payroll_setup_records.sql']],
- ['current Development through 0071', ['0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['published 30-day Development through 0069', ['0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['Development through 0067', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
- ['workforce installed before the 30-day work', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']],
+ ['Employee review through 0083', ['0084_leave_paid_overlap.sql']],
+ ['Owner settings through 0080', ['0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
+ ['Development through 0078', ['0079_timecard_missing_shift_disposition.sql','0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
+ ['current Development through 0071', ['0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
+ ['published 30-day Development through 0069', ['0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
+ ['Development through 0067', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
+ ['workforce installed before the 30-day work', ['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql']],
 ] as const)('upgrades %s by exact filename, preserves rows and keeps setup records immutable',async(_label,additions)=>{
  const database=await createDisposableFoundationDatabase({mode:'empty'}),client=new Client({connectionString:database.connectionString});
  try{
   await client.connect();
-  const legacy=BASE_MIGRATIONS.filter(file=>!additions.some(missing=>missing===file));
+  const expectedMissing=[...additions,...migrationsAfter0084];
+  const missingFromLegacy=new Set<string>(expectedMissing);
+  const legacy=BASE_MIGRATIONS.filter(file=>!missingFromLegacy.has(file));
   for(const file of legacy)await client.query(await readFile('db/migrations/'+file,'utf8'));
   await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('R1-OWNER','Fictional','Upgrade','2025550141','OWNER','loc-1')");
   for(const file of FINAL_MIGRATIONS)await client.query(await readFile('db/migrations/'+file,'utf8'));
   const before=(await client.query('SELECT id,name FROM workspaces ORDER BY id')).rows;
-  const applied=[...legacy,...FINAL_MIGRATIONS];const missing=missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied);expect(missing).toEqual(additions);
+  const paidRun = randomUUID();
+  if (_label === 'Owner settings through 0080') {
+    await client.query("INSERT INTO payroll_runs(workspace_id,id,start_date,end_date) SELECT id,$1,'2026-01-15','2026-01-15' FROM workspaces WHERE singleton", [paidRun]);
+    await client.query(`INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload)
+      SELECT id,$1,1,'{"status":"APPROVED"}'::jsonb FROM workspaces WHERE singleton`, [paidRun]);
+  }
+  const applied=[...legacy,...FINAL_MIGRATIONS];const missing=missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied);expect(missing).toEqual(expectedMissing);
   for(const file of missing){await client.query(await readFile('db/migrations/'+file,'utf8'));applied.push(file as typeof applied[number]);}
   expect(missingMigrationFiles([...BASE_MIGRATIONS,...FINAL_MIGRATIONS],applied)).toEqual([]);
+  expect((await client.query("SELECT to_regclass('schedule_revision_shifts_employee_date_idx')::text AS idx")).rows)
+    .toEqual([{idx:'schedule_revision_shifts_employee_date_idx'}]);
+  expect((await client.query("SELECT to_regclass('workspace_time_zone_history')::text AS history")).rows)
+    .toEqual([{history:'workspace_time_zone_history'}]);
   expect((await client.query('SELECT id,name FROM workspaces ORDER BY id')).rows).toEqual(before);
+  if (_label === 'Owner settings through 0080') {
+    const [{time_zone: priorZone}] = (await client.query('SELECT time_zone FROM workspaces WHERE singleton')).rows;
+    await client.query("UPDATE workspaces SET time_zone='America/Los_Angeles' WHERE singleton");
+    expect((await client.query('SELECT period_time_zone FROM payroll_runs_current WHERE run_id=$1', [paidRun])).rows)
+      .toEqual([{period_time_zone: priorZone}]);
+  }
   expect((await client.query("SELECT address FROM locations WHERE id='loc-1'")).rows).toEqual([{address:null}]);
   expect((await client.query("SELECT active,hire_date,termination_date,birth_date FROM employees WHERE id='R1-OWNER'")).rows).toEqual([{active:true,hire_date:null,termination_date:null,birth_date:null}]);
   expect((await client.query("SELECT count(*)::int AS count FROM clocker_schedule_match_policy")).rows).toEqual([{count:0}]);
@@ -107,7 +179,15 @@ it('upgrades the recorded Development schema and restores both its rollback back
   const before=await state(client),oldBackup=join(directory,'development.dump');
   tool('pg_dump',['--format=custom','--no-owner','--file',oldBackup,'--dbname',database.connectionString]);
   const additions=BASE_MIGRATIONS.slice(baseline.base.length);
-  expect(additions).toEqual(['0068_employee_employment_dates.sql','0069_clocker_early_grace.sql','0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql','0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql','0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql']);
+  expect(additions).toEqual([
+   '0068_employee_employment_dates.sql','0069_clocker_early_grace.sql',
+   '0070_scheduling_authority_pto.sql','0071_user_language_preferences.sql',
+   '0072_delegated_time_off.sql','0073_pto_timecard_accrual.sql',
+   '0074_puerto_rico_pto.sql','0075_manager_open_shifts.sql','0076_location_addresses.sql',
+   '0077_clocker_face_verification.sql','0078_clocker_picker.sql','0079_timecard_missing_shift_disposition.sql',
+   '0080_time_off_decline_note.sql','0081_owner_feature_intake.sql','0082_frozen_period_time_zones.sql','0083_timezone_history.sql','0084_leave_paid_overlap.sql',
+   ...migrationsAfter0084,
+  ]);
   for(const file of additions)await client.query(await readFile('db/migrations/'+file,'utf8'));
   expect(await state(client)).toEqual(before);
   expect((await client.query("SELECT hire_date,termination_date,birth_date FROM employees WHERE id='R1-RESTORE'")).rows).toEqual([{hire_date:null,termination_date:null,birth_date:null}]);
@@ -119,10 +199,19 @@ it('upgrades the recorded Development schema and restores both its rollback back
   const finalBackup=join(directory,'final.dump');tool('pg_dump',['--format=custom','--no-owner','--file',finalBackup,'--dbname',database.connectionString]);
   await client.end();await database.dispose();sourceDisposed=true;
   const {restored:old,target:oldTarget}=await restore(oldBackup);
-  try{expect(await state(old)).toEqual(before);expect((await old.query("SELECT to_regclass('clocker_schedule_match_policy') AS policy")).rows).toEqual([{policy:null}]);}finally{await old.end();await oldTarget.dispose();}
+  try{
+   expect(await state(old)).toEqual(before);
+   expect((await old.query("SELECT to_regclass('clocker_schedule_match_policy') AS policy")).rows).toEqual([{policy:null}]);
+   expect((await old.query("SELECT to_regclass('schedule_revision_shifts_employee_date_idx') AS idx")).rows).toEqual([{idx:null}]);
+   expect((await old.query("SELECT to_regprocedure('nevora_current_published_assignments(text,date,date)') AS publication")).rows).toEqual([{publication:null}]);
+  }finally{await old.end();await oldTarget.dispose();}
   const {restored:final,target:finalTarget}=await restore(finalBackup);
   try{
    expect(await state(final)).toEqual(before);
+   expect((await final.query("SELECT to_regclass('schedule_revision_shifts_employee_date_idx')::text AS idx")).rows)
+     .toEqual([{idx:'schedule_revision_shifts_employee_date_idx'}]);
+   expect((await final.query("SELECT to_regprocedure('nevora_current_published_assignments(text,date,date)')::text AS publication")).rows)
+     .toEqual([{publication:'nevora_current_published_assignments(text,date,date)'}]);
    expect((await final.query("SELECT language FROM user_language_preferences WHERE employee_id='R1-RESTORE'")).rows).toEqual([{language:'es'}]);
    expect((await final.query("SELECT permission,revision,granted FROM workforce_permission_revisions WHERE workspace_id='workspace-fuel' AND employee_id='R1-RESTORE' AND location_id='loc-1'")).rows).toEqual([{permission:'PUBLISH_SCHEDULE',revision:1,granted:true}]);
    expect((await final.query("SELECT hire_date::text,birth_date::text FROM employees WHERE id='R1-RESTORE'")).rows).toEqual([{hire_date:'2016-01-01',birth_date:'1990-01-01'}]);
@@ -134,4 +223,24 @@ it('upgrades the recorded Development schema and restores both its rollback back
  }finally{
   try{if(!sourceDisposed){await client.end();await database.dispose();}}finally{await rm(directory,{recursive:true,force:true});}
  }
+});
+
+it('marks only previously published legacy assignments during the scheduling upgrade',async()=>{
+ const database=await createDisposableFoundationDatabase({mode:'empty'}),client=new Client({connectionString:database.connectionString});
+ const migration='0090_schedule_opening_reductions_and_publication.sql';
+ try{
+  await client.connect();
+  for(const file of BASE_MIGRATIONS.slice(0,BASE_MIGRATIONS.indexOf(migration)))await client.query(await readFile('db/migrations/'+file,'utf8'));
+  await client.query("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('legacy-owner','Fixture','Owner','5550168','OWNER','loc-1')");
+  await client.query("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('legacy-upgrade','loc-1','2026-09-21','PUBLISHED','legacy-owner')");
+  await client.query("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES ('previously-published','legacy-upgrade','legacy-owner','2026-09-21','08:00','12:00'),('unpublished-addition','legacy-upgrade','legacy-owner','2026-09-22','08:00','12:00')");
+  await client.query(`INSERT INTO schedule_pending_edits(id,workspace_id,week_start,location_id,schedule_id,shift_id,kind,after_snapshot,actor_employee_id)
+   VALUES($1,'workspace-fuel','2026-09-21','loc-1','legacy-upgrade','unpublished-addition','CREATE','{}'::jsonb,'legacy-owner')`,[randomUUID()]);
+  await client.query(await readFile('db/migrations/'+migration,'utf8'));
+  expect((await client.query('SELECT id,legacy_is_published AS published FROM shifts ORDER BY id')).rows).toEqual([
+   {id:'previously-published',published:true},{id:'unpublished-addition',published:false},
+  ]);
+  const {source}=(await client.query("SELECT nevora_timecard_source('workspace-fuel','legacy-owner','2026-09-21','2026-09-27') AS source")).rows[0];
+  expect(source.shiftOutcomes).toEqual([{assignmentId:'legacy:previously-published',locationId:'loc-1',date:'2026-09-21',status:'UNRESOLVED'}]);
+ }finally{await client.end();await database.dispose();}
 });

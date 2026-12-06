@@ -154,11 +154,14 @@ function validDate(value: unknown): value is string {
 const integerBetween = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
+export const PAYROLL_REVIEW_REFERENCE_PATTERN = String.raw`[A-Za-z0-9][A-Za-z0-9._:\/\-]{0,99}`;
+const payrollReviewReference = new RegExp('^(?:' + PAYROLL_REVIEW_REFERENCE_PATTERN + ')$');
+
 export function parsePuertoRicoAccrualEvidence(value: unknown): PuertoRicoAccrualEvidence | null {
   if (!record(value)) return null;
   const { reference, coverage, windowMethod, vacationVestsOn, openingBalancesReconciled, unresolvedTime,
     regularMinutes, overtimeMinutes, paidBreakMinutes, vacationUsedMinutes, sickUsedMinutes, catastrophicLeaveMinutes, day } = value;
-  if (typeof reference !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/.test(reference) ||
+  if (typeof reference !== 'string' || !payrollReviewReference.test(reference) ||
       (coverage !== 'STANDARD' && coverage !== 'SMALL_EMPLOYER' && coverage !== 'PROTECTED_PRE_2017' && coverage !== 'UNRESOLVED') ||
       (windowMethod !== null && windowMethod !== 'HIRE_ANNIVERSARY' && windowMethod !== 'FIXED_30_DAYS') ||
       (vacationVestsOn !== null && !validDate(vacationVestsOn)) ||

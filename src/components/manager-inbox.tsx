@@ -1,5 +1,6 @@
 "use client";
 import { focusAfterRetry } from "@/components/kit/focus-after-retry";
+import { formatTime } from "@/lib/date-utils";
 import { isStaffingRepair, repairOwnerLine } from "@/lib/time-off-staffing/present";
 
 import Link from "next/link";
@@ -24,6 +25,7 @@ import { faceTint } from "@/lib/face-tint";
 const faceStyle = (name: string) => { const [bg, fg] = faceTint(name); return { "--fa": bg, "--fc": fg } as CSSProperties; };
 import type { ActionCenter, ActionItem } from "@/lib/action-center/project";
 import type { Today, TodayShift } from "@/lib/today/project";
+import { RetryButton } from "@/components/kit/retry-button";
 
 const statusText = {
   loading: "Loading your Inbox…", reconnecting: "Reconnecting…", offline: "You’re offline. This updates when you reconnect.", paused: "Paused while you’re away. It updates when you come back.",
@@ -102,7 +104,7 @@ function withFilter(href: string, filter: InboxFilter, item?: string) {
 const requestNote = "The dates, the length and any note are on the request. Approve or decline it there.";
 /** TCD-02: what the pane's button leads to, item by item. */
 const typeNote: Partial<Record<ActionItem["type"], string>> = {
-  COVERAGE_GAP: "This shift still needs people. Open the coverage gap to fill it.",
+  COVERAGE_GAP: "This shift still needs people. Open it to find cover.",
   TARGET_MISSING: "Set a weekly hour target in Scheduling rules.",
   HOURS_REVIEW: "Their scheduled hours are outside their weekly target. Check the schedule.",
   AVAILABILITY_MISSING: "Only they can send it. Open Availability to see who hasn’t.",
@@ -122,7 +124,8 @@ const categoryNote: Record<ActionItem["category"], string> = {
 /** Codex's optional request facts (arrive with the backend merge): dates, partial-day times, length, location, note. */
 type RequestFacts = { startDate: string; endDate: string; partialDay?: { start: string; end: string }; lengthText: string; locationName: string; note?: string; reviewHref?: string };
 const dayText = (date: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00Z`));
-const timeText = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); if (h === 24 || (h === 0 && m === 0)) return "midnight"; return `${(h % 12) || 12}:${String(m).padStart(2, "0")}\u00a0${h < 12 ? "AM" : "PM"}`; };
+/** "7:00 AM", kept whole; midnight at either end is "12:00 AM" (the one time format, Nov 23, 2026). */
+const timeText = (hhmm: string) => formatTime(hhmm).replace(" ", "\u00a0");
 const wholeDays = (start: string, end: string) => { const days = Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000) + 1; return days === 1 ? "Full day" : `${days} full days`; };
 function requestFacts(facts: RequestFacts): [string, ReactNode][] {
   // Each day stays whole; at large text a range breaks only after the dash.
@@ -141,12 +144,12 @@ function requestFacts(facts: RequestFacts): [string, ReactNode][] {
 /** Approved leave over a published shift (Nov 9, 2026): who fixes it, and that the leave itself is settled. */
 const repairNote = (item: ActionItem) => `The time off is approved and the published shift is kept. Assign a replacement or change the shift, then publish. ${repairOwnerLine(item)}`;
 
-export function itemEntry(item: ActionItem, calm: boolean, filter: InboxFilter, timeZone: string): InboxEntry {
+export function itemEntry(item: ActionItem, calm: boolean, filter: InboxFilter, timeZone: string, lang: "en" | "es" = "en"): InboxEntry {
   const repair = isStaffingRepair(item);
   const urgent = item.priority === "URGENT" && !calm;
   const request = item.category === "requests";
-  const action = actionCenterNavigation(item);
-  const shown = presentItem({ ...item, detail: mobileActionDetail(item.detail) }, action.label, timeZone);
+  const action = actionCenterNavigation(item, lang);
+  const shown = presentItem({ ...item, detail: mobileActionDetail(item.detail) }, action.label, timeZone, lang);
   const facts = request ? (item as ActionItem & { request?: RequestFacts }).request : undefined;
   return { key: item.id, href: withFilter(action.href, filter, item.id), label: `${shown.action}: ${shown.title}, ${shown.detail.replace(/\u00a0/g, " ")}`, urgent,
     // Review B6 (NV-105): a person keeps one face tint on every screen (the B kit's faceTint).
@@ -284,6 +287,10 @@ export function InboxSurface({ snapshot, today = null, connection, onRefresh: re
   snapshot: ActionCenter | null; today?: Today | null; connection: ActionCenterConnection; onRefresh: () => void; timeZone: string; initialFilter?: InboxFilter; coverageFirst?: boolean;
 }) {
   const phones = useContext(Phones);
+  // English flag A6 (Nov 26, 2026): after a failed read, Try again stays on screen (busy) while the read runs again.
+  const [lastSettled, setLastSettled] = useState(connection);
+  if (connection !== "loading" && connection !== "reconnecting" && connection !== lastSettled) setLastSettled(connection);
+  const retryingAfterFailure = lastSettled === "unavailable" || lastSettled === "not_allowed";
   // Quiet (v4): three segments; "all" (an old link) opens Act now.
   const [filter, setFilter] = useState<InboxFilter>(initialFilter === "all" ? "now" : initialFilter);
   // Phase 4: on a wide screen the Inbox is a list with a detail pane. The URL keeps the selection, so Back from a review restores it.
@@ -448,13 +455,13 @@ export function InboxSurface({ snapshot, today = null, connection, onRefresh: re
         {/* ST-26: the status line comes first, so it stays put. */}
         <p role="status" tabIndex={-1} className="q-empty inbox-status-message" style={{ marginTop: 24 }}>{statusText[connection]}</p>
         {connection === "access_lost" ? <Link className="q-btn q-btn--sec" href="/login">Sign in</Link>
-          : connection === "unavailable" || connection === "ready" || connection === "not_allowed" ? <button type="button" className="q-btn q-btn--sec" onClick={() => { refresh(); focusAfterRetry(".premium-inbox .q-grp h2", ".inbox-status .q-btn"); }}>Try again</button> : null}
+          : connection === "unavailable" || connection === "ready" || connection === "not_allowed" || (retryingAfterFailure && (connection === "loading" || connection === "reconnecting")) ? <RetryButton className="q-btn q-btn--sec" busy={connection === "loading" || connection === "reconnecting"} onClick={() => { refresh(); focusAfterRetry(".premium-inbox .q-grp h2", ".inbox-status .q-btn"); }}>Try again</RetryButton> : null}
       </div> : total === 0 ? <div className="inbox-clear">
         <p className="q-empty" role="status" style={{ marginTop: 24 }}>Nothing needs you right now.{ready.limitedAttendance ? " Some attendance comparisons are unavailable." : ""}</p>
       </div> : <>
         {show("now") && todayFailed ? <section aria-label="Clock-ins">
           <p className="q-empty" style={{ marginTop: 24 }}>Clock-ins can’t be checked right now.</p>
-          <button type="button" className="q-btn q-btn--sec" onClick={refresh}>Try again</button>
+          <RetryButton className="q-btn q-btn--sec" onClick={refresh}>Try again</RetryButton>
         </section> : null}
         {coverageFirst ? [urgentSection, missedSection] : [missedSection, urgentSection]}
         {show("requests") && (value!.requests.length || filter === "requests") ? <Section id="requests" title="Requests" count={value!.requests.length}>

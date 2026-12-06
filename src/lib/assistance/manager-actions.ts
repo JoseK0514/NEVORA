@@ -1,10 +1,11 @@
 import { coverageRepairUrl, reportedCoverageState } from '../scheduling/coverage-repair';
-import { addDays, formatDisplayDate, formatTime } from '../date-utils';
+import { addDays, formatDisplayDate, formatTimeRange } from '../date-utils';
 
-/** "Mon, Oct 12 · 8:00 AM–4:00 PM" for people; ids and links keep ISO values. */
+/** "Mon, Oct 12 · 8:00 AM – 4:00 PM" for people (the one time format; an end at 24:00 reads 12:00 AM); ids and links
+ * keep ISO values. A whole day stays "all day", the words the Action Center and Requests rows look for. */
 function gapWhen(gap: { date: string; startTime: string; endTime: string }) {
   const start = gap.startTime.slice(0, 5), end = gap.endTime.slice(0, 5);
-  const when = start === "00:00" && end === "24:00" ? "all day" : `${formatTime(start)}–${end === "24:00" ? "midnight" : formatTime(end)}`;
+  const when = start === "00:00" && end === "24:00" ? "all day" : formatTimeRange(start, end);
   return `${formatDisplayDate(gap.date)} · ${when}`;
 }
 
@@ -37,6 +38,10 @@ export type ManagerActionItem = {
   endDateTime?: string;
   employeeId?: string;
   locationId?: string;
+  /** An open shift's places nobody fills, when more than one (Dec 2, 2026: one open shift is one place on a shift time,
+   * so a shift time needing 2 more people counts as 2). Absent means 1. */
+  /** Places on the shift time nobody fills (0 when only a Lead or a position is missing). */
+  openPlaces?: number;
 };
 
 export type ManagerCoverageGapInput = {
@@ -121,6 +126,7 @@ function coverageAction(
     detail: `${gapWhen(gap)} · ${missingPositions.map(position => `${position.positionName}: ${position.missing} open`).join('; ')}${gap.gap > 0 ? ` · Need ${gap.gap} employees overall` : ''}${gap.requiresLead ? ' · Shift lead required' : ''}`,
     href: repairHref,
     dateTime: `${gap.date}T${gap.startTime}`, endDateTime: gapEnd(gap), locationId: gap.locationId,
+    openPlaces: gap.gap,
   };
   const leadOnly = gap.gap === 0;
   const people = gap.gap === 1 ? "1 employee" : `${gap.gap} employees`;
@@ -139,6 +145,7 @@ function coverageAction(
     dateTime: `${gap.date}T${gap.startTime}`,
     endDateTime: gapEnd(gap),
     locationId: gap.locationId,
+    openPlaces: gap.gap,
   };
 }
 
@@ -235,8 +242,8 @@ function acknowledgementAction(
     id: `ACKNOWLEDGEMENT:${employee.employeeId}`,
     type: "ACKNOWLEDGEMENT_MISSING",
     priority: "REVIEW",
-    title: "Schedule acknowledgement pending",
-    detail: `${employee.employeeName} has not acknowledged their current published schedule.`,
+    title: "Schedule not confirmed",
+    detail: `${employee.employeeName} has not confirmed their current published schedule.`,
     href: `/app/schedule?week=${encode(weekStart)}&employeeId=${encode(employee.employeeId)}`,
     employeeId: employee.employeeId,
   };
@@ -244,6 +251,21 @@ function acknowledgementAction(
 
 function sortKey(item: ManagerActionItem) {
   return item.dateTime ?? "9999-12-31T23:59:59Z";
+}
+
+function compareActionItems(a: ManagerActionItem, b: ManagerActionItem) {
+    const priorityDifference =
+      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (priorityDifference !== 0) return priorityDifference;
+
+    const timeDifference = sortKey(a).localeCompare(sortKey(b));
+    if (timeDifference !== 0) return timeDifference;
+
+    return a.id.localeCompare(b.id);
+}
+
+export function buildCoverageActions(weekStart: string, gaps: ManagerCoverageGapInput[]) {
+  return gaps.map(gap => coverageAction(weekStart, gap)).sort(compareActionItems);
 }
 
 export function buildManagerActionItems(
@@ -287,16 +309,7 @@ export function buildManagerActionItems(
     });
   }
 
-  return items.sort((a, b) => {
-    const priorityDifference =
-      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-    if (priorityDifference !== 0) return priorityDifference;
-
-    const timeDifference = sortKey(a).localeCompare(sortKey(b));
-    if (timeDifference !== 0) return timeDifference;
-
-    return a.id.localeCompare(b.id);
-  });
+  return items.sort(compareActionItems);
 }
 
 /** Coverage dateTime is workspace-local; compare calendar dates without a UTC conversion. */

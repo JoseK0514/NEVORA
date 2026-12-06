@@ -13,7 +13,7 @@
   html body .app-shell.nevora-portal .page-frame.page-frame > *:not(.ui-preview-shell) {
     width: auto; max-width: var(--page-wide); margin-inline: 0;
   }
-  html body .app-shell.nevora-portal .page-frame.page-frame > :is(.settings-hub, .branding-page, .payroll-page, .communication-view, .employee-account-view, .configuration-page:not(.locations-page), .module-off) {
+  html body .app-shell.nevora-portal .page-frame.page-frame > :is(.settings-hub, .branding-page, .payroll-page, .communication-view, .employee-account-view, .configuration-page:not(.locations-page)) {
     max-width: var(--page-reading);
   }
 

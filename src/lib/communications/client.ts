@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useEffect,useRef,useState} from 'react';
 import {createPrivateSnapshotController,type PrivatePanelState} from '../private-snapshot-client';
 import type {CommunicationRead,CommunicationListRead,CommunicationContext,CommandResult} from './types';
@@ -28,10 +29,10 @@ export function useCommunicationResource(mode:CommunicationMode,authority:string
  useEffect(()=>{
   const controller=createPrivateSnapshotController<CommunicationLifetime>(next=>{if(next.paused||!next.snapshot||next.snapshot.state==='unavailable')pauseRef.current?.();setState(next);},signal=>requestRef.current?requestRef.current(signal):communicationRequest(mode,authority,path,undefined,signal),value=>parseCommunicationLifetime(value,authority),reason=>({state:'unavailable',reason}),()=> 'read_failed');
   ref.current=controller;let mounted=true;
-  const pause=()=>controller.pause(),sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
-  document.addEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.addEventListener(event,sync);
+  const pause=(event?:Event)=>{if(!visibleWindowBlur(event))controller.pause();},sync=()=>{controller.pause();if(document.visibilityState!=='hidden'&&navigator.onLine)controller.start();};
+  document.addEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.addEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.addEventListener(event,sync);
   void Promise.resolve().then(()=>{if(mounted)sync();});
-  return ()=>{mounted=false;controller.stop();ref.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['focus','pageshow','online','storage'])window.removeEventListener(event,sync);};
+  return ()=>{mounted=false;controller.stop();ref.current=null;document.removeEventListener('visibilitychange',sync);for(const event of ['blur','pagehide','offline'])window.removeEventListener(event,pause);for(const event of ['pageshow','online','storage'])window.removeEventListener(event,sync);};
  },[mode,authority,path]);
  return {state,value:!state.paused&&state.snapshot?.state==='ready'?state.snapshot.value:null,refresh:()=>ref.current?.refresh()};
 }

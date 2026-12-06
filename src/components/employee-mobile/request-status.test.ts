@@ -5,7 +5,7 @@ import type {RequestSummary} from '@/lib/employee-exchange';
 
 // M-3: a request reads the same in the Requests list and on its own page.
 it('names a withdrawn time-off request the same way everywhere',()=>{
- expect(timeOffStatus.CANCELLED).toBe('Withdrawn');expect(timeOffStatus.PENDING).toBe('Waiting for approval');
+ expect(timeOffStatus.WITHDRAWN).toBe('Withdrawn');expect(timeOffStatus.PENDING).toBe('Waiting for approval');
 });
 it('gives an own shift request in the list the words its detail page uses',()=>{
  const own=(status:string,kind:RequestSummary['kind']='swap'):RequestSummary=>({id:'r',kind,viewer:'requester',status,date:'2026-11-03',createdAt:'2026-10-27T12:00:00Z',counterparty:null,revision:1,releaseApplies:null} as unknown as RequestSummary);

@@ -1,11 +1,13 @@
 "use client";
+import {copy as pageWords} from "./clocker-setup-copy";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import {ClockerPresentation,ClockerLanguageToggle,ClockerText,useClockerCopy,useClockerKeepNames} from './clocker-language';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import {ClockerPresentation,ClockerLanguageToggle,ClockerText,useClockerPresentation,useClockerCopy,useClockerKeepNames} from './clocker-language';
 import {clockerErrorText,type ClockerLocale} from './clocker-copy';
 import styles from './clocker.module.css';
 import setup from './clocker-tablet-setup.module.css';
 import { ClockerPinGate } from './clocker-pin-gate';
+import { clearRosterHint, type RosterHint } from './clocker-roster';
 import { ClockerShell } from './clocker-shell';
 import { ClockerIcon } from './clocker-icon';
 import { DoneTick } from './owner-b/b-glyphs';
@@ -19,6 +21,38 @@ class SetupFailure extends Error {
 const OFFLINE = 'This tablet is offline. Connect it to Wi-Fi, then try again.';
 /** How long the "connected" confirmation stays before the time clock opens by itself. */
 export const SETUP_WELCOME_MS = 6000;
+
+
+/** Keep the Settings path together while it fits in the instruction's text column. */
+/* English flag B5 (Nov 27, 2026): at 320 with 200% text the path's longest word is wider than the step's column. A soft
+ * hyphen lets it break as "tab-lets" / "Configura-ción" (with a visible hyphen) on every browser, rather than relying on a
+ * hyphenation dictionary (WebKit split "Configuració / n" without one). */
+const softHyphens = (text: string) => text.replace(/\btablets\b/, 'tab\u00adlets').replace('Configuración', 'Configura\u00adción');
+
+function SpanishSetupInstruction({ text }: { text: string }) {
+  const instruction = useRef<HTMLSpanElement>(null);
+  const [wrapPath, setWrapPath] = useState(false);
+  useLayoutEffect(() => {
+    const line = instruction.current;
+    const path = text.match(/[^\s]+\u00a0→\u00a0[^\s]+/u)?.[0];
+    const canvas = document.createElement('canvas').getContext('2d');
+    if (!line || !path || !canvas) return;
+    const measure = () => {
+      const style = getComputedStyle(line);
+      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      setWrapPath(canvas.measureText(path).width > line.getBoundingClientRect().width);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(line);
+    document.fonts.addEventListener('loadingdone', measure);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', measure);
+    };
+  }, [text]);
+  return <span ref={instruction}>{wrapPath ? text.replace('\u00a0→\u00a0', ' → ') : text}</span>;
+}
 
 async function send(locationKey: string, body: object, signal?: AbortSignal): Promise<SetupState> {
   const response = await fetch(`/api/clocker/${encodeURIComponent(locationKey)}/setup`, {
@@ -44,7 +78,10 @@ async function send(locationKey: string, body: object, signal?: AbortSignal): Pr
  * logged). It leaves memory when the tablet connects, when the server refuses it, when someone chooses to type a code
  * instead, and when the page goes away. Nothing connects until someone taps Connect tablet: a link opened on the wrong
  * device (the Owner's own phone) must not enrol that device or use up the code. */
-function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, brand, workspaceName }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string }) {
+function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, brand, workspaceName, layoutHint = null }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string;
+  /** The sign-in layout this tablet last had here (the server read its path-scoped cookie): 'picker', 'id' or none. */
+  layoutHint?: RosterHint | null }) {
+  const {locale}=useClockerPresentation();
   const t=useClockerCopy(),keep=useClockerKeepNames();
   const [state, setState] = useState<SetupState>({ state: 'unregistered' });
   const [pending, setPending] = useState(true);
@@ -68,6 +105,8 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     let current = true;
     send(locationKey, { step: 'status' }, controller.signal).then(result => {
+      // A tablet that isn't connected here has no sign-in to size for: its layout hint goes.
+      if (result.state !== 'connected') clearRosterHint(locationKey);
       if (current) setState(result);
     }).catch(error => { if (current) failed(error); }).finally(() => {
       clearTimeout(timeout); if (current) setPending(false);
@@ -115,7 +154,7 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
     const code = mode === 'received' ? linked.current ?? '' : input.current?.value.trim() ?? '';
     if (!isSetupCode(code)) {
       forget(); setMode('type');
-      setFeedback({ message: 'Enter the whole setup code the Owner sees in Settings → Clocker tablets.', uncertain: false }); return;
+      setFeedback({ message: 'Enter the whole setup code the Owner sees in Settings → Clocker tablets.', uncertain: false }); return;
     }
     // Nothing is sent while the tablet says it is offline, so the code is still good and stays where it is.
     if (navigator.onLine === false) { setFeedback({ message: OFFLINE, uncertain: false, offline: true }); return; }
@@ -140,6 +179,7 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
 
   const uncertain = Boolean(feedback?.uncertain);
   const connected = state.state === 'connected';
+  const checkingSignIn = Boolean(layoutHint) && pinEnabled && pending && state.state === 'unregistered' && !feedback && mode === 'type';
   const greeted = connected && welcome && pinEnabled && !uncertain;
   const linkedGate = connected && pinEnabled && !uncertain && !welcome;
   const view = uncertain ? 'uncertain' : greeted ? 'welcome' : connected ? 'connected' : mode;
@@ -160,15 +200,24 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
 
   const [deviceBefore, deviceAfter = ''] = t('{device} is connected to this location.', { device: '\u0000' }).split('\u0000');
   // Phase 8 (#20): the location reads as one name. A short name keeps its words on one line; a long one may still wrap.
-  const [placeBefore, placeAfter = ''] = t('This tablet will be the time clock for {location}.', { location: '\u0000' }).split('\u0000');
-  const place = <strong>{locationLabel.length <= 28 ? locationLabel.replace(/ /g, '\u00a0') : locationLabel}</strong>;
+  // Gate check (Nov 23): the band's pill already names the location, so the card doesn't repeat it.
+  const placeLine = pageWords[locale].thisTabletBecomesThisLocationsTimeClock;
+  const settingsStep = t('On another device, the Owner opens Settings → Clocker tablets.');
   const [readyBefore, readyAfter = ''] = t('{device} is ready. Your team can clock in now.', { device: '\u0000' }).split('\u0000');
   const fieldError = error && view === 'type';
   const punchNote = <div className={styles.note} data-tone="amber"><ClockerIcon name="warning" size={20} mark/><p><strong>{t("Timekeeping is not available yet.")}</strong>{t("Punching in isn’t turned on yet. Don’t use this tablet to record time.")} {t("Ask your Owner to contact NEVORA support.")}</p></div>;
   return <ClockerShell locationLabel={locationLabel} timeZone={timeZone} brand={brand} workspaceName={workspaceName}
     deviceName={state.state === 'connected' ? state.deviceName : undefined}
     status={uncertain ? offline ? 'offline' : 'unconfirmed' : pending ? 'checking' : connected ? 'connected' : 'setup'}>
-    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} />
+    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} layoutHint={layoutHint} />
+    /* A tablet that signed people in here before (the layout hint) checks its setup in the sign-in card's own waiting
+     * shape, the same title line and reserved height the sign-in draws while its names load, so the hand-off from the
+     * check to sign-in moves nothing (lead, Nov 25). A tablet never set up has no hint and keeps the setup screen. */
+    : checkingSignIn ? <div className={styles.content} data-align="center" aria-busy="true" data-clocker-checking="">
+      <div className={styles.head}><h1 ref={heading} tabIndex={-1} className={styles.title} data-waiting="">{t('Enter your Employee ID')}</h1></div>
+      <div className="np-wait" data-hint={layoutHint ?? undefined}/>
+      <div className={styles.meta} data-clocker-foot="" data-align="end"><ClockerLanguageToggle/></div>
+    </div>
     : <div className={`${styles.content} ${setup.root}`} data-align="center" aria-busy={pending} data-clocker-setup={view} data-refused={fieldError ? '' : undefined}>
       {view === 'uncertain' ? <>
         {/* Premium pass (decision 2): a setup that can't be confirmed is the amber Question; no connection is red. */}
@@ -192,20 +241,20 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
       </> : view === 'received' ? <>
         <span className={styles.ring}><ClockerIcon name="tablet" size={28} mark/></span>
         <h1 ref={heading} tabIndex={-1} className={styles.title}>{t('Setup code received')}</h1>
-        <p className={styles.lead}>{placeBefore}{place}{placeAfter} {keep(t('Tap Connect tablet to finish. The code works one time.'))}</p>
+        <p className={styles.lead}>{placeLine} {keep(t('Tap Connect tablet to finish. The code works one time.'))}</p>
         <form onSubmit={connect} className={styles.form}>
           <fieldset disabled={pending}>
             {feedback && !uncertain ? <p role="alert" className={`${styles.msg} ${setup.center}`}><ClockerIcon name={feedback.offline ? 'offline' : 'stop'} size={18}/><span><ClockerText text={feedback.message}/></span></p> : null}
             <button className={styles.btn} data-kind="primary" data-busy={pending ? '' : undefined} type="submit">{pending ? <span className={styles.spin} aria-hidden="true"/> : null}{t(connecting ? 'Connecting…' : pending ? 'Checking setup…' : 'Connect tablet')}{!pending ? <ClockerIcon name="arrow" size={20}/> : null}</button>
           </fieldset>
         </form>
-        <div className={styles.links}><button className={styles.link} type="button" disabled={pending} onClick={typeInstead}>{t('Type a code instead')}</button></div>
+        <div className={styles.links}><button className={styles.link} type="button" disabled={pending} onClick={typeInstead}>{pageWords[locale].typeACodeInstead}</button></div>
       </> : <>
         <p className={`${styles.eyebrow} ${setup.eyebrow}`}>{t("One-time setup")}</p>
         <h1 ref={heading} tabIndex={-1} className={styles.title}>{t("Set up this tablet")}</h1>
-        <p className={`${styles.lead} ${setup.lead}`}>{placeBefore}{place}{placeAfter}</p>
+        <p className={`${styles.lead} ${setup.lead}`}>{placeLine}</p>
         <ol className={setup.steps} aria-label={t('How to set it up')}>
-          <li><span className={setup.n} aria-hidden="true">1</span><span>{t('On another device, the Owner opens Settings → Clocker tablets.')}</span></li>
+          <li><span className={setup.n} aria-hidden="true">1</span>{locale === 'es' ? <SpanishSetupInstruction text={softHyphens(settingsStep)}/> : <span>{softHyphens(settingsStep)}</span>}</li>
           <li><span className={setup.n} aria-hidden="true">2</span><span>{t('The Owner adds this tablet and gets its setup code.')}</span></li>
           <li><span className={setup.n} aria-hidden="true">3</span><span>{t('Point this tablet’s camera at the code, or type the code below.')}</span></li>
         </ol>

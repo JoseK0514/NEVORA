@@ -38,7 +38,7 @@ describe('a swap shows both shifts, or says the second one is not available', ()
   it('a midnight end belongs to the same shift day (24:00 occupies no minutes after midnight)', () => {
     const late = requestShift('2030-10-07', '16:00', '24:00', 'Office', 'America/Puerto_Rico');
     expect(late.endDate).toBe('2030-10-08');
-    expect(shiftText(late, en, '2030')).toBe('Mon, Oct 7 · 4:00 PM – midnight · Office');
+    expect(shiftText(late, en, '2030')).toBe('Mon, Oct 7 · 4:00 PM – 12:00 AM · Office');
   });
   it('daylight saving: the schedule’s nominal clocks are shown as written, in the shift’s own place', () => {
     // Spring forward in New York (2030-03-10): 2:30 AM does not exist on the wall clock, and the nominal times are kept.
@@ -104,4 +104,13 @@ describe('Spanish', () => {
     for (const line of lines) expect(line).not.toMatch(/\b(shift|Picked|Nobody|Waiting|Approved|Declined|Withdrawn|Expired|known|cover|ends|late)\b/i);
     expect(lines[0]).toBe('Turno de Marco: Mon, Oct 7 · 10:00 PM – 6:00 AM, termina el Tue, Oct 8 · Condado');
   });
+});
+
+it('localizes the dates on both ends of an overnight shift and preserves the workplace name', () => {
+  const shift = {date: '2026-12-01', endDate: '2026-12-02', startTime: '22:00', endTime: '06:00', locationName: 'May Office'};
+  const localized = shiftText(shift, es, '2026', 'es');
+  expect(localized).toMatch(/mar,? 1 dic/);
+  expect(localized).toMatch(/mié,? 2 dic/);
+  expect(localized).toContain('May Office');
+  expect(shiftText(shift, en, '2026')).toContain('Tue, Dec 1');
 });

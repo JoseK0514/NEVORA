@@ -1,4 +1,5 @@
 "use client";
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -37,6 +38,7 @@ import { viewHref, type BusinessView } from "./views";
 import { FiguresPanel, MapReview, MapView } from "./business-map";
 import "./business.css";
 import {useBusinessReview} from "./use-business-read";
+import { useAdvisorLang } from "../lang";
 
 /* Rondo business records (Nov 17, 2026). The Owner's sales and cash records that Rondo may cite: what exists, its period,
  * whether it is in use, and the same Draft → Review the exact rows → Publish rhythm as company knowledge, on the corporate
@@ -52,18 +54,20 @@ export type BusinessIssue = { code: Exclude<RefusedCode, "forbidden">; op: Op; d
 export type BusinessPending = { meta: PendingOperation; payload: BusinessWrite | null; status: "sending" | "uncertain" | "checking" | "unconfirmed" | "foreign" };
 export type BusinessLoad = { state: "loading" } | { state: "ready"; catalog: BusinessCatalog; authority: string } | { state: "failed" } | { state: "offline" } | { state: "revoked" } | { state: "off" };
 export type BusinessCtx = Ctx;
-type Ctx = { authority?: string; client: BusinessClient; t: BusinessCopy; locale: string; timeZone: string; catalog: BusinessCatalog; now: number; busy: boolean; locked: boolean;
+type Ctx = { authority?: string; client: BusinessClient; t: BusinessCopy; lang: BusinessLang; locale: string; timeZone: string; catalog: BusinessCatalog; now: number; busy: boolean; locked: boolean;
   send: (command: BusinessWrite) => Promise<boolean>; revoke: () => void };
 
-const catalogForeground=()=>document.visibilityState!=="hidden"&&navigator.onLine&&document.hasFocus();
+const catalogForeground=()=>document.visibilityState!=="hidden"&&navigator.onLine;
 const sessionStore = () => { try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; } };
 
 
-export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled, client: given, lang = "en", initial, initialPending = null, initialIssue = null }: {
+export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled, client: given, lang: langProp, initial, initialPending = null, initialIssue = null }: {
   timeZone: string; view: BusinessView; importsEnabled: boolean; retrievalEnabled: boolean; client?: BusinessClient; lang?: BusinessLang;
   /** For tests and stories: a first state to render without a read. */
   initial?: BusinessLoad; initialPending?: BusinessPending | null; initialIssue?: BusinessIssue | null;
 }) {
+  // An explicit language wins; otherwise the person's Rondo language.
+  const advisorLang = useAdvisorLang(), lang: BusinessLang = langProp ?? advisorLang;
   const t = BUSINESS_COPY[lang], locale = BUSINESS_LOCALE[lang];
   const client = useMemo(() => given ?? createBusinessClient(), [given]);
   const router = useRouter();
@@ -71,6 +75,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
   const [pending, setPending] = useState<BusinessPending | null>(initialPending);
   const [issue, setIssue] = useState<BusinessIssue | null>(initialIssue);
   const [now, setNow] = useState(() => Date.now());
+  const [readingFile, setReadingFile] = useState(false);
   const viewKey = viewHref(view);
   const shownView = useRef(viewKey);
   const authority = load.state === "ready" ? load.authority : null;
@@ -107,12 +112,12 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
     if(initial)return()=>{mounted.current=false;retireCatalog();};
     const generation=catalogGeneration.current;
     queueMicrotask(()=>{if(!mounted.current||generation!==catalogGeneration.current)return;const kept=loadPending(sessionStore());if(kept)setPending(old=>old??{meta:kept,payload:null,status:"uncertain"});void reload();});
-    const away=()=>{focused.current=false;retireCatalog(navigator.onLine?"loading":"offline");};
+    const away=(event?:Event)=>{if(visibleWindowBlur(event))return;focused.current=false;retireCatalog(navigator.onLine?"loading":"offline");};
     const back=()=>{if(catalogForeground()){focused.current=true;void reload();}};
     const visible=()=>document.visibilityState==="hidden"?away():back();
-    document.addEventListener("visibilitychange",visible);window.addEventListener("online",back);window.addEventListener("focus",back);window.addEventListener("pageshow",back);
+    document.addEventListener("visibilitychange",visible);window.addEventListener("online",back);window.addEventListener("pageshow",back);
     window.addEventListener("blur",away);window.addEventListener("offline",away);window.addEventListener("pagehide",away);
-    return()=>{mounted.current=false;retireCatalog();document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",back);window.removeEventListener("focus",back);window.removeEventListener("pageshow",back);window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);};
+    return()=>{mounted.current=false;retireCatalog();document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",back);window.removeEventListener("pageshow",back);window.removeEventListener("blur",away);window.removeEventListener("offline",away);window.removeEventListener("pagehide",away);};
   },[initial,reload,retireCatalog]);
   // An unconfirmed write's exact command lives only on this page: leaving would lose the one way to send it again unchanged.
   const holding = !!pending?.payload && pending.status !== "foreign";
@@ -194,7 +199,7 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
   const resend = useCallback(async () => { if (pending?.payload && pending.status !== "sending") await deliver(pending.payload, pending.meta); }, [deliver, pending]);
   const stop = useCallback(async () => { clearPending(sessionStore()); setPending(null); await reload(); }, [reload]);
 
-  const head = heading(view, load.state === "ready" ? load.catalog : null, t);
+  const head = heading(view, load.state === "ready" ? load.catalog : null, t, readingFile || !!pending, pending?.status === "sending");
   const pendingCard = pending && pending.status !== "sending" ? <PendingCard t={t} pending={pending} onCheck={() => void check()} onResend={() => void resend()} onStop={() => void stop()} /> : null;
   const frame = `be ${head.sheet ? "c-sheetpage" : "c-page--narrow"}`;
 
@@ -215,18 +220,18 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
     {pendingCard}
     {load.state === "loading" ? <Skeleton label={t.loading} />
       : <CorpCard as="div">{load.state === "offline"
-        ? <BState kind="offline" alert title={t.offline} line={t.offlineLine} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
-        : <BState kind="failed" alert title={t.loadFailed} line={t.checkConnection} action={{ label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />}</CorpCard>}
+        ? <BState kind="offline" alert title={t.offline} line={t.offlineLine} action={{ retry: true, label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />
+        : <BState kind="failed" alert title={t.loadFailed} line={t.checkConnection} action={{ retry: true, label: t.tryAgain, onClick: () => { setLoad({ state: "loading" }); void reload(); } }} />}</CorpCard>}
   </CorpPage>;
 
   const catalog = load.catalog;
-  const ctx: Ctx = { authority: load.authority, client, t, locale, timeZone: catalog.timeZone || timeZone, catalog, now, busy: pending?.status === "sending", locked: !!pending, send, revoke };
+  const ctx: Ctx = { authority: load.authority, client, t, lang, locale, timeZone: catalog.timeZone || timeZone, catalog, now, busy: pending?.status === "sending", locked: !!pending, send, revoke };
   const source = "sourceId" in view && view.sourceId ? catalog.sources.find(item => item.sourceId === view.sourceId) ?? null : null;
   const problem = <>{pendingCard}{issue ? <IssueCard t={t} issue={issue} /> : null}</>;
   return <CorpPage key={load.authority} className={frame} labelledBy="be-title">
     {head.node}
     {view.name === "library" ? <Library ctx={ctx} problem={problem} />
-      : view.name === "new" ? (view.sourceId && !source ? <Gone t={t} /> : <RecordForm key={view.sourceId ?? "new"} ctx={ctx} source={source} problem={problem} />)
+      : view.name === "new" ? (view.sourceId && !source ? <Gone t={t} /> : <RecordForm key={view.sourceId ?? "new"} ctx={ctx} source={source} problem={problem} onReadingFile={setReadingFile} />)
       : view.name === "map" ? <MapView key={`map:${catalog.revision}:${catalog.mapRevision ?? 0}`} ctx={ctx} problem={problem} />
       : view.name === "mapreview" ? <MapReview key={view.mapVersionId} ctx={ctx} mapVersionId={view.mapVersionId} problem={problem} />
       : view.name === "figures" ? <FiguresPanel ctx={ctx} problem={problem} />
@@ -237,13 +242,13 @@ export function BusinessPage({ timeZone, view, importsEnabled, retrievalEnabled,
 }
 
 /* ---------- Page heads ---------- */
-function heading(view: BusinessView, catalog: BusinessCatalog | null, t: BusinessCopy): { node: ReactNode; sheet?: boolean } {
+function heading(view: BusinessView, catalog: BusinessCatalog | null, t: BusinessCopy, formLocked: boolean, saving: boolean): { node: ReactNode; sheet?: boolean } {
   const source = catalog && "sourceId" in view && view.sourceId ? catalog.sources.find(item => item.sourceId === view.sourceId) ?? null : null;
-  const addHref = viewHref({ name: "new", sourceId: null });
   switch (view.name) {
     case "library": return { node: <>
-      <CorpNav phoneOnly back={{ href: "/app/ai-manager", label: t.backToAdvisor }} title={t.title} titleId="be-nav-title" right={catalog ? <Link href={addHref}>{t.addShort}</Link> : undefined} />
-      <CorpTitle wide id="be-title" title={t.title} sub={t.sub} actions={catalog ? <CorpButtonLink href={addHref} kind="primary" size="md">{t.add}</CorpButtonLink> : undefined} />
+      {/* Rondo fix (Nov 23): adding a record is the card's one action (the empty card's button, or the list's last row). */}
+      <CorpNav phoneOnly back={{ href: "/app/ai-manager", label: t.backToAdvisor }} title={t.title} titleId="be-nav-title" />
+      <CorpTitle wide id="be-title" title={t.title} sub={t.sub} />
     </> };
     case "record": return { node: <>
       <CorpNav phoneOnly back={{ href: LIBRARY, label: t.titleShort }} title={source?.name ?? t.record} titleId="be-nav-title" />
@@ -268,7 +273,7 @@ function heading(view: BusinessView, catalog: BusinessCatalog | null, t: Busines
     case "new": {
       const cancel = view.sourceId ? viewHref({ name: "record", sourceId: view.sourceId }) : LIBRARY;
       return { sheet: true, node: <FormHead titleId="be-title" title={view.sourceId ? t.newVersionTitle : t.newTitle} back={{ href: cancel, label: view.sourceId ? t.record : t.titleShort }}
-        left={<FormHeadLink href={cancel}>{t.cancel}</FormHeadLink>} right={catalog ? <button type="submit" form="be-form">{t.save}</button> : undefined} /> };
+        left={<FormHeadLink href={cancel}>{t.cancel}</FormHeadLink>} right={catalog ? <button type="submit" form="be-form" disabled={formLocked} aria-busy={saving || undefined}>{saving ? t.saving : t.save}</button> : undefined} /> };
     }
   }
 }
@@ -342,14 +347,14 @@ export function Library({ ctx, problem }: { ctx: Ctx; problem?: ReactNode }) {
   const cells = (map?.cells ?? []).filter(cell => catalog.sources.some(item => item.sourceId === cell.sourceId));
   if (!sources.length) return <>
     {problem}
-    <CorpCard as="div"><BState kind="empty" title={t.empty} line={t.emptyLine} action={{ label: t.addRow, href: viewHref({ name: "new", sourceId: null }) }} /></CorpCard>
+    <CorpCard as="div"><BState kind="empty" title={t.empty} line={t.emptyLine} action={{ label: t.add, href: viewHref({ name: "new", sourceId: null }) }} /></CorpCard>
   </>;
   return <>
     {problem}
     <CorpSection id="be-records" label={t.records} aside={<span className="be-meta">{t.countOf(active.length)}</span>}>
       <CorpCard as="div"><CorpRows label={t.records}>
         {active.length ? active.map(row) : <CorpEmptyRow as="li">{t.empty}</CorpEmptyRow>}
-        <li><Link className="be-addrow" href={viewHref({ name: "new", sourceId: null })}><PlusIcon weight="bold" aria-hidden="true" />{t.addRow}</Link></li>
+        <li><Link className="be-addrow" href={viewHref({ name: "new", sourceId: null })}><PlusIcon weight="bold" aria-hidden="true" />{t.add}</Link></li>
       </CorpRows></CorpCard>
     </CorpSection>
     {withdrawn.length ? <CorpSection id="be-withdrawn" label={t.withdrawnSection} count={withdrawn.length}>
@@ -457,7 +462,7 @@ function VersionReview({ ctx, source, versionId, problem }: { ctx: Ctx; source: 
   if (state.kind === "gone" || (!meta && state.kind !== "loading" && state.kind !== "ready")) return <>{problem}<Gone t={t} /></>;
   if (state.kind === "loading" || state.kind === "idle") return <>{problem}<Skeleton label={t.loadingRows} /></>;
   if (state.kind === "hidden") return <>{problem}<CorpCard as="div"><BState kind="locked" icon={<EyeSlashIcon weight="bold" />} title={t.hidden} line={t.hiddenLine} action={{ label: t.showAgain, onClick: () => void read() }} /></CorpCard></>;
-  if (state.kind === "failed") return <>{problem}<CorpCard as="div"><BState kind="failed" alert title={t.rowsFailed} line={t.checkConnection} action={{ label: t.tryAgain, onClick: () => void read() }} /></CorpCard></>;
+  if (state.kind === "failed") return <>{problem}<CorpCard as="div"><BState kind="failed" alert title={t.rowsFailed} line={t.checkConnection} action={{ retry: true, label: t.tryAgain, onClick: () => void read() }} /></CorpCard></>;
   const result = state.result, version = result.version!;
   const exactCommand = { sourceId, versionId, expectedRevision: result.receipt!.revision, digest: version.digest, acknowledged: true as const };
   const publish = async () => {
@@ -587,7 +592,7 @@ export async function readRecordFile(file: File, t: BusinessCopy): Promise<Loade
   const headers = csvHeader(text);
   return headers ? { name: file.name, text, bytes: utf8Bytes(text), kind, headers, rows: null } : { error: t.error.csvHead };
 }
-export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: BusinessSourceView | null; problem?: ReactNode }) {
+export function RecordForm({ ctx, source, problem, onReadingFile }: { ctx: Ctx; source: BusinessSourceView | null; problem?: ReactNode; onReadingFile?: (reading: boolean) => void }) {
   const { t } = ctx;
   const [name, setName] = useState(source?.name ?? "");
   const [domain, setDomain] = useState<BusinessDomain>(source?.domain ?? "SALES");
@@ -598,6 +603,9 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
   const [complete, setComplete] = useState(true);
   const [file, setFile] = useState<Loaded | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const selectedRead = useRef<symbol | null>(null);
+  useEffect(() => () => { selectedRead.current = null; onReadingFile?.(false); }, [onReadingFile]);
   const [unit, setUnit] = useState<BusinessCsvMapping["amountUnit"]>("DECIMAL_MAJOR");
   const [columns, setColumns] = useState<Record<string, string>>({});   // header → field
   const [constants, setConstants] = useState<Record<string, string>>({});
@@ -626,12 +634,20 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
     const picked = event.target.files?.[0];
     event.target.value = "";
     if (!picked) return;
+    const ticket = Symbol();
+    selectedRead.current = ticket;
+    setFile(null); setFileError(null); setColumns({}); setConstants({});
+    setReading(true); onReadingFile?.(true);
     const result = await readRecordFile(picked, t);
+    if (selectedRead.current !== ticket) return;
+    selectedRead.current = null;
+    setReading(false); onReadingFile?.(false);
     if ("error" in result) { setFileError(result.error); setFile(null); return; }
-    setFileError(null); setFile(result); setColumns({}); setConstants({});
+    setFile(result);
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (selectedRead.current) return;
     setTried(true);
     if (Object.keys(errors).length || ctx.busy || ctx.locked || !file || !period || !sourceAsOf || !namespace) { requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()); return; }
     // A new record expects revision 0 and no ID; a newer file expects this record's latest revision (answer 4).
@@ -697,8 +713,8 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
       <span className="c-field__label" id="be-file-label">{t.file}</span>
       <input ref={fileInput} className="be-file__input" id="be-file" type="file" accept=".csv,.json,text/csv,application/json" onChange={event => void load(event)} tabIndex={-1} aria-hidden="true" />
       <CorpButton kind="secondary" size="md" className="b-rowact b-rowact--go" onClick={() => fileInput.current?.click()} aria-describedby="be-file-help" aria-invalid={invalid("file")}>{file ? t.loadAnother : t.loadFile}</CorpButton>
-      <span className="c-field__help" id="be-file-help">{file ? t.fileFrom(file.name, file.rows ? `${t.rows(file.rows.length)} · ${sizeText(file.bytes)}` : sizeText(file.bytes)) : t.fileHelp}</span>
-      {fileError || shown.file ? <span className="c-error" role="alert"><ErrorText>{fileError ?? shown.file}</ErrorText></span> : null}
+      <span className="c-field__help" id="be-file-help" role="status">{reading ? t.readingFile : file ? t.fileFrom(file.name, file.rows ? `${t.rows(file.rows.length)} · ${sizeText(file.bytes, ctx.lang)}` : sizeText(file.bytes, ctx.lang)) : t.fileHelp}</span>
+      {!reading && (fileError || shown.file) ? <span className="c-error" role="alert"><ErrorText>{fileError ?? shown.file}</ErrorText></span> : null}
     </div>
     {file?.kind === "csv" ? <fieldset className="be-map">
       <legend className="c-field__label">{t.columns}</legend>
@@ -735,13 +751,13 @@ export function RecordForm({ ctx, source, problem }: { ctx: Ctx; source: Busines
     <p className="c-field__help be-formnote">{t.draftNote}</p>
     <CorpFormFooter>
       <CorpButtonLink href={cancel} kind="secondary" size="md" className="b-rowact b-rowact--quiet">{t.cancel}</CorpButtonLink>
-      <CorpButton type="submit" kind="primary" size="md" disabled={ctx.busy || ctx.locked}>{ctx.busy ? t.saving : t.saveDraft}</CorpButton>
+      <CorpButton type="submit" kind="primary" size="md" disabled={reading || ctx.busy || ctx.locked}>{ctx.busy ? t.saving : t.saveDraft}</CorpButton>
     </CorpFormFooter>
   </form>;
 }
 
 /** For tests: the context the screens share, from a catalog. */
 export function businessContext(catalog: BusinessCatalog, lang: BusinessLang, now: number, extra: Partial<Ctx> = {}): Ctx {
-  return { client: createBusinessClient(async () => new Response("{}", { status: 503 })), t: BUSINESS_COPY[lang], locale: BUSINESS_LOCALE[lang], timeZone: catalog.timeZone, catalog, now, busy: false, locked: false,
+  return { client: createBusinessClient(async () => new Response("{}", { status: 503 })), t: BUSINESS_COPY[lang], lang, locale: BUSINESS_LOCALE[lang], timeZone: catalog.timeZone, catalog, now, busy: false, locked: false,
     send: async () => false, revoke: () => {}, ...extra };
 }

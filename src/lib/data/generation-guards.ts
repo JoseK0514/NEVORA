@@ -25,9 +25,17 @@ const order: Partial<Record<keyof GenerationSource,string>> = {
   coverage_window_position_requirements:'coverage_window_id,position_id',
   weekly_availability_submissions:'week_start,employee_id',schedule_week_settings:'week_start',
 };
-export const generationSourceSql = `jsonb_build_object(${['workspaces',...tables].map(name =>
-  `'${name}',COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY ${order[name as keyof GenerationSource] ?? 'id COLLATE "C"'}) FROM ${name} t),'[]'::jsonb)`
-).join(',')})`;
+/** Select the scheduling facts a narrower reader needs. Omitted tables are
+ * empty in the projection. The full generation and write guards use all rows. */
+export function projectSchedulingSourceSql(scope?: Partial<Record<keyof GenerationSource,string>>) {
+  return `jsonb_build_object(${generationSourceTables.map(name => {
+    const condition = scope?.[name];
+    const rows = scope && !condition ? "'[]'::jsonb" :
+      `COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY ${order[name] ?? 'id COLLATE "C"'}) FROM ${name} t${condition ? ' WHERE '+condition : ''}),'[]'::jsonb)`;
+    return `'${name}',${rows}`;
+  }).join(',')})`;
+}
+export const generationSourceSql = projectSchedulingSourceSql();
 /** One MVCC observation of the complete conservative source; use its exact value in the later locked guard. */
 export async function readGenerationSource(executor: SqlExecutor): Promise<{source:GenerationSource;changedAt:string}> {
   const [row] = await executor.query<{source:GenerationSource;changedAt:string}>({
@@ -56,10 +64,14 @@ export function generationSourceGuard(source:GenerationSource):SqlStatement {
  * pre-existing assignments. The inserted episodes must be fresh and non-null. */
 export function generationInsertedSourceGuard(source:GenerationSource,insertedIds:readonly string[],previousEpisodes:readonly string[]):SqlStatement {
  if(!insertedIds.length)return generationSourceGuard(source);
+ // Only open-shift claims set this flag. Ordinary generated assignments
+ // receive the schema default, which is part of the actual after-state.
+ const newIds=new Set(insertedIds);
+ const expected={...source,shifts:source.shifts.map(shift=>newIds.has(String(shift.id))?{...shift,requires_owner_confirmation:false}:shift)};
  return {text:`WITH actual AS (SELECT ${generationSourceSql} AS source), normalized AS (
  SELECT jsonb_set(source,'{shifts}',COALESCE((SELECT jsonb_agg(CASE WHEN row->>'id'=ANY($2::text[]) THEN row-'assignment_episode_id' ELSE row END ORDER BY row->>'id' COLLATE "C") FROM jsonb_array_elements(source->'shifts') row),'[]'::jsonb)) AS source,
  NOT EXISTS(SELECT 1 FROM jsonb_array_elements(source->'shifts') row WHERE row->>'id'=ANY($2::text[]) AND (row->>'assignment_episode_id' IS NULL OR row->>'assignment_episode_id'=ANY($3::text[]))) AS fresh FROM actual)
- SELECT (CASE WHEN source=$1::jsonb AND fresh THEN '1' ELSE 'generation_source_conflict' END)::integer FROM normalized`,values:[JSON.stringify(source),[...insertedIds],[...previousEpisodes]]};
+ SELECT (CASE WHEN source=$1::jsonb AND fresh THEN '1' ELSE 'generation_source_conflict' END)::integer FROM normalized`,values:[JSON.stringify(expected),[...insertedIds],[...previousEpisodes]]};
 }
 /**
  * Global scheduling mutation protocol: workspace, sorted week locks, then input

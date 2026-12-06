@@ -2,6 +2,9 @@
 
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { BLoadingScreen, type BLoadingShape } from "./b-kit";
+import { usePortalLang, type PortalLang } from "@/lib/i18n/portal-lang";
+import { SETTINGS_COPY } from "@/app/app/settings/settings-copy";
+import { navLabel } from "@/components/shell-copy";
 
 /* Phase 2 (package D): which frame a page's loading placeholder keeps. One table for every role, read by the route's
  * loading.tsx (CorpSkeleton) and by the access check (ScopedReadFrame), so a tab tap and the check that follows look the
@@ -30,7 +33,7 @@ const MANAGEMENT: Entry[] = [
   ["/app/schedule/new", { ...titled, title: "Add shift" }],
   ["/app/schedule/edit", { ...titled, title: "Edit shift" }],
   ["/app/schedule/publish", { ...titled, title: "Build and publish" }],
-  ["/app/schedule/copy-receipt", { ...form, title: "Copy week" }],
+  ["/app/schedule/copy-receipt", { ...form, cards: [{ head: true, stats: 3 }, { head: true, rows: 3 }] }],
   [/^\/app\/schedule\/.+/, form],
   ["/app/schedule", { title: "Schedule", sub: true, strip: true, action: true, band: "strip", frame: "wide", cards: [{ head: true, rows: 6, avatar: true }] }],
   ["/app/timecards/corrections", { ...detail, title: "Time corrections", cards: [{ rows: 4, avatar: true }] }],
@@ -50,7 +53,7 @@ const MANAGEMENT: Entry[] = [
   // PTO screens: one person's time off balance (balances, then the history).
   [/^\/app\/employees\/[^/]+\/time-off$/, { ...detail, title: "Time off balance", cards: [{ head: true, rows: 2 }, { head: true, rows: 3 }] }],
   // SCRUM-214: one person's pay rates (rates now, then the history).
-  [/^\/app\/employees\/[^/]+\/pay$/, { ...detail, title: "Pay rate", cards: [{ head: true, rows: 3 }, { head: true, rows: 2 }] }],
+  [/^\/app\/employees\/[^/]+\/pay$/, { ...detail, title: "Team", cards: [{ head: true, rows: 3 }, { head: true, rows: 2 }] }],
   [/^\/app\/employees\/[^/]+\/restrictions$/, { ...detail, title: "When they can be scheduled", cards: [{ head: true, rows: 7 }, { head: true, lines: 2 }] }],
   // One person's Clocker PIN (Phase 6): back row, the title and the person's name (band 224), one form card.
   [/^\/app\/employees\/[^/]+\/clocker-pin$/, { ...detail, title: "Clocker PIN", cards: [{ head: true, lines: 4 }] }],
@@ -59,7 +62,7 @@ const MANAGEMENT: Entry[] = [
   ["/app/employees", { sub: true, strip: true, action: true, band: "strip", frame: "rail-desktop", cards: [{ rows: 8, avatar: true }, { rail: true, rows: 5 }] }],
   // Christmas bonus hours (opened from Insights): back row, title and the bonus year line with the year pill, then the
   // three cards the page has (Review 30, D20): the note and the two dates, the four counts, then people (no avatars).
-  ["/app/reports/christmas-bonus", { ...detail, action: true, title: "Christmas bonus hours", cards: [{ lines: 3, rows: 2 }, { head: true, stats: 4 }, { head: true, rows: 5 }] }],
+  ["/app/reports/christmas-bonus", { ...detail, action: true, title: "Insights", cards: [{ lines: 3, rows: 2 }, { head: true, stats: 4 }, { head: true, rows: 5 }] }],
   ["/app/reports", { title: "Insights", band: "short", frame: "wide", lift: false, cards: [{ head: true, stats: 3 }, { head: true, lines: 3 }] }],
   ["/app/updates/compose", titled],
   [/^\/app\/updates\/.+/, form],
@@ -124,21 +127,53 @@ const employeeHome: BLoadingShape = { sub: true, strip: "figures", frame: "rail"
 /** The whole table, for the test that renders every entry (b-loading-motion.test.tsx). */
 export const B_LOADING_TABLE: { management: Entry[]; employee: Entry[] } = { management: MANAGEMENT, employee: EMPLOYEE };
 
+/** Query views are separate pages; week and location filters keep their route's frame. */
+export function loadingRoute(address: string): string {
+  const [pathname, query] = address.split("?");
+  const view = new URLSearchParams(query).get("view");
+  return (pathname === "/app" && view === "attendance") || (pathname === "/app/inbox" && view === "more")
+    ? `${pathname}?view=${view}` : pathname;
+}
+
 /** The frame a page's placeholder keeps, by address and by whose shell it is. */
-export function loadingShape(pathname: string, employee: boolean): BLoadingShape {
+export function loadingShape(address: string, employee: boolean): BLoadingShape {
+  const [pathname, query] = address.split("?");
+  const view = new URLSearchParams(query).get("view");
+  if (!employee && pathname === "/app/inbox" && view === "more") return { title: "Later and done", band: "strip", frame: "read", cards: [{ rows: 4 }, { rows: 2 }] };
+  if (!employee && pathname === "/app" && view === "attendance") return { ...detail, title: "Who’s working", cards: [{ head: true, rows: 5, avatar: true }, { rows: 2 }] };
   if (pathname === "/app" || pathname === "/app/") return employee ? employeeHome : managementHome;
   const found = (employee ? EMPLOYEE : MANAGEMENT).find(([match]) => typeof match === "string" ? pathname === match || pathname.startsWith(`${match}/`) : match.test(pathname));
   return found ? found[1] : employee ? { ...fallback, back: true } : fallback;
 }
 
+/** Signed-in Spanish (Nov 23, 2026): the placeholder titles that aren't navigation labels; the rest come from the shell's
+ * navigation words (navLabel), the same words the page's band shows once it arrives. */
+const TITLE_ES: Record<string, string> = {
+  "Later and done": "Después y hecho",
+  "Clocker recovery": "Recuperación de Clocker", "Time corrections": "Correcciones de tiempo", "Time exports": "Exportar horas",
+  "Agreed times": "Horario acordado", "Christmas bonus hours": "Horas del bono de Navidad", "Edit shift": "Editar turno", "Clocker PIN": "PIN del Clocker", "Import pay": "Importar pagos",
+  "Paid time export": "Tiempo pagado", "Pay rate": "Tarifa por hora", "Photo review": SETTINGS_COPY.es.photoReview,
+  "Punch photos": SETTINGS_COPY.es.punchPhotos, "Clocker PINs": SETTINGS_COPY.es.clockerPins,
+  "Shift matching": SETTINGS_COPY.es.shiftMatching, "Clocker tablets": SETTINGS_COPY.es.clockerTablets,
+  "Payroll settings": SETTINGS_COPY.es.payrollSettings,
+  "Time off balance": "Balance de días libres", "Time off policies": "Políticas de días libres",
+  "When they can be scheduled": "Cuándo se le puede asignar turnos",
+};
+/** A placeholder's fixed title in the person's language. */
+export function loadingTitle(title: string, lang: PortalLang): string {
+  return lang === "es" ? TITLE_ES[title] ?? navLabel(title, lang) : title;
+}
+const fixed = (title: ReactNode, lang: PortalLang) => typeof title === "string" ? loadingTitle(title, lang) : title;
+
 const never = () => () => {};
-const address = () => window.location.pathname;
+const address = () => window.location.pathname + window.location.search;
 
 /** The placeholder for the page at `pathname` (a loading.tsx passes the address being opened; the access check reads the
  * address bar). Both shells' frames are drawn and the shell shows its own (owner-b.css, data-b-shell), so the server's
  * first paint is already the right one. `title` is the title that page showed last time, when known. */
 export function BRouteLoading({ pathname, title }: { pathname?: string; title?: ReactNode }) {
   const here = useSyncExternalStore(never, address, () => null);
+  const lang = usePortalLang();
   // Phase 7 (package C): the hand-over. When the page replaces this placeholder, <html> carries data-c-arrived for a
   // moment: a screen that appears in that moment skips the usual rise and only its cards' contents fade in over
   // --b-dur-hover (b-shimmer.css; nothing with reduced motion). Before the moment ends, the screens that arrived are
@@ -151,11 +186,12 @@ export function BRouteLoading({ pathname, title }: { pathname?: string; title?: 
     window.setTimeout(() => { for (const screen of document.querySelectorAll("main.page-frame .b-screen")) screen.setAttribute("data-b-arrived", ""); }, 150);
     window.setTimeout(() => root.removeAttribute("data-c-arrived"), 250);
   }, []);
+  const loadingText = lang === "es" ? "Cargando…" : "Loading…";
   const path = pathname || here;
-  if (!path) return <BLoadingScreen title={title} />;
+  if (!path) return <BLoadingScreen title={title} loadingText={loadingText} />;
   const management = loadingShape(path, false), employee = loadingShape(path, true);
   return <>
-    <BLoadingScreen {...management} title={title ?? management.title} shell="management" route={path} />
-    <BLoadingScreen {...employee} title={title ?? employee.title} shell="employee" route={path} />
+    <BLoadingScreen {...management} title={title ?? fixed(management.title, lang)} shell="management" route={loadingRoute(path)} loadingText={loadingText} />
+    <BLoadingScreen {...employee} title={title ?? fixed(employee.title, lang)} shell="employee" route={path.split("?")[0]} loadingText={loadingText} />
   </>;
 }

@@ -110,9 +110,10 @@ it('tells an employee before writing where they can message today’s team, matc
   const {publishScheduleWithRevision}=await import('./management-api');const {businessDate}=await import('../../lib/business-time');const {weekStartFor}=await import('../../lib/date-utils');
   const today=businessDate(new Date(),'America/Puerto_Rico'),week=weekStartFor(today);
   await q("INSERT INTO employee_location_eligibility VALUES('MSG-A','loc-2')");
+  await q("INSERT INTO employee_positions(employee_id,position_id) VALUES('MSG-A','qa-pos')");
   // loc-1: own published shift today. loc-2: own shift today on a draft (unpublished) schedule.
   await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('tt-1','loc-1',$1,'DRAFT','QAOWNER'),('tt-2','loc-2',$1,'DRAFT','QAOWNER')",[week]);
-  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,position_id) VALUES('tt-shift-1','tt-1','MSG-A',$1,'08:00','16:00','qa-pos'),('tt-shift-2','tt-2','MSG-A',$1,'08:00','16:00','qa-pos')",[today]);
+  await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,position_id) VALUES('tt-shift-1','tt-1','MSG-A',$1,'08:00','16:00','qa-pos'),('tt-shift-2','tt-2','MSG-A',$1,'17:00','20:00','qa-pos')",[today]);
   await publishScheduleWithRevision({locationId:'loc-1',weekStart:week,managerId:'QAOWNER'},db.executor);
   const context=await readCommunicationContext(proof,db.executor);if(context.state!=='ready')throw Error('Context unavailable');
   expect(Object.fromEntries(context.locations.map(l=>[l.id,l.todayTeam]))).toEqual({'loc-1':true,'loc-2':false});

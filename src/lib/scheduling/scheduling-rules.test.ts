@@ -93,10 +93,28 @@ describe("shared assignment rules", () => {
       expect(codes(result)).toContain("OUTSIDE_AVAILABILITY");
     }
   });
-  it("does not treat missing normal hours as unrestricted availability", () =>
-    expect(codes(validateShift(input({ availability: [] })))).toContain(
-      "OUTSIDE_AVAILABILITY",
-    ));
+  it("keeps a new employee out of assignments until hours are known", () => {
+    const result = validateShift(input({ availability: [] }));
+    expect(result.canSave).toBe(false);
+    expect(result.eligible).toBe(false);
+    expect(result.blockers).toContainEqual(expect.objectContaining({
+      code: "AVAILABILITY_HOURS_MISSING",
+      message: expect.stringContaining("enter their usual hours in Availability"),
+    }));
+    expect(codes(result)).not.toContain("OUTSIDE_AVAILABILITY");
+  });
+  it("distinguishes missing hours, a submitted unavailable week, and a submitted working window", () => {
+    const weekStart = "2026-09-28";
+    const evaluate = (submitted: boolean, windows: ValidateShiftInput["availability"]) =>
+      validateShift(input({ availability: [], weeklyAvailability: [{ weekStart, submitted, windows }] }));
+    const missing = evaluate(false, []);
+    expect(missing.blockers.map(issue => issue.code)).toContain("AVAILABILITY_HOURS_MISSING");
+    expect(missing.warnings.map(issue => issue.code)).not.toContain("AVAILABILITY_NOT_SUBMITTED");
+    const unavailable = evaluate(true, []);
+    expect(unavailable.canSave).toBe(false);
+    expect(unavailable.blockers.map(issue => issue.code)).toContain("WEEKLY_AVAILABILITY_CONFLICT");
+    expect(evaluate(true, normal).canSave).toBe(true);
+  });
   it("joins adjacent availability windows for a complete period", () => {
     expect(
       validateShift(

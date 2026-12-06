@@ -14,6 +14,7 @@ import {SqlClockerPhotoRepository} from './sql-repository';
 import {createCurrentClockerPhotoAuthority} from './authority.server';
 import {ClockerPhotoError} from './contracts';
 import {createPlatformPhotoLifecycle,readPhotoPlatformBinding} from './platform-lifecycle';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import type {PhotoTransportSecurity} from './transport';
 import {workspaceMode} from '../../workspace-routing/config.server';
 export interface ClockerPhotoRuntime{
@@ -38,5 +39,5 @@ export async function getClockerPhotoSettingsRuntime():Promise<ClockerPhotoRunti
 }
 /** Only the isolated staging binding is implemented. Production stays closed. */
 export async function getClockerPhotoRuntime():Promise<ClockerPhotoRuntime|null>{
- return readPhotoPlatformBinding(process.env)?getClockerPhotoSettingsRuntime():null;
+ return !firstReleaseEnabled() && readPhotoPlatformBinding(process.env) ? getClockerPhotoSettingsRuntime() : null;
 }

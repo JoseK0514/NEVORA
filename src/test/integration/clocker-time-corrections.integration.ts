@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { Client } from 'pg';
+import { readTimecards, mutateTimecard } from '../../lib/timecards/service';
+import { createPayrollExport } from '../../lib/payroll-export/service';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 import { reviewTimeCorrection, submitTimeCorrection, type CorrectionMutationResult } from '../../lib/time-corrections/service';
@@ -286,6 +290,8 @@ describe('D2 append-only time correction protocol', () => {
     const manager=await readManagerTimeCorrections(ownerProof,f.db.executor);
     expect(employee.state).toBe('ready');expect(manager.state).toBe('ready');
     if(employee.state!=='ready'||manager.state!=='ready')throw Error('Protected context unavailable');
+    expect(employee.requests.find(r=>r.id===second.requestId)?.baseChanged).toBe(false);
+    expect(employee.requests.find(r=>r.id===first.requestId)?.baseChanged).toBe(true);
     for(const item of [employee.requests.find(r=>r.id===pending.requestId)!,manager.requests[0]]){
       expect(item.context).toMatchObject({state:'confirmed',sourceKind:'ADJUSTMENT',startAt:canonical.start,endAt:canonical.end,totalDecisions:3});
       expect(item.baseChanged).toBe(false);
@@ -299,9 +305,11 @@ describe('D2 append-only time correction protocol', () => {
   it('D2-CODEX-006 reads canonical break supersessions without changing classification or raw time',async()=>{
     const entry=await seedClosedEntry({withBreak:true});
     const raw=await f.q('SELECT * FROM break_entries WHERE id=$1',[entry.breakId]);
+    const approvedBreaks:string[]=[];
     for(const [start,end] of [[189,176],[188,177]]){
       const request=mustBePending(await submitTimeCorrection(employeeProof,{operationId:randomUUID(),kind:'BREAK_BOUNDARY',timeEntryId:entry.id,breakEntryId:entry.breakId!,proposedStartAt:isoAgo(start),proposedEndAt:isoAgo(end),reason:'Fictional break supersession.'},f.db.executor));
       expect((await approve(request.requestId)).status).toBe('approved');
+      approvedBreaks.push(request.requestId);
     }
     const pending=mustBePending(await submitTimeCorrection(employeeProof,{operationId:randomUUID(),kind:'BREAK_BOUNDARY',timeEntryId:entry.id,breakEntryId:entry.breakId!,proposedStartAt:isoAgo(187),proposedEndAt:isoAgo(178),reason:'Pending break proposal is not effective.'},f.db.executor));
     const [canonical]=await f.q<{start:string;end:string}>('SELECT start_at::text AS start,end_at::text AS end FROM nevora_effective_break_entries WHERE break_entry_id=$1',[entry.breakId]);
@@ -309,6 +317,8 @@ describe('D2 append-only time correction protocol', () => {
     expect(manager.state).toBe('ready');expect(employee.state).toBe('ready');
     if(manager.state!=='ready'||employee.state!=='ready')throw Error('Protected context unavailable');
     expect(manager.requests[0]).toMatchObject({id:pending.requestId,context:{state:'confirmed',startAt:canonical.start,endAt:canonical.end,totalDecisions:2}});
+    expect(employee.requests.find(item=>item.id===approvedBreaks[0])?.baseChanged).toBe(true);
+    expect(employee.requests.find(item=>item.id===approvedBreaks[1])?.baseChanged).toBe(false);
     expect(employee.targets.find(t=>t.breakEntryId===entry.breakId)?.context).toMatchObject({startAt:canonical.start,endAt:canonical.end,totalDecisions:2});
     expect(await f.q('SELECT * FROM break_entries WHERE id=$1',[entry.breakId])).toEqual(raw);
   });
@@ -697,4 +707,171 @@ it('UX-04 bounds a verified correction queue by the current session deadline',as
 it('UX-04 refuses a queue when logout happens after the protected source batch',async()=>{
  const executor={...f.db.executor,query:async<T>(statement:Parameters<typeof f.db.executor.query>[0])=>{if(statement.text.includes('EXTRACT(epoch FROM(s.expires_at-clock_timestamp()))'))await f.q("DELETE FROM employee_sessions WHERE employee_id='c34-owner'");return f.db.executor.query<T>(statement);}};
  expect(await readManagerTimeCorrections(ownerProof,executor)).toEqual({state:'unavailable',reason:'access_denied'});
+});
+
+
+describe('Round 4 finalized effective correction custody', () => {
+  const week2 = {startDate:'2026-09-21',endDate:'2026-09-27'};
+  const week3 = {startDate:'2026-09-28',endDate:'2026-10-04'};
+  const moved = {proposedStartAt:'2026-09-22T12:00:00Z',proposedEndAt:'2026-09-22T20:00:00Z'};
+  const next = {proposedStartAt:'2026-09-29T12:00:00Z',proposedEndAt:'2026-09-29T20:00:00Z'};
+  async function currentCard(period = week2) {
+    const result = await readTimecards(ownerProof,period,f.db.executor);
+    if(result.state!=='ready')throw Error('Expected ready correction timecard');
+    const card=result.cards.find(item=>item.source.employeeId==='c34-a');
+    if(!card)throw Error('Expected correction employee timecard');
+    return card;
+  }
+  async function cardAction(action:'APPROVE'|'FINALIZE'|'REOPEN',period = week2) {
+    const card=await currentCard(period);
+    return mutateTimecard(ownerProof,{operationId:randomUUID(),employeeId:'c34-a',...period,
+      expectedRevision:card.revision,expectedSourceHash:card.sourceHash,action,
+      ...(action==='REOPEN'?{note:'Reopen the effective correction period.'}:{})},f.db.executor);
+  }
+  async function finalize(period = week2) {
+    expect((await cardAction('APPROVE',period)).status).toBe('approved');
+    expect((await cardAction('FINALIZE',period)).status).toBe('finalized');
+  }
+  async function exported(period = week2) {
+    const card=await currentCard(period);
+    const command={operationId:randomUUID(),...period,profileId:null,profileRevision:0,
+      cards:[{employeeId:'c34-a',revision:card.revision,sourceHash:card.sourceHash,finalizationOperationId:card.history[0].operationId}]};
+    return {command,receipt:await createPayrollExport(ownerProof,command,f.db.executor)};
+  }
+  async function moveFromWeek1() {
+    const entry=await seedClosedEntry();
+    await f.q("UPDATE time_entries SET clock_in_at='2026-09-15T12:00:00Z',clock_out_at='2026-09-15T20:00:00Z' WHERE id=$1",[entry.id]);
+    const first=await submitEntry(entry.id,moved);
+    expect((await approve(first.requestId)).status).toBe('approved');
+    return entry;
+  }
+  it('requires reopening the current effective week before moving the same eight hours again',async()=>{
+    const entry=await moveFromWeek1();
+    const original=await rawCustody();
+    await finalize();
+    const frozen=await currentCard();
+    const oldExport=await exported();
+    expect(oldExport.receipt.model.rows[0].recordedNanoseconds).toBe('28800000000000');
+    expect(await submitEntryResult(entry.id,next)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments')).toEqual([{count:1}]);
+    expect((await currentCard()).history).toEqual(frozen.history);
+    expect((await cardAction('REOPEN')).status).toBe('reopened');
+    const second=await submitEntry(entry.id,next);
+    expect((await approve(second.requestId)).status).toBe('approved');
+    expect((await currentCard()).card.recordedNanoseconds).toBe('0');
+    await finalize();
+    await finalize(week3);
+    expect((await exported()).receipt.model.rows[0].recordedNanoseconds).toBe('0');
+    expect((await exported(week3)).receipt.model.rows[0].recordedNanoseconds).toBe('28800000000000');
+    expect(await createPayrollExport(ownerProof,oldExport.command,f.db.executor)).toEqual(oldExport.receipt);
+    expect((await currentCard()).history.find(row=>row.operationId===frozen.history[0].operationId)?.snapshot).toEqual(frozen.history[0].snapshot);
+    expect(await rawCustody()).toEqual(original);
+    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments')).toEqual([{count:2}]);
+  });
+  it('rechecks effective time at approval for a pending request admitted by the pre-upgrade guard',async()=>{
+    const entry=await moveFromWeek1();
+    await finalize();
+    // Reproduce an existing request admitted by 0082 before this upgrade. Restore
+    // the installed function before reviewing; no application guard is disabled.
+    const [installed]=await f.q<{definition:string}>("SELECT pg_get_functiondef('nevora_timecard_correction_interlock()'::regprocedure) AS definition");
+    const oldSql=await readFile('db/migrations/0082_frozen_period_time_zones.sql','utf8');
+    const oldGuard=oldSql.match(/CREATE OR REPLACE FUNCTION nevora_timecard_correction_interlock\(\)[\s\S]*?\n\$\$;/)?.[0];
+    if(!oldGuard)throw Error('Expected prior correction guard');
+    let pending:PendingCorrectionResult;
+    try { await f.q(oldGuard); pending=await submitEntry(entry.id,next); }
+    finally { await f.q(installed.definition); }
+    const frozen=await currentCard();
+    expect(await approve(pending.requestId)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments')).toEqual([{count:1}]);
+    expect((await currentCard()).history).toEqual(frozen.history);
+    expect((await cardAction('REOPEN')).status).toBe('reopened');
+    expect((await approve(pending.requestId)).status).toBe('approved');
+  });
+  it.each(['raw','proposed'] as const)('keeps the %s interval protected as well as the effective interval',async(target)=>{
+    const entry=await seedClosedEntry();
+    await f.q("UPDATE time_entries SET clock_in_at='2026-09-15T12:00:00Z',clock_out_at='2026-09-15T20:00:00Z' WHERE id=$1",[entry.id]);
+    await finalize(target==='raw'?{startDate:'2026-09-14',endDate:'2026-09-20'}:week2);
+    expect(await submitEntryResult(entry.id,moved)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_requests')).toEqual([{count:0}]);
+  });
+  it('protects a frozen effective parent when a break correction lies in the next week',async()=>{
+    const entry=await seedClosedEntry({withBreak:true});
+    await f.q("UPDATE time_entries SET clock_in_at='2026-09-28T04:00:00Z',clock_out_at='2026-09-28T12:00:00Z' WHERE id=$1",[entry.id]);
+    await f.q("UPDATE break_entries SET break_start_at='2026-09-28T05:00:00Z',break_end_at='2026-09-28T05:15:00Z' WHERE id=$1",[entry.breakId]);
+    const first=await submitEntry(entry.id,{proposedStartAt:'2026-09-28T00:00:00Z',proposedEndAt:'2026-09-28T08:00:00Z'});
+    expect((await approve(first.requestId)).status).toBe('approved');
+    const breakCommand={operationId:randomUUID(),kind:'BREAK_BOUNDARY' as const,timeEntryId:entry.id,breakEntryId:entry.breakId!,
+      proposedStartAt:'2026-09-28T05:00:00Z',proposedEndAt:'2026-09-28T05:15:00Z',reason:'Restore the break within the corrected overnight entry.'};
+    const firstBreak=mustBePending(await submitTimeCorrection(employeeProof,breakCommand,f.db.executor));
+    expect((await approve(firstBreak.requestId)).status).toBe('approved');
+    await finalize();
+    const original=await rawCustody();
+    const nextBreak={...breakCommand,operationId:randomUUID(),proposedStartAt:'2026-09-28T06:00:00Z',proposedEndAt:'2026-09-28T06:30:00Z'};
+    expect(await submitTimeCorrection(employeeProof,nextBreak,f.db.executor)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect((await cardAction('REOPEN')).status).toBe('reopened');
+    const corrected=mustBePending(await submitTimeCorrection(employeeProof,nextBreak,f.db.executor));
+    expect((await approve(corrected.requestId)).status).toBe('approved');
+    expect(await rawCustody()).toEqual(original);
+    expect(await f.q("SELECT count(*)::int AS count FROM time_correction_adjustments WHERE kind='BREAK_BOUNDARY'")).toEqual([{count:2}]);
+  });
+  it('preserves missing-time adjustment ancestry and allows its correction after reopening',async()=>{
+    const first=mustBePending(await submitTimeCorrection(employeeProof,{operationId:randomUUID(),kind:'MISSING_ENTRY',locationId:'loc-1',...moved,reason:'Verified fictional missing time.'},f.db.executor));
+    const approval=await approve(first.requestId);
+    if(approval.status!=='approved')throw Error('Expected missing time approval');
+    await finalize();
+    const command={operationId:randomUUID(),kind:'MISSING_ENTRY' as const,locationId:'loc-1',targetAdjustmentId:approval.adjustmentId,
+      expectedBaseRevision:2,...next,reason:'Correct the date of the approved missing time.'};
+    expect(await submitTimeCorrection(employeeProof,command,f.db.executor)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect((await cardAction('REOPEN')).status).toBe('reopened');
+    const second=mustBePending(await submitTimeCorrection(employeeProof,command,f.db.executor));
+    expect((await approve(second.requestId)).status).toBe('approved');
+    expect(await f.q('SELECT count(*)::int AS count FROM time_entries')).toEqual([{count:0}]);
+    expect(await f.q("SELECT count(*)::int AS count FROM nevora_time_correction_leaf_adjustments WHERE kind='MISSING_ENTRY'")).toEqual([{count:1}]);
+    expect((await currentCard()).card.recordedNanoseconds).toBe('0');
+    expect((await currentCard(week3)).card.recordedNanoseconds).toBe('28800000000000');
+  });
+  it('uses the captured period calendar after the company changes time zone',async()=>{
+    const entry=await seedClosedEntry();
+    await f.q("UPDATE time_entries SET clock_in_at='2026-09-15T12:00:00Z',clock_out_at='2026-09-15T20:00:00Z' WHERE id=$1",[entry.id]);
+    const first=await submitEntry(entry.id,{proposedStartAt:'2026-09-21T04:15:00Z',proposedEndAt:'2026-09-21T04:45:00Z'});
+    expect((await approve(first.requestId)).status).toBe('approved');
+    await finalize();
+    const frozen=await currentCard();
+    await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles'");
+    expect(await submitEntryResult(entry.id,next)).toEqual({status:'blocked',reason:'finalized_period'});
+    expect((await currentCard()).history).toEqual(frozen.history);
+    expect((await currentCard()).card.recordedNanoseconds).toBe('1800000000000');
+  });
+  it('serializes an effective correction behind finalization on the existing employee lock',async()=>{
+    const entry=await moveFromWeek1();
+    expect((await cardAction('APPROVE')).status).toBe('approved');
+    const card=await currentCard();
+    const blocker=new Client({connectionString:f.db.connectionString});
+    await blocker.connect();
+    let submission:Promise<CorrectionMutationResult>|undefined;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query("SELECT id FROM employees WHERE id='c34-a' FOR UPDATE");
+      submission=submitEntryResult(entry.id,next);
+      const deadline=performance.now()+3000;
+      let waiting=false;
+      while(performance.now()<deadline){
+        const observed=await blocker.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND pid<>pg_backend_pid()");
+        if(observed.rowCount){waiting=true;break;}
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      expect(waiting).toBe(true);
+      const saved=await blocker.query("SELECT nevora_timecard_command($1,(SELECT id FROM workspaces WHERE singleton),'c34-a','c34-owner',$2,$3,$4,$5,'FINALIZE',NULL,repeat('f',64)) AS result",
+        [randomUUID(),week2.startDate,week2.endDate,card.revision,card.sourceHash]);
+      expect(saved.rows[0].result.status).toBe('finalized');
+      await blocker.query('COMMIT');
+      expect(await submission).toEqual({status:'blocked',reason:'finalized_period'});
+      expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments')).toEqual([{count:1}]);
+    } finally {
+      await blocker.query('ROLLBACK');
+      await blocker.end();
+      await submission;
+    }
+  });
+
 });

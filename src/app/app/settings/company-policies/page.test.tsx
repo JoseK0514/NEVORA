@@ -5,6 +5,7 @@ import {parseCompanyPolicySettings} from '../../../../lib/business-improvements/
 import {policyUIRows} from '../../../../test/fixtures/company-policy-history-ui';
 import Page from './page';
 const source=rs.hoisted(()=>({fail:false,rows:[] as unknown[]}));
+rs.mock('@/lib/workspace-presentation/current.server',()=>({moduleEnabled:async()=>false}));
 rs.mock('@/lib/auth/permissions',()=>({requireRoles:async()=>{}}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({})}));
 rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({timeZone:'America/Puerto_Rico'})}));
@@ -16,7 +17,7 @@ rs.mock('@/lib/business-improvements/company-policies/service',()=>({
 }));
 beforeEach(()=>{source.fail=false;source.rows=policyUIRows();});
 it('renders the native Owner page with valid current and malformed historical policy',async()=>{
- const html=renderToStaticMarkup(await Page());expect(html).toContain('Company policies');expect(html).toContain('q-rv--l">Revision 3<');/* B7 wording (NV-122) */expect(html).toContain('This version can’t be used');expect(html).not.toContain('NEVER_RENDER_INVALID_PRIVATE_PAYLOAD');
+ const html=renderToStaticMarkup(await Page());expect(html).toContain('Company policies');expect(html).toContain('c-row__value--soft">Revision 3<');/* B7 wording (NV-122) */expect(html).toContain('This version can’t be used');expect(html).not.toContain('NEVER_RENDER_INVALID_PRIVATE_PAYLOAD');
 });
 it('renders selected-invalid recovery without activating an older policy',async()=>{
  source.rows=policyUIRows(false);const html=renderToStaticMarkup(await Page());/* B7 wording (NV-122) */expect(html).toContain('Version 2 can’t be used');expect(html).not.toContain('name="lateness.threshold"');

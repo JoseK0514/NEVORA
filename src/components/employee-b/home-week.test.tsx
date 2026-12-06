@@ -11,9 +11,9 @@ type Ready = Extract<EmployeeTime, {state: 'ready'}>;
 const shift = (date: string) => ({id: `s-${date}`, date, startTime: '09:00', endTime: '17:00', where: 'Customer Support · Main Office'});
 const week: HomeWeek = {weekStart: '2026-11-16', today: '2026-11-18', dates: Array.from({length: 7}, (_, day) => `2026-11-${16 + day}`),
   shifts: ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19'].map(shift)};
-const entry = (id: string, clockInAt: string, elapsedSeconds: number) => ({id, clockInAt, elapsedSeconds});
+const entry = (id: string, clockInAt: string, elapsedSeconds: number) => ({id, clockInAt, clockOutAt: new Date(Date.parse(clockInAt) + elapsedSeconds * 1000).toISOString(), elapsedSeconds, breaks: []});
 const hours = (recent: ReturnType<typeof entry>[], today: ReturnType<typeof entry>[] = [], total = recent.length) =>
-  ({state: 'ready', timeZone: 'America/Puerto_Rico', date: '2026-11-18', today: {entries: today}, recent: {entries: recent, total}}) as unknown as Ready;
+  ({state: 'ready', timeZone: 'America/Puerto_Rico', observedAt: '2026-11-18T20:00:00Z', date: '2026-11-18', today: {entries: today}, recent: {entries: recent, total}}) as unknown as Ready;
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 it('adds each day’s worked minutes from the Time read, once per entry, inside this week only', () => {
@@ -39,7 +39,7 @@ it('writes every day out for screen readers and keeps the bars decorative', () =
   expect(read).toContain('Monday, November 16: 8.5 hours worked of 8 scheduled');
   expect(read).toContain('Today, Wednesday, November 18: 8 hours scheduled');
   expect(read).toContain('Saturday, November 21: no shift');
-  expect(html).toContain('href="/app/my-time"');
+  expect(html).toContain('href="/app/my-time?view=cards&amp;start=2026-11-16&amp;end=2026-11-22&amp;from=home"');
   expect(html).toMatch(/class="eb-hw__track" aria-hidden="true"/);
   expect(read).toContain('Hours worked');
 });

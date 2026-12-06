@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, rs } from '@rstest/core';
 import NewShiftPage from './page';
 rs.mock('next/link',()=>({default:({children,...props}:ComponentProps<'a'>)=>createElement('a',props,children)}));
-rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['MANAGER','OWNER'],requireRoles:async()=>({id:'M',role:'MANAGER'})}));
+rs.mock('@/lib/auth/permissions',()=>({MANAGER_ROLES:['MANAGER','OWNER'],canCreateAssignedShiftBatch:(role:string)=>role==='OWNER',requireRoles:async()=>({id:'M',role:'MANAGER'})}));
 rs.mock('@/lib/data/workspaces',()=>({getWorkspace:async()=>({timeZone:'America/Puerto_Rico'})}));
 rs.mock('@/lib/data/employees',()=>({listEmployees:async()=>[],listLocations:async()=>[{id:'loc-1',shortName:'Main Office'},{id:'loc-2',shortName:'West Office'}]}));
 rs.mock('@/lib/data/positions',()=>({listPositions:async()=>[]}));
@@ -17,8 +17,8 @@ it('second-location entry visibly selects its destination and cancel keeps the l
 });
 it.each([undefined,'foreign-location'])('all-locations or invalid entry requires an explicit active location: %s',async locationId=>{
  const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({week:'2026-10-05',locationId})}));
- // Quiet (v4): the Location picker row starts on Choose.
- expect(html).toContain('<option value="" disabled="" selected="">Choose a location</option>');
+ // The Location list prompts for an explicit choice; nothing is preselected.
+ expect(html).toContain('<select id="create-shift-form-location" class="c-in c-shift__empty" name="locationId" required=""><option value="" disabled="" selected="">Choose a location</option>');
  expect(html).not.toContain('type="hidden" name="locationId"');
 });
 it('opened for a day and person, Back returns to that day and person (W2)',async()=>{
@@ -35,6 +35,24 @@ beforeEach(()=>{operationalPageFixture.denied=false;});
 
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'actor',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 
-it('withholds protected body and commands after current company-scope denial',async()=>{operationalPageFixture.denied=true;const {default:GuardedPage}=await import('./page');const html=renderToStaticMarkup(await GuardedPage({searchParams:Promise.resolve({week:'2026-10-12'})}));expect(html).toContain('This page needs company-wide management access.');expect(html).not.toContain('Create shift');expect(html).not.toContain('name="employeeId"');});
+it('withholds protected body and commands after current company-scope denial',async()=>{operationalPageFixture.denied=true;const {default:GuardedPage}=await import('./page');const html=renderToStaticMarkup(await GuardedPage({searchParams:Promise.resolve({week:'2026-10-12'})}));expect(html).toContain('Company-wide access needed');expect(html).toContain('An Owner can give it to you.');expect(html).not.toContain('Create shift');expect(html).not.toContain('name="employeeId"');});
 
 rs.mock('@/lib/company-access/operational-read.server',()=>({readOperationalShiftEditor:async()=>{throw Error('Unexpected scoped read in Company fixture');}}));
+
+it("keeps the end blank for a suggested start and retains an explicit coverage end", async () => {
+  for (const end of [undefined, "13:15"]) {
+    const origin = "/app/schedule?week=2026-10-05";
+    const html = renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({
+      week:"2026-10-05", date:"2026-10-07", employeeId:"AUDIT-E", start:"09:00", end, rosterReturn:origin,
+    })}));
+    const options = html.match(/<select[^>]*name="endTime"[^>]*required[^>]*>(.*?)<\/select>/)?.[1];
+    expect(options).toContain(end ? '<option value="13:15" selected="">' : '<option value="" disabled="" selected="">');
+    expect(html).toContain(`name="rosterReturn" value="${origin}"`);
+    expect(html).toContain(`href="${origin}"`);
+  }
+});
+
+it('states that a normal saved addition reaches employees only after publication',async()=>{
+ const html=renderToStaticMarkup(await NewShiftPage({searchParams:Promise.resolve({week:'2026-10-05'})}));
+ expect(html).toContain('Employees see these shifts after you publish the schedule.');
+});

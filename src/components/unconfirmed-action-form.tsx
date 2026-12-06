@@ -4,6 +4,10 @@ import { unstable_rethrow } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { BCallout } from "@/components/owner-b/b-kit";
 
+function focusStatusLink(link: HTMLAnchorElement | null) {
+  link?.focus();
+}
+
 /** What to say, and where to check, when the reply to this form's action is lost. */
 export type Unconfirmed = { title: string; check: { label: string; href: string } };
 
@@ -22,7 +26,7 @@ export function UnconfirmedActionForm({ action, className, children, unconfirmed
 }) {
   const [lost, setLost] = useState(false);
   async function run(data: FormData) {
-    setLost(false);
+    if (lost) return;
     try {
       await action(data);
     } catch (error) {
@@ -31,8 +35,10 @@ export function UnconfirmedActionForm({ action, className, children, unconfirmed
     }
   }
   return <form action={run} className={className}>
-    {children}
+    {lost ? null : children}
     {/* Unknown outcome: amber means "wait or check" (DESIGN.MD status colours). */}
-    {lost ? <div className="form-result"><BCallout tone="amber" role="alert" title={unconfirmed.title} action={unconfirmed.check} /></div> : null}
+    {lost ? <div className="form-result"><BCallout tone="amber" role="alert" title={unconfirmed.title} action={
+      <a className="b-callout__a" ref={focusStatusLink} href={unconfirmed.check.href}>{unconfirmed.check.label}</a>
+    } /></div> : null}
   </form>;
 }

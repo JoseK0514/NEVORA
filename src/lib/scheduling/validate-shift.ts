@@ -36,6 +36,7 @@ export type ValidationIssueCode = OperationalIssueCode
   | "LEAD_REQUIREMENT"
   | "SHIFT_OVERLAP"
   | "APPROVED_TIME_OFF"
+  | "AVAILABILITY_HOURS_MISSING"
   | "OUTSIDE_AVAILABILITY"
   | "WEEKLY_AVAILABILITY_CONFLICT"
   | "AVAILABILITY_NOT_SUBMITTED"
@@ -133,11 +134,12 @@ const messages: Record<ValidationIssueCode, string> = {
   LEAD_REQUIREMENT: "This position requires a qualified Lead.",
   SHIFT_OVERLAP: "Employee already has an overlapping shift.",
   APPROVED_TIME_OFF: "Employee has approved time off during this shift.",
-  OUTSIDE_AVAILABILITY: "Employee is not available for the complete shift.",
+  AVAILABILITY_HOURS_MISSING: "This employee has no hours on file. Ask them to enter their usual hours in Availability, or choose another person.",
+  OUTSIDE_AVAILABILITY: "This shift falls outside the employee’s usual hours. Change the shift times or choose another person.",
   WEEKLY_AVAILABILITY_CONFLICT:
-    "This shift conflicts with the employee's availability change.",
+    "This shift falls outside the hours the employee gave for that day.",
   AVAILABILITY_NOT_SUBMITTED:
-    "This week's availability has not been confirmed; normal availability was used.",
+    "No availability was submitted for this week. The employee’s usual hours were used.",
   MULTIPLE_SHIFTS_SAME_DAY:
     "Employee already has a scheduled shift on this day.",
   MAX_WEEKLY_HOURS:
@@ -183,6 +185,7 @@ export function validateShift(input: ValidateShiftInput) {
       message: messages[code],
       ...(details ? { details } : {}),
     });
+  let fitsPreferredHours = true;
   let operational: OperationalRuleResult = { blockers: [], unverifiable: [], warnings: [] };
   const result = () => {
     const blockers = issues.filter((issue) => issue.severity === "error"),
@@ -191,6 +194,7 @@ export function validateShift(input: ValidateShiftInput) {
       eligible: blockers.length === 0 && operational.warnings.length === 0,
       operational,
       canSave: blockers.length === 0,
+      fitsPreferredHours,
       issues,
       blockers,
       warnings,
@@ -277,23 +281,24 @@ export function validateShift(input: ValidateShiftInput) {
         exceptions: input.availabilityExceptions,
         managementRestrictions: input.managementRestrictions,
       });
-      if (
-        !resolved.windows.some(
-          (window) =>
-            window.start <= day.startMinute && window.end >= day.endMinute,
-        )
-      )
-        add(
-          resolved.managementConfirmed ? "AGREED_RESTRICTION" : resolved.source === "NORMAL"
-            ? "OUTSIDE_AVAILABILITY"
-            : "WEEKLY_AVAILABILITY_CONFLICT",
-          { date: day.date },
-        );
-      if(resolved.managementConfirmed&&!resolved.preferredWindows.some(window=>window.start<=day.startMinute&&window.end>=day.endMinute))
-        add('PREFERENCE_NOT_MET',{date:day.date},'warning');
+      if (!resolved.windows.some(window => window.start <= day.startMinute && window.end >= day.endMinute)) {
+        let code: ValidationIssueCode = "WEEKLY_AVAILABILITY_CONFLICT";
+        if (resolved.managementConfirmed) code = "AGREED_RESTRICTION";
+        else if (resolved.source === "NORMAL") {
+          const hoursMissing = !input.availability.length && !resolved.submitted;
+          code = hoursMissing ? "AVAILABILITY_HOURS_MISSING" : "OUTSIDE_AVAILABILITY";
+        }
+        add(code, { date: day.date });
+      }
+      if (resolved.managementConfirmed && !resolved.preferredWindows.some(window => window.start <= day.startMinute && window.end >= day.endMinute)) {
+        fitsPreferredHours = false;
+        const hasPreference = input.availability.length > 0 || resolved.submitted === true || resolved.source === "EXCEPTION";
+        if (hasPreference) add("PREFERENCE_NOT_MET", { date: day.date }, "warning");
+      }
       if (
         !resolved.managementConfirmed &&
         resolved.submitted === false &&
+        input.availability.length > 0 &&
         !warnedWeeks.has(resolved.weekStart)
       ) {
         warnedWeeks.add(resolved.weekStart);

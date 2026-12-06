@@ -139,7 +139,8 @@ try {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('**/app');
   };
-  for (const width of [390, 1440]) {
+  let ownerPassword = config.BOOTSTRAP_PASSWORD;
+  for (const width of [1440, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 1000 } });
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -156,12 +157,22 @@ try {
     await page.waitForURL('**/login?error=invalid');
     assert(await page.getByText('Employee ID or password is incorrect.').isVisible());
     await page.getByLabel('Employee ID', { exact: true }).fill(config.BOOTSTRAP_EMPLOYEE_ID);
-    await page.getByLabel('Password', { exact: true }).fill(config.BOOTSTRAP_PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(ownerPassword);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    if (ownerPassword === config.BOOTSTRAP_PASSWORD) {
+      await page.waitForURL(url => url.pathname === '/reset-access');
+      await page.waitForFunction(() => !location.hash);
+      ownerPassword = 'Fictional Cedar Owner replacement password 123!';
+      await page.locator('#reset-password').fill(ownerPassword);
+      await page.locator('#reset-confirm-password').fill(ownerPassword);
+      await page.getByRole('button', { name: 'Save new password', exact: true }).click();
+      await page.getByRole('heading', { name: 'Password updated', exact: true }).waitFor();
+      await signIn(page, config.BOOTSTRAP_EMPLOYEE_ID, ownerPassword);
+    }
     await page.waitForURL('**/app');
     await page.goto(`${app.url}/app/settings/workspace`);
     assert.equal(await page.getByLabel('Business name', { exact: true }).inputValue(), config.COMPANY_NAME);
-    assert.equal(await page.getByLabel('Business timezone', { exact: true }).inputValue(), config.COMPANY_TIME_ZONE);
+    assert.equal(await page.getByLabel('Time zone', { exact: true }).inputValue(), config.COMPANY_TIME_ZONE);
     await page.keyboard.press('Tab');
     assert(await page.evaluate(() => document.activeElement !== document.body));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -170,15 +181,25 @@ try {
     if (width === 1440) {
       await page.goto(`${app.url}/app/settings/company-policies`);
       const lateness = page.getByRole('group', { name: 'Lateness', exact: true });
-      await lateness.getByLabel('Rule setting').selectOption('configured');
+      await lateness.getByRole('switch', { name: 'Late arrivals' }).check();
       await lateness.getByLabel('After how many minutes').fill('5');
-      await lateness.getByLabel('Starts on', {exact:true}).fill('2019-12-31T14:00');
-      await page.getByRole('button', { name: 'Save policies', exact: true }).click();
-      await page.getByRole('status').filter({ hasText: 'Policies saved.' }).waitFor();
+      await lateness.getByRole('button', { name: /^Starts on/ }).click();
+      const picker = page.getByRole('dialog', { name: 'Starts on' });
+      await picker.getByRole('textbox', { name: 'Year' }).fill('2019');
+      await picker.getByRole('combobox', { name: 'Month', exact: true }).selectOption('12');
+      await picker.getByRole('button', { name: 'December 31, 2019', exact: true }).click();
+      await picker.getByRole('combobox', { name: 'Hour', exact: true }).selectOption('2');
+      await picker.getByRole('combobox', { name: 'Minute', exact: true }).selectOption('00');
+      await picker.getByRole('combobox', { name: 'Period', exact: true }).selectOption('PM');
+      await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Version 1 saved.' }).waitFor();
       await page.reload();
-      await page.getByRole('heading', { name: 'Policy history' }).waitFor();
-      const revisions = (await client.query('SELECT workspace_id,revision FROM nevora_company_policy_revisions')).rows;
-      assert.deepEqual(revisions, [{ workspace_id: workspace[0].id, revision: 1 }]);
+      assert.equal(await lateness.locator('input[name="lateness.effective"]').inputValue(), '2019-12-31T14:00');
+      const revisions = (await client.query(`SELECT workspace_id,revision,
+        settings #>> '{attendance,lateness,effectiveFrom}' AS effective_from FROM nevora_company_policy_revisions`)).rows;
+      assert.deepEqual(revisions.map(row => [row.workspace_id, row.revision, new Date(row.effective_from).toISOString()]),
+        [[workspace[0].id, 1, '2020-01-01T00:00:00.000Z']]);
       checked('Owner policy UI persists revisions under the configured generic company identity');
     }
     if (width === 390) {

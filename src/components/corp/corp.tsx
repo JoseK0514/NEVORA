@@ -3,11 +3,12 @@ import { BState } from "../owner-b/b-kit";
 import "./corp.css";
 import Link from "next/link";
 import { cloneElement, isValidElement } from "react";
-import type { ReactNode, ButtonHTMLAttributes, AnchorHTMLAttributes, CSSProperties } from "react";
+import type { MouseEvent, ReactNode, ButtonHTMLAttributes, AnchorHTMLAttributes, CSSProperties } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { BrandWordmark } from "@/components/brand-mark";
 import { NUVORA_BRAND } from "@/lib/brand";
+import { FinderBackLink } from "../finder-back-link";
 import { CorpBackLink, CorpLoadFailed } from "./corp-client";
 import { ActionMenu } from "@/components/action-menu";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
@@ -47,6 +48,7 @@ export function CorpPage({ children, label, labelledBy, className, lang }: { chi
 /** `focusTarget`: the page moves focus to this title after an in-page navigation, so it takes `tabIndex={-1}`. */
 export function CorpTitle({ title, sub, actions, id, wide, subAside, focusTarget }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; id?: string; wide?: boolean; subAside?: ReactNode; focusTarget?: boolean }) {
   return <header className={wide ? "c-title c-title--wide" : "c-title"}>
+    <FinderBackLink title />
     <div className="c-title__row"><h1 id={id} tabIndex={focusTarget ? -1 : undefined}>{title}</h1>{actions ? <div className="c-title__actions">{actions}</div> : null}</div>
     {subAside ? <div className="c-title__subrow"><span className="c-title__sub">{sub}</span>{subAside}</div> : sub ? <span className="c-title__sub">{sub}</span> : null}
   </header>;
@@ -102,6 +104,8 @@ export function CorpAvatar({ initials, grey, large, open, name }: { initials?: s
 
 export type CorpRowProps = {
   title: ReactNode;
+  /** A link row's click, before it navigates (Team remembers the row it opened). */
+  onLinkClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   detail?: ReactNode;
   /** Right side of the detail line (usually a pill), so the time stays on one line. */
   detailEnd?: ReactNode;
@@ -141,7 +145,7 @@ function rowIcon(icon: ReactNode): ReactNode {
 }
 
 /** One list row: optional lead column, avatar or icon; title and 13px detail; value, trail and chevron on the right. */
-export function CorpRow({ title, detail, detailEnd, lead, avatar, icon, value, valueTone, trail, href, onClick, chevron, bold, danger, one, tall, label, id, prefetch, native, disabled, current }: CorpRowProps) {
+export function CorpRow({ title, detail, detailEnd, lead, avatar, icon, value, valueTone, trail, href, onClick, onLinkClick, chevron, bold, danger, one, tall, label, id, prefetch, native, disabled, current }: CorpRowProps) {
   const className = `c-row${one ?? !detail ? " c-row--one" : ""}${tall ? " c-row--tall" : ""}${danger ? " c-row--danger" : ""}`;
   const showChev = chevron ?? (!!(href || onClick) && !trail && !disabled);
   const body = <>
@@ -157,8 +161,8 @@ export function CorpRow({ title, detail, detailEnd, lead, avatar, icon, value, v
     {showChev ? <CaretRightIcon className="c-chev" weight="bold" aria-hidden="true" /> : null}
   </>;
   if (href && !disabled) return native
-    ? <a id={id} className={className} href={href} aria-label={label} aria-current={current ? "page" : undefined}>{body}</a>
-    : <Link id={id} className={className} href={href} aria-label={label} prefetch={prefetch} aria-current={current ? "page" : undefined}>{body}</Link>;
+    ? <a id={id} className={className} href={href} aria-label={label} aria-current={current ? "page" : undefined} onClick={onLinkClick}>{body}</a>
+    : <Link id={id} className={className} href={href} aria-label={label} prefetch={prefetch} aria-current={current ? "page" : undefined} onClick={onLinkClick}>{body}</Link>;
   if (onClick && !disabled) return <button id={id} type="button" className={className} aria-label={label} onClick={onClick}>{body}</button>;
   return <div id={id} className={className} aria-label={label} aria-disabled={disabled || undefined}>{body}</div>;
 }
@@ -218,12 +222,12 @@ export function CorpNoValue({ label = "Not available" }: { label?: string }) {
 /** Segmented control made of links (or buttons via `onSelect`). Round 2 (R12): one white thumb slides to the current
  * segment (200ms on the kit curve; no travel with reduced motion). The thumb is CSS, from --n and --i set here; the shell's
  * CorpMotion carries it across a page change that remounts the control. */
-export function CorpSegments({ label, items }: { label: string; items: { key?: string; href?: string; onSelect?: () => void; label: ReactNode; current?: boolean; ariaLabel?: string }[] }) {
+export function CorpSegments({ label, items }: { label: string; items: { key?: string; href?: string; onSelect?: () => void; label: ReactNode; current?: boolean; ariaLabel?: string; prefetch?: boolean }[] }) {
   const current = items.findIndex(item => item.current);
   const style = { "--n": items.length, "--i": Math.max(0, current) } as CSSProperties;
   return <nav className="c-seg" aria-label={label} data-slide="" data-slide-none={current < 0 ? "" : undefined} style={style}>
     {items.map((item, index) => item.href
-      ? <Link key={item.key ?? item.href} href={item.href} aria-current={item.current ? "page" : undefined} aria-label={item.ariaLabel}>{countLabel(item.label)}</Link>
+      ? <Link key={item.key ?? item.href} href={item.href} prefetch={item.prefetch} aria-current={item.current ? "page" : undefined} aria-label={item.ariaLabel}>{countLabel(item.label)}</Link>
       : <button key={item.key ?? index} type="button" aria-pressed={item.current ? "true" : "false"} aria-label={item.ariaLabel} onClick={item.onSelect}>{countLabel(item.label)}</button>)}
   </nav>;
 }
@@ -244,9 +248,9 @@ export function CorpNote({ children, center, icon, announce }: { children: React
 
 /** A pushed page's white header: "‹ Back" left, the title centred, an optional action right. */
 /** `phoneOnly`: shown on a phone only (tablets and desktop have the sidebar, so the page keeps its CorpTitle there). */
-export function CorpNav({ back, title, right, titleId, phoneOnly }: { back?: { href: string; label: string }; title?: ReactNode; right?: ReactNode; titleId?: string; phoneOnly?: boolean }) {
+export function CorpNav({ back, title, right, titleId, phoneOnly }: { back?: { href: string; label: ReactNode; ariaLabel?: string }; title?: ReactNode; right?: ReactNode; titleId?: string; phoneOnly?: boolean }) {
   return <div className={phoneOnly ? "c-nav c-nav--phone" : "c-nav"}>
-    {back ? <CorpBackLink className="c-nav__back" href={back.href}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <span />}
+    {back ? <CorpBackLink className="c-nav__back" href={back.href} label={back.ariaLabel}><CaretLeftIcon className="c-ic" weight="bold" aria-hidden="true" />{back.label}</CorpBackLink> : <FinderBackLink className="c-nav__back" empty={<span />} />}
     {title ? <h1 className="c-nav__title" id={titleId}>{title}</h1> : <span />}
     <span className="c-nav__right">{right ?? null}</span>
   </div>;
@@ -303,8 +307,8 @@ export function CorpFormFooter({ children, danger }: { children: ReactNode; dang
 
 // No lookbehind: Safari before 16.4 cannot parse it, and this module loads on every page.
 const DASH_PATTERN = /\s+[–—-]\s+|([0-9apmAPM.])[–—](?=[0-9])/g;
-const AMPM = /(\d)(\s?)(AM|PM|am|pm|a\.m\.|p\.m\.|a|p)(?![A-Za-z])/g;
-const THIN = "\u2009", NARROW = "\u202F";
+const AMPM = /(\d)(\s?)(AM|PM|am|pm|[ap]\.[\s\u00a0\u202f]m\.|a\.m\.|p\.m\.|a|p)(?![A-Za-z])/g;
+const THIN = "\u2009", NARROW = "\u202F", JOIN = "\u2060";
 
 /** R2: "8:00 AM – 4:00 PM" as text, with thin spaces round the en dash (for aria-labels, titles and plain strings). */
 export function timeRangeText(start: string, end: string) {
@@ -314,14 +318,18 @@ export function timeRangeText(start: string, end: string) {
 /** R2: splits an already formatted time or range into kit spans: AM/PM (and the short "a"/"p" of "12a – 6a") at 0.8em 500
  * #4A4F54 joined to its digits by a narrow no-break space, and thin spaces round the en dash. The words never change; only
  * spacing and size do, so a page passes the string it already shows. */
-export function timeParts(text: string): ReactNode[] {
-  const spaced = text.replace(DASH_PATTERN, (_match, before?: string) => `${before ?? ""}${THIN}–${THIN}`);
+/** `lang`: signed-in Spanish writes the half of the day "a.\u00a0m." / "p.\u00a0m."; English keeps the words it is given. */
+export function timeParts(text: string, lang: "en" | "es" = "en"): ReactNode[] {
+  // Nov 23, 2026: word joiners hold the thin space before the dash to the first time, so a range that does not fit breaks
+  // only after its dash ("7:00 AM –" over "3:00 PM"), never before it.
+  const spaced = text.replace(DASH_PATTERN, (_match, before?: string) => `${before ?? ""}${JOIN}${THIN}${JOIN}–${THIN}`);
   const parts: ReactNode[] = [];
   let last = 0, key = 0;
   for (const match of spaced.matchAll(AMPM)) {
     const at = match.index ?? 0;
-    parts.push(spaced.slice(last, at) + match[1] + (match[2] ? NARROW : ""));
-    parts.push(<span key={key++} className="c-ampm">{match[3]}</span>);
+    const separator = lang === "es" ? " " : match[2] ? NARROW : "";
+    parts.push(spaced.slice(last, at) + match[1] + separator);
+    parts.push(<span key={key++} className="c-ampm">{lang === "es" ? `${match[3][0].toLowerCase()}.\u00a0m.` : match[3]}</span>);
     last = at + match[0].length;
   }
   parts.push(spaced.slice(last));
@@ -330,9 +338,10 @@ export function timeParts(text: string): ReactNode[] {
 
 /** R2, the shift-time signature: a time, a range or a date set with tabular, case-sensitive figures. Pass the formatted
  * string as children ("8:00 AM – 4:00 PM", "12a – 6a", "Mon, Nov 2"), or `start` and `end` for a range. */
-export function CorpTime({ children, start, end, className, label }: { children?: string; start?: string; end?: string; className?: string; label?: string }) {
+export function CorpTime({ children, start, end, className, label, lang = "en" }: { children?: string; start?: string; end?: string; className?: string; label?: string;
+  /** Signed-in Spanish: "7:00 a.\u00a0m. – 3:00 p.\u00a0m.". */ lang?: "en" | "es" }) {
   const text = start !== undefined && end !== undefined ? timeRangeText(start, end) : children ?? start ?? "";
-  return <span className={className ? `c-time ${className}` : "c-time"} aria-label={label}>{timeParts(text)}</span>;
+  return <span className={className ? `c-time ${className}` : "c-time"} aria-label={label}>{timeParts(text, lang)}</span>;
 }
 
 /** R2: a duration ("8 h 2 min", "151 h") with its units at 0.85em grey and tabular figures. Children is the formatted text. */
@@ -377,7 +386,9 @@ export function CorpTabs({ label, items }: { label: string; items: { href: strin
 
 /** A count after a label ("Open shifts 3"): 13/600 #6B7075 with tabular figures, 6px after the label, in place of "(3)". */
 export function CorpCount({ children, label }: { children: ReactNode; label?: string }) {
-  return <span className="c-count c-num" aria-label={label}>{children}</span>;
+  // Final fixes K8 (G74): a heading and its count read as two words ("Clocked in 2", never "Clocked in2"). The space is
+  // screen-reader text (a no-break space, never collapsed), so the drawn 6px gap is unchanged.
+  return <span className="c-count c-num" aria-label={label}><span className="sr-only">{"\u00a0"}</span>{children}</span>;
 }
 
 /** A sub-head inside a card, for a second kind of row in the same card ("Missed clock-ins" under "Open shifts"). */

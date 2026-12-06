@@ -57,7 +57,7 @@
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page > .c-nav--phone ~ .c-phone-sub:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { margin-top: -12px !important; }
     /* The year pill under the title on the phone's band (the title row has no room for it). */
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-bonus > .c-bonus__phoneyear:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { padding-top: var(--b-space-4) !important; padding-bottom: var(--b-space-16) !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-bonus > .c-bonus__phoneyear .c-bonus__yearbtn:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { display: inline-flex !important; align-items: center !important; gap: 6px !important; height: auto !important; min-height: 2.5rem !important; padding: var(--b-space-4) var(--b-space-12) var(--b-space-4) var(--b-space-16) !important;
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-bonus > .c-bonus__phoneyear .c-bonus__yearbtn:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { display: inline-flex !important; align-items: center !important; gap: 6px !important; height: auto !important; min-height: 2.75rem !important; max-width: 100% !important; white-space: normal !important; text-align: left !important; padding: var(--b-space-4) var(--b-space-12) var(--b-space-4) var(--b-space-16) !important;
       border: 0 !important; border-radius: var(--b-radius-pill) !important; background: var(--b-glass) !important; box-shadow: inset 0 0 0 1px var(--b-glass-edge) !important; color: var(--b-on-band) !important;
       font: 600 .875rem/1.1875rem Inter, "Inter Fallback", -apple-system, sans-serif !important; font-variant-numeric: tabular-nums; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-bonus > .c-bonus__phoneyear .c-bonus__yearbtn :is(svg, .c-ic):not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { color: var(--b-on-band) !important; }
@@ -333,5 +333,33 @@
     @media (hover: hover) {
       :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b]:not([data-employee-mobile]) main.page-frame .c-sheetpage:is(.c-editemp, .c-editpos) > .c-formhead .c-formhead__link:hover:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { background: var(--b-glass) !important; }
     }
+  }
+}
+
+/* Phase 3 Spanish: Add employee retains its default header. At enlarged text on
+ * phones, the title and step have their own centered row above the actions. */
+@layer nv-b {
+  @media (max-width: 767px) {
+    @container not style(--nv-rem: 16px) {
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-sheetpage.c-addemp:lang(es) > .c-formhead:not(#t30a):not(#t30b):not(#t30c):not(#t30d):not(#t30e) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: auto auto !important; row-gap: var(--b-space-4) !important; height: auto !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-sheetpage.c-addemp:lang(es) > .c-formhead > .c-formhead__t { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-sheetpage.c-addemp:lang(es) > .c-formhead > .c-formhead__l { grid-column: 1 !important; grid-row: 2 !important; justify-self: start !important; }
+      :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-sheetpage.c-addemp:lang(es) > .c-formhead > .c-nav__right { grid-column: 2 !important; grid-row: 2 !important; justify-self: end !important; }
+    }
+  }
+}
+
+/* Keep the visible control in place and give its centre a full touch target. */
+@layer nv-b {
+  .c-addemp:not(.nv-any-lang) .c-formhead__up { position: relative !important; }
+  .c-addemp:not(.nv-any-lang) .c-formhead__up::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--b-target));
+    height: var(--b-target);
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
   }
 }

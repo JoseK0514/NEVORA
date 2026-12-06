@@ -7,7 +7,7 @@ import { requireSessionMutationProof } from '@/lib/auth/session';
 import { managementProof } from '../../../test/fixtures/management';
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:rs.fn(async()=>({employee:{id:'M',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)}))}));
 rs.mock('@/lib/auth/permissions',()=>({ TIME_OFF_REVIEW_ROLES:['OWNER','MANAGER'],requireRoles:rs.fn(),requireSelfService:rs.fn() }));
-rs.mock('@/lib/data/requests',()=>({ createTimeOffRequest:rs.fn(), reviewTimeOffRequest:rs.fn(), withdrawTimeOffRequest:rs.fn() }));
+rs.mock('@/lib/data/requests',()=>({ createTimeOffRequest:rs.fn(), readTimeOffDecision:rs.fn(async()=> 'changed'), reviewTimeOffRequest:rs.fn(), withdrawTimeOffRequest:rs.fn() }));
 rs.mock('next/navigation',()=>({ redirect:(path:string)=>{throw new Error(`redirect:${path}`);} }));
 rs.mock('next/cache',()=>({ revalidatePath:rs.fn() }));
 beforeEach(()=>{rs.clearAllMocks();rs.mocked(requireRoles).mockResolvedValue({id:'M',role:'MANAGER',firstName:'Manager',lastName:'Test',primaryLocationId:'L'});rs.mocked(requireSelfService).mockResolvedValue({id:'E',role:'EMPLOYEE',firstName:'Employee',lastName:'Test',primaryLocationId:'L'});});

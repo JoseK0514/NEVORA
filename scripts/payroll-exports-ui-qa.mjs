@@ -150,7 +150,7 @@ try {
     assert.equal(await page.getByLabel('Column 9 heading', {exact: true}).count(), 0);
     pass(engine + ': ADP template shape, fixed values and custom column removal');
     await page.getByLabel('Profile name', {exact: true}).fill('Fictional payroll CSV ' + engine);
-    await page.getByLabel('Payroll product / edition', {exact: true}).fill('QA provider template v1');
+    await page.getByLabel('Destination system', {exact: true}).fill('QA provider template v1');
     await page.getByRole('textbox', {name: /Verified import requirements/}).fill('Fictional QA CSV template: exact durations, provider identifiers reviewed.');
     await page.getByLabel('Date format', {exact: true}).selectOption('US');
     await page.getByLabel('Decimal places for hours', {exact: true}).fill('2');

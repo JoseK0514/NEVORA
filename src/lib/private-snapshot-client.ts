@@ -1,4 +1,6 @@
 import {announceOfflineHeld} from './offline-hold';
+export const PRIVATE_SESSION_ENDED = 'nevora:session-ended';
+export const PORTAL_SIGNOUT_SIGNAL = 'nevora:portal-signout';
 export type PrivateSnapshot={state:'ready';observedAt:string;validForMs:number}|{state:'unavailable';reason:string};
 export type PrivatePanelState<T>={snapshot:T|null;refreshing:boolean;paused:boolean};
 type EarlyRenewal={safetyMarginMs:number};

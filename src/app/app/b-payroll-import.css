@@ -36,6 +36,10 @@
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-ul:focus { outline: none; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-textbtn { display: inline-flex; align-items: center; min-height: 32px; margin: -6px 0; padding: 0 2px; border: 0; background: none; color: var(--b-teal); font: inherit; font-weight: 600; cursor: pointer; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-textbtn:focus-visible { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: 2px; border-radius: 6px; }
+/* QA on ad25175f and 35bf6afb: Undo was 37×32. Its hit area reaches 44px tall, growing downward only so it leaves the
+ * amount button above it alone, and without moving the line it sits on. */
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-textbtn { position: relative; }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-textbtn::before { content: ""; position: absolute; inset: 0 -4px -12px; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-receipt { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-receipt code { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--b-ink2); }
 
@@ -80,8 +84,8 @@
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-starter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8) var(--b-space-12); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--b-space-8); min-height: 132px; padding: var(--b-space-20) var(--b-space-16);
   border: 1.5px dashed var(--b-field-edge); border-radius: var(--b-radius-field); background: #FFFFFF; text-align: center; }
-:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop[data-over] { border-color: var(--b-teal); border-style: solid; background: var(--b-teal-50); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop[data-loaded] { border-style: solid; border-color: var(--b-line); background: var(--b-hover); }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop[data-over] { border-color: var(--b-teal); border-style: solid; background: var(--b-teal-50); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop[data-invalid] { border-color: var(--b-red); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-drop__hint { margin: 0; font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; color: var(--b-ink); }
@@ -137,10 +141,15 @@
   font-size: 14px; line-height: 20px; font-weight: 600; color: var(--b-ink); cursor: pointer; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-opt input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--b-teal); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-opt:has(input:checked) { background: var(--b-teal-50); box-shadow: inset 0 0 0 1.5px var(--b-teal); color: var(--b-teal); }
-:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-opt:has(input:focus-visible) { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset); }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-opt:has(input:focus-visible),
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-break .pim-opt:focus-within { outline: var(--b-focus-width) solid var(--b-focus); outline-offset: var(--b-focus-offset); }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-choice:disabled .pim-opt { cursor: default; color: var(--b-grey); }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-break .pim-opt { min-width: 0; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); overflow-wrap: anywhere; }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-break-action { margin-block: var(--b-space-8); }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-break-action .b-btn { min-height: var(--b-target); height: auto; white-space: normal; text-align: center; }
 @media (min-width: 768px) {
   :is(#c-root, html) body .app-shell[data-nv-b] .pim :is(.pim-miss, .pim-break) .pim-choice { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--b-space-20); }
+  :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-break .pim-choice { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim :is(.pim-miss, .pim-break) .pim-choice__l { float: left; }
 }
 /* A person's breaks: the summary is the row (name, count, what is left), 48px tall; the list opens under it. */
@@ -202,10 +211,13 @@
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-total[data-kind="diff"] .pim-amt[data-changed] .pim-amt__v { margin: -2px -6px; padding: 2px 6px; border-radius: 6px; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-recon { margin: 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-green); font-weight: 600; }
 :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-recon[data-differs] { color: var(--b-amber); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
+  :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-person__sum:hover { background-color: var(--b-hover); }
+  :is(#c-root, html) body .app-shell[data-nv-b] .pim button.pim-textbtn:enabled:hover { text-decoration: underline; }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__btn:hover { background: var(--b-hover); }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-pick__clear:hover { background: var(--b-teal-50); }
 }
+:is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-person__sum:active { background-color: var(--b-btn-surface-press); }
 @media (pointer: coarse) { :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__btn { min-height: 44px; } }
 /* Under 1024px each person is a stacked card: the name, then each amount on its own line with its label. The header row
  * stays for screen readers; the cells keep their table roles. */
@@ -221,7 +233,8 @@
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-table :is(.pim-row, .pim-total) > th { display: block; padding-bottom: 2px; }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-cap { display: inline; margin-right: auto; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__btn { min-height: 44px; margin: 0 -8px 0 0; }
-  :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__was { flex-basis: 100%; margin-top: 0; padding-bottom: var(--b-space-4); }
+  /* Room for Undo's 44px hit area (QA on f1ed3fa4), so it never covers the next amount button. */
+  :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__was { flex-basis: 100%; margin-top: 0; padding-bottom: var(--b-space-12); }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-amt__in { margin: 0; }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-row__who { min-width: 0; }
   :is(#c-root, html) body .app-shell[data-nv-b] .pim .pim-row__gap { max-width: none; }

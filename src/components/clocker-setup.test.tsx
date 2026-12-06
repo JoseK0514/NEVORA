@@ -25,7 +25,7 @@ rs.mock('react', () => {
 rs.mock('./clocker-language', () => {
   const real = rstestImportedActual1;
   const {CLOCKER_BUTTON_NAMES,clockerKeepNames,clockerText} = clockerCopyActual;
-  return {...real, useClockerCopy: () => hooks.on ? (key: string, params?: Record<string, string | number>) => clockerText(hooks.locale, key, params) : real.useClockerCopy(),useClockerKeepNames:()=>hooks.on?(sentence:string)=>clockerKeepNames(sentence,CLOCKER_BUTTON_NAMES.map(name=>clockerText(hooks.locale,name))):real.useClockerKeepNames()};
+  return {...real, useClockerPresentation: () => hooks.on ? { locale: hooks.locale } : real.useClockerPresentation(), useClockerCopy: () => hooks.on ? (key: string, params?: Record<string, string | number>) => clockerText(hooks.locale, key, params) : real.useClockerCopy(),useClockerKeepNames:()=>hooks.on?(sentence:string)=>clockerKeepNames(sentence,CLOCKER_BUTTON_NAMES.map(name=>clockerText(hooks.locale,name))):real.useClockerKeepNames()};
 });
 import {ClockerSetup, SETUP_WELCOME_MS} from './clocker-setup';
 import {ClockerPinGate} from './clocker-pin-gate';
@@ -50,7 +50,7 @@ describe('first paint (no hooks driven)', () => {
     const html = renderToStaticMarkup(<ClockerSetup {...props} />);
     expect(html).toContain('Set up this tablet');
     // Phase 8 (#20): the location reads as one name, its words kept on one line.
-    expect(html).toContain('This tablet will be the time clock for <strong>Calle\u00a0Loíza</strong>.');
+    expect(html).toContain('This tablet becomes this location’s time clock.');
     expect(html.match(/<li>/g)).toHaveLength(3);
     expect(html).toContain('Point this tablet’s camera at the code, or type the code below.');
     expect(html).toMatch(/<textarea[^>]*name="enrollmentToken"/);
@@ -61,14 +61,14 @@ describe('first paint (no hooks driven)', () => {
   });
   it('Spanish: the same screen with no English sentence left in it', () => {
     const html = renderToStaticMarkup(<ClockerSetup {...props} initialLocale="es" />);
-    for (const line of ['Configura esta tableta', 'Esta tableta será el registro de tiempo de <strong>Calle\u00a0Loíza</strong>.', 'El dueño añade esta tableta y obtiene su código de configuración.', 'Código de configuración', 'Revisando configuración…'])
+    for (const line of ['Configura esta tableta', 'Tu equipo usará esta tableta para ponchar en esta localidad.', 'El dueño añade esta tableta y obtiene su código de configuración.', 'Código de configuración', 'Revisando configuración…'])
       expect(html).toContain(line);
     for (const english of ['Set up this tablet', 'Setup code', 'time clock for', 'Connect tablet', 'How to set it up', 'One-time setup']) expect(html).not.toContain(english);
     expect(html).toContain('lang="es"');
   });
   it('every sentence the screen can say has its Spanish line', () => {
     for (const key of ['Setup code received', 'Type a code instead', 'Connecting…', 'Setup not confirmed', 'No connection', 'This tablet is connected to {location}', 'Open the time clock',
-      'This tablet is offline. Connect it to Wi-Fi, then try again.', 'That link doesn’t have a complete setup code. Type the code from Owner Settings.', 'Enter the whole setup code the Owner sees in Settings\u00a0→\u00a0Clocker\u00a0tablets.',
+      'This tablet is offline. Connect it to Wi-Fi, then try again.', 'That link doesn’t have a complete setup code. Type the code from Owner Settings.', 'Enter the whole setup code the Owner sees in Settings\u00a0→ Clocker\u00a0tablets.',
       'This setup code is expired, already used, or for another location. Ask the Owner for a new code.', 'New tablet setup is paused. Use an already registered tablet to finish an existing shift.', 'Allow cookies, then start tablet setup again.']) {
       expect(CLOCKER_COPY[key], key).toBeTruthy(); expect(CLOCKER_COPY[key]).not.toBe(key);
     }
@@ -233,7 +233,7 @@ describe('the setup code from the Owner’s link, and each answer', () => {
 
   it('Spanish: received, connected, refused and not confirmed carry no English sentence', async () => {
     hooks.locale = 'es';
-    await mount(); expect(words()).toContain('Código de configuración recibido'); expect(words()).toContain('Escribir un código');
+    await mount(); expect(words()).toContain('Código de configuración recibido'); expect(words()).toContain('Escribir el código');
     await connect(); expect(words()).toContain('Esta tableta quedó conectada a Calle Loíza'); expect(words()).toContain('Abrir el registro de tiempo');
     expect(words()).not.toMatch(/Setup|Connect|is ready|time clock|signed out/i);
     hooks.states = []; hooks.refs = []; location.hash = `#setup=${code}`; sent.length = 0;
@@ -248,4 +248,11 @@ describe('the setup code from the Owner’s link, and each answer', () => {
     await mount();
     expect((tree as Node).type).toBe(ClockerShell); expect(shellStatus()).toBe('setup');
   });
+});
+
+it('keeps the complete Spanish navigation path on first render', () => {
+  const html = renderToStaticMarkup(<ClockerSetup locationKey="qa-cafe" locationLabel="Calle Loíza"
+    timeZone="America/Puerto_Rico" initialLocale="es" />);
+  // English flag B5 (Nov 27, 2026): the long word carries a soft hyphen, so it breaks as "Configura-ción" at large text.
+  expect(html).toContain('Configura\u00adción\u00a0→ Tabletas de Clocker.');
 });

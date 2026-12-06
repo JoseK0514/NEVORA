@@ -12,6 +12,11 @@ beforeAll(async()=>{db=await createDisposableExchangeDatabase({mode:'current-run
  await q("INSERT INTO employee_scheduling_settings(employee_id,target_weekly_hours,maximum_weekly_hours) VALUES ('a',24,44)");
 });
 afterAll(async()=>{await db?.dispose();});
+it('unchanged blank policy warns without persisting or changing workspace time',async()=>{
+ const before=await q('SELECT shift_change_policy,updated_at::text FROM workspaces WHERE singleton');
+ expect(await saveShiftChangePolicy({...input,scope:'coverage',replacement:{mode:null,submissionAdvanceMinutes:null,completionAdvanceMinutes:null}},db.executor)).toMatchObject({status:'invalid',fieldErrors:[{field:'mode',message:'Choose an approval option or enter a deadline before saving.'}]});
+ expect(await q('SELECT shift_change_policy,updated_at::text FROM workspaces WHERE singleton')).toEqual(before);
+});
 it('fresh install has no customer policy; independent scope saves retain zero and null',async()=>{
  expect(await readShiftChangePolicy(db.executor)).toBeNull();
  expect(await saveShiftChangePolicy(input,db.executor)).toEqual({status:'saved',revision:1});
@@ -77,4 +82,16 @@ it('database role and specific active session remain authoritative',async()=>{
  await q('DELETE FROM employee_sessions WHERE token_hash=$1',[input.proof.sessionTokenHash]);
  expect(await saveShiftChangePolicy({...input,expectedRevision:1},db.executor)).toMatchObject({status:'invalid',fieldErrors:[{field:'authorization'}]});
  expect(await readShiftChangePolicy(db.executor)).toMatchObject({revision:2});
+});
+
+it('intentional clearing saves once; repeated blanks do not write; stale blanks conflict',async()=>{
+ await q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES ($1,'owner',now()+interval '1 day') ON CONFLICT(token_hash) DO UPDATE SET expires_at=EXCLUDED.expires_at",[input.proof.sessionTokenHash]);
+ const empty={...input,scope:'coverage' as const,expectedRevision:1,replacement:{mode:null,submissionAdvanceMinutes:null,completionAdvanceMinutes:null}};
+ expect(await saveShiftChangePolicy(empty,db.executor)).toEqual({status:'saved',revision:2});
+ const before=await q('SELECT shift_change_policy,updated_at::text FROM workspaces WHERE singleton');
+ expect(await saveShiftChangePolicy({...empty,expectedRevision:2},db.executor)).toMatchObject({status:'invalid',fieldErrors:[{field:'mode'}]});
+ expect(await saveShiftChangePolicy(empty,db.executor)).toEqual({status:'conflict'});
+ expect(await q('SELECT shift_change_policy,updated_at::text FROM workspaces WHERE singleton')).toEqual(before);
+ expect(await saveShiftChangePolicy({...empty,expectedRevision:2,replacement:{mode:null,submissionAdvanceMinutes:0,completionAdvanceMinutes:0}},db.executor)).toEqual({status:'saved',revision:3});
+ expect(await readShiftChangePolicy(db.executor)).toMatchObject({coverage:{revision:3,mode:null,submissionAdvanceMinutes:0,completionAdvanceMinutes:0}});
 });

@@ -1,7 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect,it,rs} from '@rstest/core';
-const state=rs.hoisted(()=>({lang:'en' as 'en'|'es',keptId:null as string|null}));
-rs.mock('next/headers',()=>({cookies:async()=>({get:(name:string)=>name==='nv-login-id'&&state.keptId!==null?{value:state.keptId}:undefined})}));
+const state=rs.hoisted(()=>({lang:'en' as 'en'|'es',keptId:null as string|null,passwordUpdated:false}));
+rs.mock('next/headers',()=>({cookies:async()=>({get:(name:string)=>name==='nv-login-id'&&state.keptId!==null?{value:state.keptId}:name==='nv-password-updated'&&state.passwordUpdated?{value:'1'}:undefined})}));
 rs.mock('@/lib/auth-lang.server',()=>({readAuthLang:async()=>state.lang}));
 rs.mock('@/lib/data/workspaces',()=>({getPublicWorkspaceName:async()=>'Fictional workspace'}));
 rs.mock('@/app/login/actions',()=>({login:async()=>{}}));
@@ -119,4 +119,24 @@ it.each([
   const other=renderToStaticMarkup(await LoginPage({searchParams:Promise.resolve(params)}));
   expect(other).not.toContain(title);expect(other.match(/class="b-callout"/g)?.length??0).toBeLessThanOrEqual(1);
  }
+});
+
+it.each([
+ ['en','Password updated','Sign in with your new password.'],
+ ['es','Contraseña actualizada','Inicia sesión con tu contraseña nueva.'],
+] as const)('shows confirmed password success at sign-in in %s',async(lang,title,body)=>{
+ state.lang=lang;
+ const render=async(params:{passwordUpdated?:string;ended?:string;error?:string})=>
+  renderToStaticMarkup(await LoginPage({searchParams:Promise.resolve(params)}));
+ expect(await render({passwordUpdated:'1'})).not.toContain(title);
+ state.passwordUpdated=true;
+ try {
+  const confirmed=await render({passwordUpdated:'1',ended:'1'});
+  expect(confirmed).toContain(parts(title,body));
+  expect(confirmed).toMatch(/<div class="b-callout" data-tone="green"><span class="b-callout__ic"/);
+  expect(confirmed).toMatch(/<span id="login-password-updated-announcement"[^>]*role="status"[^>]*><\/span>/);
+  expect(confirmed.match(/class="b-callout"/g)).toHaveLength(1);
+  expect(await render({})).not.toContain(title);
+  expect(await render({passwordUpdated:'1',error:'invalid'})).not.toContain(title);
+ }finally{state.passwordUpdated=false;}
 });

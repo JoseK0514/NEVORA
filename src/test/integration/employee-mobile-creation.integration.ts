@@ -90,6 +90,14 @@ it('integrates own Employee mobile swap/cover creation and inability reporting t
    await shot('cover-recorded');
    const [cover]=await q<{id:string;status:string}>('SELECT id,status FROM shift_exchanges WHERE source_shift_id=$1',[coverId]);expect(cover.status).toBe('OPEN');expect((await q('SELECT employee_id FROM shifts WHERE id=$1',[coverId]))[0].employee_id).toBe(actor);record('Cover creates only an own OPEN offer and keeps the shift assigned until coverage completes');
    stage='report-draft';await load('callout',reportId);await page.getByRole('button',{name:'Send to manager',exact:true}).click();await page.getByText('Choose a reason for your report.',{exact:true}).waitFor();await page.getByRole('radio',{name:'Other',exact:true}).check();await page.getByRole('button',{name:'Send to manager',exact:true}).click();await page.getByText('Please provide at least 3 characters of detail when selecting Other.',{exact:true}).waitFor();expect((await q<{count:number}>('SELECT count(*)::integer AS count FROM shift_callouts WHERE shift_id=$1',[reportId]))[0].count).toBe(0);await formMatrix('Send to manager','report-validation');await shot('report-validation');record('Report with Other validation passes Light/Dark320390430,48px primary contrast and200%text/nav clearance');
+   // A fixed-width card can hide clipped text even when the document has no horizontal overflow.
+   const reportNotice=page.locator('.em-creation:visible .c-xs-who--fill');
+   expect(await reportNotice.evaluate((row:HTMLElement)=>{
+    const detail=row.querySelector('.c-xs-option__main > span');
+    if(!detail)return false;
+    const range=document.createRange();range.selectNodeContents(detail);
+    return Array.from(range.getClientRects()).every(line=>line.right<=row.getBoundingClientRect().right+1);
+   })).toBe(true);
    const note='PRIVATE_UNSENT_'+index;await page.getByRole('textbox',{name:/Note/}).fill(note);await reread();expect(await page.getByRole('textbox',{name:/Note/}).inputValue()).toBe(note);
    expected=true;await context.setOffline(true);await page.locator('.em-creation:visible[data-creation-state="paused"]').waitFor();expect(await page.locator('.em-creation:visible').innerText()).not.toContain(note);expect(await page.getByRole('textbox',{name:/Note/}).count()).toBe(0);await context.setOffline(false);await refreshed();expected=false;expect(await page.getByRole('textbox',{name:/Note/}).inputValue()).toBe(note);
    const original=await reviewedFixtureSource(app.database.executor,reportId);await q("UPDATE shifts SET start_time='21:00' WHERE id=$1",[reportId]);await publishScheduleWithRevision({locationId:'loc-1',weekStart:f.week,managerId:'QAOWNER'},app.database.executor);await reread();await page.getByRole('button',{name:'Review updated shift',exact:true}).waitFor();expect(await page.getByRole('button',{name:'Send to manager',exact:true}).isDisabled()).toBe(true);expect(await page.getByRole('textbox',{name:/Note/}).inputValue()).toBe(note);

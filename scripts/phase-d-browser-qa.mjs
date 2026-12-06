@@ -1,3 +1,4 @@
+import {verifyReportDirectEntry} from './report-direct-entry-browser-check.mjs';
 import {registerTestTablet, saveClockerPin} from './clocker-browser-setup.mjs';
 import {publishScheduleWithRevision} from '../src/test/integration/management-api.ts';
 import {boundCorrectionPost} from './phase-d-correction-http-fixture.mjs';
@@ -45,8 +46,8 @@ let app,smtp,currentPage,recoveryEmployee,lifecycle='setup';const browsers=[],pi
 const url='/app/timecards?start=2026-09-21&end=2026-09-27';
 async function issueAssistedRecovery(page,employeeId,attestation){
  await page.getByLabel('Employee ID',{exact:true}).fill(employeeId);
- await page.getByRole('combobox',{name:'How you checked who they are',exact:true}).selectOption('other');
- await page.getByRole('textbox',{name:'How you checked',exact:true}).fill(attestation);
+ await page.getByRole('combobox',{name:'How you checked',exact:true}).selectOption('other');
+ await page.getByRole('textbox',{name:'Describe how you checked',exact:true}).fill(attestation);
  await page.getByRole('switch',{name:'I confirmed who they are',exact:true}).check();
  await page.getByRole('button',{name:'Make reset link',exact:true}).click();
  await page.getByRole('button',{name:'Show code',exact:true}).click();
@@ -132,12 +133,13 @@ try{
       report.rscCaughtErrorControl=await verifyRscCaughtErrorDiagnostic(browser);
       assert.equal(report.rscCaughtErrorControl.observerVerified,true,'Caught RSC error observation must retain both network and processing controls without suppressing console output');
     }
+    await verifyReportDirectEntry({browser,app,engine,report,evidence,openContext:context,managerId:'D3-M'});
     const {context:employee,page:ep}=await context(browser,'D3-E');await ep.goto(app.url+url);
     // Corporate Time (Release 1 board E-PastTimecards, Oct 30): an Employee's /app/timecards hands the chosen period over to
     // Time's pushed "Past timecards" page (/app/my-time?view=cards) on every screen. The period card carries the recorded
     // total and its breaks; each day row opens that day's punches, where "Request a correction" lives.
     const cardsUrl='/app/my-time?view=cards&start=2026-09-21&end=2026-09-27',periodCard=ep.locator(':is(#hours-timecard,#b-hours-timecard):visible');
-    const pastCards=async()=>{await ep.waitForURL(u=>u.pathname+u.search===cardsUrl);await ep.locator('.c-hours[data-hours-view="cards"][data-hours-state="ready"]').waitFor();await ep.getByRole('heading',{name:'Past timecards',exact:true,level:1}).waitFor();await periodCard.waitFor();const laterLink=ep.locator('.c-hours').getByRole('link',{name:/\b1 shift, 8 h$/});await laterLink.waitFor();assert.equal(await laterLink.getAttribute('href'),'/app/my-time?view=cards&start=2026-09-28&end=2026-10-04','The adjacent week must have its actual seeded shift and eight-hour total, not an unavailable read');};
+    const pastCards=async()=>{await ep.waitForURL(u=>u.pathname+u.search===cardsUrl);await ep.locator('.c-hours[data-hours-view="cards"][data-hours-state="ready"]').waitFor();await ep.getByRole('heading',{name:'Past timecards',exact:true,level:1}).waitFor();await periodCard.waitFor();const laterHref='/app/my-time?view=cards&start=2026-09-28&end=2026-10-04';const laterLink=ep.locator('#b-hours-weeks').getByRole('link').filter({has:ep.getByText('Sep 28–Oct 4',{exact:true})});await laterLink.waitFor();assert.equal(await laterLink.getAttribute('href'),laterHref,'The adjacent week retains its canonical destination');await laterLink.getByText('1 shift · Not approved yet',{exact:true}).waitFor();assert.equal((await laterLink.locator('.b-row__end [aria-hidden="true"]').innerText()).trim(),'8 h','The adjacent week has its actual seeded eight-hour total, not an unavailable read');};
     await pastCards();assert.equal(await periodCard.count(),1);
     assert.match(await periodCard.locator('.c-big,.eb-sum__big').locator('[aria-hidden="true"]:visible').innerText(),/^8\s*h$/);assert(await periodCard.getByText('Hours · includes 30 min of breaks',{exact:true}).isVisible());checked(engine+': employee self period and break totals');
     await periodCard.locator('a[href*="entry=D3-UI"]').click();await ep.waitForURL(u=>u.pathname==='/app/my-time'&&u.searchParams.get('entry')==='D3-UI');
@@ -159,14 +161,14 @@ try{
       (report.employeeControlGeometry??=[]).push({engine,viewport:width,surface:'past-timecards',...geometry});
       await writeFile(join(evidence,'employee-control-geometry-report.json'),JSON.stringify({checkpoint:report.checkpoint,tree:report.tree,measurements:report.employeeControlGeometry},null,2));
       const rendered=geometry.controls.filter(control=>control.rendered);
-      assert(geometry.scroll<=geometry.width+2,`${engine} ${width} page overflow`);for(const name of ['Show earlier weeks','Your correction requests'])assert(rendered.some(control=>control.label?.startsWith(name)),name+' period control is rendered');assert(rendered.some(control=>control.href?.includes('start=2026-09-28')),'The later week period control is rendered');assert(!rendered.some(control=>control.label?.startsWith('Earlier week')),'The Earlier week row is replaced by earlier week cards');assert(rendered.some(control=>/^(?:Tue,? (?:Sep )?22|Tuesday, September 22)\b/.test(control.label??'')),'The period day row is rendered');assert(rendered.every(control=>control.height>=43.5),`${engine} ${width} rendered period controls keep the existing target floor`);checked(`${engine}: employee geometry ${width}`);
+      assert(geometry.scroll<=geometry.width+2,`${engine} ${width} page overflow`);for(const name of ['Show earlier weeks','Your correction requests'])assert(rendered.some(control=>control.label?.startsWith(name)),name+' period control is rendered');assert(rendered.some(control=>control.href?.includes('start=2026-09-28')),'The later week period control is rendered');assert(!rendered.some(control=>control.label?.startsWith('Earlier week')),'The Earlier week row is replaced by earlier week cards');assert(rendered.some(control=>control.href===cardsUrl+'&entry=D3-UI'&&/Tuesday, September 22\b/.test(control.label??'')),'The period day row is rendered');assert(rendered.every(control=>control.height>=43.5),`${engine} ${width} rendered period controls keep the existing target floor`);checked(`${engine}: employee geometry ${width}`);
     }
     {const nativeTab=process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab';
      const back=ep.locator('.b-screen .b-back:visible');await back.focus();assert(await back.evaluate(e=>document.activeElement===e));await ep.keyboard.press(nativeTab);assert(await periodCard.getByRole('link',{name:/^(?:Tue,? (?:Sep )?22|Tuesday, September 22)\b/}).evaluate(e=>document.activeElement===e),'Tab moves from Time into the chosen week’s first day');
      const showEarlier=ep.getByRole('button',{name:'Show earlier weeks',exact:true});await showEarlier.focus();assert(await showEarlier.evaluate(e=>document.activeElement===e));await ep.keyboard.press(nativeTab);assert(await ep.getByRole('link',{name:/^Your correction requests/}).evaluate(e=>document.activeElement===e),'Tab moves from Show earlier weeks to Your corrections');assert.equal(await ep.getByRole('link',{name:/^Your correction requests/}).getAttribute('href'),'/app/my-time?view=corrections','The focused correction link retains its canonical destination');}checked(engine+': period keyboard focus');
     const {context:management,page:mp}=await context(browser,'D3-M');await mp.goto(app.url+url);
     const card=mp.getByRole('dialog');
-    const timecardOpener=()=>mp.getByRole('button',{name:/^(Avery|Renamed) Period QA(?:,|$)/});
+    const timecardOpener=()=>mp.getByRole('button',{name:/^(Avery|Renamed) Period QA(?:\s|,|$)/});
     const openCard=async()=>{await timecardOpener().click();await card.getByRole('heading',{name:/^(Avery|Renamed) Period QA$/}).waitFor();};
     // Owner premium: Timecards has no standing Refresh button (it reads fresh on load), so the re-read is a page reload.
     const refreshCards=async()=>{await card.getByRole('button',{name:'Done',exact:true}).click();await mp.reload();await openCard();};
@@ -216,10 +218,10 @@ try{
     currentPage=mp;
     // Exercise the real protected return even where headless windows keep focus.
     // This is an explicit lifecycle regression, not physical OS certification.
-    const returnDeadline=performance.now()+15000,returnReceipt={engine,lifecycle:'explicit blur/focus',stage:'starting',responseStatus:null,bodyFinished:false};(report.managerReturn??=[]).push(returnReceipt);
+    const returnDeadline=performance.now()+15000,returnReceipt={engine,lifecycle:'explicit hidden/visible',stage:'starting',responseStatus:null,bodyFinished:false};(report.managerReturn??=[]).push(returnReceipt);
     await runBeforeRecoveryDeadline(async()=>{
-      await mp.evaluate(()=>window.dispatchEvent(new Event('blur')));
-      await mp.getByRole('heading',{name:'View paused',exact:true}).waitFor();
+      await mp.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});
+      await mp.locator('#timecard-D3-E').waitFor({state:'detached'});
       assert.equal(await mp.locator('#timecard-D3-E').count(),0,'Retired manager cards stay hidden before a fresh authority/page read');assert.equal(await timecardOpener().count(),0,'The actual phone or desktop employee control is absent while the manager view is retired');returnReceipt.stage='fresh-read';
       const [response]=await Promise.all([
         mp.waitForResponse(response=>{
@@ -229,7 +231,7 @@ try{
         },{timeout:15000}),
         (async()=>{
           const rsc=mp.waitForRequest(request=>{const target=new URL(request.url());return target.origin===app.url&&target.pathname==='/app/timecards'&&request.headers().rsc==='1';},{timeout:15000});
-          await mp.bringToFront();await mp.evaluate(()=>window.dispatchEvent(new FocusEvent('focus')));await rsc;
+          await mp.bringToFront();await mp.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await rsc;
           // The existing RSC recovery owns this return to the selected period.
         })(),
       ]);
@@ -278,7 +280,12 @@ try{
     // The access frame gives each view a 15 s window and then re-checks it (remounting the page); start the wide steps on a
     // fresh view. Choosing the same sole finalized person is a fresh business duplicate, not another successful export.
     await mp.setViewportSize({width:1440,height:1000});await mp.reload();await settled(mp);
-    await openPeople();assert.equal(await averyExport.isChecked(),false);await averyExport.check();assert.equal(await exportFiles.count(),0);
+    await openPeople();
+    assert.equal(await averyExport.isChecked(),true,'A fresh export shows its sole finalized employee checked');
+    await averyExport.uncheck();
+    assert.equal(await mp.getByRole('button',{name:'Create export',exact:true}).isDisabled(),true,'Removing the last employee disables export');
+    await averyExport.check();
+    assert.equal(await exportFiles.count(),0);
     const duplicateDownloads=[],observeDuplicateDownload=file=>duplicateDownloads.push(file.suggestedFilename());mp.on('download',observeDuplicateDownload);
     try{
       const duplicate=await createExport();exportEvidence.freshDuplicate={...duplicate,downloadEvents:duplicateDownloads};assert.equal(duplicate.status,409);assert.deepEqual(duplicate.body,{state:'already_generated'});
@@ -306,7 +313,7 @@ try{
     await settled(mp);
     // The downloads above can use most of the access frame's 15 s view window; the mapping steps start on a fresh view so
     // a slow background refresh can't retire the page mid-save.
-    await mp.reload();await settled(mp);await mp.locator('summary').filter({hasText:'File format'}).click();await mp.getByLabel('Profile name',{exact:true}).fill('Fictional customer CSV');await mp.getByLabel('Payroll product / edition',{exact:true}).fill('Fictional provider');await mp.getByRole('checkbox',{name:/I verified the required fields/}).check();await mp.getByRole('button',{name:'Save mapping profile',exact:true}).click();await mp.getByRole('status').filter({hasText:'Mapping saved as revision 1'}).waitFor();checked(engine+': current manager configurable mapping save');
+    await mp.reload();await settled(mp);await mp.locator('summary').filter({hasText:'File format'}).click();await mp.getByLabel('Profile name',{exact:true}).fill('Fictional customer CSV');await mp.getByLabel('Destination system',{exact:true}).fill('Fictional provider');await mp.getByRole('checkbox',{name:/I verified the required fields/}).check();await mp.getByRole('button',{name:'Save mapping profile',exact:true}).click();await mp.getByRole('status').filter({hasText:'Mapping saved as revision 1'}).waitFor();checked(engine+': current manager configurable mapping save');
     for(const width of [320,375,390,430,768,1024,1440]){await mp.setViewportSize({width,height:1000});const geometry=await mp.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,scrollX:window.scrollX,inner:window.innerWidth,overflow:[...document.querySelectorAll('*')].filter(e=>(e.getBoundingClientRect().right+window.scrollX>document.documentElement.clientWidth+2||e.scrollWidth>e.clientWidth+2)&&getComputedStyle(e).display!=='none').map(e=>({tag:e.tagName,class:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right,scroll:e.scrollWidth,client:e.clientWidth,minWidth:getComputedStyle(e).minWidth,overflow:getComputedStyle(e).overflow,caption:e.tagName==='LABEL'?e.textContent.slice(0,140):null,children:e.tagName==='LABEL'?[...e.children].map(child=>({tag:child.tagName,width:child.getBoundingClientRect().width,scroll:child.scrollWidth,overflow:getComputedStyle(child).overflow})):undefined})).slice(-25)}));if(geometry.scroll>geometry.width+2){console.log(JSON.stringify(geometry));await mp.screenshot({path:join(evidence,`${engine}-mapping-overflow.png`),fullPage:true});}assert(geometry.scroll<=geometry.width+2,`${engine}: mapping overflow ${width}`);checked(`${engine}: mapping geometry ${width}`);}
     currentPage=mp;await openPeriodReports(mp,app.url,engine,report);
     await verifyReportRecoveryNavigation(mp,app,engine,report,'D3-M');
@@ -314,14 +321,44 @@ try{
     // the explicit fixture grants before entering the next review scenario.
     await grantOwnedManagerWorkforcePermission(app.database.executor,'D3-M','loc-1','REVIEW_TIME_EXCEPTION');
     await grantOwnedManagerWorkforcePermission(app.database.executor,'D3-M','loc-1','APPROVE_LEAVE');
-    // Insights (board O-Insights): the screen shows the board's cards. With no published plan the Hours worked card shows the
-    // canonical recorded total alone, with no planned figure or over/under-plan pill; the full report (print) keeps the
-    // "Scheduled vs recorded" section with its unavailable-plan status, checked under print below.
-    const labor=mp.locator('#ins-labor');await labor.waitFor();assert.match(await labor.locator('.c-ins__labor b').innerText(),/^8\s*h$/);assert.equal(await labor.locator('.c-ins__labor span').count(),0);assert.match(await labor.innerText(),/^Hours worked/);assert.equal(await labor.locator('.c-ins__bar').count(),0);assert.equal(await labor.locator('.c-pill').count(),0);assert.doesNotMatch(await labor.innerText(),/planned|plan/);assert.equal(await mp.locator('#ins-days > .c-card__head > .c-card__aside').count(),0,'The period total is said once, on Hours worked');assert.equal(await mp.locator('#ins-days .c-ins__chart').count(),0,'One recorded day does not produce a misleading chart');assert(await mp.locator('#ins-days').getByText('Not enough data yet',{exact:true}).isVisible());assert(await mp.locator('#ins-days').getByText('The chart appears once two days have recorded time.',{exact:true}).isVisible());assert.equal(await mp.locator('#ins-days').getByText('No recorded time in this period',{exact:true}).count(),0);
-    // Current contract: unavailable comparisons and absent cover requests are explained, never fabricated as zero/dash tiles.
-    {const protectedReply=await mp.request.post(app.url+'/api/reports',{headers:{origin:app.url,'x-nevora-reports':'1'},data:{startDate:'2026-09-21',endDate:'2026-09-27'}});assert.equal(protectedReply.status(),200);const facts=projectReports((await protectedReply.json()).source);assert.deepEqual(facts.period,{startDate:'2026-09-21',endDate:'2026-09-27'});assert.equal(facts.summary.recordedNanoseconds,String(8n*60n*60n*1000000000n));assert.notEqual(facts.attendance.state,'ready');assert.equal(facts.attendance.groups.flatMap(group=>group.observations).filter(item=>item.kind==='CLOCK_IN_AFTER_SCHEDULE_START').length,0);assert.equal(facts.coverageReliability.observedCoverageRequests,0);
-     const attendance=mp.locator('#ins-attendance');assert.deepEqual((await attendance.locator('dt').allInnerTexts()).map(value=>value.replace(/\s+/g,' ').trim()),['Time off']);assert.deepEqual((await attendance.locator('dd').allInnerTexts()).map(value=>value.replace(/\s+/g,' ').trim()),['0']);assert.equal(await attendance.locator('.c-ins__reason').count(),1);assert.equal((await attendance.locator('.c-ins__reason').innerText()).trim(),'No one asked for cover this period.');assert.equal(await attendance.locator('.c-ins__check').getByText('1 clock‑in couldn’t be compared with the schedule',{exact:true}).count(),1);assert(await attendance.locator('.c-ins__check').getByText('1 clock‑in couldn’t be compared with the schedule',{exact:true}).isVisible());assert.equal(await attendance.getByText('Late clock‑ins',{exact:true}).count(),0);assert.equal(await attendance.getByText('Cover filled',{exact:true}).count(),0);}
-    const printReport=mp.locator('.c-ins-print');assert.equal(await printReport.locator('[role="status"]').filter({hasText:'Scheduled totals and differences are unavailable'}).count(),1,'The full report keeps the unpublished-plan status');checked(engine+': report canonical totals and unpublished-plan distinction');
+    // Insights preserves the canonical recorded total and explains why an unpublished period has no plan comparison.
+    const labor=mp.locator('#ins-labor');await labor.waitFor();
+    assert.match(await labor.locator('.c-ins__labor b').innerText(),/^8\s*h$/);
+    assert.equal(await labor.locator('.c-ins__labor span').innerText(),'recorded · Not compared with the plan: part of this period isn’t published');
+    assert.match(await labor.innerText(),/^Recorded time, including breaks/);
+    assert.equal(await labor.locator('.c-ins__bar').count(),0);assert.equal(await labor.locator('.c-pill').count(),0);
+    assert.equal(await mp.locator('#ins-days > .c-card__head > .c-card__aside').count(),0,'The period total is said once, on Recorded time, including breaks');assert.equal(await mp.locator('#ins-days .c-ins__chart').count(),0,'One recorded day does not produce a misleading chart');assert(await mp.locator('#ins-days').getByText('Not enough data yet',{exact:true}).isVisible());assert(await mp.locator('#ins-days').getByText('The chart appears once two days have recorded time.',{exact:true}).isVisible());assert.equal(await mp.locator('#ins-days').getByText('No recorded time in this period',{exact:true}).count(),0);
+    const protectedReply=await mp.request.post(app.url+'/api/reports',{headers:{origin:app.url,'x-nevora-reports':'1'},data:{startDate:'2026-09-21',endDate:'2026-09-27'}});
+    assert.equal(protectedReply.status(),200);
+    const facts=projectReports((await protectedReply.json()).source);
+    assert.deepEqual(facts.period,{startDate:'2026-09-21',endDate:'2026-09-27'});
+    assert.equal(facts.summary.recordedNanoseconds,String(8n*60n*60n*1000000000n));
+    assert.notEqual(facts.attendance.state,'ready');
+    assert.equal(facts.attendance.groups.flatMap(group=>group.observations).filter(item=>item.kind==='CLOCK_IN_AFTER_SCHEDULE_START').length,0);
+    assert.equal(facts.coverageReliability.observedCoverageRequests,0);
+    assert.equal(facts.callouts.filter(request=>request.status!=='CANCELLED').length,0);
+    assert.equal(facts.timeOffSubmitted.length,0);
+
+    const requests=mp.locator('#ins-requests');
+    for(const [label,empty,basis] of [
+      ['People who sent a can’t-work request','No one sent a can’t-work request for these dates.','For shifts scheduled in this period. Each person is counted once.'],
+      ['People who requested time off','No one requested time off in this period.','Submitted in this period, including requests for future dates. Each person is counted once.'],
+    ]){
+      const disclosure=requests.locator('details').filter({has:mp.getByText(label,{exact:true})});
+      const summary=disclosure.locator('summary');
+      await summary.waitFor();
+      assert.equal(await summary.locator('strong').innerText(),'0');
+      assert.equal(await disclosure.getAttribute('open'),null);
+      await summary.click();
+      await disclosure.getByText(empty,{exact:true}).waitFor();
+      await disclosure.getByText(basis,{exact:true}).waitFor();
+      await summary.click();
+    }
+    assert.equal(await mp.locator('#ins-attendance').count(),0,'The interactive report keeps historical attendance and coverage out of the summary');
+    const printReport=mp.locator('.c-ins-print');
+    assert.equal(await printReport.locator('[role="status"]').filter({hasText:'Scheduled totals and differences are unavailable'}).count(),1,'The full report keeps the unpublished-plan status');
+    assert.equal(await printReport.getByText('No one asked for cover this period.',{exact:true}).count(),1,'The full report retains coverage history');
+    checked(engine+': report canonical totals and unpublished-plan distinction');
     for(const width of [320,375,390,430,768,1024,1440]){await mp.setViewportSize({width,height:1000});assert(await mp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));checked(`${engine}: reports geometry ${width}`);}
     await mp.getByLabel('First day',{exact:true}).focus();assert(await mp.getByLabel('First day',{exact:true}).evaluate(e=>document.activeElement===e));await mp.keyboard.press(process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab');assert(await mp.getByLabel('First day',{exact:true}).evaluate(first=>{const active=document.activeElement;return document.hasFocus()&&!!active&&!!first.form?.contains(active)&&active.getClientRects().length>0;}),'Native Tab keeps visible focus inside the real period form');checked(engine+': report native date focus and Tab within the period form');
     const reportScreen=join(evidence,`${engine}-reports-390.png`);await mp.setViewportSize({width:390,height:1000});await mp.screenshot({path:reportScreen,fullPage:true});report.screenshots.push(reportScreen);
@@ -367,8 +404,25 @@ try{
     const moreRow=center.locator('#b-todo-more a.b-row--link[href="/app/inbox?view=more"]'),requestLists=['/app/requests','/app/exchange','/app/availability','/app/inbox?view=more'];
     const recheckInbox=()=>mp.evaluate(()=>window.dispatchEvent(new Event('nevora:time-correction-changed')));
     const assertNoInboxEmpty=async()=>{assert.equal(await center.getByText('You’re all set',{exact:true}).count(),0,'No empty title while unconfirmed');assert.equal(await center.getByText('Nothing needs you right now.',{exact:true}).count(),0,'No false empty explanation while unconfirmed');};
-    const assertInboxCountsCleared=async()=>{assert.equal(await todoCards.count(),0,'No counted card while unconfirmed');assert.equal(await todoRows.count(),0,'No private row while unconfirmed');assert.deepEqual(await moreRow.evaluateAll(rows=>rows.filter(row=>/\d/.test(row.textContent)).length),0,'Later descriptions carry no private count while unconfirmed');assert.deepEqual(await center.locator(primaryRows).evaluateAll(rows=>rows.map(row=>row.getAttribute('href'))),requestLists,'Only the four public primary destinations remain anywhere on the unconfirmed surface');assert.equal(await center.locator('.b-card__h > h2 > .b-pill').count(),0,'No private group counter remains anywhere while unconfirmed');assert.doesNotMatch(await center.innerText(),/\(\d+\)/);};
-    await mp.route('**/api/manager/action-center',route=>new Promise(resolve=>{releaseActions=()=>route.continue().then(resolve);}));await mp.goto(centerUrl);await center.getByText('Checking what needs you…',{exact:true}).first().waitFor();await assertNoInboxEmpty();await assertInboxCountsCleared();await waitUntil(()=>releaseActions);const initialRead=mp.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/action-center');await releaseActions();await mp.unroute('**/api/manager/action-center');const inboxActions=await (await initialRead).json();await readyInbox();checked(engine+': D7 Things to do loading hides private rows and counts and never claims all clear');
+    // Loading and reconnecting defer shortcuts to avoid shifting the layout.
+    // A temporary failure keeps shortcuts available. A denied read hides them.
+    const assertInboxCountsCleared = async (expectedState) => {
+      const state = mp.locator('main .c-todo [data-todo-state]');
+      if (expectedState) {
+        assert.equal(await state.getAttribute('data-todo-state'), expectedState, 'The expected Inbox state is visible');
+      }
+      assert.equal(await todoCards.count(), 0, 'No counted card while unconfirmed');
+      assert.equal(await todoRows.count(), 0, 'No private row while unconfirmed');
+      assert.equal(await moreRow.evaluateAll(rows => rows.filter(row => /\d/.test(row.textContent)).length), 0,
+        'Later descriptions carry no private count while unconfirmed');
+      const expectedLinks = expectedState ? [] : requestLists;
+      assert.deepEqual(await center.locator(primaryRows).evaluateAll(rows => rows.map(row => row.getAttribute('href'))),
+        expectedLinks, 'Shortcuts appear only after a temporary read failure has settled');
+      assert.equal(await center.locator('.b-card__h > h2 > .b-pill').count(), 0,
+        'No private group counter remains anywhere while unconfirmed');
+      assert.doesNotMatch(await center.innerText(), /\(\d+\)/);
+    };
+    await mp.route('**/api/manager/action-center',route=>new Promise(resolve=>{releaseActions=()=>route.continue().then(resolve);}));await mp.goto(centerUrl);await center.getByText('Checking what needs you…',{exact:true}).first().waitFor();await assertNoInboxEmpty();await assertInboxCountsCleared('loading');await waitUntil(()=>releaseActions);const initialRead=mp.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/action-center');await releaseActions();await mp.unroute('**/api/manager/action-center');const inboxActions=await (await initialRead).json();await readyInbox();checked(engine+': D7 Things to do loading hides private rows and counts and never claims all clear');
     const centerReply=await mp.request.post(app.url+'/api/manager/action-center',{headers:{origin:app.url,'x-nevora-action-center':'1','x-nevora-actor':'D3-M'},data:{weekStart:'2026-09-21'}});assert(centerReply.ok());const actions=await centerReply.json();assert.equal(actions.items.length,new Set(actions.items.map(item=>item.id)).size);assert.equal(actions.counts.total,actions.counts.scheduling+actions.counts.requests+actions.counts.timekeeping);assert(actions.counts.scheduling>0&&actions.counts.requests>0&&actions.counts.timekeeping>0);assert(actions.items.some(i=>i.id==='TIME_CORRECTION:'+submittedBody.requestId));assert(actions.items.some(i=>i.type==='TIMECARD'&&i.employeeId==='D3-E'));assert(actions.items.some(i=>i.type==='TIME_OFF'));const noted=actions.items.filter(item=>JSON.stringify(item).includes('PRIVATE D7 ABSENCE REASON'));assert.equal(noted.length,1);assert.equal(noted[0].id,'TIME_OFF:'+timeOffId);assert.equal(noted[0].request.note,'PRIVATE D7 ABSENCE REASON');assert(!JSON.stringify(actions.items.map(({request,...compact})=>compact)).includes('PRIVATE D7 ABSENCE REASON'));assert(!JSON.stringify(actions).includes('Fictional completed work for queue verification'));checked(engine+': D7 canonical mixed-source counts, deduplication and authorized request-note scope and compact/private-correction exclusion');
     assert.equal(inboxActions.state,'ready');assert.equal(inboxActions.items.length,new Set(inboxActions.items.map(item=>item.id)).size);const ownReview=inboxActions.items.find(item=>item.type==='TIMECARD'&&item.employeeId==='D3-M');assert(ownReview,'The fixture contains an actual own timecard counterfactual');assert.equal(ownReview.review.independentReviewRequired,true);assert.equal(ownReview.review.actorMayReview,false);
     const todayReply=await mp.request.get(app.url+'/api/manager/today',{headers:{'x-nevora-today':'1'}}),todaySource=await todayReply.json();assert(['ready','unavailable'].includes(todaySource.state));if(todaySource.state==='ready')assert.equal(todayReply.status(),200);
@@ -385,13 +439,13 @@ try{
      assert.equal(await more.locator('a[href="/app/requests"]').count(),1,'The full Time off list is reachable from More');}
     // Later's category description is separate from the actionable badge; its page enumerates plan and earlier groups.
     assert.equal(await moreRow.count(),1,'Later and done is always reachable');const moreShown=await moreRow.count()>0;let moreCards=[];
-    if(moreShown){assert.equal(await moreRow.locator('.b-pill').count(),0,'Later descriptions are separate from the actionable badge');assert.match(await moreRow.getAttribute('aria-label'),/^Later and done: /);
+    if(moreShown){assert.equal(await moreRow.locator('.b-pill').count(),0,'Later descriptions are separate from the actionable badge');assert.equal((await moreRow.locator('.b-row__tt').innerText()).trim(),'Later and done','The public destination is named by its visible title');
       await moreRow.click();await mp.waitForURL(u=>u.pathname==='/app/inbox'&&u.searchParams.get('view')==='more');await readyInbox();await mp.getByRole('heading',{name:'Later and done',exact:true,level:1}).waitFor();
       moreCards=await readCards();assert(positiveCards(moreCards));
       assert.deepEqual(moreCards.map(card=>card.id),['todo-plan','todo-earlier'].filter(id=>moreCards.some(card=>card.id===id)),'Later and done follows the approved order');
       await mp.goto(centerUrl);await readyInbox();
     }
-    const planCount=moreCards.find(card=>card.id==='todo-plan')?.count??0,earlierCount=moreCards.find(card=>card.id==='todo-earlier')?.count??0;const laterDescription=[planCount?`${planCount} planned`:null,earlierCount?`${earlierCount} done`:null].filter(Boolean).join(' · ')||'Nothing later or done';assert.equal((await moreRow.locator('.b-row__s').innerText()).trim(),laterDescription);assert.equal(await moreRow.getAttribute('aria-label'),'Later and done: '+laterDescription.toLowerCase());
+    const planCount=moreCards.find(card=>card.id==='todo-plan')?.count??0,earlierCount=moreCards.find(card=>card.id==='todo-earlier')?.count??0;const laterDescription=[planCount?`${planCount} to plan`:null,earlierCount?`${earlierCount} done`:null].filter(Boolean).join(' · ')||'Nothing later or done';assert.equal((await moreRow.locator('.b-row__s').innerText()).trim(),laterDescription);assert.equal(await moreRow.getAttribute('href'),'/app/inbox?view=more','The visible later/done counts retain their canonical destination');
     (report.inboxVisibility??=[]).push({engine,cards:cardCounts,more:moreCards});
     const expectedTotal=inboxActions.items.filter(item=>!['TIMECARD','TIME_CORRECTION'].includes(item.type)||item.review?.actorMayReview===true&&item.review.unavailableReason!=='facts_unavailable').length+(todaySource.state==='ready'?todaySource.missed.length:0);
     assert.equal(sum(cardCounts)+sum(moreCards),expectedTotal,'Things to do and Later and done represent every eligible canonical action and current missed shift exactly once');
@@ -449,9 +503,9 @@ try{
     assert.equal(await timecardSheet.evaluate(e=>e.matches(':modal')),false,'The timecard inspector is not modal at 1440px');assert.equal(await mp.evaluate(()=>document.documentElement.hasAttribute('data-q-sheet')),false,'The table behind the inspector stays live');
     await waitUntilAsync(()=>timecardOpener().evaluate(opener=>{const row=opener.closest('tr[id="timecard-D3-E"]');return !!row&&row.getClientRects().length>0&&row.contains(document.activeElement);}));assert.equal(await timecardSheet.evaluate(e=>e.contains(document.activeElement)),false,'Focus stays on the row, not inside the inspector');assert(await timecardSheet.getByRole('button',{name:'Done',exact:true}).isVisible());checked(engine+': D7 keyboard Things to do timecard row preserves canonical employee/period context and focus (non-modal inspector at 1440px)');
     await mp.goto(centerUrl);await readyInbox();assert((await todoRows.count())>0);const heldInboxHrefs=await todoRows.evaluateAll(rows=>rows.map(row=>row.getAttribute('href')));await management.setOffline(true);await mp.evaluate(()=>window.dispatchEvent(new Event('offline')));await mp.locator('.app-shell[data-offline]').waitFor();assert.deepEqual(await todoRows.evaluateAll(rows=>rows.map(row=>row.getAttribute('href'))),heldInboxHrefs,'The current Inbox stays readable offline without a new authority lease');await mp.evaluate(()=>window.dispatchEvent(new Event('blur')));await center.getByText('You’re offline',{exact:true}).waitFor();await center.getByText('Things to do updates when you reconnect.',{exact:true}).waitFor();await assertInboxCountsCleared();assert(!(await center.innerText()).includes('PRIVATE D7 ABSENCE REASON'));checked(engine+': D7 offline clears current private Things to do snapshot and counts');
-    releaseActions=null;await mp.route('**/api/manager/action-center',route=>new Promise(resolve=>{releaseActions=()=>route.continue().then(resolve);}));await management.setOffline(false);await mp.evaluate(()=>window.dispatchEvent(new Event('online')));await center.getByText('Reconnecting…',{exact:true}).first().waitFor();await assertInboxCountsCleared();await assertNoInboxEmpty();await waitUntil(()=>releaseActions);await releaseActions();await mp.unroute('**/api/manager/action-center');await readyInbox();checked(engine+': D7 reconnect waits for new current protected sources');
+    releaseActions=null;await mp.route('**/api/manager/action-center',route=>new Promise(resolve=>{releaseActions=()=>route.continue().then(resolve);}));await management.setOffline(false);await mp.evaluate(()=>window.dispatchEvent(new Event('online')));await center.getByText('Reconnecting…',{exact:true}).first().waitFor();await assertInboxCountsCleared('reconnecting');await assertNoInboxEmpty();await waitUntil(()=>releaseActions);await releaseActions();await mp.unroute('**/api/manager/action-center');await readyInbox();checked(engine+': D7 reconnect waits for new current protected sources');
     assert((await todoRows.count())>0);await mp.route('**/api/manager/action-center',route=>route.fulfill({status:503,contentType:'application/json',body:'{"state":"unavailable"}'}));await recheckInbox();await center.getByText('Things to do didn’t load',{exact:true}).waitFor();await assertInboxCountsCleared();await assertNoInboxEmpty();checked(engine+': D7 same-view revalidation through existing correction event renders unavailable and never empty');await mp.unroute('**/api/manager/action-center');
-    await center.getByRole('button',{name:'Try again',exact:true}).click();await readyInbox();assert((await todoRows.count())>0);await mp.route('**/api/manager/action-center',route=>route.fulfill({status:403,contentType:'application/json',body:'{"state":"unavailable"}'}));await recheckInbox();await center.getByText('You don’t have access to Things to do',{exact:true}).waitFor();await center.getByText('Ask the Owner if you need it.',{exact:true}).waitFor();await assertInboxCountsCleared();checked(engine+': D7 same-view revalidation authority loss clears Things to do snapshot');await mp.unroute('**/api/manager/action-center');
+    await center.getByRole('button',{name:'Try again',exact:true}).click();await readyInbox();assert((await todoRows.count())>0);await mp.route('**/api/manager/action-center',route=>route.fulfill({status:403,contentType:'application/json',body:'{"state":"unavailable"}'}));await recheckInbox();await center.getByText('You don’t have access to Things to do',{exact:true}).waitFor();await center.getByText('Ask the Owner if you need it.',{exact:true}).waitFor();await assertInboxCountsCleared('not_allowed');checked(engine+': D7 same-view revalidation authority loss clears Things to do snapshot');await mp.unroute('**/api/manager/action-center');
     assert.equal((await lp.request.post(app.url+'/api/manager/action-center',{headers:{origin:app.url,'x-nevora-action-center':'1','x-nevora-actor':'D3-L'},data:{weekStart:'2026-09-21'}})).status(),403);checked(engine+': D7 Lead denied management source');await q('DELETE FROM time_off_requests WHERE id=$1',[timeOffId]);await q('DELETE FROM time_entries WHERE id=ANY($1::text[])',[['D7-CURRENT-'+engine,'D7-OWN-'+engine]]);
     await mp.goto(centerUrl);await readyInbox();
     const d7Screen=join(evidence,engine+'-action-center-390.png');await mp.setViewportSize({width:390,height:1000});await mp.screenshot({path:d7Screen,fullPage:true});report.screenshots.push(d7Screen);
@@ -460,7 +514,7 @@ try{
     await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES($1,'loc-1',$2,'DRAFT','QAOWNER')",[uxSchedule,uxWeek]);
     await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time,notes) VALUES($1,$2,'D3-E',$3,'08:00','12:00','PRIVATE UX3 DRAFT')",[uxSchedule+'-draft',uxSchedule,uxWeek]);
     await ep.bringToFront();currentPage=ep;await ep.goto(app.url+'/app/schedule?week='+uxWeek);await ep.getByRole('heading',{name:'Schedule',exact:true,level:1}).waitFor();
-    assert.match(await ep.locator('main').innerText(),/Schedule not published yet/);assert.equal(await ep.getByText(/^(Off — no assignment|Day off\b.*)$/).count(),0);assert(!(await ep.content()).includes('PRIVATE UX3 DRAFT'));assert.equal(await ep.getByText('8:00 AM – 12:00 PM',{exact:true}).count(),0);checked(engine+': UX-03 unpublished never confirms time off or discloses draft');
+    await ep.getByRole('main').getByText('Schedule not published yet',{exact:true}).filter({visible:true}).first().waitFor();assert.equal(await ep.getByText(/^(Off — no assignment|Day off\b.*)$/).count(),0);assert(!(await ep.content()).includes('PRIVATE UX3 DRAFT'));assert.equal(await ep.getByText('8:00 AM – 12:00 PM',{exact:true}).count(),0);checked(engine+': UX-03 unpublished never confirms time off or discloses draft');
     for(const width of [320,390,768,1440]){await ep.setViewportSize({width,height:1000});assert(await ep.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));checked(engine+': UX-03 schedule geometry '+width);}
     await q('DELETE FROM shifts WHERE id=$1',[uxSchedule+'-draft']);await publishScheduleWithRevision({locationId:'loc-1',weekStart:uxWeek,managerId:'QAOWNER'},app.database.executor);
     // Corporate Schedule (board G-E-Schedule): a published empty week says "Day off all week." ("Day off." / "Day off today." for a chosen day).
@@ -537,7 +591,9 @@ try{
     op.on('request',observeClockWrite);
     try{
     await op.evaluate(()=>{window.dispatchEvent(new Event('focus'));return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});assert.equal(focusReads,0,'Duplicate foreground focus does not restart a current receipt lookup');assert.equal(await op.getByRole('status').filter({hasText:'This punch was saved'}).count(),1);
-    await op.evaluate(()=>window.dispatchEvent(new Event('blur')));assert.equal(await op.getByRole('status').filter({hasText:'This punch was saved'}).count(),0);
+    // The controller clears synchronously; React and ScopedReadFrame commit the concealed DOM afterward.
+    // Keep the protected read held and do not restore focus until that commit is observed.
+    await op.evaluate(()=>window.dispatchEvent(new Event('blur')));await op.getByRole('status').filter({hasText:'This punch was saved'}).waitFor({state:'detached'});assert.equal(await op.getByRole('status').filter({hasText:'This punch was saved'}).count(),0);assert.equal(focusReads,0,'Blur conceals the prior receipt without another protected read');
     const freshReceipt=op.waitForResponse(response=>new URL(response.url()).pathname==='/api/manager/clocker-recovery');await op.evaluate(()=>window.dispatchEvent(new Event('focus')));await waitUntil(()=>releaseReceiptRead);assert.equal(focusReads,1);assert.equal(await op.getByRole('status').filter({hasText:'This punch was saved'}).count(),0,'Prior receipt stays hidden while the fresh protected read is held');const release=releaseReceiptRead;releaseReceiptRead=undefined;await release();const freshReceiptResponse=await freshReceipt;assert.equal(freshReceiptResponse.status(),200);assert.equal((await freshReceiptResponse.json()).commandId,reference);
     await op.getByRole('status').filter({hasText:'This punch was saved'}).waitFor();assert.equal(await op.getByLabel('Code from the tablet',{exact:true}).inputValue(),reference);assert.match(await op.locator('main').innerText(),/FictionalAlpha Recovery QA/);assert.deepEqual(await immutableClock(),beforeReceiptRefresh);assert.equal(clockWrites,0,'Receipt refresh never replays a clock command');
     }finally{if(releaseReceiptRead)await releaseReceiptRead();await op.unroute('**/api/manager/clocker-recovery',recoveryRead);op.off('request',observeClockWrite);}

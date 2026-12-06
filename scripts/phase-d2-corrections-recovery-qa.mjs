@@ -10,7 +10,7 @@ import {MISSED_SHIFT_PATH,accessChanged,checkSubmission,clockText,correctionPayl
 
 const WIDTHS=[320,375,390,430,768,1024,1440];
 // Corporate Time (Release 1): a recorded day is fixed on its Fix my time sheet (edit=entry:<id>); its breaks are choices
-// under "What to fix"; a missed shift is "Fix a missed punch" (edit=new). The sheet sends through the
+// under "What to fix"; a missed shift is "Fix my time" (edit=new). The sheet sends through the
 // saveEmployeeHoursCorrection Server Action and, while an original outcome is unconfirmed, offers only "Check submission
 // status", which resends that exact operation.
 const ENTRY_FIX='/app/my-time?view=corrections&edit='+encodeURIComponent('entry:d2-browser-entry');
@@ -64,7 +64,11 @@ export async function verifyCorrectionRecovery({browser,engine,app,q,context,log
      // Clear the real private reader while the first send is still unresolved.
      await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
      await hoursPaused(page).waitFor();assert.equal(await fixForm(page).count(),0);
-     await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+     // Hours resumes a retired page on pageshow; visible-window focus alone does not refresh it.
+     const freshHours=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname.startsWith('/api/employee/hours/corrections/'));
+     await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+     const refreshed=await freshHours;assert.equal(refreshed.status(),200);assert.equal((await refreshed.json()).state,'ready');
+     assert.equal(commands.length,1,'Resuming the private read must not submit another correction');
      await page.getByRole('heading',{name:'Checking your request…',exact:true}).waitFor();
      releaseDelivery();
      checked(`${engine}: ${kind} in-flight private pause preserves the command before response classification`);
@@ -217,11 +221,11 @@ export async function verifyCorrectionRecovery({browser,engine,app,q,context,log
    await sendFix(page).click();
    await checkSubmission(page).waitFor();
    await q("UPDATE employees SET active=false WHERE id='D2-E'");
-   await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+   await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
    await accessChanged(page).waitFor();
    assert.equal(await checkSubmission(page).count(),0);
    await q("UPDATE employees SET active=true WHERE id='D2-E'");
-   await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+   await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));});
    await hoursPage(page,'corrections').waitFor();
    assert.equal(await checkSubmission(page).count(),0);
    checked(`${engine}: current Employee authority denial clears uncertain recovery before re-entry`);

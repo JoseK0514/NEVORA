@@ -1,4 +1,5 @@
 'use client';
+import { visibleWindowBlur } from '@/lib/offline-hold';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {BusinessApiResult,BusinessCommand} from '@/lib/owner-advisor/business/contracts';
 import type {BusinessOutcome} from './business-client';
@@ -6,7 +7,7 @@ import {newRequestId} from './business-client';
 import type {BusinessCtx} from './business-page';
 
 type ReadState={[K in 'idle'|'loading'|'hidden'|'failed'|'gone']:{kind:K}}['idle'|'loading'|'hidden'|'failed'|'gone']|{kind:'ready';result:BusinessApiResult;until:number};
-const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine&&document.hasFocus();
+const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine;
 const ACTIVE_FOR=120000;
 /** Display authority is a monotonic lease, independent from publication receipts
  * and unresolved write custody. Renewal never cancels the old expiry. */
@@ -43,7 +44,7 @@ export function useBusinessRead(ctx:BusinessCtx,request:(signal:AbortSignal,fres
   mounted.current=true;focused.current=foreground();lastActive.current=performance.now();
   if(auto)queueMicrotask(()=>{if(mounted.current)void read(true);});
   const activity=()=>{lastActive.current=performance.now();};
-  const away=()=>{focused.current=false;retire();};
+  const away=(event?:Event)=>{if(visibleWindowBlur(event))return;focused.current=false;retire();};
   const visible=()=>{if(document.visibilityState==='hidden')away();else focused.current=foreground();};
   const back=()=>{focused.current=foreground();};
   window.addEventListener('pointerdown',activity,true);window.addEventListener('keydown',activity,true);window.addEventListener('scroll',activity,true);

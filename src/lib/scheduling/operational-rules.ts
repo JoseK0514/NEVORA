@@ -10,8 +10,8 @@ export function evaluateOperationalRules(input: OperationalRuleInput): Operation
     const unknown = (rule: string) => unverifiable.push({
         code: 'RULE_UNVERIFIABLE', message: `Required scheduling rule cannot be verified (${rule}).`
     });
-    const block = (code: ShiftChangeIssue['code'], message: string) => blockers.push({
-        code, message
+    const block = (code: ShiftChangeIssue['code'], message: string, details?:ShiftChangeIssue['details']) => blockers.push({
+        code, message, ...(details?{details}:{})
     });
     const profile = resolveOperationalRuleProfile(input.profile);
     for (const key of ['minimumRest', 'maximumShift', 'maximumDaily', 'breaks', 'projectedOvertime'] as const)
@@ -85,12 +85,17 @@ export function evaluateOperationalRules(input: OperationalRuleInput): Operation
             const followingStart = Math.min(...rows.filter(row => row.start >= nominal.end).map(row => row.start));
             // Only the immediately adjacent retained endpoints establish rest. The
             // other endpoint of each adjacent shift is not a required rest fact.
-            const insufficientBefore = Number.isFinite(precedingEnd)
-                && current.start - coordinate(precedingEnd, rule.timeBasis) < rule.minutes;
-            const insufficientAfter = Number.isFinite(followingStart)
-                && coordinate(followingStart, rule.timeBasis) - current.end < rule.minutes;
-            if (insufficientBefore || insufficientAfter)
-                block('MIN_REST', 'Insufficient rest under the configured rule.');
+            const beforeGap=Number.isFinite(precedingEnd)?current.start-coordinate(precedingEnd,rule.timeBasis):Infinity;
+            const afterGap=Number.isFinite(followingStart)?coordinate(followingStart,rule.timeBasis)-current.end:Infinity;
+            const actualRestMinutes=Math.min(beforeGap,afterGap);
+            if (actualRestMinutes<rule.minutes) {
+                const before=beforeGap<=afterGap;
+                block('MIN_REST','Insufficient rest under the configured rule.',{
+                    actualRestMinutes, requiredRestMinutes:rule.minutes,
+                    previousEndLocal:localBoundary(before?precedingEnd:nominal.end),
+                    nextStartLocal:localBoundary(before?nominal.start:followingStart),
+                });
+            }
         }
         if (profile.maximumShift.status === 'CONFIGURED' && duration(profile.maximumShift.value.timeBasis) > profile.maximumShift.value.minutes)
             block('MAX_SHIFT_HOURS', 'Exceeds configured per-shift maximum.');

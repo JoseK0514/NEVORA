@@ -78,7 +78,7 @@ it("compares real joint day plans with discoverable keyboard review and private 
         await writeFile(resolve(evidence,engine+"-entry-pointer.json"),JSON.stringify(entryTarget,null,2));
         expect(entryTarget.owned,"Ordinary scrolling must expose the real Rondo AI link to pointer input").toBe(true);
         await advisorEntry.click();
-        await page.waitForURL(origin + "/app/ai-manager");
+        await page.waitForURL(origin + "/app/ai-manager"); await page.getByText('Tools and saved work', {exact: true}).click();
         const compare = page.getByRole("button", { name: "Compare day plans", exact: true });
         await compare.waitFor();
         expect(await page.getByRole("button", { name: "Ask", exact: true }).isDisabled()).toBe(true);

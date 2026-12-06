@@ -225,3 +225,43 @@ it('rechecks a moved target after the pre-read before revealing an existing rece
   expect(await readManagementCloseContext(manager,'management-open',f.db.executor)).toMatchObject({state:'unavailable',reason:'access_denied'});
   expect(await f.q('SELECT count(*)::int AS n FROM management_time_closes')).toEqual([{n:1}]);
 });
+
+it.each(['timecard', 'payroll'] as const)('keeps the original midnight boundary of frozen %s after the Owner changes time zone', async kind => {
+  const date = '2026-01-15';
+  await f.q("UPDATE workspaces SET time_zone='America/Puerto_Rico' WHERE singleton");
+  await f.q("UPDATE time_entries SET clock_in_at=$1 WHERE id='management-open'", [date + 'T04:15:00Z']);
+  if (kind === 'timecard') {
+    await f.q(`INSERT INTO timecard_revisions(operation_id,workspace_id,employee_id,start_date,end_date,revision,
+      action,actor_employee_id,source_hash,snapshot,command_hash)
+      SELECT $1,id,'c34-a',$2,$2,1,'FINALIZE','c34-owner',repeat('a',32),'{"timeZone":"America/Puerto_Rico"}',repeat('a',64)
+      FROM workspaces WHERE singleton`, [randomUUID(), date]);
+  } else {
+    const run = randomUUID();
+    await f.q('INSERT INTO payroll_runs(workspace_id,id,start_date,end_date) SELECT id,$1,$2,$2 FROM workspaces WHERE singleton', [run, date]);
+    await f.q(`INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload)
+      SELECT id,$1,1,$2 FROM workspaces WHERE singleton`, [run, { id: run, status: 'APPROVED', rows: [{ employeeId: 'c34-a' }] }]);
+  }
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles' WHERE singleton");
+  const {view, input} = await command();
+  const closedAt = date + 'T04:45:00Z';
+  expect(await closeManagedTimeEntry(owner, {...input, closedAt}, view.authority, f.db.executor)).toEqual({
+    status: 'blocked', reason: kind === 'timecard' ? 'finalized_period' : 'payroll_approved',
+  });
+  if (kind === 'timecard') {
+    await expect(f.q("UPDATE time_entries SET clock_out_at=$1,status='CLOCKED_OUT' WHERE id='management-open'", [closedAt]))
+      .rejects.toThrow('nevora_timecard_FINALIZED_PERIOD');
+  }
+});
+
+it('freezes separate opening and closing midnights for a payroll period spanning a zone change', async () => {
+  const run = randomUUID();
+  await f.q("UPDATE workspaces SET time_zone='America/Los_Angeles' WHERE singleton");
+  await f.q("INSERT INTO payroll_runs(workspace_id,id,start_date,end_date) SELECT id,$1,CURRENT_DATE-3,CURRENT_DATE+3 FROM workspaces WHERE singleton", [run]);
+  await f.q(`INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload)
+    SELECT id,$1,1,'{"status":"APPROVED"}'::jsonb FROM workspaces WHERE singleton`, [run]);
+  await f.q("UPDATE workspaces SET time_zone='America/New_York' WHERE singleton");
+  expect(await f.q(`SELECT v.period_start_at=(r.start_date::timestamp AT TIME ZONE 'America/Puerto_Rico') AS opening,
+    v.period_end_at=((r.end_date+1)::timestamp AT TIME ZONE 'America/Los_Angeles') AS closing
+    FROM payroll_runs_current v JOIN payroll_runs r ON r.id=v.run_id AND r.workspace_id=v.workspace_id
+    WHERE r.id=$1`, [run])).toEqual([{opening: true, closing: true}]);
+});

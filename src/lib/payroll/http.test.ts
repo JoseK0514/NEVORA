@@ -1,6 +1,12 @@
 import {PayrollError} from './model';
 import { it, expect, afterEach,rs } from '@rstest/core';
 import { boundary, handle, failure } from "./http";
+const access = rs.hoisted(() => ({payOn: false, signedIn: true}));
+rs.mock('../auth/session', () => ({
+  getSession: async () => access.signedIn ? {id: 'owner', role: 'OWNER'} : null,
+  requireSessionMutationProof: async () => ({employee: {id: 'owner', role: 'OWNER'}}),
+}));
+rs.mock('../workspace-presentation/current.server', () => ({moduleEnabled: async () => access.payOn}));
 const op = "11111111-1111-4111-8111-111111111111";
 afterEach(() => {
   delete process.env.NEVORA_PAYROLL_ENABLED;
@@ -128,4 +134,25 @@ it('does not log expected payroll validation authorization or conflict refusals'
  try{for(const error of [new PayrollError('INVALID_INPUT',400),new Error('payroll_authorization'),new Error('OVERLAPPING_NATIVE_PAYROLL')]){
   expect(failure(error).headers.get('X-Nevora-Request-Id')).toBeNull();
  }expect(sink).not.toHaveBeenCalled();}finally{sink.mockRestore();}
+});
+
+it('blocks workspace payroll reads and writes until the Owner opts in, then rechecks on the next request', async () => {
+  process.env.NEVORA_PAYROLL_ENABLED = 'true';
+  const action = rs.fn(async () => ({ok: true}));
+  const request = (method: 'GET' | 'POST') => new Request('https://qa.example/api/payroll/settings', {
+    method, headers: {'x-nevora-payroll': '1', 'content-type': 'application/json', origin: 'https://qa.example'},
+    ...(method === 'POST' ? {body: '{}'} : {}),
+  });
+  for (const method of ['GET', 'POST'] as const) {
+    access.payOn = false;
+    const blocked = await handle(request(method), action, method === 'POST');
+    expect(blocked.status).toBe(404);
+    expect(await blocked.json()).toMatchObject({error: 'MODULE_OFF'});
+  }
+  expect(action).not.toHaveBeenCalled();
+  access.payOn = true;
+  expect((await handle(request('GET'), action)).status).toBe(200);
+  access.payOn = false;
+  expect((await handle(request('GET'), action)).status).toBe(404);
+  expect(action).toHaveBeenCalledTimes(1);
 });

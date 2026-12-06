@@ -1,5 +1,5 @@
 'use client';
-import {offlineListener} from '@/lib/offline-hold';
+import {offlineListener, visibleWindowBlur} from '@/lib/offline-hold';
 import Link from 'next/link';
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPrivateSnapshotController} from '../lib/private-snapshot-client';
@@ -26,7 +26,7 @@ export function taskGroupHeading(type:ActionItem['type'],count:number,title:stri
   case 'AVAILABILITY_MISSING':return `${plural(count,'employee hasn’t','employees haven’t')} submitted availability`;
   case 'ACKNOWLEDGEMENT_MISSING':return `${plural(count,'employee hasn’t','employees haven’t')} acknowledged the schedule`;
   case 'TIME_OFF':return plural(count,'time-off request','time-off requests');
-  case 'CALLOUT':return plural(count,'unable-to-work request','unable-to-work requests');
+  case 'CALLOUT':return plural(count,'can’t-work request','can’t-work requests');
   case 'EXCHANGE':return plural(count,'shift request','shift requests');
   case 'TARGET_MISSING':return plural(count,'weekly hour target missing','weekly hour targets missing');
   case 'HOURS_REVIEW':return `${plural(count,'employee','employees')} outside their hour target`;
@@ -109,12 +109,14 @@ export function ActionCenterSurface({snapshot,connection,onRefresh,expanded=fals
 }
 /** The live, authority-checked action center read shared by Home Tasks and the
  * Inbox. It pauses offline and in background tabs and never keeps items past their validity. */
-export function useActionCenter(weekStart:string,actorId:string,inlineAccessDenied=false,scoped=false){
+export function useActionCenter(weekStart:string,actorId:string,inlineAccessDenied=false,scoped=false,enabled=true){
  const [snapshot,setSnapshot]=useState<ActionCenter|null>(null),[connection,setConnection]=useState<Connection>('loading');
  const controller=useRef<ReturnType<typeof createPrivateSnapshotController<ActionCenter>>|null>(null);
  // Why the last read was refused; the shared ActionCenter shape keeps one access_denied reason for both.
  const denial=useRef<Denial|null>(null);
  useEffect(()=>{
+  // Dec 2 UX review (Wave 1 F): a page that only sometimes needs the read (Timecards, for its waiting count) turns it off.
+  if(!enabled)return;
   const c=createPrivateSnapshotController<ActionCenter>(value=>{
    // IS-P4-01: a re-read (the 30-second poll or Refresh) keeps the confirmed read on screen until the new one lands. The controller still
    // clears it when its validity runs out, when a read fails, offline and in the background, so nothing stale outlives its window.
@@ -127,10 +129,10 @@ export function useActionCenter(weekStart:string,actorId:string,inlineAccessDeni
    const read=await privateReadBody(response,{inlineAccessDenied});denial.current=read.ok?null:read.denial;return read.ok?read.body:{state:'unavailable',reason:read.reason};
   },value=>parseActionCenter(value,weekStart),reason=>({state:'unavailable',reason}),()=> 'read_failed');controller.current=c;
   let active=false;
-  const current=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||active))return;active=document.visibilityState==='visible'&&navigator.onLine;if(active)c.start();else c.pause();},pause=(event?:Event)=>{if(event?.type==='blur'&&event.target!==window)return;active=false;c.pause();},online=()=>{setConnection('reconnecting');current();};
+  const current=(event?:Event)=>{if(event?.type==='focus'&&(event.target!==window||active))return;active=document.visibilityState==='visible'&&navigator.onLine;if(active)c.start();else c.pause();},pause=(event?:Event)=>{if(visibleWindowBlur(event))return;active=false;c.pause();},online=()=>{setConnection('reconnecting');current();};
   for(const name of ['focus','pageshow','storage','nevora:time-correction-changed'])window.addEventListener(name,current);const offline=offlineListener({pause:()=>pause(),hold:()=>{active=false;c.hold();}});for(const name of ['blur','pagehide'])window.addEventListener(name,pause);window.addEventListener('offline',offline);window.addEventListener('online',online);document.addEventListener('visibilitychange',current);current();
   return()=>{c.stop();controller.current=null;for(const name of ['focus','pageshow','storage','nevora:time-correction-changed'])window.removeEventListener(name,current);for(const name of ['blur','pagehide'])window.removeEventListener(name,pause);window.removeEventListener('offline',offline);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',current);};
- },[weekStart,actorId,inlineAccessDenied,scoped]);
+ },[weekStart,actorId,inlineAccessDenied,scoped,enabled]);
  return {snapshot,connection,refresh:()=>controller.current?.refresh()};
 }
 export type ActionCenterConnection=Connection;
@@ -140,9 +142,9 @@ const SharedHomeActionCenter=createContext<SharedHomeRead|null>(null);
 /** One action-center read per refresh cycle on Home, shared by Tasks and the Owner
  * setup card. The card keeps the last confirmed steps: only a ready read changes
  * them, so a failed or loading read never makes setup look done or gone. */
-export function HomeActionCenterProvider({weekStart,actorId,owner,initialItems,children}:{weekStart:string;actorId:string;owner:boolean;initialItems:readonly {type:string;id:string}[];children:ReactNode}){
+export function HomeActionCenterProvider({weekStart,actorId,owner,initialItems,children}:{weekStart:string;actorId:string;owner:boolean;initialItems?:readonly {type:string;id:string}[];children:ReactNode}){
  const read=useActionCenter(weekStart,actorId);
- const [confirmed,setConfirmed]=useState<SetupSteps|null>(()=>owner?setupSteps(initialItems):null);
+ const [confirmed,setConfirmed]=useState<SetupSteps|null>(()=>owner&&initialItems?setupSteps(initialItems):null);
  const [seen,setSeen]=useState<ActionCenter|null>(null);
  const ready=read.connection==='ready'&&read.snapshot?.state==='ready'?read.snapshot:null;
  if(owner&&ready&&ready!==seen){setSeen(ready);setConfirmed(setupSteps(ready.items));}

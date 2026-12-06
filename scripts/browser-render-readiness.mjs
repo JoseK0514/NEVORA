@@ -30,15 +30,20 @@ export async function waitForControlPaint(control, timeout = 2000) {
   } finally {await element.dispose();}
 }
 
-export async function waitForCalendarCopyReady(page, noticeText) {
-  const ready = await page.waitForFunction(text => {
+export async function waitForCalendarCopyReady(page, noticeText, focusTarget) {
+  const ready = await page.waitForFunction(({text, focusTarget}) => {
     const root = [...document.querySelectorAll('.b-screen:has(#b-calendar-title), [data-calendar-setting]')].find(element => element.getClientRects().length > 0);
     const notice = [...(root?.querySelectorAll('[role="status"]') ?? [])].find(element => element.textContent === text);
-    const copy = [...(root?.querySelectorAll('button') ?? [])].find(element => element.textContent === 'Copy calendar link');
-    return notice?.parentElement === document.activeElement && copy && !copy.disabled &&
+    // BButton keeps its hidden busy label in the DOM to avoid shifting the button's width.
+    const copy = [...(root?.querySelectorAll('button') ?? [])].find(element =>
+      (element.querySelector('.b-busy__idle:not([data-b-off])')?.textContent ?? element.textContent) === 'Copy calendar link');
+    const onCopy = copy === document.activeElement;
+    const onNotice = notice === document.activeElement;
+    const focusReady = focusTarget === 'copy' ? onCopy : focusTarget === 'notice' ? onNotice : onCopy || onNotice;
+    return notice && copy && focusReady && !copy.disabled && copy.getAttribute('aria-disabled') !== 'true' &&
       copy.getAnimations().every(animation => !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
         (!animation.pending && animation.playState === 'finished'));
-  }, noticeText);
+  }, {text: noticeText, focusTarget});
   await ready.dispose();
 }
 

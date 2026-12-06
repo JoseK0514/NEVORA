@@ -6,6 +6,7 @@ import {
   type ManagerTimeCorrections,
 } from './read-model';
 import type { CorrectionRequestCommand, CorrectionReviewCommand } from './validation';
+import type {Period} from '../timecards/project';
 import {parseDelegatedTimeCorrections} from './delegated';
 
 export type CorrectionActionResponse =
@@ -46,9 +47,9 @@ async function permissionRefusal(response: Response, path: string) {
   return object(body) && body.state==='unavailable' && body.reason==='permission_required';
 }
 
-async function get(path:string,signal:AbortSignal,actorId?:string,authority?:string){
+async function get(path:string,signal:AbortSignal,actorId?:string,authority?:string,period?:Period,assignmentId?:string){
   const response=await fetch(path,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal,headers:{
-    Accept:'application/json','X-Nevora-Time-Correction':'1',...(actorId?{'X-Nevora-Actor':actorId}:{}),...(authority?{'X-Nevora-Correction-Authority':authority}:{}),
+    Accept:'application/json',...(assignmentId?{'X-Nevora-Published-Assignment':encodeURIComponent(assignmentId)}:{}),...(period?{'X-Nevora-Timecard-Period':period.startDate+'/'+period.endDate}:{}),'X-Nevora-Time-Correction':'1',...(actorId?{'X-Nevora-Actor':actorId}:{}),...(authority?{'X-Nevora-Correction-Authority':authority}:{}),
   }});
   // X-Nevora-Failure (Nov 9, 2026): the shared mapping (data-clearing failures read as access ended, the rest unavailable).
   // The missing-grant state has its own page card. Announce the other transport failures as before.
@@ -95,8 +96,8 @@ export async function fetchManagerTimeCorrections(signal:AbortSignal,actorId?:st
 export async function reviewManagerTimeCorrection(command:CorrectionReviewCommand,actorId?:string,authority?:string):Promise<CorrectionActionResponse>{
   return post(managerReviewPath,command,actorId,authority);
 }
-export async function fetchDelegatedTimeCorrections(employeeId:string,actorId:string,authority:string,recoveryScope:string,signal:AbortSignal){
- return parseDelegatedTimeCorrections(await get('/api/manager/time-corrections/delegated/'+encodeURIComponent(employeeId),signal,actorId,authority),employeeId,recoveryScope);
+export async function fetchDelegatedTimeCorrections(employeeId:string,actorId:string,authority:string,recoveryScope:string,signal:AbortSignal,period?:Period,assignmentId?:string){
+ return parseDelegatedTimeCorrections(await get('/api/manager/time-corrections/delegated/'+encodeURIComponent(employeeId),signal,actorId,authority,period,assignmentId),employeeId,recoveryScope);
 }
 export async function submitDelegatedTimeCorrection(employeeId:string,command:CorrectionRequestCommand,actorId:string,authority:string,signal:AbortSignal):Promise<CorrectionActionResponse>{
  const result=await post('/api/manager/time-corrections/delegated/'+encodeURIComponent(employeeId),command,actorId,authority,signal);

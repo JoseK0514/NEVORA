@@ -19,3 +19,9 @@ it('retains an immutable pending command only under the exact origin/company/act
 it.each([{state:'pending',operationId:command.operationId,requestId:'22222222-2222-4222-8222-222222222222',revision:1},{state:'pending',operationId:command.operationId,requestId:command.operationId,revision:2},{state:'approved',operationId:command.operationId,requestId:command.operationId,revision:2,adjustmentId:command.operationId}])('does not accept an unrelated or impossible creation receipt',async body=>{
  rs.stubGlobal('fetch',rs.fn().mockResolvedValue(Response.json(body)));expect(await submitDelegatedTimeCorrection('E1',command,'OWNER',ready.authority,new AbortController().signal)).toEqual({state:'outcome_unknown',operationId:command.operationId});
 });
+it('preserves only a bounded shift context from the authorized correction snapshot',()=>{
+ const context={assignmentId:'legacy:shift-1',date:'2020-05-05',locationId:'L1',blocked:null,requestId:null};
+ const snapshot={...ready,locations:[{id:'L1',name:'Main'}],shiftContext:context};
+ expect(parseDelegatedTimeCorrections(snapshot,'E1',scope)).toMatchObject({shiftContext:context});
+ for(const shiftContext of [{...context,locationId:'foreign'},{...context,blocked:'override'},{...context,requestId:'missing'},{...context,date:'not-a-date'}])expect(()=>parseDelegatedTimeCorrections({...snapshot,shiftContext},'E1',scope)).toThrow();
+});

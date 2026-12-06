@@ -1,3 +1,5 @@
+import { firstReleaseEnabled } from '@/lib/first-release';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
 import {mobileAccessEnabled} from "@/components/mobile-access/config.server";
 import {MobileAccessHeader} from "@/components/mobile-access/chrome";
 import "@/components/mobile-access/mobile-access.css";
@@ -18,8 +20,8 @@ import { SignedOutFooter } from "./signed-out-footer";
 /* The sign-in pages' shell. Review F2 (NV-233): the retired E4 shell (AuthShell, its decorative device and mark, and
  * WorkspaceEyebrow) had no callers and is gone; QuietAuthShell is the one shell. */
 
-/** "Your week, / in one place.": the brand line breaks after its first comma, as in the approved design. Each half is
- * its own span so a narrow desktop never breaks inside one (review B4, NV-310). */
+/** "Your week, / in one place.": the brand line breaks after its first comma. At large text sizes, each half can wrap
+ * inside the panel. */
 function TwoLines({ text }: { text: string }) {
   const at = text.indexOf(", ");
   return at < 0 ? <>{text}</> : <><span className="q-auth__half">{text.slice(0, at + 1)}</span><br /><span className="q-auth__half">{text.slice(at + 2)}</span></>;
@@ -35,7 +37,7 @@ const SUPPORT_EMAIL = "support@thevelani.com";
 export function AuthProof({ t }: { t: AuthCopy }) {
   return <ul className="q-auth__proof" aria-label={t.proof.label}>
     <li><ShieldCheckIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.security}</span></li>
-    <li><TranslateIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.languages}</span></li>
+    {!englishOnlyRelease() && <li><TranslateIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.languages}</span></li>}
     <li><LifebuoyIcon size={20} weight="bold" aria-hidden="true" /><span>{t.proof.helpBefore}<b>{SUPPORT_EMAIL}</b>{t.proof.helpAfter}</span></li>
   </ul>;
 }
@@ -48,7 +50,7 @@ export function AuthProof({ t }: { t: AuthCopy }) {
  * Phase 5 (Nov 17, 2026): the panel has no eyebrow (it repeated the wordmark above it) and ends with the proof rows
  * (PB-011). What a page offers besides its form sits under the card as text links: a `nav.q-auth__links`, or a
  * `div.q-auth__under` holding one, as the column's last child (PB-015; auth-b.css places it at every width). */
-export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", brandArt, hero, footerHelp=true, children }: { lang: AuthLang; t: AuthCopy; back?: string; backLabel?:string;helpFrom?:"login"|"recover"|"reset"|"activate"; brandArt?: ReactNode; hero?: ReactNode; footerHelp?: boolean; children: ReactNode }) {
+export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", brandArt, artWithLine=false, hero, footerHelp=true, children }: { lang: AuthLang; t: AuthCopy; back?: string; backLabel?:string;helpFrom?:"login"|"recover"|"reset"|"activate"; brandArt?: ReactNode; artWithLine?: boolean; hero?: ReactNode; footerHelp?: boolean; children: ReactNode }) {
   const mobile=mobileAccessEnabled();
   return (
     <main id={mobile ? "mobile-access-page" : undefined} className="q-page q-auth" data-nv-page="" data-mobile-access={mobile ? "true" : undefined} lang={lang}>
@@ -56,8 +58,15 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
         * form card (auth-b.css shows it from 1024px); phones and tablets carry the brand in the band above the card. */}
       <aside className="q-auth__brand" aria-label="NEVORA">
         <span className="q-auth__brandmark"><BrandWordmark /></span>
-        {brandArt ? <div className="q-auth__brandart">{brandArt}</div>
-          : <div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p><p className="q-auth__support">{t.panelSupport}</p></div>}
+        {/* Sign in (Dec 1, 2026): `artWithLine` keeps the product line above the illustration, which sits in a card. It
+          * replaces the support sentence: people signing in already know the product and Welcome explains it (density
+          * rule 5). The line and the card are one group, so they stay together on tall screens and shrink together on
+          * short ones. Welcome keeps the illustration alone. */}
+        {brandArt ? artWithLine
+            ? <div className="q-auth__brandgroup"><div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p></div>
+              <div className="q-auth__brandart q-auth__brandart--card">{brandArt}</div></div>
+            : <div className="q-auth__brandart">{brandArt}</div>
+          : <div className="q-auth__brandcopy"><p className="q-auth__line"><TwoLines text={t.bandLine} /></p><p className="q-auth__support">{firstReleaseEnabled() ? t.firstReleasePanelSupport : t.panelSupport}</p></div>}
         <AuthProof t={t} />
       </aside>
       <div className="q-auth__col">
@@ -65,9 +74,9 @@ export function QuietAuthShell({ lang, t, back, backLabel, helpFrom="login", bra
         <div className={mobile ? "ma-desktop" : undefined}>{back ? <AuthBackNav href={back} label={backLabel ?? t.signInPill} lang={lang} t={t} />
           : <header className="q-auth__top"><span className="q-auth__wordmark"><BrandWordmark /></span><LangSwitch lang={lang} label={t.langLabel} quiet /></header>}</div>
         {mobile && hero ? <div className="ma-hero">{hero}</div> : null}
-        {mobile ? <div id="access-content" tabIndex={-1}>{children}</div> : children}
+        {mobile ? <section id="access-content" aria-label={t.accountAccess} tabIndex={-1}>{children}</section> : children}
       </div>
-      <footer className="q-auth__foot">{mobile && footerHelp ? <Link className="ma-footer-help" href={`/access-help?from=${helpFrom}`}>{lang === "es" ? "¿Necesitas ayuda?" : "Need help?"}</Link> : null}<SignedOutFooter lang={lang} /></footer>
+      <footer className="q-auth__foot">{mobile && footerHelp ? <Link className="ma-footer-help" href={`/access-help?from=${helpFrom}`}>{t.signInHelp}</Link> : null}<SignedOutFooter lang={lang} /></footer>
     </main>
   );
 }

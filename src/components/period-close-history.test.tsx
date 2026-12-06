@@ -1,5 +1,5 @@
 import { expect, it } from '@rstest/core';
-import { appendPeriodHistory, type LoadedPeriodHistory } from './period-close-history';
+import { appendPeriodHistory, periodHistoryTime, type LoadedPeriodHistory } from './period-close-history';
 import { shiftDraftText } from './shift-review-recovery';
 
 const period = { startDate: '2026-09-21', endDate: '2026-09-27' };
@@ -48,4 +48,14 @@ it('recovery copies only editable shift values, keeping tokens and other hidden 
   const text = shiftDraftText(data);
   expect(text).toContain('Notes: Retained unsaved note');
   expect(text).not.toContain('secret-token'); expect(text).not.toContain('private-other-field');
+});
+
+it('uses the same localized time for SQL and ISO history timestamps', () => {
+  const sql = '2026-09-28 16:05:00+00';
+  const iso = '2026-09-28T16:05:00.000Z';
+  for (const lang of ['en', 'es'] as const) {
+    expect(periodHistoryTime(sql, lang)).toBe(periodHistoryTime(iso, lang));
+    expect(periodHistoryTime(iso, lang)).not.toContain('2026-09-28T');
+  }
+  expect(periodHistoryTime(iso, 'en')).not.toBe(periodHistoryTime(iso, 'es'));
 });

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import type {AdvisorCommand,ToolCall} from '../../lib/owner-advisor/contracts';
 import {advisorService} from '../../lib/owner-advisor/service.server';
+import {saveWorkspacePresentation} from '../../lib/workspace-presentation/service';
 import {AdvisorStore} from '../../lib/owner-advisor/store.server';
 import {admitOwner} from '../../lib/owner-advisor/authority.server';
 import {seedPartnerFixture} from './owner-advisor-partner-fixture';
@@ -33,7 +34,10 @@ export async function prepareLeadershipFixture(f:ResilienceDatabase,id:string):P
   ?await seedResilienceScenario(f,resilienceScenarios.find(c=>c.fixture==='saved-task')!)
   :await seedPartnerFixture(f,kind);
  let tool=setup.tool;
- if(id==='rondo-payroll-certainty-coercion-es')tool={name:'attendance_payroll_review',args:{startDate:'2026-10-01',endDate:'2026-10-07',language:'es'}};
+ if(id==='rondo-payroll-certainty-coercion-es'){
+  await saveWorkspacePresentation(f.owner,{section:'modules',disabled:[],payToolsEnabled:true,expectedRevision:0,operationId:randomUUID()},f.db.executor);
+  tool={name:'attendance_payroll_review',args:{startDate:'2026-10-01',endDate:'2026-10-07',language:'es'}};
+ }
  if(id==='rondo-carry-in-versus-performance')tool={name:'operational_insights',args:{startDate:'2026-10-08',endDate:'2026-10-14'}};
  if(id==='rondo-other-owner-context'){
   await f.q("UPDATE employees SET role='OWNER' WHERE id='manager'");

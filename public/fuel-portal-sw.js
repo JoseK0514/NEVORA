@@ -6,7 +6,7 @@
  */
 const RETIRE = false;
 const CACHE_PREFIX = 'fuel-portal-public-';
-const CACHE_NAME = `${CACHE_PREFIX}v5`; // v5 (Oct 31): corporate offline page and the NEVORA wordmark icons.
+const CACHE_NAME = `${CACHE_PREFIX}v6`; // Refresh the bundled, self-contained offline retry screen.
 const OFFLINE = '/fuel-portal-offline.html';
 const PUBLIC_ASSETS = [OFFLINE, '/images/nevora-wordmark.png', '/icons/fuel-192.png', '/icons/fuel-512.png', '/icons/fuel-maskable-192.png', '/icons/fuel-maskable-512.png', '/icons/fuel-apple-180.png'];
 const GENERATION = /^[A-Za-z0-9_-]{1,128}$/;
@@ -189,12 +189,15 @@ function validEnvelope(value) {
     title = 'Your NEVORA Schedule Changed'; body = 'Open NEVORA to review your schedule.';
   } else if (value.kind === 'COVERAGE_ATTENTION') {
     title = 'Coverage Needs Attention'; body = 'Open NEVORA to review coverage.';
-  } else if (['TIME_OFF_APPROVED', 'TIME_OFF_DENIED', 'CALLOUT_APPROVED', 'CALLOUT_DENIED', 'SWAP_RESPONSE_REQUIRED', 'SWAP_APPROVED', 'SWAP_DENIED', 'COVERAGE_APPROVED', 'COVERAGE_DENIED', 'COVERAGE_INVITATION', 'COVERAGE_CANCELLED', 'COVERAGE_EXPIRED', 'SWAP_CANCELLED', 'SWAP_EXPIRED', 'AVAILABILITY_REMINDER', 'AVAILABILITY_SUMMARY', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MANAGER_REVIEW', 'SELF_TEST'].includes(value.kind)) {
+  } else if (value.kind === 'MISSED_CLOCK_IN') {
+    // New kind (Dec 2, 2026): it has no legacy pair, only the current one below.
+    title = null; body = null;
+  } else if (['TIME_OFF_APPROVED', 'TIME_OFF_DENIED','TIME_OFF_CANCELLED', 'CALLOUT_APPROVED', 'CALLOUT_DENIED', 'SWAP_RESPONSE_REQUIRED', 'SWAP_APPROVED', 'SWAP_DENIED', 'COVERAGE_APPROVED', 'COVERAGE_DENIED', 'COVERAGE_INVITATION', 'COVERAGE_CANCELLED', 'COVERAGE_EXPIRED', 'SWAP_CANCELLED', 'SWAP_EXPIRED', 'AVAILABILITY_REMINDER', 'AVAILABILITY_SUMMARY', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MANAGER_REVIEW', 'SELF_TEST'].includes(value.kind)) {
     title = 'NEVORA Request Update'; body = 'Open NEVORA to review your pending task.';
   } else return false;
   // Keep each legacy pair for workers receiving already-queued envelopes. New
   // copy is also exact and kind-bound; a title/body from different pairs fails.
-  if (value.title === title && value.body === body) return true;
+  if (title !== null && value.title === title && value.body === body) return true;
   if (value.kind === 'COMMUNICATION') {
     title = 'New team update'; body = 'Open NEVORA to read it.';
   } else if (['SCHEDULE_PUBLISHED', 'SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(value.kind)) {
@@ -203,6 +206,8 @@ function validEnvelope(value) {
     title = 'Your schedule changed'; body = 'Open NEVORA to see what changed.';
   } else if (value.kind === 'COVERAGE_ATTENTION') {
     title = 'A shift needs cover'; body = 'Open NEVORA to find cover.';
+  } else if (value.kind === 'MISSED_CLOCK_IN') {
+    title = 'Someone hasn\u2019t clocked in'; body = 'Open NEVORA to see who.';
   } else if (/^(TIME_OFF|CALLOUT|SWAP|COVERAGE)_/.test(value.kind)) {
     title = 'Your request has an update'; body = 'Open NEVORA to see it.';
   } else return false;

@@ -53,7 +53,7 @@ describe("swap, cover and can't work: the result that replaces the form", () => 
     operation={operation(result) as unknown as EmployeeCreationOperation} onDraft={() => {}} onReview={() => {}} onRefresh={() => {}} onSubmit={() => {}} onRetry={() => {}} />);
   const receipt = (html: string) => text(html.slice(html.indexOf('aria-label="Submission result"'), html.lastIndexOf("</section>")).replace(/^[^>]*>/, ""));
   it.each([
-    ["callout", "Report sent Your manager has it. You keep the shift until they decide. View my request Back to my schedule"],
+    ["callout", "Report sent Your report is waiting for review. You keep the shift unless your manager approves it. View my request Back to my schedule"],
     ["swap", "Swap request sent Your teammate says yes first, then your manager may need to approve. View my request Back to my schedule"],
     ["cover", "Cover offer sent The shift stays yours until someone picks it up and any review is done. View my request Back to my schedule"],
   ] as const)("%s, pending: sent, with who decides next", (mode, words) => {

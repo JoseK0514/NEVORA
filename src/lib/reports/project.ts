@@ -6,9 +6,9 @@ import type {AttendanceGroup,ComparisonLimitation} from '../attendance/types';
 
 export type ReportHours={id:string;name:string;recordedNanoseconds:string;breakNanoseconds:string};
 export type ReportSchedule={id:string;employeeId:string;locationId:string;locationName:string;positionId:string|null;positionName:string|null;
-  date:string;startTime:string;endTime:string;revisionId:string;revisionNumber:number;isCalloutApproved:boolean};
+  date:string;startTime:string;endTime:string;startZone?:string;endZone?:string;revisionId:string;revisionNumber:number;isCalloutApproved:boolean};
 export type ReportRequest={id:string;kind:'TIME_OFF'|'EXCHANGE'|'CALLOUT';employeeId:string;employeeName:string;status:string;
-  date:string;endDate:string;createdAt:string;locationId:string|null};
+  date:string;endDate:string;createdAt:string;locationId:string|null;locationName?:string};
 export type ReportChange={id:string;requestId:string;requestKind:'EXCHANGE'|'CALLOUT';eventKind:string;requestRevision:number;
   createdAt:string;sourceDate:string;employeeId:string;outcomeMode:string|null;kind:'COVERAGE'|'SWAP'|'UNKNOWN'};
 export type ReportPublication={id:string;revisionNumber:number;createdAt:string;sourceType:string};
@@ -22,6 +22,7 @@ export type PeriodReports={
   attendance:{state:'ready'|'limited';groups:AttendanceGroup[];limitations:ComparisonLimitation[];unavailableEmployeeIds:string[]};
   overtime:{state:'unavailable';reason:string};
   callouts:ReportRequest[];shiftChanges:ReportChange[];timeOff:ReportRequest[];
+  timeOffSubmitted:ReportRequest[];
   coverageReliability:{completedCoverageRequests:number;observedCoverageRequests:number;unclassifiedEvents:number;score:null;definition:string};
   scheduleStability:{revisionCount:number;revisions:ReportPublication[];score:null;definition:string};
   approvals:{employeeId:string;employeeName:string;state:TimecardItem['state'];revision:number;issueCount:number;sourceHash:string}[];
@@ -38,12 +39,14 @@ function unique<T extends {id:string}>(v:T[]):T[]{if(new Set(v.map(x=>x.id)).siz
 function schedule(v:unknown):ReportSchedule{
   if(!record(v)||!text(v.id)||!text(v.employeeId)||!text(v.locationId)||!text(v.locationName)||!nullable(v.positionId)||!nullable(v.positionName)||
     !date(v.date)||!text(v.startTime,30)||!text(v.endTime,30)||!text(v.revisionId)||!positive(v.revisionNumber)||typeof v.isCalloutApproved!=='boolean')throw new Error('Invalid schedule report source');
+  if ((v.startZone !== undefined || v.endZone !== undefined) && (!text(v.startZone,100) || !text(v.endZone,100))) throw new Error('Invalid scheduled time zones');
   return v as ReportSchedule;
 }
 function request(v:unknown):ReportRequest{
   if(!record(v)||!text(v.id)||!['TIME_OFF','EXCHANGE','CALLOUT'].includes(String(v.kind))||!text(v.employeeId)||!text(v.employeeName)||
     !['PENDING','APPROVED','DENIED','CANCELLED','OPEN','EMPLOYEE_PENDING','MANAGER_PENDING','EXPIRED'].includes(String(v.status))||
-    !date(v.date)||!date(v.endDate)||!at(v.createdAt)||!nullable(v.locationId))throw new Error('Invalid request source');
+    !date(v.date)||!date(v.endDate)||!at(v.createdAt)||!nullable(v.locationId)||
+    (v.locationName!==undefined&&!text(v.locationName)))throw new Error('Invalid request source');
   return v as ReportRequest;
 }
 function change(v:unknown):ReportChange{
@@ -57,14 +60,14 @@ function publication(v:unknown):ReportPublication{
   return v as ReportPublication;
 }
 const ns=(v:string)=>Temporal.Instant.from(v).epochNanoseconds;
-function scheduledTime(s:ReportSchedule,zone:string,first:bigint,after:bigint):bigint|null{
+function scheduledTime(s:ReportSchedule,zoneFor:(date:string)=>string,first:bigint,after:bigint):bigint|null{
   try{
     const day=Temporal.PlainDate.from(s.date),start=day.toPlainDateTime(Temporal.PlainTime.from(s.startTime));
     let end=s.endTime.startsWith('24:00')?day.add({days:1}).toPlainDateTime('00:00'):day.toPlainDateTime(Temporal.PlainTime.from(s.endTime));
     if(Temporal.PlainDateTime.compare(end,start)<0)end=end.add({days:1});
     if(Temporal.PlainDateTime.compare(end,start)===0)throw new Error('Invalid scheduled interval');
-    const startNs=start.toZonedDateTime(zone,{disambiguation:'reject'}).toInstant().epochNanoseconds;
-    const endNs=end.toZonedDateTime(zone,{disambiguation:'reject'}).toInstant().epochNanoseconds;
+    const startNs=start.toZonedDateTime(s.startZone ?? zoneFor(start.toPlainDate().toString()),{disambiguation:'reject'}).toInstant().epochNanoseconds;
+    const endNs=end.toZonedDateTime(s.endZone ?? zoneFor(end.toPlainDate().toString()),{disambiguation:'reject'}).toInstant().epochNanoseconds;
     const left=startNs>first?startNs:first,right=endNs<after?endNs:after;
     return right>left?right-left:BigInt(0);
   }catch{return null;}
@@ -75,24 +78,46 @@ function add(map:Map<string,ReportHours>,id:string,name:string,recorded:string,b
 }
 /** Validate one captured report source and aggregate canonical effective/finalized
  * time as decimal nanosecond strings. Recorded elapsed includes breaks; scheduled
- * comparison uses the latest published plan and returns null for incomplete plans
- * or unresolved boundaries. This projection does not calculate paid hours or scores. */
+ * comparison uses the latest published plan. A period total is null when any week
+ * of the period is unpublished; a day is null only when its own week is unpublished
+ * or a boundary is unresolved. This projection does not calculate paid hours or scores. */
 export function projectReports(value:unknown):PeriodReports{
   if(!record(value)||!text(value.workspaceId)||!text(value.timeZone,100)||!at(value.observedAt)||!record(value.period))throw new Error('Invalid report source');
   const period=parsePeriod(String(value.period.startDate),String(value.period.endDate));
-  const cards=parseTimecardsResponse({observedAt:value.observedAt,cards:value.cards},period).cards;
+  const cards=parseTimecardsResponse({observedAt:value.observedAt,cards:value.cards,paging:value.paging},period).cards;
   if(cards.some(c=>c.card.timeZone!==value.timeZone))throw new Error('Incorrect report timezone');
   const schedules=unique(list(value.schedules).map(schedule)),requests=unique(list(value.requests).map(request));
   const changes=unique(list(value.changes).map(change)),publications=unique(list(value.publications).map(publication));
   const attendanceSources=list(value.attendanceSources);
   const publishedWeeks=list(value.publishedWeeks);
   if(publishedWeeks.some(w=>!date(w))||new Set(publishedWeeks).size!==publishedWeeks.length)throw new Error('Invalid publication coverage');
-  const firstPlanDay=Temporal.PlainDate.from(period.startDate).subtract({days:1});
-  let week=firstPlanDay.subtract({days:firstPlanDay.dayOfWeek-1});
+  // Each day is judged by its own Monday-to-Sunday week. The source also reads the day before the period, only so a
+  // published overnight shift can carry into day one; that earlier week's publication never blanks the period's days.
+  // A week with no publication has no published shift to carry, so it affects only its own days.
+  const weekOf=(day:string)=>{const d=Temporal.PlainDate.from(day);return d.subtract({days:d.dayOfWeek-1}).toString();};
+  let week=Temporal.PlainDate.from(weekOf(period.startDate));
   const unpublishedWeeks:string[]=[];
   while(Temporal.PlainDate.compare(week,Temporal.PlainDate.from(period.endDate))<=0){if(!publishedWeeks.includes(week.toString()))unpublishedWeeks.push(week.toString());week=week.add({days:7});}
   const planComplete=unpublishedWeeks.length===0;
-  const bounds=periodInstants(period,value.timeZone),first=ns(bounds.startAt),after=ns(bounds.endAt);
+  const dayPublished=(day:string)=>!unpublishedWeeks.includes(weekOf(day));
+  const baseZone = value.timeZone;
+  const midnight = new Map<string, {timeZone: string; at: string}>();
+  if (value.calendar !== undefined) {
+    const days = list(value.calendar);
+    const before = Temporal.PlainDate.from(period.startDate).subtract({days: 1});
+    const after = Temporal.PlainDate.from(period.endDate).add({days: 1});
+    if (days.length !== before.until(after).days + 1) throw new Error('Incomplete report calendar');
+    for (const [index, item] of days.entries()) {
+      if (!record(item) || item.date !== before.add({days: index}).toString() || !text(item.timeZone, 100) || !at(item.at)) throw new Error('Invalid report calendar');
+      midnight.set(String(item.date), {timeZone: item.timeZone, at: item.at});
+    }
+    if (midnight.get(period.startDate)?.timeZone !== baseZone) throw new Error('Incorrect report timezone');
+  }
+  const zoneFor = (date: string) => midnight.get(date)?.timeZone ?? baseZone;
+  const dayStart = (date: string) => midnight.get(date)?.at ?? periodInstants({startDate: date, endDate: date}, baseZone).startAt;
+  const nextDay = (date: string) => Temporal.PlainDate.from(date).add({days: 1}).toString();
+  const bounds = {startAt: dayStart(period.startDate), endAt: dayStart(nextDay(period.endDate))};
+  const first=ns(bounds.startAt),after=ns(bounds.endAt);
   const byEmployee=new Map<string,ReportHours>(),byLocation=new Map<string,ReportHours>(),byPosition=new Map<string,ReportHours>();
   let recorded=BigInt(0),breakTime=BigInt(0),entryCount=0;
   for(const item of cards){
@@ -110,15 +135,15 @@ export function projectReports(value:unknown):PeriodReports{
   for(const s of schedules){
     if(s.isCalloutApproved)continue;
     const total=plan.get(s.employeeId)??{nanoseconds:BigInt(0),unresolved:0};
-    const elapsed=scheduledTime(s,value.timeZone,first,after);if(elapsed===null)total.unresolved++;else total.nanoseconds+=elapsed;plan.set(s.employeeId,total);
+    const elapsed=scheduledTime(s,zoneFor,first,after);if(elapsed===null)total.unresolved++;else total.nanoseconds+=elapsed;plan.set(s.employeeId,total);
     // Scheduled periods occupy at most two local calendar dates. Split using
     // actual workplace midnight instants so a DST day keeps its elapsed length.
     const dates=[s.date];
     if(s.endTime<s.startTime&&!/^00:00(?::00(?:\.0+)?)?$/.test(s.endTime))dates.push(Temporal.PlainDate.from(s.date).add({days:1}).toString());
     for(const date of dates){
       if(date<period.startDate||date>period.endDate)continue;
-      const dayBounds=periodInstants({startDate:date,endDate:date},value.timeZone);
-      const dailyElapsed=scheduledTime(s,value.timeZone,ns(dayBounds.startAt),ns(dayBounds.endAt));
+      const dayBounds={startAt: dayStart(date), endAt: dayStart(nextDay(date))};
+      const dailyElapsed=scheduledTime(s,zoneFor,ns(dayBounds.startAt),ns(dayBounds.endAt));
       if(dailyElapsed===BigInt(0))continue;
       const key=JSON.stringify([s.employeeId,date]);
       const day=dailyPlan.get(key)??{employeeId:s.employeeId,date,nanoseconds:BigInt(0),unresolvedScheduleCount:0};
@@ -142,13 +167,20 @@ export function projectReports(value:unknown):PeriodReports{
   }
   const coverage=changes.filter(e=>e.requestKind==='EXCHANGE'&&e.kind==='COVERAGE');
   const completedCoverageRequests=new Set(coverage.filter(e=>e.eventKind==='COMPLETED').map(e=>e.requestId)).size;
+  const timeOffRequests=requests.filter(r=>r.kind==='TIME_OFF');
+  const timeOffSubmitted=timeOffRequests.filter(r=>{
+    const submitted=Temporal.Instant.from(r.createdAt).epochNanoseconds;
+    return submitted>=first&&submitted<after;
+  });
   return {state:'ready',version:1,workspaceId:value.workspaceId,timeZone:value.timeZone,observedAt:value.observedAt,period,
     summary:{employeeCount:cards.length,entryCount,recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString()},
     hoursByEmployee:[...byEmployee.values()],hoursByLocation:[...byLocation.values()],hoursByPosition:[...byPosition.values()],scheduleVsActual,
-    scheduledByDay:{state:planComplete?'complete':'unpublished',basis:'latest_published_elapsed_v1',rows:[...dailyPlan.values()].sort((a,b)=>a.employeeId.localeCompare(b.employeeId)||a.date.localeCompare(b.date)).map(({nanoseconds,...day})=>({...day,scheduledNanoseconds:!planComplete||day.unresolvedScheduleCount?null:nanoseconds.toString()}))},
+    scheduledByDay:{state:planComplete?'complete':'unpublished',basis:'latest_published_elapsed_v1',rows:[...dailyPlan.values()].sort((a,b)=>a.employeeId.localeCompare(b.employeeId)||a.date.localeCompare(b.date)).map(({nanoseconds,...day})=>({...day,scheduledNanoseconds:!dayPublished(day.date)||day.unresolvedScheduleCount?null:nanoseconds.toString()}))},
     attendance:{state:limitations.length||unavailableEmployeeIds.length?'limited':'ready',groups,limitations,unavailableEmployeeIds},
     overtime:{state:'unavailable',reason:'Overtime needs your pay rules and employee classifications. Hours here aren’t payroll hours.'},
-    callouts:requests.filter(r=>r.kind==='CALLOUT'),timeOff:requests.filter(r=>r.kind==='TIME_OFF'),shiftChanges:changes,
+    callouts:requests.filter(r=>r.kind==='CALLOUT'),
+    timeOff:timeOffRequests.filter(r=>r.date<=period.endDate&&r.endDate>=period.startDate),
+    timeOffSubmitted,shiftChanges:changes,
     coverageReliability:{completedCoverageRequests,observedCoverageRequests:new Set(coverage.map(e=>e.requestId)).size,
       unclassifiedEvents:changes.filter(e=>e.requestKind==='EXCHANGE'&&e.kind==='UNKNOWN').length,score:null,
       definition:'Coverage requests in this period and how many were filled. A count, not a reliability score.'},
@@ -156,9 +188,9 @@ export function projectReports(value:unknown):PeriodReports{
       definition:'Schedule changes published for this period. No stability score is applied.'},
     approvals:cards.map(c=>({employeeId:c.card.employeeId,employeeName:c.card.employeeName,state:c.state,revision:c.revision,issueCount:c.card.issues.length,sourceHash:c.sourceHash})),cards,schedules,planCoverage:{state:planComplete?'complete':'unpublished',unpublishedWeeks},
     definitions:['Actual time uses D2 canonical effective entries and breaks; finalized cards use their immutable snapshots.',
-      'Scheduled time is elapsed time in the latest published plan at observation, with released Unable to work requests excluded. It is not the immutable schedule originally captured on a punch.',
+      'Scheduled time is elapsed time in the latest published plan at observation, with released can\'t-work requests excluded. It is not the immutable schedule originally captured on a punch.',
       'Attendance observations use preserved raw punches and their exact captured publication references. They do not recalculate approved time or decide lateness/discipline.',
       'Position labels come from captured punch context; absent labels remain unknown. Location and roster labels are current; finalized snapshot labels are retained.',
-      'Time off and Unable to work rows reflect current request state; shift-change outcomes use append-only history. Private absence reasons are excluded.',
+      'Time off and can\'t-work rows reflect current request state; shift-change outcomes use append-only history. Private absence reasons are excluded.',
       'Unavailable policy and incomplete source evidence never become zero or healthy scores.']};
 }

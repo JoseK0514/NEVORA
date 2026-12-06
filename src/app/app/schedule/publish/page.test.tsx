@@ -20,11 +20,15 @@ rs.mock("@/lib/data/schedule-publication-review", () => ({ getSchedulePublishRea
 rs.mock("./actions", () => ({ publishDraftsAction: async () => {} }));
 rs.mock("../actions", () => ({ publishScheduleAction: async () => {}, publishScheduleChangesAction: async () => {} }));
 rs.mock("@/lib/company-access/operational-read.server", () => ({
+  readOperationalPlanningWeek: async () => ({ state: "ready", data: { days: [
+    { date: "2026-11-01", scheduleWeekStart: "2026-10-26" },
+    { date: "2026-11-02", scheduleWeekStart: "2026-11-02" },
+  ] } }),
   readManagerSchedulePublish: async () => f.denied ? { state: "unavailable", reason: "access_denied" } : ({
     state: "ready", authority: "fixture", observedAt: "2026-10-30T12:00:00Z", validForMs: 15000,
     data: { locations: [{ id: "loc-1", name: "Calle Loíza", shortName: "Calle Loíza", status: "DRAFT", shiftCount: 2 }], publishLocationIds: ["loc-1"], review: [] },
   }),
-  readSchedulePendingChanges: async () => f.pending ? { state: "ready", data: f.pending } : { state: "unavailable", reason: "read_failed" } }));
+  readSchedulePendingChanges: async () => f.pending === "unavailable" ? {state:"unavailable",reason:"read_failed"} : f.pending ? { state: "ready", data: f.pending } : { state:"ready", data:{hasPendingChanges:false,pendingCount:0,changes:[],locations:[]} } }));
 const value = (startTime: string, endTime: string) => ({ employeeId: "e1", employeeName: "Dana Kim", locationId: "loc-1", date: "2026-11-03", startTime, endTime, positionId: null, positionName: null, isDesignatedLead: false, notes: null });
 const pendingData = (canPublish = true) => ({ weekStart: "2026-11-02", hasPendingChanges: true, pendingCount: 2, neverCaptured: false, latestRevision: null, canPublish, truncated: false,
   locations: [{ locationId: "loc-1", locationName: "Condado", pendingCount: 2 }],
@@ -46,14 +50,14 @@ it("names the week, each location's state and shift count, and publishes every d
   expect(out).toMatch(/Hato Rey.*Nothing scheduled.*Not started/);
   expect(out).toContain('name="locationId" value="loc-2"');
   expect(out).not.toContain('name="locationId" value="loc-1"');
-  expect(out).toContain("Your team is notified when you publish.");
+  expect(out).toContain("Your team can see the schedule after you publish. Notifications may be delayed during quiet hours.");
   expect(out).toContain(">Publish Dorado<");
   expect(out).toContain('href="/app/schedule?week=2026-11-02"');
-  // Board O-BuildPublish: a sheet with Cancel; Start from holds building, copying last week and templates.
+  // Board O-BuildPublish: a sheet with Cancel. Schedule simplification (Nov 29, 2026): building, copying last week and
+  // saved weeks moved to Fill the week on the Schedule, so this sheet no longer starts the week.
   expect(out).toContain('class="c-shift__cancel" href="/app/schedule?week=2026-11-02">Cancel</a>');
-  expect(out).toMatch(/<summary[^>]*>.*Start from.*Availability/);
-  expect(out).toContain('data-kind="PREVIOUS_WEEK" data-week="2026-11-02">Copy last week</button>');
-  expect(out).toContain('href="/app/schedule/templates?week=2026-11-02"');
+  expect(out).not.toContain('Start from');
+  expect(out).not.toContain('data-kind="PREVIOUS_WEEK"');
   expect(out.match(/class="c-btn c-btn--full"/g)).toHaveLength(1);
 });
 
@@ -67,14 +71,40 @@ it("lists readiness warnings per location before Publish anyway confirms", async
   expect(out).toContain('c-publish__back" href="/app/schedule?week=');
   expect(out).toContain('name="confirmWarnings" value="yes"');
   expect(out).toContain(">Publish 2 drafts anyway<");
-  expect(await html()).not.toContain("confirmWarnings");
+  expect(out).toContain('class="nv-compact-action"');
+  const ordinary = await html();
+  expect(ordinary).not.toContain("confirmWarnings");
+  expect(ordinary).not.toContain('class="nv-compact-action"');
+});
+
+it("reviews and publishes only the location in the owner's calendar filter", async () => {
+  f.statuses.push({ locationId: "loc-3", status: "DRAFT" });
+  f.warnings["loc-3"] = true;
+  const out = await html({ rosterReturn: "/app/schedule?week=2026-11-02&location=loc-2", review: "1" });
+  expect(out).toContain('name="locationId" value="loc-2"');
+  expect(out).not.toContain('name="locationId" value="loc-3"');
+  expect(out).not.toContain("Hato Rey");
+  expect(out).not.toContain("Condado");
+});
+
+it("links a Sunday planning day to the earlier publication while keeping the reviewed location", async () => {
+  const out = await html({ planningDate: "2026-11-01", location: "loc-2" });
+  expect(out).toContain("This planning week spans two publication weeks");
+  expect(out).toContain("Review Oct 26–Nov 1");
+  expect(out).toContain("/app/schedule/publish?week=2026-10-26&amp;location=loc-2&amp;planningDate=2026-11-01");
+  expect(out).toContain('name="weekStart" value="2026-11-02"');
+  expect(out).not.toContain('name="weekStart" value="2026-10-26"');
 });
 
 it("says when nothing is left to publish, and stops when access is unavailable", async () => {
   f.statuses = [{ locationId: "loc-1", status: "PUBLISHED" }];
-  expect(await html()).toContain("Everything planned this week is published.");
+  // Batch nav gate (Nov 23, 2026): the week's green Published says it once; no row pill or closing line repeats it.
+  const done = await html();
+  expect(done.match(/>Published</g)).toHaveLength(1);
+  expect(done).not.toContain("Everything planned this week is published.");
+  expect(done).not.toContain('class="c-btn c-btn--full"');
   f.denied = true;
-  expect(await html()).toContain("Build and publish unavailable");
+  expect(await html()).toContain("Review and publish unavailable");
 });
 
 it("lists changes to the published week and publishes them once with Publish changes", async () => {
@@ -82,26 +112,30 @@ it("lists changes to the published week and publishes them once with Publish cha
   f.pending = pendingData();
   const out = await html();
   expect(out).toContain(">2 changes<");
-  expect(out).toContain('>Changes not published<span class="c-count c-num">2</span><');
+  expect(out).toContain('>Changes not published<span class="c-count c-num"><span class="sr-only">\u00a0</span>2</span><');
   // Final polish (confirmations review A #19): the facts are whole parts; the chip alone says Added.
   const words = out.replace(/<span class="b-when-s">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/[\u00a0\u2060\u202f]/g, m => m === "\u2060" ? "" : " ");
   expect(words).toContain("Tue, Nov 3 · Time changed · 12:00 PM – 8:00 PM → 2:00 PM – 8:00 PM");
   expect(words).toMatch(/Sam OrtizWed, Nov 4 · 8:00 AM – 4:00 PMAdded/);
   expect(words).not.toContain("Added · ");
   expect(out).toContain(">Publish changes<");
-  expect(out).toContain("Each person with a change is notified once when you publish.");
+  expect(out).toContain("Each person with a change gets one notification. It may be delayed during quiet hours.");
   expect(out).not.toContain('name="locationId"');
   // Warnings for the published locations are reviewed here first; Publish changes anyway confirms.
   f.warnings["loc-1"] = true;
   const review = await html({ review: "changes" });
   expect(review).toContain("Review before publishing");
   expect(review).toContain(">Publish changes anyway<");
+  expect(review).toContain('class="nv-compact-action"');
+  expect(out).not.toContain('class="nv-compact-action"');
   expect(review).toContain('name="confirmWarnings" value="yes"');
 });
 
 it("publishes drafts and held changes together, and tells a location Manager who publishes", async () => {
   f.pending = pendingData();
-  expect(await html()).toContain(">Publish Dorado and changes<");
+  const combined = await html();
+  expect(combined).toContain(">Publish Dorado and changes<");
+  expect(combined).toContain('name="includeHeldChanges" value="yes"');
   f.statuses = [{ locationId: "loc-1", status: "PUBLISHED" }];
   f.pending = pendingData(false);
   const out = await html();
@@ -113,7 +147,7 @@ it("opens publishing for a location-scoped Manager without exposing other locati
   f.role = "MANAGER";
   const out = await html();
   expect(out).toMatch(/Calle Loíza.*2 shifts.*Draft/);
-  expect(out).not.toMatch(/Build and publish unavailable|Condado|Dorado|Hato Rey|Copy last week/);
+  expect(out).not.toMatch(/Review and publish unavailable|Condado|Dorado|Hato Rey|Copy last week/);
   // QA A3-05 (Nov 21, 2026): the Manager holds Publish schedules here, so they get that location's own Publish form, and
   // only that one (no bulk form across locations).
   expect(out.match(/name="locationId"/g)).toHaveLength(1);
@@ -131,4 +165,24 @@ it("a Manager without Publish schedules is told which permission is missing, not
   expect(out).toContain("An Owner can give it to you.");
   expect(out).not.toContain("Company-wide access needed");
   expect(out).not.toContain("Sign in again");
+});
+
+it("never calls an unread week published and shows unstarted sites alongside a published one", async () => {
+ f.statuses=[{locationId:"loc-1",status:"PUBLISHED"}];
+ expect(await html()).toContain(">Not started<");
+ f.pending="unavailable";
+ const out=await html();
+ expect(out).toContain("Review and publish unavailable");
+ expect(out).not.toContain(">Published<");
+});
+
+it('on status check the Owner sees current location states and can publish only the remaining draft', async () => {
+  const out = await html({ check: '1' });
+  expect(out).toContain('Current publication status is shown for each location below.');
+  expect(out).toContain('name="locationId" value="loc-2"');
+  expect(out).not.toContain('name="locationId" value="loc-1"');
+  f.pending = 'unavailable';
+  const unavailable = await html({ check: '1' });
+  expect(unavailable).not.toContain('Current publication status');
+  expect(unavailable).not.toContain('name="locationId"');
 });

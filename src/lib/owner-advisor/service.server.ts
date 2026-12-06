@@ -7,6 +7,8 @@ import { readOperationalInsights } from "./operational-insights.server";
 import { addDays } from "@/lib/date-utils";
 import { memoryDay } from "./memory";
 import "server-only";
+import { hasPayEvidence, payInspectionFence } from "./period-review.server";
+import { attendanceReviewSummary } from "./workflow-contracts";
 import type { SqlExecutor } from "@/lib/notifications/types";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
 import { admitOwner, checkOwner } from "./authority.server";
@@ -67,10 +69,15 @@ export async function advisorService(
     knowledge = new CompanyKnowledgeReader(store, await readKnowledgeLease(store));
     tools = new AdvisorTools(store, signal, knowledge);
   };
+  let payFence: InvestigationFence | undefined;
   const check = async () => {
     signal.throwIfAborted();
     await checkOwner(proof, admission, ex);
     await knowledge?.check();
+    if (payFence) {
+      payFence.checkFlags();
+      await ex.transaction(payFence.before, signal).catch(businessFailure);
+    }
   };
   const observation = async (weekly?: InvestigationFence) => {
     await check();
@@ -115,16 +122,18 @@ export async function advisorService(
   }
   if (command.op === "inspect") {
     const result = await tools.run(command.tool);
+    if (hasPayEvidence(result)) payFence = payInspectionFence(admission.workspace.id);
     return { state: "answered" as const, answer: {
       text: command.tool.name === "legal_research" ? "Primary-source research only. Legal applicability and financial readiness remain unverified. Inspect source status, extraction limits and missing facts; a qualified exact-source review is still required." : command.tool.name === "coverage_plan"
         ? "Here are day plans to compare with the current schedule. Each plan is a separate option, so pick one rather than mixing them. Check the time each one leaves uncovered and any locations left out. Nothing was saved or published, and nobody was notified."
         : command.tool.name === "coverage_proposals"
         ? `Prepared ${result.proposals?.length ?? 0} coverage options from the current schedule, including drafts. Nothing has been saved. Review each exact replacement in Scheduling; other requirements may remain open.${result.partial ? " Some information or options are unavailable or omitted." : ""}`
+        : result.periodReview?.payroll.state === "disabled" ? attendanceReviewSummary[command.tool.args.language]
         : command.tool.args.language === "es"
-          ? "Revise las excepciones registradas del período. La preparación de nómina sigue sin verificar; abra Nómina para comprobar las reglas y los datos actuales. No se modificó ningún registro."
-          : "Review the period's recorded exceptions. Payroll readiness remains unverified; open Payroll to verify current rules and inputs. No records were changed.",
+          ? "Revisa las excepciones del período en las tarjetas de tiempo y los datos financieros en Nómina."
+          : "Review the period’s exceptions in Timecards and the financial records in Payroll.",
       sources: result.sources, ...(result.legalResearch ? { legalResearch: result.legalResearch } : {}), ...(result.proposals ? { proposals: result.proposals } : {}), ...(result.periodReview ? { periodReview: result.periodReview } : {}), ...(result.coveragePlans ? { coveragePlans: result.coveragePlans } : {}),
-    }, ...(await observation()) };
+    }, ...(await observation(payFence)) };
   }
   if (command.op === "review_briefing") {
     const replay = await store.briefingReplay(command);
@@ -169,6 +178,7 @@ export async function advisorService(
     knowledge?.lease,
   );
   if (receipt.replay) {
+    if (hasPayEvidence(receipt.replay)) payFence = payInspectionFence(admission.workspace.id);
     if (receipt.replay.weeklyPlans && receipt.replay.weeklyInspectionRefs === undefined) throw new AdvisorError('conflict');
     const weekly = receipt.replay.weeklyInspectionRefs === undefined ? undefined : await prepareWeeklyInvestigationFence(store, receipt.replay.weeklyInspectionRefs,
       env, signal, command.requestId, receipt.replay.weeklyPlans);
@@ -177,7 +187,7 @@ export async function advisorService(
     return {
       state: "answered" as const,
       answer: publicAnswer(receipt.replay),
-      ...(await observation(composeInvestigationFences(business, weekly))),
+      ...(await observation(composeInvestigationFences(business, weekly, payFence))),
     };
   }
   let settlement: InvestigationFence | undefined;
@@ -207,6 +217,7 @@ export async function advisorService(
         ...(command.op === "ask_decision" ? { decisionContext: { objective: command.objective, focus: command.focus } } : {}),
         tool: async (call, budget) => {
           const result = await tools.run(call, budget);
+          if (!payFence && hasPayEvidence(result)) payFence = payInspectionFence(admission.workspace.id);
           if (result.weeklyPlans) weeklyObservations.push(result.weeklyPlans);
           if (result.businessInspectionRef) businessObservations.push(result.businessInspectionRef);
           return result;
@@ -229,7 +240,7 @@ export async function advisorService(
     await memory.read(); // Expiry during inference also invalidates settlement.
     const weeklyFence = answer.weeklyInspectionRefs ? await prepareWeeklyInvestigationFence(store, answer.weeklyInspectionRefs, env, signal, command.requestId, answer.weeklyPlans) : undefined;
     const businessFence = answer.businessInspectionRefs ? await prepareBusinessInvestigationFence(store, answer.businessInspectionRefs, env, signal, command.requestId, answer.businessEvidence) : undefined;
-    settlement = composeInvestigationFences(businessFence, weeklyFence);
+    settlement = composeInvestigationFences(businessFence, weeklyFence, payFence);
     settlement?.checkFlags();
     await store.complete(command.requestId, command.message, answer, savedContext?.revision, memoryContext?.revision, state.profile.revision, knowledge?.lease, settlement);
     return { state: "answered" as const, answer: publicAnswer(answer), ...(await observation(settlement)) };

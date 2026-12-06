@@ -116,10 +116,11 @@
 
   /* ---------- Profile (EM-020) ----------
    * Language is the one segmented control on white: a 44px pill track 4px in, 36px pill items, 14/600 (the --b-seg-*
-   * tokens), each with the track's height as its hit area. On phones the label and its hint take the row's width and the
+   * tokens), each with the track's height as its hit area. Employee Profile fixes (Dec 1, 2026): track and pills grow with
+   * larger text (min-height, not a fixed height). On phones the label and its hint take the row's width and the
    * control sits under them at the card's width in two equal columns. */
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-lseg:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { box-sizing: border-box !important; display: inline-grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; align-items: center !important; height: var(--b-seg-h) !important; min-height: var(--b-seg-h) !important; padding: var(--b-seg-pad) !important; border-radius: var(--b-seg-r) !important; background: var(--b-quiet) !important; }
-  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-lseg > button:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { position: relative !important; box-sizing: border-box !important; height: var(--b-seg-item-h) !important; min-height: var(--b-seg-item-h) !important; padding: 0 var(--b-seg-item-px) !important; border-radius: var(--b-seg-item-r) !important; font: 600 var(--b-seg-fs)/20px Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; letter-spacing: 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-lseg:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { box-sizing: border-box !important; display: inline-grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; align-items: center !important; height: auto !important; min-height: var(--b-seg-h) !important; padding: var(--b-seg-pad) !important; border-radius: var(--b-seg-r) !important; background: var(--b-quiet) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-lseg > button:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { position: relative !important; box-sizing: border-box !important; height: auto !important; min-height: var(--b-seg-item-h) !important; padding: 0 var(--b-seg-item-px) !important; border-radius: var(--b-seg-item-r) !important; font: 600 var(--b-seg-fs)/1.25rem Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; letter-spacing: 0 !important; }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-lseg > button:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6)::after { content: "" !important; position: absolute !important; inset: calc(-1 * var(--b-seg-pad)) 0 !important; }
   @media (max-width: 767px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile] .b-screen .eb-pref:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { flex-wrap: wrap !important; row-gap: var(--b-space-12) !important; padding-bottom: var(--b-space-16) !important; }
@@ -167,12 +168,12 @@
    * 1280px, so each rule is written once per range. */
   @media (min-width: 1024px) and (max-width: 1279px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-tablet="full"] aside.sidebar .cm-org:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { height: auto !important; min-height: 56px !important; align-items: center !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-tablet="full"] aside.sidebar .cm-org > .cm-org__name:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere !important; font: 600 var(--b-fs-meta)/17px Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-tablet="full"] aside.sidebar .cm-org > .cm-org__name:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere !important; font: 600 var(--b-fs-meta)/1.0625rem Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-tablet="full"] aside.sidebar .sidebar-help-link:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { box-sizing: border-box !important; height: 40px !important; min-height: 40px !important; margin-left: 0 !important; margin-right: 0 !important; padding: 0 var(--b-space-12) !important; gap: var(--b-space-12) !important; border-radius: var(--b-radius-field) !important; }
   }
   @media (min-width: 1280px) {
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-desktop="full"] aside.sidebar .cm-org:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { height: auto !important; min-height: 56px !important; align-items: center !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-desktop="full"] aside.sidebar .cm-org > .cm-org__name:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere !important; font: 600 var(--b-fs-meta)/17px Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
+    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-desktop="full"] aside.sidebar .cm-org > .cm-org__name:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere !important; font: 600 var(--b-fs-meta)/1.0625rem Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, sans-serif !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-employee-mobile][data-sidebar-desktop="full"] aside.sidebar .sidebar-help-link:not(#h-none):not(#h-none2):not(#h-none3):not(#h-none4):not(#h-none5):not(#h-none6) { box-sizing: border-box !important; height: 40px !important; min-height: 40px !important; margin-left: 0 !important; margin-right: 0 !important; padding: 0 var(--b-space-12) !important; gap: var(--b-space-12) !important; border-radius: var(--b-radius-field) !important; }
   }
 
@@ -251,5 +252,39 @@
    * rule) still wins. */
   @media (min-width: 768px) {
     :is(#c-root, html) body .app-shell[data-nv-b][data-employee-mobile] .b-screen section.b-card[aria-labelledby="b-calendar-heading"] .eb-body > .b-btn--full { display: flex !important; width: fit-content !important; min-width: 96px !important; margin-left: auto !important; min-height: var(--b-btn-h) !important; height: var(--b-btn-h) !important; padding: 0 18px !important; font-size: var(--b-fs-body-sm) !important; line-height: var(--b-lh-body-sm) !important; font-weight: 600 !important; }
+  }
+}
+
+/* At large text sizes the event description can use the line beside its icon and below the chevron. */
+@layer nv-b {
+  html:lang(es) .b-screen li:has(> .eb-notif) { container: notification-event / inline-size; }
+  @container notification-event (max-width: 12rem) {
+    html:lang(es) .app-shell[data-employee-mobile] .b-screen .eb-notif:not(#n1):not(#n2):not(#n3):not(#n4):not(#n5):not(#n6):not(#n7) {
+      display: grid !important;
+      grid-template-columns: auto minmax(0, 1fr) auto !important;
+      grid-template-areas: "icon title time" ". detail arrow" !important;
+      row-gap: var(--b-space-4) !important;
+      & > .b-ico { grid-area: icon !important; }
+      & > .b-row__tx { display: contents !important; }
+      & .b-row__t { grid-area: title !important; }
+      & .eb-notif__s { grid-area: detail !important; min-inline-size: 0 !important; }
+      & > .eb-when { grid-area: time !important; }
+      & > .b-chev { grid-area: arrow !important; }
+      & :is(.b-row__tt, .eb-dots__p) { hyphens: none !important; overflow-wrap: normal !important; }
+    }
+  }
+}
+
+@layer nv-b {
+  html:lang(es) .b-title__text:has(> #b-notifications-title),
+  html:lang(es) #b-notifications-title { min-inline-size: 0 !important; max-inline-size: 100% !important; }
+}
+@layer nv-b {
+  @media (max-width: 767px) {
+    html:lang(es):is([data-text-step="150"], [data-text-step="200"]) .c-more .eb-id .eb-id__link {
+      height: auto !important;
+      min-height: 48px;
+      padding-block: var(--b-space-8);
+    }
   }
 }

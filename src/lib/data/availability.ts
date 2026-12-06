@@ -8,10 +8,11 @@ import { getWorkspace, workspaceReadGuard } from "./workspaces";
 import { assertManagementProof, managementSessionStatements } from "./management-session";
 
 import { readTeamAvailabilityInputs } from "./availability-inputs";
-import { resolveAvailabilityWeek } from "../scheduling/availability";
+import { resolveAvailabilityWeekWithSources } from "../scheduling/availability";
 
 export type AvailabilityRecord = {
   id: string;
+  source?: "NORMAL" | "WEEKLY" | "EXCEPTION";
   dayOfWeek: number;
   startTime: string;
   endTime: string;
@@ -72,7 +73,7 @@ export async function replaceAvailability(
 export async function listTeamAvailabilityWindows(weekStart?: string): Promise<Array<AvailabilityRecord & { employeeId: string }>> {
   if (weekStart) {
     const team = await readTeamAvailabilityInputs(weekStart);
-    return [...team].flatMap(([employeeId, inputs]) => resolveAvailabilityWeek({ weekStart, ...inputs }).map((window, index) => ({ id: `${employeeId}:${weekStart}:${index}`, employeeId, ...window })));
+    return [...team].flatMap(([employeeId, inputs]) => resolveAvailabilityWeekWithSources({ weekStart, ...inputs }).map((window, index) => ({ id: `${employeeId}:${weekStart}:${index}`, employeeId, ...window })));
   }
   const sql = applicationSql();
   const rows = queryRows<Record<string, unknown>>(await sql.query(

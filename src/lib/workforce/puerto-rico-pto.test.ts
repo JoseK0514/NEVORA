@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { calculatePuertoRicoAccrual, parsePuertoRicoAccrualEvidence, type PuertoRicoAccrualEvidence } from './puerto-rico-pto';
+import { PAYROLL_REVIEW_REFERENCE_PATTERN, calculatePuertoRicoAccrual, parsePuertoRicoAccrualEvidence, type PuertoRicoAccrualEvidence } from './puerto-rico-pto';
 
 const minute = BigInt(60_000_000_000);
 const evidence: PuertoRicoAccrualEvidence = {
@@ -67,4 +67,15 @@ describe('Puerto Rico Act 180 accrual', () => {
     expect(parsePuertoRicoAccrualEvidence({ ...evidence, vacationVestsOn: '2026-02-30' })).toBeNull();
     expect(parsePuertoRicoAccrualEvidence({ ...evidence, day: { kind: 'VARIABLE', workedDays: 0 } })).toBeNull();
   });
+});
+
+it('keeps the reference accepted by the browser and the saved evidence in agreement', () => {
+  const field = new RegExp('^(?:' + PAYROLL_REVIEW_REFERENCE_PATTERN + ')$', 'v');
+  for (const [reference, valid] of [
+    ['PAY-2026/01:review_1.5', true], ['A', true], ['pay review', false],
+    ['/bad-start', false], ['A'.repeat(101), false], ['', false],
+  ] as const) {
+    expect(field.test(reference)).toBe(valid);
+    expect(Boolean(parsePuertoRicoAccrualEvidence({...evidence, reference}))).toBe(valid);
+  }
 });

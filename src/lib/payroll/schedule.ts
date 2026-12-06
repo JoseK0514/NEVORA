@@ -1,3 +1,4 @@
+import {readPayrollCalculationMode} from "./calculation-mode";
 import { payrollHistorySql } from "./history";
 import { missingPayrollPeriods } from "./backlog";
 import type { PayrollSettingsRevision } from "./contracts";
@@ -14,6 +15,8 @@ export async function schedulePayroll(
   ex: SqlExecutor = neonNotificationExecutor(),
 ) {
   enabled();
+  // External payroll uses issued provider PDFs and approved-hours exports, not new automatic legacy runs.
+  if(readPayrollCalculationMode()==='external')return {queued:0};
   const [state] = await ex.query<{
     today: string;
     overflow: boolean;

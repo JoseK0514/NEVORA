@@ -40,7 +40,8 @@ it.each(['OWNER','MANAGER'] as const)('returns only the %s own contact, active l
   const db=database(ready),result=await readManagementProfile(proof(role),db);
   expect(result).toMatchObject({state:'ready',kind:'management-profile',contact:{email:'qa@example.invalid',phone:null},locations:{scope:'all',names:['Fictional Office']}});
   if(result.state==='ready') {
-    expect(result.alerts).toHaveLength(role==='OWNER'?5:4);
+    expect(result.alerts).toHaveLength(role==='OWNER'?6:5);
+    expect(result.alerts.find(t=>t.id==='missed-clock-in')?.on).toBe(true);
     expect(result.alerts.find(t=>t.id==='time-off')?.on).toBe(false);
     expect(JSON.stringify(result)).not.toContain('sessionTokenHash');
   }

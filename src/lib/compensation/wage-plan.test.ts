@@ -14,6 +14,10 @@ describe('money', () => {
     expect(centsFromDollars('0')).toBe('0');
     expect(centsFromDollars('0.00')).toBe('0');
     expect(centsFromDollars('1,240.50')).toBe('124050');
+    expect(centsFromDollars('$1,240,500.125')).toBe('124050012.5');
+    for (const ambiguous of ['18,25', '1,2,3', '1,23,456', '1,240.5,0', '18,', ',18', '0,000']) {
+      expect(centsFromDollars(ambiguous), ambiguous).toBeNull();
+    }
     for (const bad of ['', 'abc', '-1', '18.2555555', '1e3']) expect(centsFromDollars(bad), bad).toBeNull();
   });
   it('shows money exactly, never rounded, in both languages', () => {

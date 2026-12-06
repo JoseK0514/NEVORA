@@ -14,7 +14,7 @@ rs.mock("@/lib/company-access/operational-scope.server", () => ({ readOperationa
   if (fixture.failed) throw new Error("fictional read failure");
   return { state: "ready", employeeId: "fictional", role: "MANAGER", source: "LEGACY_ADOPTION", scope: { mode: fixture.scope, locationIds: fixture.scope === "COMPANY" ? [] : ["l1"] }, scopeRevision: 1, authority: "fictional", locations: [], observedAt: "2026-11-14T12:00:00Z", validForMs: 15000 };
 } }));
-rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: fixture.modules }) }));
+rs.mock("@/lib/workspace-presentation/current.server", () => ({ currentBrand: async () => ({ words: "standard", modules: fixture.modules ?? {timeOff:true, marketplace:true, updates:true, payStatements:true, breaks:true} }) }));
 
 import NotFound from "./not-found";
 import MissingPage from "./[...missing]/page";
@@ -68,19 +68,19 @@ it("words Help for an Employee and opens policies inside their profile", async (
 // Review Nov 14 (BR-12): How to, the jobs each role does most, one line and one link each, only to pages the person can open.
 it("gives an Owner the How to jobs, with payroll only where payroll is on", async () => {
   let out = renderToStaticMarkup(await HelpPage());
-  expect(rowLinks(out, "help-how")).toEqual([["/app/employees", "Add your team"], ["/app/schedule/publish", "Build and publish a week"], ["/app/settings/clocker", "Set up the time clock"], ["/app/timecards", "Approve timecards"]]);
+  expect(rowLinks(out, "help-how")).toEqual([["/app/requests/hub", "Review team requests"], ["/app/employees/new", "Add an employee"], ["/app/schedule/publish", "Review and publish a week"], ["/app/settings/clocker", "Set up the time clock"], ["/app/timecards", "Approve timecards"]]);
   // How to sits between Contact and Common questions.
   expect(out.indexOf('id="help-contact"')).toBeLessThan(out.indexOf('id="help-how"'));
   expect(out.indexOf('id="help-how"')).toBeLessThan(out.indexOf('id="help-questions"'));
   fixture.payroll = true;
   out = renderToStaticMarkup(await HelpPage());
-  expect(rowLinks(out, "help-how").at(-1)).toEqual(["/app/payroll", "Prepare payroll"]);
-  expect(rowLinks(out, "help-how")).toHaveLength(5);
+  expect(rowLinks(out, "help-how").at(-1)).toEqual(["/app/payroll", "Manage pay statements"]);
+  expect(rowLinks(out, "help-how")).toHaveLength(6);
 });
 it("leaves Owner-only and company-wide jobs out of a Manager's How to", async () => {
   fixture.role = "MANAGER";
   let out = renderToStaticMarkup(await HelpPage());
-  expect(rowLinks(out, "help-how")).toEqual([["/app/employees", "Add your team"], ["/app/schedule/publish", "Build and publish a week"], ["/app/timecards", "Approve timecards"]]);
+  expect(rowLinks(out, "help-how")).toEqual([["/app/employees/new", "Add an employee"], ["/app/schedule/publish", "Review and publish a week"], ["/app/timecards", "Approve timecards"]]);
   // A Manager limited to locations has none of these pages, so the section is left out.
   fixture.scope = "LOCATIONS";
   out = renderToStaticMarkup(await HelpPage());
@@ -90,15 +90,15 @@ it("gives an Employee or Lead their own How to jobs, following the company's mod
   for (const role of ["EMPLOYEE", "LEAD"]) {
     fixture.role = role; fixture.payroll = true; fixture.modules = undefined;
     let out = renderToStaticMarkup(await HelpPage());
-    const jobs = [["/app/schedule", "Confirm your schedule"], ["/app/requests?tab=new", "Ask for time off"], ["/app/exchange", "Swap or give away a shift"], ["/app/my-time", "Fix a missed punch"], ["/app/my-pay", "See your pay statement"]];
+    const jobs = [["/app/schedule", "Confirm your schedule"], ["/app/requests?tab=new", "Ask for time off"], ["/app/schedule?intent=swap", "Swap or give away a shift"], ["/app/my-time?view=corrections&amp;edit=new", "Fix my time"], ["/app/my-pay", "See your pay statement"]];
     // The Direction B card (the one an Employee sees) and the kit rows carry the same jobs.
     expect(rowLinks(out, "b-help-how")).toEqual(jobs);
     expect(rowLinks(out, "help-how")).toEqual(jobs);
     expect(out).toContain('class="b-keep c-help__how"');
-    expect(out).not.toContain("Add your team");
+    expect(out).not.toContain("Add an employee");
     fixture.payroll = false; fixture.modules = { timeOff: false, marketplace: false, updates: true, payStatements: true, breaks: true };
     out = renderToStaticMarkup(await HelpPage());
-    expect(rowLinks(out, "b-help-how")).toEqual([["/app/schedule", "Confirm your schedule"], ["/app/my-time", "Fix a missed punch"]]);
+    expect(rowLinks(out, "b-help-how")).toEqual([["/app/schedule", "Confirm your schedule"], ["/app/my-time?view=corrections&amp;edit=new", "Fix my time"]]);
   }
 });
 it("keeps the rest of Help when the How to reads fail", async () => {

@@ -17,6 +17,7 @@ describe('privacy-safe push envelopes',()=>{
     ['SCHEDULE_ACKNOWLEDGEMENT_REMINDER', 'Your schedule is ready', 'Open NEVORA to see it.'],
     ['SCHEDULE_CHANGED', 'Your schedule changed', 'Open NEVORA to see what changed.'],
     ['COVERAGE_ATTENTION', 'A shift needs cover', 'Open NEVORA to find cover.'],
+    ['MISSED_CLOCK_IN', 'Someone hasn’t clocked in', 'Open NEVORA to see who.'],
     ...REQUEST_PUSH_KINDS.map(kind => /^(TIME_OFF|CALLOUT|SWAP|COVERAGE)_/.test(kind)
       ? [kind, 'Your request has an update', 'Open NEVORA to see it.']
       : [kind, 'NEVORA Request Update', 'Open NEVORA to review your pending task.']),

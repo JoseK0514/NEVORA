@@ -32,7 +32,7 @@
         "docs/handoffs/2026-11-15-inspection-backend-remaining.md",
         "src/lib/payroll/source-coverage.ts",
         "src/app/app/schedule/edit/page.tsx",
-        "src/components/company-access/scoped-manual-shift-form.tsx",
+        "src/components/company-access/scoped-shift-sheet.tsx",
         "src/components/shift-review-recovery.tsx",
         "src/components/payroll-period-close.tsx",
         "src/components/period-close-history.tsx",
@@ -53,7 +53,20 @@
         "src/lib/clocker/schedule-grace.server.ts",
         "src/lib/attendance/project.ts",
         "src/app/onboarding/verify/verify-journey.tsx",
-        "src/app/onboarding/activate/owner-activation.tsx"
+        "src/app/onboarding/activate/owner-activation.tsx",
+        "src/components/team/clocker-location-access-copy.ts",
+        "src/components/clocker-owner-copy.ts",
+        "src/components/clocker-roster-copy.ts",
+        "src/lib/payroll-export/launch-guard.server.ts",
+        ".env.example",
+        "src/components/edit-location-form.tsx",
+        "src/components/location-retirement-copy.ts",
+        "src/app/app/settings/activity/activity-copy.ts",
+        "src/app/app/settings/activity/page.tsx",
+        "src/components/employee-mobile/deletion-copy.ts",
+        "src/components/employee-mobile/deletion.tsx",
+        "src/components/access-recovery/copy.ts",
+        "src/lib/legal/policies.ts"
       ]
     },
     {
@@ -77,7 +90,7 @@
         "src/components/delegated-time-correction-form.tsx",
         "src/lib/payroll/source-coverage.ts",
         "src/app/app/schedule/edit/page.tsx",
-        "src/components/company-access/scoped-manual-shift-form.tsx",
+        "src/components/company-access/scoped-shift-sheet.tsx",
         "src/components/shift-review-recovery.tsx",
         "src/components/payroll-period-close.tsx",
         "src/components/period-close-history.tsx",
@@ -87,7 +100,10 @@
         "src/lib/employment-dates.ts",
         "src/lib/company-access/employee-profile.server.ts",
         "src/app/app/reports/christmas-bonus/page.tsx",
-        "src/components/manager-attendance-review.tsx"
+        "src/components/manager-attendance-review.tsx",
+        "src/components/employee-mobile/deletion-copy.ts",
+        "src/components/employee-mobile/deletion.tsx",
+        "src/lib/legal/policies.ts"
       ]
     },
     {
@@ -288,7 +304,9 @@
         "scripts/rehearsal/2026-11-18-development-baseline.json",
         "src/app/onboarding/page.tsx",
         "src/app/onboarding/verify/verify-journey.tsx",
-        "src/lib/onboarding/signup-page.server.ts"
+        "src/lib/onboarding/signup-page.server.ts",
+        "src/lib/payroll-export/launch-guard.server.ts",
+        ".env.example"
       ]
     }
   ]

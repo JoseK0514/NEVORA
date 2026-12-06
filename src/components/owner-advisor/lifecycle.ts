@@ -15,22 +15,21 @@ export function bindAdvisorLifecycle(
   online: () => boolean,
 ) {
   let signedOut = false;
-  const pause = () => c.pause();
+  const pause = (event?: Event) => {
+    if (event?.type === "blur" && online() && doc.visibilityState !== "hidden") return;
+    c.pause();
+  };
   const resume = () => {
     if (
       !signedOut &&
       doc.visibilityState !== "hidden" &&
-      online() &&
-      doc.hasFocus()
+      online()
     )
       c.start();
   };
   const visibility = () => {
     pause();
     resume();
-  };
-  const focus = (e: Event) => {
-    if (e.target === win) resume();
   };
   const signout = () => {
     signedOut = true;
@@ -42,7 +41,6 @@ export function bindAdvisorLifecycle(
     win.addEventListener(name, pause);
   for (const name of ["pageshow", "online", "storage"])
     win.addEventListener(name, visibility);
-  win.addEventListener("focus", focus);
   win.addEventListener("nevora:signout", signout);
   resume();
   return () => {
@@ -52,7 +50,6 @@ export function bindAdvisorLifecycle(
       win.removeEventListener(name, pause);
     for (const name of ["pageshow", "online", "storage"])
       win.removeEventListener(name, visibility);
-    win.removeEventListener("focus", focus);
     win.removeEventListener("nevora:signout", signout);
   };
 }

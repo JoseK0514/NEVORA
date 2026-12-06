@@ -70,3 +70,9 @@ it('retains the exact billing recovery destination through normal sign-in withou
  expect(safeReturnTo('/app/billing')).toBe('/app/billing');
  for(const value of ['/app/billing?token=private','/app/billing?redirect=https://foreign.invalid','/app/billing/../settings','https://foreign.invalid/app/billing','//foreign.invalid/app/billing'])expect(safeReturnTo(value)).toBeNull();
 });
+
+it('accepts the employee archive return only for its own history, one valid month and a fixed origin',()=>{
+ const base='/app/exchange?tab=requests';
+ for(const suffix of ['&from=requests','&month=2025-01','&from=requests&month=2025-01&requestId=own']) expect(safeReturnTo(base+suffix)).toBe(base+suffix);
+ for(const url of [base+'&from=https://example.invalid',base+'&month=2025-13',base+'&from=requests&from=requests','/app/exchange?tab=pending&from=requests','/app/exchange?tab=available&month=2025-02']) expect(safeReturnTo(url)).toBeNull();
+});

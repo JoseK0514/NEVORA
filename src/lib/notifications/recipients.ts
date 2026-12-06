@@ -169,7 +169,9 @@ export function buildNotificationIntents(input: { before?: SourceSnapshot; after
     let event: NotificationEvent | undefined;
     if (after.kind === 'TIME_OFF') {
       if (after.record.status === 'PENDING') { review(recipient); continue; }
-      if (recipient.employeeId === after.record.employeeId && (after.record.status==='APPROVED'||after.record.status==='DENIED')) event = buildTimeOffOutcomeNotification({employeeId:recipient.employeeId,requestId:after.record.id,status:after.record.status});
+      const cancelledApproval = after.record.status === 'CANCELLED' && before?.kind === 'TIME_OFF'
+        && before.record.id === after.record.id && before.record.status === 'APPROVED';
+      if (recipient.employeeId === after.record.employeeId && (after.record.status==='APPROVED'||after.record.status==='DENIED'||cancelledApproval)) event = buildTimeOffOutcomeNotification({employeeId:recipient.employeeId,requestId:after.record.id,status:after.record.status});
     } else if (after.kind === 'CALLOUT') {
       if (after.record.status === 'PENDING') { review(recipient); continue; }
       if (recipient.employeeId === after.record.employeeId && (after.record.status==='APPROVED'||after.record.status==='DENIED')) event = buildCalloutOutcomeNotification({employeeId:recipient.employeeId,calloutId:after.record.id,status:after.record.status});

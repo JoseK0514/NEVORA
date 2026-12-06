@@ -13,6 +13,7 @@ import {getWorkspace,workspaceReadGuard} from '@/lib/data/workspaces';
 import {getEmployeeEmploymentDates,getEmployeeManagementProfile} from '@/lib/data/employees';
 import {employeeAllowedLocationsSql} from '@/lib/data/employee-schedule';
 import type {CatalogLocation} from '@/lib/data/locations';
+import {pendingOpenShiftConfirmationSql} from '@/lib/data/held-edits-sql';
 import {neonNotificationExecutor,pendingPublicationChanges,readNotificationWeekState} from '@/lib/data/notification-transactions';
 import {buildSchedulePendingChanges,type PendingHistoryRow,type SchedulePendingChangesData} from '@/lib/scheduling/pending-changes';
 import {currentCalloutReleaseSql} from '@/lib/data/shift-change-release';
@@ -131,6 +132,7 @@ export async function readOperationalSchedule(proof:SessionMutationProof,query:{
 type PublishLocation = Pick<CatalogLocation,'id'|'name'|'shortName'> & {
  status: 'DRAFT'|'PUBLISHED'|'ARCHIVED'|'NONE';
  shiftCount: number;
+ ownerConfirmationNeeded?: boolean;
 };
 
 /** The publish page shows active locations with a current action grant, even
@@ -148,7 +150,8 @@ export async function readManagerSchedulePublish(
   const catalog=await ex.query<PublishLocation>({
    text:`SELECT l.id,l.name,l.short_name AS "shortName",COALESCE(s.status,'NONE') AS status,
     (SELECT count(*)::integer FROM shifts sh WHERE sh.schedule_id=s.id
-     AND NOT EXISTS (SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()})) AS "shiftCount"
+     AND NOT EXISTS (SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()})) AS "shiftCount",
+    EXISTS (SELECT 1 FROM shifts sh WHERE sh.schedule_id=s.id AND ${pendingOpenShiftConfirmationSql()}) AS "ownerConfirmationNeeded"
     FROM locations l LEFT JOIN schedules s ON s.location_id=l.id AND s.week_start=$2::date
     WHERE l.workspace_id=$1 AND l.active AND l.id=ANY($3::text[]) ORDER BY l.id`,
    values:[ctx.workspace.id,query.weekStart,publishLocationIds],
@@ -224,13 +227,15 @@ export async function readOperationalShiftEditor(proof:SessionMutationProof,quer
  * src/lib/scheduling/pending-changes.ts for every field. Read-only: it never
  * publishes, notifies or changes history.
  */
-export async function readSchedulePendingChanges(proof:SessionMutationProof,query:{weekStart:string},ex:SqlExecutor=neonNotificationExecutor()):Promise<OperationalRead<SchedulePendingChangesData>>{
+export async function readSchedulePendingChanges(proof:SessionMutationProof,query:{weekStart:string;locationId?:string},ex:SqlExecutor=neonNotificationExecutor()):Promise<OperationalRead<SchedulePendingChangesData>>{
  return read(proof,async ctx=>{
-  if(!query||typeof query.weekStart!=='string'||!isValidWeekStart(query.weekStart)||Object.keys(query).some(k=>k!=='weekStart'))return deny();
+  if(!query||typeof query.weekStart!=='string'||!isValidWeekStart(query.weekStart)||Object.keys(query).some(k=>k!=='weekStart'&&k!=='locationId'))return deny();
   const weekStart=query.weekStart,catalog=await locations(ctx);
+  if(query.locationId!==undefined&&(!id(query.locationId)||!catalog.some(location=>location.id===query.locationId&&location.active)))return deny();
+  const locationIds=query.locationId===undefined?ctx.ids:[query.locationId];
   const state=await readNotificationWeekState([weekStart],ctx.ex);
   const pending=pendingPublicationChanges(state,weekStart);
-  const inScope=(locationId:string)=>ctx.ids===null||ctx.ids.includes(locationId);
+  const inScope=(locationId:string)=>locationIds===null||locationIds.includes(locationId);
   const neverCaptured=!pending.latest&&state.schedules.some(s=>s.weekStart===weekStart&&s.status==='PUBLISHED'&&inScope(s.locationId));
   const people=[...new Set(pending.changes.flatMap(c=>[c.before?.employeeId,c.after?.employeeId]).filter((v):v is string=>!!v))].sort();
   const names=bounded(await ctx.ex.query<{id:string;name:string}>({text:`SELECT e.id,e.first_name||' '||e.last_name AS name FROM employees e JOIN locations home ON home.id=e.primary_location_id
@@ -241,7 +246,7 @@ export async function readSchedulePendingChanges(proof:SessionMutationProof,quer
    WHERE h.workspace_id=$1 AND h.week_start=$2 AND h.published_revision_id IS NULL ORDER BY h.created_at,h.id LIMIT 5001`,values:[ctx.workspace.id,weekStart]}));
   const data=buildSchedulePendingChanges({weekStart,changes:pending.changes,neverCaptured,
    latestRevision:pending.latest?{id:pending.latest.id,revisionNumber:pending.latest.revisionNumber,createdAt:pending.latest.createdAt}:null,
-   locationIds:ctx.ids,employeeNames:new Map(names.map(e=>[e.id,e.name])),locationNames:new Map(catalog.map(l=>[l.id,l.name])),
+   locationIds,employeeNames:new Map(names.map(e=>[e.id,e.name])),locationNames:new Map(catalog.map(l=>[l.id,l.name])),
    positionNames:new Map(positions.map(p=>[p.id,p.name])),history,canPublish:ctx.view.role==='OWNER'});
   return {data};
  },ex);
@@ -283,6 +288,23 @@ export async function readOperationalEmployeeProfile(proof:SessionMutationProof,
  },ex,true);
 }
 
+/** G17 (Jose, Nov 23, 2026): the person page for a Manager limited to some locations. The same boundary as the scoped
+ * Team list (readOperationalDirectory's LOCATIONS branch): the person must be on that roster (active, in this workspace,
+ * with their home or an eligible location among the Manager's), and nothing beyond what the roster already shows is read:
+ * name, role and the person's locations within the Manager's scope. A company-wide view never uses this (it reads the
+ * full profile), and a person outside the Manager's locations or company is refused. */
+export type ScopedEmployeeSummaryData={employee:ScopedRosterEmployee;locations:ReturnType<typeof minimalLocation>[]};
+export async function readScopedEmployeeSummary(proof:SessionMutationProof,employeeId:string,ex:SqlExecutor=neonNotificationExecutor()):Promise<OperationalRead<ScopedEmployeeSummaryData>>{
+ return read<ScopedEmployeeSummaryData>(proof,async ctx=>{
+  if(!id(employeeId))return deny();
+  if(ctx.ids===null)return deny();
+  const employee=(await roster(ctx,ctx.ids)).find(person=>person.id===employeeId);
+  if(!employee)return deny();
+  const catalog=await locations(ctx);
+  return {data:{employee,locations:catalog.filter(location=>employee.locationIds.includes(location.id)).map(minimalLocation)}};
+ },ex);
+}
+
 /** Person-level hours use the directory's current company/location authority.
  * Published revisions supply planned time; canonical effective timecard source supplies actual time. */
 export async function readOperationalEmployeeHours(proof:SessionMutationProof,employeeId:string,ex:SqlExecutor=neonNotificationExecutor()):Promise<OperationalRead<PersonHours>>{
@@ -304,6 +326,7 @@ export async function readOperationalEmployeeHours(proof:SessionMutationProof,em
     WHERE sh.employee_id=$2 AND l.workspace_id=$1 AND ($4::text[] IS NULL OR l.id=ANY($4::text[])) AND sh.date BETWEEN p.week-1 AND p.week+6
     ORDER BY sh.date,sh.start_time,sh.id LIMIT 5001
    ) SELECT $2::text AS "employeeId",$3::text AS "timeZone",p.at::text AS "observedAt",p.today::text,p.week::text AS "weekStart",
+    (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=p.week AND s.status='PUBLISHED')) FROM relevant l) AS "scheduledPublished",
     EXISTS(SELECT 1 FROM latest WHERE week_start=p.week)
     AND (SELECT count(*)>0 AND bool_and(EXISTS(SELECT 1 FROM schedules s WHERE s.location_id=l.id AND s.week_start=p.week AND s.status='PUBLISHED')) FROM relevant l)
     AND NOT EXISTS(SELECT 1 FROM schedules s JOIN locations l ON l.id=s.location_id WHERE l.workspace_id=$1 AND ($4::text[] IS NULL OR l.id=ANY($4::text[])) AND s.status='PUBLISHED' AND s.week_start=p.week-7 AND NOT EXISTS(SELECT 1 FROM latest WHERE week_start=s.week_start)) AS "scheduledComplete",

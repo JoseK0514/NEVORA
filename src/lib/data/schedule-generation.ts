@@ -146,6 +146,7 @@ export async function generateWeekDraft(request: GenerationRequest & { proof: Se
         position_id: a.positionId ?? null,
         assignment_origin: 'GENERATED',
         terms_revision:1,
+        legacy_is_published: false,
         generated_claims: claims
       };
       const same = [...removals.values()].find(existing => semantics(existing) === semantics(row));

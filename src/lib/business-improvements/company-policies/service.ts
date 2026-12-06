@@ -1,3 +1,4 @@
+import { hasPaySettings, mergePolicyAlerts } from "./alerts";
 import type { SessionMutationProof } from "../../shift-changes/types";
 import type { SqlExecutor } from "../../notifications/types";
 import {
@@ -9,6 +10,7 @@ import { neonNotificationExecutor } from "../../data/notification-transactions";
 import {
   parseCompanyPolicyCommand,
   parseCompanyPolicySettings,
+  privatePolicyInputs,
   companyPolicyCommandHash,
   effectiveCompanyPolicies,
   type CompanyPolicySettings,
@@ -29,6 +31,7 @@ export type PolicyRevision = {
 async function readPolicyRows(
   proof: SessionMutationProof,
   executor: SqlExecutor,
+  atRevision?: { locationId: string | null; expectedRevision: number },
 ): Promise<StoredPolicyRevision[]> {
   assertManagementProof(proof, proof.employee.id);
   const workspace = await getWorkspace(executor);
@@ -40,11 +43,16 @@ async function readPolicyRows(
     },
     ...managementSessionStatements(proof, proof.employee.id, ["OWNER"]),
   ];
+  const scope = atRevision
+    ? "AND location_id IS NOT DISTINCT FROM $2 AND revision = $3"
+    : "ORDER BY changed_at DESC";
   const result = await executor.transaction([
     ...guards,
     {
-      text: 'SELECT operation_id::text AS "operationId",revision,location_id AS "locationId",changed_at::text AS "changedAt",changed_keys AS "changedKeys",settings FROM nevora_company_policy_revisions WHERE workspace_id=$1 ORDER BY changed_at DESC',
-      values: [workspace.id],
+      text: `SELECT operation_id::text AS "operationId", revision, location_id AS "locationId",
+              changed_at::text AS "changedAt", changed_keys AS "changedKeys", settings
+             FROM nevora_company_policy_revisions WHERE workspace_id=$1 ${scope}`,
+      values: atRevision ? [workspace.id, atRevision.locationId, atRevision.expectedRevision] : [workspace.id],
     },
     ...managementSessionStatements(proof, proof.employee.id, ["OWNER"]),
   ]);
@@ -66,8 +74,9 @@ export async function readCompanyPolicies(
 export async function readCompanyPolicyHistory(
   proof: SessionMutationProof,
   executor: SqlExecutor = neonNotificationExecutor(),
+  includePay = true,
 ): Promise<CompanyPolicyHistory> {
-  return projectCompanyPolicyHistory(await readPolicyRows(proof, executor));
+  return projectCompanyPolicyHistory(await readPolicyRows(proof, executor), includePay);
 }
 /** Owner-only immutable policy revision through the canonical database command.
  * expectedRevision and the normalized operation hash protect concurrency/replay;
@@ -77,11 +86,22 @@ export async function saveCompanyPolicy(
   proof: SessionMutationProof,
   input: unknown,
   executor: SqlExecutor = neonNotificationExecutor(),
+  alertsOnly = false,
 ): Promise<Omit<PolicyRevision, "settings">> {
   assertManagementProof(proof, proof.employee.id);
-  const command = parseCompanyPolicyCommand(input),
-    workspace = await getWorkspace(executor),
-    settings = command.settings;
+  const command = parseCompanyPolicyCommand(input);
+  if (alertsOnly && hasPaySettings(command.settings)) throw Error("Private policy input unavailable");
+  if (alertsOnly && command.expectedRevision > 0) {
+    // Resolve against the immutable revision the user opened. A retry must hash the same
+    // merged command even after another save. A newer private input survives repair
+    // of a malformed attendance rule. An unrecognizable private input blocks that repair.
+    const rows = await readPolicyRows(proof, executor, command);
+    const original = rows[0]?.revision === command.expectedRevision && privatePolicyInputs(rows[0].settings);
+    if (!original) throw Error("Policy revision conflict");
+    command.settings = mergePolicyAlerts(original, command.settings);
+  }
+  const workspace = await getWorkspace(executor);
+  const settings = command.settings;
   const employees = [
     ...new Set([
       proof.employee.id,

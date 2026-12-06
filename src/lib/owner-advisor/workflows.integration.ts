@@ -5,6 +5,7 @@ import { fictionalProfile } from "@/test/fixtures/shift-changes";
 import { advisorService } from "./service.server";
 import { readCoverageRepairSelection } from "@/lib/data/coverage-repair.server";
 import { createCoverageRepairShift } from "@/lib/data/schedules";
+import { saveWorkspacePresentation } from "@/lib/workspace-presentation/service";
 import { newRun } from "@/lib/payroll/service";
 let f: Awaited<ReturnType<typeof companyAccessFixture>>;
 beforeEach(async () => { f = await companyAccessFixture(); });
@@ -78,7 +79,7 @@ it("reviews canonical timecards in English/Spanish and never reports financial r
   rs.stubEnv("NEVORA_PAYROLL_ENABLED", "false");
   const en = await inspect(period()); const es = await inspect(period("es"));
   expect(en).toMatchObject({ state: "answered", answer: { periodReview: { language: "en", readiness: "unverified", payroll: { state: "disabled" }, attendance: { state: "ready" } } } });
-  expect(es).toMatchObject({ state: "answered", answer: { text: expect.stringContaining("nómina"), periodReview: { language: "es", readiness: "unverified" } } });
+  expect(es).toMatchObject({ state: "answered", answer: { text: expect.stringContaining("asistencia"), periodReview: { language: "es", readiness: "unverified" } } });
   expect(await f.q("SELECT count(*)::int n FROM timecard_revisions")).toEqual([{ n: 0 }]);
 });
 it("reports an open recorded entry with its location, without inferring an end or absence", async () => {
@@ -97,8 +98,12 @@ it("shows only current run revisions and safe exception categories, including su
   const current = { ...original, revision: 2, status: "BLOCKED", exceptions: ["RULE_ACCEPTANCE_REQUIRED:target", "POPULATION_SOURCE_CONFLICT", "CORRECTION_REASON:SECRET MEDICAL NOTE"], sourceName: "SECRET BANK", totals: { grossMinor: "999999999" }, coverage: { complete: false, locationIds: [] } };
   await f.q("INSERT INTO payroll_run_revisions(workspace_id,run_id,revision,payload) VALUES('workspace-fuel',$1,2,$2::jsonb)", [id, JSON.stringify(current)]);
   await f.q("INSERT INTO payroll_runs(workspace_id,id,start_date,end_date,correction_of) VALUES('workspace-fuel',$1,'2026-10-01','2026-10-07',$2)", [correction, id]);
+  const off = await inspect(period("es"));
+  expect(off).toMatchObject({ state: "answered", answer: { periodReview: { partial: false, attendance: { state: "ready" }, payroll: { state: "disabled", runs: [] } } } });
+  expect(JSON.stringify(off)).not.toMatch(/\/app\/payroll|nómina|POPULATION_SOURCE_CONFLICT/i);
+  await saveWorkspacePresentation(f.owner, { section: "modules", disabled: [], payToolsEnabled: true, operationId: randomUUID(), expectedRevision: 0 }, f.db.executor);
   const result = await inspect(period("es"));
-  expect(result).toMatchObject({ state: "answered", answer: { periodReview: { readiness: "unverified", payroll: { state: "ready", runs: [{ revision: 2, status: "BLOCKED", superseded: true, ruleRevision: null, coverageComplete: false, codes: ["RULE_ACCEPTANCE_REQUIRED", "POPULATION_SOURCE_CONFLICT", "OTHER"] }] } } } });
+  expect(result).toMatchObject({ state: "answered", answer: { sources: expect.arrayContaining([expect.objectContaining({ href: "/app/payroll" })]), periodReview: { readiness: "unverified", payroll: { state: "ready", runs: [{ revision: 2, status: "BLOCKED", superseded: true, ruleRevision: null, coverageComplete: false, codes: ["RULE_ACCEPTANCE_REQUIRED", "POPULATION_SOURCE_CONFLICT", "OTHER"] }] } } } });
   expect(JSON.stringify(result)).not.toMatch(/SECRET|999999999|MEDICAL|target|sourceName|grossMinor/);
   expect(await f.q("SELECT count(*)::int n FROM payroll_run_revisions")).toEqual([{ n: 2 }]);
   expect(await f.q("SELECT count(*)::int n FROM payroll_jobs")).toEqual([{ n: 0 }]);

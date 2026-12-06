@@ -57,7 +57,7 @@
   html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep:not(.c-avail--phone) .c-btn.c-btn--danger { background: var(--b-red-50) !important; color: var(--b-red) !important; box-shadow: none !important; }
   /* Can't work's Send to manager is the form's primary action: solid red, as it stops a shift. */
   html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep .c-xs-form .c-btn.c-btn--danger { background: var(--b-red) !important; color: #FFFFFF !important; box-shadow: 0 4px 10px -6px rgb(180 35 24 / 0.55) !important; }
-  html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep:not(.c-avail--phone) .c-btn.c-btn.c-btn:is(:disabled, [aria-disabled="true"]) { background: var(--b-disabled-bg) !important; color: var(--b-disabled-ink) !important; box-shadow: none !important; }
+  html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep:not(.c-avail--phone) .c-btn.c-btn.c-btn:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], :has(.b-busy__on:not([data-b-off]), .wc-swap[data-state="pending"])) { background: var(--b-disabled-bg) !important; color: var(--b-disabled-ink) !important; box-shadow: none !important; }
   html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep:not(.c-avail--phone) .c-btn:focus-visible { outline: 2px solid var(--b-teal) !important; outline-offset: 2px !important; }
   /* Fields: 13.5px grey labels 6px above 48px fields (1px #8C9397, 3:1, 14px corners); a 96px reason; 13px grey hints. */
   html body .app-shell[data-nv-b] .c-page:has(> .b-screen) > .b-keep :is(.c-field__label, .c-xs-group > legend) { font-size: var(--b-fs-meta) !important; line-height: var(--b-lh-meta) !important; font-weight: 600 !important; color: var(--b-grey) !important; }
@@ -106,7 +106,7 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px var(--b-inset) var(--b-space-20); text-align: center; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty .b-ico { width: 48px; height: 48px; border-radius: var(--b-radius-pill); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty .b-ico svg { width: 22px; height: 22px; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty__t { font-size: 16px; line-height: 22px; font-weight: 600; text-wrap: balance; } /* Review F3 (NV-230): 16/22, the one empty-state title. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty__t { font-size: 1rem; line-height: 1.375rem; font-weight: 600; text-wrap: balance; } /* Review F3 (NV-230): 16/22, the one empty-state title. */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty__s { max-width: 30ch; font-size: var(--b-fs-meta); color: var(--b-grey); text-wrap: balance; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-inline { display: flex; align-items: center; justify-content: space-between; gap: var(--b-space-12); min-height: 52px; padding: var(--b-space-8) var(--b-inset); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-ink2); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-inline + .b-list > .b-li:first-child, :is(#c-root, html) .app-shell[data-nv-b] .b-screen .b-list + .eb-inline { box-shadow: inset 0 1px 0 var(--b-line); }
@@ -130,6 +130,8 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-empty__t { font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-empty__s { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); text-wrap: pretty; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen.b-screen .eb-empty + .b-list > .b-li:first-child .b-add { box-shadow: inset 0 1px 0 var(--b-line); }
+#b-timeoff-request > .b-card__h { flex-wrap: wrap; }
+#b-timeoff-request > .b-card__h > h2 { display: block; min-inline-size: 0; overflow-wrap: anywhere; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req { display: flex; flex-direction: column; gap: var(--b-space-4); padding: var(--b-space-2) var(--b-inset) var(--b-space-16); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req__d { font-size: var(--b-fs-figure); line-height: var(--b-lh-figure); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-tof-req__l { font-size: 14px; line-height: 19px; color: var(--b-grey); overflow-wrap: anywhere; text-wrap: pretty; }
@@ -222,11 +224,57 @@
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.em-creation:has(> .b-screen) > .b-keep .c-xs-receipt h2 { font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); font-weight: 700; letter-spacing: -0.01em; }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.em-creation:has(> .b-screen) > .b-keep .c-xs-receipt p { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
 :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.em-creation:has(> .b-screen) > .b-keep .c-xsk { border-radius: var(--b-radius-field); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty__s { line-height: 19px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty__s { line-height: 1.1875rem; } /* rem, so the lines keep apart at 200% text (Phase 2 gate) */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty .b-ico { margin-bottom: 5px; }
 /* Final polish, round 2 (R3): a card's foot. One teal text link (the kit's .b-link, 44px tall) under a hairline, at the
  * card's inset: "See every posted shift" under Open shifts' list, its empty state and its failed state. */
 :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-cardfoot { display: flex; margin: 0; padding: var(--b-space-2) var(--b-inset) var(--b-space-4); box-shadow: inset 0 1px 0 var(--b-line); }
 @media (min-width: 768px) {
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-cardfoot { padding-left: var(--b-inset-wide); padding-right: var(--b-inset-wide); }
+}
+
+/* The status can share a row only when the request title also has room. */
+@layer nv-b {
+  html:lang(es)[data-text-step="200"] .b-screen:has(#b-requests-title) .b-list > .b-li {
+    container: request-item / inline-size;
+  }
+  @container request-item (max-width: 16rem) {
+    .b-row:has(> .b-row__end .b-chip) {
+      display: grid !important;
+      grid-template-columns: auto minmax(0, 1fr) auto !important;
+      grid-template-areas: "icon title chevron" "icon status chevron";
+      row-gap: var(--b-space-4) !important;
+      & > :first-child { grid-area: icon; }
+      & > .b-row__tx { grid-area: title; }
+      & > .b-row__end { grid-area: status; justify-self: start; margin: 0 !important; }
+      & > .b-chev { grid-area: chevron; }
+    }
+  }
+}
+
+@layer nv-b {
+  /* Long explanations belong to the count above them even at enlarged text sizes. */
+  html:lang(es) .b-screen:has(#b-requests-title) .b-live__m {
+    white-space: normal !important;
+  }
+}
+
+/* Mouse feedback for the native date and time pickers is painted on their visible wrapper. */
+@layer nv-b {
+  @media (hover: hover) and (pointer: fine) {
+    .app-shell[data-nv-b] .tof-form:not([aria-busy="true"]) .tof-pick:not(:focus-within):has(> input:enabled:hover:not([readonly], :user-invalid, [aria-invalid="true"])) {
+      outline: 1px solid var(--b-teal) !important;
+      outline-offset: -1px !important;
+    }
+  }
+}
+
+.eb-history-filter { padding: var(--b-space-16); }
+.eb-history-filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--b-space-8); margin-top: var(--b-space-8); }
+.eb-history-filters input { min-height: 44px; max-width: 100%; padding-inline: var(--b-space-12); }
+
+/* Wave 2 (finding 41): Decided and Shift requests sit in one box (.eb-reqside), so the desktop grid can give them one
+ * column without row spans. Everywhere it stacks its cards with the stack's own gap, so phones look the same. */
+@layer nv-b {
+  html body .app-shell[data-nv-b] .b-stack > .eb-reqside { display: flex !important; flex-direction: column !important; gap: inherit !important; min-width: 0 !important; }
 }

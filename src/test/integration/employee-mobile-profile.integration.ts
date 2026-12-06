@@ -3,15 +3,24 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {calendarTrace,installCalendarFetchObservation,pendingReads} from './calendar-request-monitor';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
 import {AUTH_COPY,AUTH_LANG_COOKIE,type AuthLang} from '../../lib/auth-copy';
 import {INSTALLATION_COOKIE,CLEANUP_COOKIE} from '../../lib/notifications/installation';
 import {POLICY_FACTS,SUPPORT_EMAIL} from '../../lib/legal/policies';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
+import {applyMemoCommand} from '../../lib/employee-memos/service.server';
+import {fixtureProof} from './shift-change-api';
 
 type BrowserRequest={url():string;headers():Record<string,string>;method():string};
+type FixtureLoginPage={
+ setDefaultTimeout(ms:number):void;
+ goto(url:string):Promise<unknown>;
+ getByLabel(name:string,options:{exact:true}):{fill(value:string):Promise<void>};
+ getByRole(role:'button',options:{name:string;exact:true}):{click():Promise<void>};
+ waitForURL(url:string):Promise<void>;
+};
 it('integrates current own Profile, preferences, contextual help and native signout in three engines',async()=>{
  const evidence=process.env.NEVORA_EMPLOYEE_PROFILE_EVIDENCE;if(!evidence)throw Error('Select explicit external profile evidence directory');
  await mkdir(evidence,{recursive:true});
@@ -155,3 +164,111 @@ it('integrates current own Profile, preferences, contextual help and native sign
  }catch(error){await failed?.();throw error;}
  finally{await writeFile(evidence+'/results.json',JSON.stringify({checks,captures,contrasts,messages,textScaling,signoutHeldText,leadTitles,limits:['Controlled loopback browsers, fictional accounts and no real notifications. Native OS/provider enrollment and verified installation-detach coverage belong to the next capability batch; this run checks no-installation signout and actual unresolved-proof retention. Physical devices/AT/hosted/release remain separate.']},null,2));await browser?.close();await app.close();}
 },600000);
+
+it('recovers a committed language change and lets a stale Profile tab select either language',async()=>{
+ const evidence=process.env.NEVORA_EMPLOYEE_PROFILE_EVIDENCE;
+ if(!evidence)throw Error('Select explicit external profile evidence directory');
+ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const app=await createOwnedNextApp(join(evidence,'language-recovery'),{pinDevTypeReferences:true});
+ const browser=await runtime.chromium.launch();
+ try{
+  await seedOwnedApp(app.database.executor);
+  const {actors:[,employee]}=await seedOwnedScenario(app.database.executor,'LANGRECOVERY',0,{mixedRoleSwap:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await signInProfileFixture(page,app.url,employee);
+  await page.goto(app.url+'/app/profile');
+  const english=page.getByRole('button',{name:'English',exact:true});
+  const spanish=page.getByRole('button',{name:'Español',exact:true});
+  await english.waitFor();
+  const executor=app.database.executor;
+  await executor.query({text:"INSERT INTO user_language_preferences(employee_id,language) VALUES($1,'es')",values:[employee]});
+  await page.evaluate(()=>{document.documentElement.dataset.testLanguagePage='original';});
+  await english.click();
+  const saved=async()=>((await executor.query<{language:string}>({text:'SELECT language FROM user_language_preferences WHERE employee_id=$1',values:[employee]}))[0]?.language);
+  await expect.poll(saved).toBe('en');
+  await expect.poll(()=>english.getAttribute('aria-pressed')).toBe('true');
+  await expect.poll(()=>english.getAttribute('aria-disabled')).toBeNull();
+  expect(await page.evaluate(()=>document.documentElement.dataset.testLanguagePage)).toBe('original');
+  expect(await english.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
+  await page.route('**/api/account/language',async(route:{request():BrowserRequest;continue():Promise<void>;fetch():Promise<unknown>;abort():Promise<void>})=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   await route.fetch();
+   await route.abort();
+  });
+  await spanish.click();
+  await page.waitForFunction(()=>document.documentElement.lang==='es');
+  expect(await saved()).toBe('es');
+  expect(await spanish.getAttribute('aria-pressed')).toBe('true');
+  await page.unroute('**/api/account/language');
+  let releaseRequest!:()=>void;
+  const held=new Promise<void>(resolve=>{releaseRequest=resolve;});
+  await page.route('**/api/account/language',async(route:{request():BrowserRequest;continue():Promise<void>;abort():Promise<void>})=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   await held;
+   await route.abort().catch(()=>undefined);
+  });
+  try {
+   await english.click();
+   await page.getByText('No pudimos confirmar el cambio de idioma. Inténtalo de nuevo.',{exact:true}).waitFor();
+   expect(await english.isEnabled()).toBe(true);
+   expect(await saved()).toBe('es');
+  } finally {releaseRequest();}
+ }finally{await browser.close();await app.close();}
+});
+
+it('retires an open Employee memo after restriction and contact details after cross-tab signout',async()=>{
+ const evidence=process.env.NEVORA_EMPLOYEE_PROFILE_EVIDENCE;
+ if(!evidence)throw Error('Select explicit external profile evidence directory');
+ const runtime=createRequire(resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const app=await createOwnedNextApp(join(evidence,'private-view-retirement'),{employeeMemosEnabled:true,pinDevTypeReferences:true});
+ const browser=await runtime.chromium.launch();
+ try{
+  const executor=app.database.executor;
+  await seedOwnedApp(executor);
+  const {actors:[,employee]}=await seedOwnedScenario(executor,'ACCESSRETEST',0,{mixedRoleSwap:true});
+  const owner=await fixtureProof(executor,'QAOWNER');
+  const facts='Fictional details for the restricted memo.';
+  const draft=await applyMemoCommand(owner,randomUUID(),{action:'save',revision:0,employeeId:employee,
+   subject:'Fictional memo',category:'general',facts,expectation:'Read once.',nextStep:'Discuss.',incidentDate:'2026-11-25'},executor);
+  if(draft.status!=='ok'||!draft.memoId)throw Error('Fictional memo could not be saved');
+  const memoId=draft.memoId;
+  const issued=await applyMemoCommand(owner,randomUUID(),{action:'send',memoId,revision:1,
+   recipientName:'QA ACCESSRETEST Blair',recipientLocation:'Northside Main Office',recipientRole:'EMPLOYEE',verified:true},executor);
+  expect(issued.status).toBe('ok');
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await context.newPage();
+  await signInProfileFixture(page,app.url,employee);
+  await page.goto(app.url+'/app/profile/memos/'+memoId);
+  const text=page.getByText(facts,{exact:true});
+  await text.waitFor();
+  const restricted=await applyMemoCommand(owner,randomUUID(),{action:'restrict',memoId,revision:1,note:'Fictional access correction.'},executor);
+  expect(restricted.status).toBe('ok');
+  await text.waitFor({state:'detached'});
+  await page.getByRole('heading',{name:'Memo unavailable',exact:true}).first().waitFor();
+
+  await page.goto(app.url+'/app/profile/edit');
+  const phone=page.locator('#employee-contact-phone');
+  await phone.waitFor();
+  const other=await context.newPage();
+  await other.setViewportSize({width:1440,height:900});
+  await other.goto(app.url+'/app/profile');
+  await other.getByRole('button',{name:/, account menu$/}).click();
+  await other.locator('.portal-account-signout:visible').click();
+  await other.waitForURL(app.url+'/login');
+  await page.bringToFront();
+  await phone.waitFor({state:'detached'});
+  const ended=page.getByRole('heading',{name:'Your session ended',exact:true});
+  await ended.waitFor();
+  await expect.poll(()=>ended.evaluate((element:HTMLElement)=>document.activeElement===element)).toBe(true);
+  expect(await page.getByRole('link',{name:'Sign in',exact:true}).getAttribute('href')).toContain('returnTo=%2Fapp%2Fprofile%2Fedit');
+ }finally{await browser.close();await app.close();}
+});
+
+async function signInProfileFixture(page:FixtureLoginPage,origin:string,employee:string){
+ page.setDefaultTimeout(30000);
+ await page.goto(origin+'/login');
+ await page.getByLabel('Employee ID',{exact:true}).fill(employee);
+ await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.waitForURL(origin+'/app');
+}

@@ -19,7 +19,9 @@ function units(minor: string): bigint {
 /** "18.25" or "$18.25" (dollars, up to six decimal places) as the contract's cents string ("1825"); null when it isn't
  * a non-negative amount. "0" stays "0": an explicit zero is a recorded rate. */
 export function centsFromDollars(input: string): string | null {
-  const value = input.trim().replace(/^\$\s*/, "").replace(/,/g, "");
+  const amount = input.trim().replace(/^\$\s*/, "");
+  if (amount.includes(",") && !/^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]{0,6})?$/.test(amount)) return null;
+  const value = amount.replace(/,/g, "");
   if (!/^(0|[1-9][0-9]{0,6})(\.[0-9]{0,6})?$/.test(value)) return null;
   const [whole, decimal = ""] = value.split(".");
   const digits = decimal.padEnd(6, "0");

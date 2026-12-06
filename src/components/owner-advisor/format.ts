@@ -26,16 +26,25 @@ export function periodText(start: string, end: string, lang: Lang = "en", year?:
   return dateRange(start, end, { year: withYear ? "each" : "never", locale: LOCALE[lang] });
 }
 
-/** "8:00 AM – 12:00 PM" from stored "08:00" and "12:00", by the app's own helper: an end at 24:00 reads "midnight" and
+/** "8:00 AM – 12:00 PM" from stored "08:00" and "12:00", by the app's own helper: an end at 24:00 reads "12:00 AM" and
  * 00:00–24:00 reads "All day". */
-export function clockRange(start: string, end: string) {
-  return formatTimeRange(start, end);
+export function clockRange(start: string, end: string, lang: Lang = "en") {
+  return spanishTimes(formatTimeRange(start, end), lang);
 }
 
-/** One person's shift. Unlike clockRange it never reads "All day": a 00:00–24:00 shift is "12:00 AM – midnight", so
- * a 24-hour assignment reads as hours someone works (QA S-09). Its length is shiftLength ("24 h", "4 h 30 min"). */
-export function shiftRange(start: string, end: string) {
-  return start.slice(0, 5) === "00:00" && end.slice(0, 5) === "24:00" ? `${formatTime(start)} – midnight` : formatTimeRange(start, end);
+/** The app's English times in Puerto Rico Spanish: "8:00 AM – 12:00 PM" reads "8:00 a. m. – 12:00 p. m." and "All day"
+ * "Todo el día" (docs/design/voice.md). English passes through unchanged. */
+export function spanishTimes(text: string, lang: Lang = "en") {
+  if (lang === "en") return text;
+  return text.replace(/\bAll day\b/g, "Todo el día")
+    .replace(/(\d)\s*(AM|PM|[ap]\.\s*m\.)/gi, (_, digit: string, period: string) =>
+      digit + "\u00a0" + period[0].toLowerCase() + ".\u00a0m.");
+}
+
+/** One person's shift in the one time format (Nov 23, 2026): "6:45 PM – 12:00 AM"; a 00:00–24:00 shift reads "All day".
+ * Its length is shiftLength ("24 h", "4 h 30 min"), shown beside it, so a shift never reads as zero hours (QA S-09). */
+export function shiftRange(start: string, end: string, lang: Lang = "en") {
+  return spanishTimes(formatTimeRange(start, end), lang);
 }
 export function shiftLength(start: string, end: string) {
   return durationSentence(durationMinutes(start, end));
@@ -63,8 +72,9 @@ export function whenText(iso: string, timeZone?: string, today?: string, lang: L
   if (Number.isNaN(at.getTime())) return iso;
   const zone = (() => { try { new Intl.DateTimeFormat("en-US", { timeZone }); return timeZone; } catch { return undefined; } })();
   const clock = new Intl.DateTimeFormat(LOCALE[lang], { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(at);
+  const time = spanishTimes(clock, lang);
   const day = dayOf(iso, zone);
-  return today && day === today ? clock : `${dayText(day, lang, today?.slice(0, 4))}, ${clock}`;
+  return today && day === today ? time : `${dayText(day, lang, today?.slice(0, 4))}, ${time}`;
 }
 
 /** Everything the page reads instants against: the workspace's zone and today's date there, when known. */
@@ -77,5 +87,7 @@ export function attentionDetail(detail: string) {
     .replace(/^1 published shifts started without a recorded clock-in\./, "1 published shift started without a recorded clock-in.")
     .replace(/^1 finished published shifts have no recorded punches\./, "1 finished published shift has no recorded punches.")
     .replace(/^1 planning periods need review,/, "1 planning period needs review,")
-    .replace(/(planning periods? needs? review, starting )(\d{2}:\d{2})\./, (_match, lead: string, time: string) => `${lead}${formatTime(time)}.`);
+    .replace(/(planning periods? needs? review, starting )(\d{2}:\d{2})\./, (_match, lead: string, time: string) => `${lead}${formatTime(time)}.`)
+    // Rondo follow-up (Nov 23): the figure stays on the line with its label ("shortfall: 1." never leaves "1." alone).
+    .replace(/(shortfall:) (\d+)/, "$1\u00a0$2");
 }

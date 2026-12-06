@@ -3,11 +3,12 @@ import * as rstestOriginal1 from "../db" with { rstest: 'importActual' };
 rs.mock('./sql-session-contract',()=>rstestOriginal0);
 rs.mock('server-only',()=>({}));
 import { expect, it, rs } from '@rstest/core';
-import { acknowledgeScheduleWeek, getAcknowledgementSummary, listUnacknowledgedEmployeeIds } from "./acknowledgements";
-rs.mock("./publication-revisions", () => ({ getLatestPublicationRevision: rs.fn(async () => ({ id: "revision-1" })), listRevisionShifts: rs.fn(async () => [{ employeeId: "employee-1" }, { employeeId: "owner-1" }]) }));
+import { acknowledgeScheduleWeek, getAcknowledgementSummary, getWeekConfirmationReview, listUnacknowledgedEmployeeIds } from "./acknowledgements";
+rs.mock("./publication-revisions", () => ({ getLatestPublicationRevision: rs.fn(async () => ({ id: "revision-1" })), listRevisionShifts: rs.fn(async () => [{ employeeId: "employee-1", locationId: "west", sourceShiftId: "published-shift" }, { employeeId: "owner-1", locationId: "east", sourceShiftId: "owner-shift" }]) }));
 rs.mock("../db",  () => ({ ...rstestOriginal1, getDb: () => ({ query: async (sql: string) => sql.includes("FROM employees") ? [{ id: "employee-1" }] : [] }) }));
 it("requires acknowledgement only from scheduled self-service roles", async () => {
   expect(await getAcknowledgementSummary("2030-10-07")).toEqual({ scheduledEmployees: 1, acknowledgedEmployees: 0 });
+  expect(await getWeekConfirmationReview("2030-10-07")).toEqual([{employeeId: "employee-1", confirmed: false, shifts: [{locationId: "west", id: "published-shift"}]}]);
   expect(await listUnacknowledgedEmployeeIds("2030-10-07")).toEqual(["employee-1"]);
 });
 

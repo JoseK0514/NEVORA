@@ -182,7 +182,7 @@ const ownedProductionTenantStub = "\nexport function getTenantRuntimeDb(_role: '
  * generated dev type-reference paths. Production source,
  * existing databases and existing processes are never edited or reused.
  */
-export async function createOwnedNextApp(evidenceDirectory: string, options: { production?: boolean; portalHttpsOrigin?: string; centralBillingApiOrigin?:string; isolatedWorkspaces?:OwnedIsolatedRuntime;commerceRecoveryEnabled?:boolean; mobileAccessEnabled?:boolean;mobileSupportEnabled?:boolean;loginDiagnostics?:boolean;nativeAlertsEnabled?:boolean;calendarDiagnostics?:boolean;creationDiagnostics?:boolean; ownerAdvisorPilot?: OwnerAdvisorPilot; ownerAdvisorEnabled?: boolean; managerAdvisorEnabled?: boolean; ownerAdvisorReplayFixture?:boolean; ownerAdvisorWeeklyEnabled?:boolean; ownerAdvisorKnowledgeEnabled?:boolean; ownerAdvisorBusinessImportsEnabled?:boolean; ownerAdvisorBusinessRetrievalEnabled?:boolean; passkeysEnabled?: boolean; deviceAlertsEnabled?:boolean; signupSmtpPort?: number; signupSmtpTls?: { certificatePath: string; password: string }; clockerPinKey?: string; clockerPunchEnabled?: boolean; clockerUiV2?:boolean; payrollEnabled?: boolean; nativePayrollEnabled?:boolean; emptyDatabase?: boolean; initializeDatabase?:OwnedNextDatabaseInitializer; recoverySmtpPort?:number; invitationSmtpPort?:number; pinDevTypeReferences?: boolean; signal?: AbortSignal; processOwnerId?: string; onProcessStarted?: (child: ChildProcess, identity: { ownerId: string; root: string; source: string }) => Promise<void> } = {}) {
+export async function createOwnedNextApp(evidenceDirectory: string, options: { releaseProfile?: 'first' | 'full'; production?: boolean; portalHttpsOrigin?: string; centralBillingApiOrigin?:string; isolatedWorkspaces?:OwnedIsolatedRuntime;commerceRecoveryEnabled?:boolean; mobileAccessEnabled?:boolean;mobileSupportEnabled?:boolean;loginDiagnostics?:boolean;nativeAlertsEnabled?:boolean;calendarDiagnostics?:boolean;creationDiagnostics?:boolean; ownerAdvisorPilot?: OwnerAdvisorPilot; ownerAdvisorEnabled?: boolean; managerAdvisorEnabled?: boolean; ownerAdvisorReplayFixture?:boolean; ownerAdvisorWeeklyEnabled?:boolean; ownerAdvisorKnowledgeEnabled?:boolean; ownerAdvisorBusinessImportsEnabled?:boolean; ownerAdvisorBusinessRetrievalEnabled?:boolean; passkeysEnabled?: boolean; deviceAlertsEnabled?:boolean; signupSmtpPort?: number; signupSmtpTls?: { certificatePath: string; password: string }; clockerPinKey?: string; clockerPunchEnabled?: boolean; clockerUiV2?:boolean; payrollEnabled?: boolean; nativePayrollEnabled?:boolean; emptyDatabase?: boolean; initializeDatabase?:OwnedNextDatabaseInitializer; recoverySmtpPort?:number; invitationSmtpPort?:number; pinDevTypeReferences?: boolean; employeeMemosEnabled?: boolean; signal?: AbortSignal; processOwnerId?: string; onProcessStarted?: (child: ChildProcess, identity: { ownerId: string; root: string; source: string }) => Promise<void> } = {}) {
   const isolatedEnvironment=ownedIsolatedEnvironment(options.isolatedWorkspaces);
   const production = ownedProductionRequested(options.production);
   if (options.centralBillingApiOrigin) {
@@ -264,7 +264,7 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { p
     for (const [name, expected] of Object.entries(mirrorHashes)) if (hash(await readFile(join(mirror, name))) !== expected) throw Error('Application mirror bytes changed: ' + name);
   };
   const manifestPath = join(root, 'ownership.json');
-  const metadata: Record<string, unknown> = { ownerId, source, root, runtime: production ? 'Next production build/start + owned PostgreSQL; substituted DB transport' : 'Next development + owned PostgreSQL; substituted DB transport', started: false };
+  const metadata: Record<string, unknown> = { ownerId, source, root, releaseProfile: options.releaseProfile ?? 'full', runtime: production ? 'Next production build/start + owned PostgreSQL; substituted DB transport' : 'Next development + owned PostgreSQL; substituted DB transport', started: false };
   await writeFile(manifestPath, JSON.stringify(metadata, null, 2));
   const close = (): Promise<void> => {
     if (closed) return closureFailure ? Promise.reject(closureFailure) : Promise.resolve();
@@ -342,9 +342,12 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { p
     const signupOrigin = options.portalHttpsOrigin ?? url.replace('127.0.0.1', 'localhost');
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: production ? 'production' : 'development', CI: '1',
+      // Existing suites keep the full workload; scoped route smoke can explicitly qualify first release.
+      NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: options.releaseProfile ?? 'full',
       ...isolatedEnvironment,
       ...(production && options.isolatedWorkspaces ? {NEVORA_OWNED_ISOLATED_PRODUCTION:'1'} : {}),
       NEVORA_CLOCKER_PIN_KEY: options.clockerPinKey,
+      NEVORA_EMPLOYEE_MEMOS_ENABLED: options.employeeMemosEnabled === true ? '1' : '0',
       NEXT_PUBLIC_NEVORA_PASSKEYS: options.passkeysEnabled === true ? 'on' : 'off',
       ...(options.portalHttpsOrigin && options.passkeysEnabled ? {
         NEVORA_PASSKEY_ORIGIN: options.portalHttpsOrigin,

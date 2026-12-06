@@ -35,3 +35,11 @@ it.each(['https://evil.test','//evil.test/app','/\\evil.test','/app/requests?tab
  const m=await api(),state=repo();state.check=async()=>({deliverable:true,reason:'current',effectiveVersion:'current',expiresAt:intent.expiresAt,destination});
  const response=await m.createNotificationOpenHandler({session:async()=>session,state,environment:'test',clock:()=>now})(request());expect(response.status).toBe(404);expect(response.headers.has('location')).toBe(false);
 });
+
+it.each([['en','Back to notifications'],['es','Volver a notificaciones']])('offers a private recovery link for an unavailable notice in %s',async(lang,label)=>{
+ const m=await api(), r=repo();r.findIntent=async()=>null;
+ const url='http://localhost/app/notifications/open?notificationId=fictional';
+ const result=await m.createNotificationOpenHandler({session:async()=>session,state:r,environment:'test',clock:()=>now})(new Request(url,{headers:{Accept:'text/html',Cookie:'nv-portal-lang='+lang}}));
+ expect(result.status).toBe(404);expect(result.headers.get('cache-control')).toContain('no-store');
+ const html=await result.text();expect(html).toContain('lang="'+lang+'"');expect(html).toContain('href="/app/notifications"');expect(html).toContain(label);expect(html).not.toContain('fictional');
+});

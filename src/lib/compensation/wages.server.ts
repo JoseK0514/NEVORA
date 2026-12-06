@@ -42,10 +42,17 @@ export async function employeeWages(proof: SessionMutationProof, value: unknown,
   const wages = updatedWages(cmd, previous?.payload);
   const changedWages = wages.filter(w => !previous?.payload.wages.includes(w));
   const ids = [...new Set(changedWages.flatMap(w => w.locationIds))];
+  // An empty plan can withdraw future rates. A rate already in effect must retain its dated interval.
+  const withdrawalGuard = wages.length ? [] : [
+    q(`SELECT (CASE WHEN (SELECT min((rate->>'effectiveFrom')::timestamptz) > clock_timestamp()
+      FROM native_payroll_profiles_current p CROSS JOIN LATERAL jsonb_array_elements(p.payload->'wages') AS rate
+      WHERE p.workspace_id=${ws} AND p.employee_id=$1 AND p.revision=$2)
+      THEN '1' ELSE 'WAGE_REVISION_CONFLICT' END)::int`, cmd.employeeId, cmd.expectedRevision),
+  ];
   const payload = {...(previous?.payload ?? {schema:'NEVORA_NATIVE_CONFIGURATION_V1', tax:null, deductions:[]}),
     employeeId:cmd.employeeId, wages, revision:receipt.revision, actorId:proof.employee.id, reason:cmd.reason};
   try {
-    await ownerTransaction(proof, ex, [member,
+    await ownerTransaction(proof, ex, [member, ...withdrawalGuard,
       q('SELECT id FROM locations WHERE id=ANY($1::text[]) ORDER BY id FOR SHARE', ids),
       q(`SELECT (CASE WHEN (SELECT count(*) FROM locations WHERE workspace_id=${ws} AND active AND id=ANY($1::text[]))=cardinality($1::text[])
         AND COALESCE((SELECT revision FROM native_payroll_profiles_current WHERE workspace_id=${ws} AND employee_id=$2),0)=$3

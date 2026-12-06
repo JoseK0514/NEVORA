@@ -37,7 +37,8 @@ export async function readVisibleInboxCards(locator, sourceItems, firstNames) {
         if (subject.review?.concernsActor === true) assert(row.label.includes('Your timecard'), 'The own row identifies the signed-in subject');
         else {assert.equal(typeof firstNames[subject.employeeId], 'string');assert(row.label.includes(firstNames[subject.employeeId]), 'The non-reviewable row preserves its authorized subject');}
         if (subject.review?.independentReviewRequired === true && subject.review.unavailableReason !== 'facts_unavailable') {
-          assert(row.label.includes('Another reviewer approves this one') && row.label.includes('It needs an Owner or a Manager with company access.'), 'The independent reviewer explanation remains explicit');
+          assert(row.label.includes('Another reviewer approves this one'), 'The visible independent reviewer explanation remains explicit');
+          assert.deepEqual(subject.review.requiredReviewer,{roles:['OWNER','MANAGER'],scope:'COMPANY',assignment:'unassigned',independentOf:'SUBJECT'},'The protected source retains the exact independent reviewer authority');
         } else assert(row.label.includes('Who approves this could not be checked'), 'Unknown review facts remain explicit');
         assert(!/\b\d+(?:\s+of\s+\d+)?\s+timecards?\b/u.test(row.detail), 'Non-reviewable rows carry no actionable count');
         continue;

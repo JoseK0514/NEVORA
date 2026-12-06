@@ -58,17 +58,32 @@ async function runtimeRoles(client:BootstrapClient,spec:PendingCompanySpec){
   await client.query('INSERT INTO onboarding_runtime_roles(kind,login_role) VALUES($1,$2)',[kind,role.name]);
  }
  await client.query(`REVOKE CONNECT,TEMPORARY ON DATABASE ${spec.databaseName} FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC`);
- const business=await client.query<{name:string}>(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN('r','p','v','m','f') AND NOT starts_with(c.relname,'clocker_face_') AND c.relname NOT IN('onboarding_workspace_identity','onboarding_runtime_roles','onboarding_provision_receipts','onboarding_initial_owner','onboarding_owner_grants','onboarding_owner_activation_receipts','onboarding_restore_receipts','nevora_commerce_installation') ORDER BY c.relname`);
+ const business=await client.query<{name:string}>(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN('r','p','v','m','f') AND NOT starts_with(c.relname,'clocker_face_') AND NOT starts_with(c.relname,'employee_memo') AND c.relname NOT IN('onboarding_workspace_identity','onboarding_runtime_roles','onboarding_provision_receipts','onboarding_initial_owner','onboarding_owner_grants','onboarding_owner_activation_receipts','onboarding_restore_receipts','nevora_commerce_installation') ORDER BY c.relname`);
  const quoted=business.rows.map(r=>'"'+r.name.replaceAll('"','""')+'"').join(',');
  for(const role of [spec.app,spec.worker]){
   await client.query(`GRANT CONNECT ON DATABASE ${spec.databaseName} TO ${role.name}; GRANT USAGE ON SCHEMA public TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION onboarding_owner_claim(text,text,bigint,text,uuid,text,text) TO ${role.name}`);
   await client.query(`GRANT SELECT ON nevora_commerce_installation TO ${role.name}`);
+  await client.query(`GRANT EXECUTE ON FUNCTION workspace_timecard_day_boundary(text,date) TO ${role.name}`);
+  // These invoker-rights functions save the Owner's feature selection and attendance rules.
+  if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_set_workspace_presentation(uuid,text,text,integer,jsonb,text),
+    public.nevora_set_company_policy(uuid,text,text,text,integer,jsonb,text) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION nevora_commerce_apply_capacity(text,text,text,integer) TO ${role.name}`);
   if(role===spec.app)await client.query(`GRANT EXECUTE ON FUNCTION conversation_apply(text,text,text,jsonb,text) TO ${role.name}`);
   if(role===spec.app&&quoted)await client.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ${quoted} TO ${role.name}`);
   if(role===spec.app){
+   await client.query(`GRANT SELECT ON employee_memos,employee_memo_templates,employee_memo_events TO ${role.name};
+     GRANT EXECUTE ON FUNCTION nevora_employee_memo_command(text,text,text,uuid,jsonb),nevora_employee_memo_attendance(text,text,date,text) TO ${role.name}`);
+   await client.query(`REVOKE ALL ON shift_absence_events FROM ${role.name}; REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON nevora_shift_absence_projection FROM ${role.name};
+     GRANT EXECUTE ON FUNCTION nevora_shift_absence_command(uuid,text,text,text,text,date,date,text,text,integer,text,text,jsonb,text),
+     nevora_shift_absence_detail(text,text,text,text,date,date,text,text) TO ${role.name}`);
+   await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON schedule_plan_openings,schedule_plan_requests,schedule_plan_receipts FROM ${role.name};
+     GRANT UPDATE(state,remaining) ON schedule_plan_openings TO ${role.name};
+     GRANT UPDATE(state,assignment_id,allocation_opening_id,updated_at) ON schedule_plan_requests TO ${role.name}`);
+   await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON issued_pay_statements,issued_statement_upload_receipts FROM ${role.name}`);
    await client.query(`GRANT EXECUTE ON FUNCTION public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text), public.nevora_submit_delegated_time_correction(uuid,text,text,text,text,text,text,text,timestamptz,timestamptz,text,text,uuid,integer) TO ${role.name}`);
+   await client.query(`GRANT EXECUTE ON FUNCTION nevora_submit_assigned_time_correction(uuid,text,text,text,text,text,timestamptz,timestamptz,text,text) TO ${role.name}`);
+   await client.query(`REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON workspace_time_zone_history FROM ${role.name}`);
    await client.query(`REVOKE UPDATE,DELETE,TRUNCATE ON management_time_closes FROM ${role.name}`);
    await client.query(`REVOKE UPDATE,DELETE ON workforce_permission_revisions,planning_calendar_revisions,pto_policy_revisions,pto_ledger,workforce_setting_operations,pto_timecard_accrual_revisions FROM ${role.name};
      REVOKE INSERT,UPDATE,DELETE ON workforce_permissions_current,pto_policies_current FROM ${role.name}`);

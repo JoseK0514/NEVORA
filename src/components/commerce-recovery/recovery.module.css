@@ -44,10 +44,17 @@
 .actions { display:flex; flex-direction:column; gap:var(--b-space-12); margin-top:var(--b-space-20); }
 .action,.secondary { display:inline-flex; box-sizing:border-box; align-items:center; justify-content:center; width:100%; min-height:52px; margin:0; padding:var(--b-space-12) var(--b-inset-wide); border:0; border-radius:var(--b-radius-pill); font:inherit; font-size:1rem; line-height:1.3; font-weight:700; text-align:center; text-decoration:none; text-wrap:balance; cursor:pointer; transition:transform var(--b-dur-press) var(--b-ease-out); }
 .action { background:var(--b-band-solid); color:var(--b-on-band); box-shadow:var(--b-elev-glow); }
-.action:hover { background:var(--b-teal); }
+
 .secondary { background:#FFFFFF; color:var(--b-teal); box-shadow:inset 0 0 0 1px var(--b-teal); }
-.secondary:hover { background:var(--b-teal-50); }
-.action:active,.secondary:active { transform:scale(var(--b-press-scale)); }
+@media (hover: hover) and (pointer: fine) {
+  .action:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background:var(--b-teal-press); }
+  .secondary:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background:var(--b-teal-50); }
+  .lang:enabled:hover, .seg button[aria-pressed="false"]:enabled:hover {
+    text-decoration: underline;
+    text-underline-offset: var(--b-space-2);
+  }
+}
+:is(.action,.secondary):active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { transform:scale(var(--b-press-scale)); }
 /* Text actions under the card (Sign out), as the links under the sign-in card. */
 .below { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--b-space-4) var(--b-space-24); margin-top:14px; }
 .quiet { display:inline-flex; align-items:center; justify-content:center; min-height:var(--b-target); padding:0 var(--b-space-12); border:0; border-radius:var(--b-radius-pill); background:none; color:var(--b-teal); font:inherit; font-size:var(--b-fs-body); line-height:1.3; font-weight:600; text-decoration:none; cursor:pointer; }
@@ -57,6 +64,11 @@
  * billing) are text links in one centred row under the buttons, each a 44px target. */
 .links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 var(--b-space-8); margin-top:calc(var(--b-space-4) * -1); }
 .links:first-child { margin-top:0; }
+/* Phase 2 (Nov 23, 2026), the Owner's billing card: its text links one per line, centred, 4px apart, so a long one wraps
+ * centred under its neighbours at 200% text instead of beside them; the callout's glyph scales with its text. */
+.linksStack { flex-direction:column; flex-wrap:nowrap; gap:var(--b-space-4); }
+.linksStack .quiet { max-width:100%; text-align:center; }
+.card .callout > .calloutIcon { width:1.125em; height:1.125em; margin-top:.1em; }
 :is(.action,.secondary,.quiet):disabled { background:var(--b-disabled-bg); color:var(--b-disabled-ink); box-shadow:none; cursor:default; transform:none; }
 .quiet:disabled { background:none; text-decoration:none; }
 .lang:disabled { cursor:default; }
@@ -69,6 +81,14 @@
 .srOnly { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 .seg { display:flex; flex-wrap:wrap; padding:var(--b-seg-pad); border-radius:var(--b-seg-r); background:var(--b-glass); box-shadow:inset 0 0 0 1px var(--b-glass-edge); }
 .seg button { position:relative; min-height:var(--b-seg-item-h); padding:0 var(--b-seg-item-px); border:0; border-radius:var(--b-seg-item-r); background:none; color:var(--b-on-band); font:inherit; font-size:.875rem; line-height:1.25; font-weight:600; cursor:pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .seg[data-fade] button[aria-pressed="true"] {
+    animation: selectedLanguage var(--b-dur-press) var(--b-ease-out);
+  }
+  @keyframes selectedLanguage {
+    from { background-color: var(--language-start-fill, var(--b-teal-50)); color: var(--b-ink2); }
+  }
+}
 .seg button::after { content:""; position:absolute; inset:-4px 0; }
 .seg button[aria-pressed="true"] { background:#FFFFFF; color:var(--b-ink); }
 .seg button:disabled { color:var(--b-on-band-2); cursor:default; }
@@ -84,6 +104,20 @@
 .foot a { padding-block:14px; color:var(--b-ink2); font-weight:600; text-decoration:none; }
 .foot a:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
 .foot :global(.q-sr) { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+/* Phase 2 (Nov 23, 2026, package P): the legal line as on the approved signed-out pages. Each link is a 44 x 44 minimum
+ * box (Terms and Ayuda measured 42-43px wide); from 768px the line stays where it was. Below 768px the owner and the
+ * links stack as two centred lines, the links on their own 44px row, and no line starts with a dot. */
+.foot a { display:inline-block; min-width:44px; margin-block:-14px; text-align:center; }
+/* In the signed-in app the kit's .q-legal (a fixed 13/18px) won over .foot, so the legal line on /app/billing (J18)
+ * stayed 13px at 200% text. The line takes .foot's size (13.5px in rem, line-height 1.4), as on the signed-out billing
+ * pages A15-A19, where it already did: they don't change. */
+:global(:is(#q-root, html)) .foot :global(.q-legal) { font-size:inherit; line-height:inherit; }
+@media (max-width: 767px) {
+  .foot :global(.q-legal__owner) { display:block; }
+  .foot :global(.q-legal__links) { display:block; }
+  .foot :global(.q-legal__lead) { display:none; }
+  .foot a { margin-block:0; }
+}
 
 /* Desktop: the brand panel beside the card; the language switch is a white pill at the top right. */
 @media (min-width: 1024px) {
@@ -92,13 +126,13 @@
   .panelMark :global(.brand-wordmark) { display:block; width:134px; height:auto; filter:brightness(0) invert(1); }
   .panel p { margin:0; }
   .panel .panelEyebrow { margin:0 0 var(--b-space-12); font-size:var(--b-fs-body); line-height:20px; font-weight:600; color:var(--b-on-band-2); }
-  .panelLine { font-size:clamp(36px,3.4vw,46px); line-height:1.12; font-weight:700; letter-spacing:-.035em; }
+  .panelLine { font-size:clamp(2.25rem,3.4vw,2.875rem); line-height:1.12; font-weight:700; letter-spacing:-.035em; }
   .powered { font-size:var(--b-fs-meta); line-height:var(--b-lh-meta); }
   .top { justify-content:flex-end; padding:30px var(--b-space-40) 0; background:none; color:var(--b-ink); }
   .brand { display:none; }
   .lang { min-height:40px; padding:0 var(--b-space-16); background:#FFFFFF; color:var(--b-ink); box-shadow:0 0 0 1px rgb(var(--b-shadow-rgb) / .08),0 1px 2px rgb(var(--b-shadow-rgb) / .06); }
   .lang::after { inset:-2px 0; }
-  .seg { background:#FFFFFF; box-shadow:0 0 0 1px rgb(var(--b-shadow-rgb) / .08),0 1px 2px rgb(var(--b-shadow-rgb) / .06); }
+  .seg { --language-start-fill: #FFFFFF; background:#FFFFFF; box-shadow:0 0 0 1px rgb(var(--b-shadow-rgb) / .08),0 1px 2px rgb(var(--b-shadow-rgb) / .06); }
   .seg button { color:var(--b-ink2); }
   .seg button[aria-pressed="true"] { background:var(--b-teal-50); color:var(--b-teal); }
   .seg button:disabled { color:var(--b-disabled-ink); }
@@ -111,5 +145,35 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .action,.secondary { transition:none; }
-  .action:active,.secondary:active { transform:none; }
+  :is(.action,.secondary):active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { transform:none; }
+}
+
+/* Forced colours (Z3, A4-05, Nov 23, 2026): the main and second actions and the language switch are drawn by their fill
+ * and an inset shadow, both dropped under Windows contrast themes, so "Open billing in Velani" and "Refresh status" read
+ * as plain text. Each keeps a button edge. */
+@media (forced-colors: active) {
+  .action, .secondary, .lang { border: 1px solid ButtonText; }
+  .action:disabled, .secondary:disabled, .lang:disabled { border-color: GrayText; }
+}
+
+
+/* Keep keyboard focus inside its own segment, even beside the selected language, in both languages (English flag D3). */
+.frame .seg[data-public-plans] button:focus-visible {
+  outline-color:var(--b-focus);
+  outline-offset:calc(-1 * var(--b-focus-width) - 1px);
+}
+@media (max-width: 1023px) {
+  .frame .seg[data-public-plans] button[aria-pressed="false"]:focus-visible { outline-color:var(--b-focus-on-band); }
+}
+@media (forced-colors: active) {
+  .frame .seg[data-public-plans] button[aria-pressed]:focus-visible { outline-color:Highlight; }
+}
+
+/* Keep the three footer links together when the enlarged Spanish line outgrows its column. */
+.frame[data-public-plans][lang='es'] .foot { container-type:inline-size; }
+@container (max-width: 23em) {
+  .frame[data-public-plans][lang='es'] .foot :global(.q-legal__owner),
+  .frame[data-public-plans][lang='es'] .foot :global(.q-legal__links) { display:block; }
+  .frame[data-public-plans][lang='es'] .foot :global(.q-legal__lead) { display:none; }
+  .frame[data-public-plans][lang='es'] .foot a { margin-block:0; }
 }

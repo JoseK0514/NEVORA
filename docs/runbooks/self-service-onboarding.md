@@ -61,3 +61,17 @@ Rollback disables new signup/provider work and pauses affected jobs; existing ac
 Reservation throttling and provider dispatch are separate: an account-wide UTC-day lock journals the dispatch slot with its attempt before POST. Pending/unknown/accepted attempts occupy a slot; only a confirmed rejection releases it. Backlogs and lowering a nonzero cap do not bypass the dispatch ceiling. No unknown create is automatically repeated.
 
 Company WORKER capabilities are enumerated in `worker-privileges.ts`; credentials, session creation and employee role/profile writes are denied. Fixed source-table lock functions and checked, immutable non-authority lock columns preserve existing job lock protocols without granting those writes. Hosted role capabilities must be checked from the actual deployed candidate; existing runtime roles are not silently upgraded by local bootstrap changes. Defaults remain disabled.
+
+
+### Existing company databases and Pay tools
+
+For an existing installation of the Owner’s feature switch, the application login needs to execute the two existing settings functions. New company setup installs these grants. For an authorized upgrade, connect to the intended company database as its schema owner and set the psql variable `app_role` to that database’s verified application login. Record existing function privileges first.
+
+```sql
+BEGIN;
+GRANT EXECUTE ON FUNCTION public.nevora_set_workspace_presentation(uuid,text,text,integer,jsonb,text),
+  public.nevora_set_company_policy(uuid,text,text,text,integer,jsonb,text) TO :"app_role";
+COMMIT;
+```
+
+Verify the Owner can turn Pay tools on and off in Settings. An upgrade leaves the company’s selection off until the Owner opts in. To roll back these grants, revoke only the privileges that were absent before the upgrade from the same application login.

@@ -1,3 +1,4 @@
+import { isValidIsoDate } from '../date-utils';
 /* PTO screens (Nov 20, 2026): the browser side of docs/handoffs/2026-11-19-pto-leave-accrual-claude.md for the Owner's
  * policy setup and each person's balance. Every request is same-origin with `x-nevora-workforce: 1`; answers are matched on
  * status and shape together, and anything that doesn't match is never read as success. A write keeps its operation ID and
@@ -8,7 +9,7 @@ export type PtoBalance = { code: string; label: string; enabled: boolean; balanc
 export type PtoAccrual = { startDate: string; endDate: string; qualifyingMinutes: number; policyRevision: number; awardMinutes: number; changeMinutes: number; statutoryRule?: string };
 export type PtoEntry = { id: string; policyCode: string; kind: "OPENING" | "EARNED" | "USAGE" | "REVERSAL" | "CARRYOVER" | "ADJUSTMENT"; minutes: number; effectiveDate: string;
   requestId: string | null; policyId: string; recordedAt: string; actorEmployeeId?: string | null; note?: string | null; accrual?: PtoAccrual | null };
-export type PtoAccount = { employeeId: string; balances: PtoBalance[]; entries: PtoEntry[]; historyTruncated: boolean };
+export type PtoAccount = { employeeId: string; checkedOn?: string; balances: PtoBalance[]; entries: PtoEntry[]; historyTruncated: boolean };
 
 export type PolicyCommand = { kind: "PTO_POLICY"; operationId: string; code: string; label: string; enabled: boolean; fullDayMinutes: number; earnedMinutesPer100Hours: number; carryoverCapMinutes: number; expectedRevision: number };
 export type PostCommand = { kind: "PTO_POST"; operationId: string; employeeId: string; policyCode: string; expectedPolicyRevision: number; effectiveDate: string;
@@ -44,6 +45,7 @@ export function parseAccount(v: unknown, employeeId: string): PtoAccount {
   if (!record(v) || v.state !== "ready" || !record(v.data)) throw Error("account");
   const d = v.data;
   if (d.employeeId !== employeeId || !Array.isArray(d.balances) || !Array.isArray(d.entries) || typeof d.historyTruncated !== "boolean") throw Error("account");
+  if (d.checkedOn !== undefined && (typeof d.checkedOn !== "string" || !isValidIsoDate(d.checkedOn))) throw Error("account date");
   const balances = d.balances.map(b => {
     if (!record(b) || !text(b.code) || !text(b.label) || typeof b.enabled !== "boolean" || !int(b.balanceMinutes)) throw Error("balance");
     return { code: b.code, label: b.label, enabled: b.enabled, balanceMinutes: b.balanceMinutes };
@@ -60,7 +62,7 @@ export function parseAccount(v: unknown, employeeId: string): PtoAccount {
     return { id: e.id, policyCode: e.policyCode, kind: e.kind as PtoEntry["kind"], minutes: e.minutes, effectiveDate: e.effectiveDate.slice(0, 10), requestId: text(e.requestId) ? e.requestId : null,
       policyId: e.policyId, recordedAt: e.recordedAt, actorEmployeeId: text(e.actorEmployeeId) ? e.actorEmployeeId : null, note: text(e.note) ? e.note : null, accrual };
   });
-  return { employeeId, balances, entries, historyTruncated: d.historyTruncated };
+  return { employeeId, ...(typeof d.checkedOn === "string" ? { checkedOn: d.checkedOn } : {}), balances, entries, historyTruncated: d.historyTruncated };
 }
 
 export async function readPolicies(signal?: AbortSignal): Promise<{ kind: "ready"; policies: PtoPolicy[] } | { kind: ReadFailure }> {
@@ -74,6 +76,26 @@ export async function readAccount(employeeId: string, signal?: AbortSignal): Pro
   if (!reply) return { kind: "unavailable" };
   if (reply.status !== 200) return { kind: failure(reply.status) };
   try { return { kind: "ready", account: parseAccount(reply.value, employeeId) }; } catch { return { kind: "unavailable" }; }
+}
+
+/** Self-service account: the session selects the employee; callers cannot supply an employee selector. */
+export async function readOwnAccount(signal?: AbortSignal): Promise<{ kind: "ready"; account: PtoAccount } | { kind: ReadFailure }> {
+  const reply = await getJson("/api/workforce/pto", signal);
+  if (!reply) return { kind: "unavailable" };
+  if (reply.status !== 200) return { kind: failure(reply.status) };
+  try {
+    const body = reply.value;
+    if (!record(body) || !record(body.data) || !text(body.data.employeeId) || !body.data.employeeId.trim()) throw Error("account");
+    return { kind: "ready", account: parseAccount(body, body.data.employeeId) };
+  } catch { return { kind: "unavailable" }; }
+}
+
+/** Any failed source discards both datasets. Known access failures outrank transient read failures. */
+export async function readOwnPaidTime(signal?: AbortSignal): Promise<{ kind: "ready"; policies: PtoPolicy[]; account: PtoAccount } | { kind: ReadFailure }> {
+  const [policies, account] = await Promise.all([readPolicies(signal), readOwnAccount(signal)]);
+  if (policies.kind === "ready" && account.kind === "ready") return { kind: "ready", policies: policies.policies.filter(p => p.enabled), account: account.account };
+  for (const kind of ["signed_out", "denied"] as const) if (policies.kind === kind || account.kind === kind) return { kind };
+  return { kind: "unavailable" };
 }
 
 /** Send a settings command exactly as built. A lost reply or a 503 is `unknown`: send the same object again to learn the result. */

@@ -49,8 +49,12 @@ it('foreign recipient/source, stale version, cancelled, expired and environment-
  await q("INSERT INTO time_off_requests(id,employee_id,start_date,end_date,status) VALUES('foreign-source',$1,current_date+7,current_date+7,'APPROVED')",[scenario.actors[1]]);await intent('foreign-source-notice','TIME_OFF','foreign-source');
  expect(ids(await inbox())).toEqual(['current']);
 });
-it('unsupported legacy and row cap remain partial; infrastructure failure remains unavailable',async()=>{
- await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES('legacy',$1,'OLD','PRIVATE','PRIVATE')",[proof.employee.id]);expect(await inbox()).toMatchObject({state:'ready',coverage:'partial',items:[]});
+it('unscoped legacy notices stay hidden; current unreadable notices and row caps stay partial',async()=>{
+ await q("INSERT INTO notifications(id,employee_id,type,title,body) VALUES('legacy',$1,'OLD','PRIVATE','PRIVATE')",[proof.employee.id]);
+ expect(await inbox()).toMatchObject({state:'ready',coverage:'complete',items:[]});
+ await q("INSERT INTO notifications(id,employee_id,type,title,body,environment,purpose,due_at,expires_at) VALUES('legacy-current',$1,'OLD','PRIVATE','PRIVATE','test','EVENT',now()-interval '1 hour',now()+interval '1 day')",[proof.employee.id]);
+ expect(await inbox()).toMatchObject({state:'ready',coverage:'partial',items:[]});
+ await q("DELETE FROM notifications WHERE id='legacy-current'");
  for(let i=0;i<27;i++)await intent('cap-'+i);expect(await inbox()).toMatchObject({state:'ready',coverage:'partial'});
  expect(await inbox({...db.executor,transaction:async()=>{throw Error('PRIVATE SQL');}})).toEqual({state:'unavailable',reason:'read_failed'});
 });
@@ -114,9 +118,15 @@ it('terminal Callout preserves exact own history after operational location loss
  await q('DELETE FROM employee_location_eligibility WHERE employee_id=$1',[proof.employee.id]);await q("UPDATE locations SET active=false WHERE id='loc-1'");expect(ids(await inbox())).toEqual(['callout-notice']);
  await q('UPDATE notifications SET employee_id=$1 WHERE id=$2',[scenario.actors[1],'callout-notice']);proof.employee.id=scenario.actors[1];await q('UPDATE employee_sessions SET employee_id=$1 WHERE token_hash=$2',[proof.employee.id,proof.sessionTokenHash]);expect(ids(await inbox())).toEqual([]);
 });
-it('active singleton workspace and configured profile locations are required; a second workspace is structurally rejected',async()=>{
+it('Profile survives retired locations and still requires the active singleton workspace',async()=>{
  await expect(q("INSERT INTO workspaces(id,name,time_zone,singleton) VALUES('foreign','Foreign','UTC',false)")).rejects.toMatchObject({code:'23514'});
- await q('UPDATE locations SET active=false');expect((await readEmployeeProfile(proof,db.executor)).state).toBe('unavailable');await q('UPDATE workspaces SET active=false');expect((await inbox()).state).toBe('unavailable');
+ await q('UPDATE locations SET active=false');
+ expect(await readEmployeeProfile(proof,db.executor)).toMatchObject({
+  state:'ready',kind:'profile',profile:{name:'QA E41 Avery',role:'Lead',locations:[]},
+ });
+ await q('UPDATE workspaces SET active=false');
+ expect((await readEmployeeProfile(proof,db.executor)).state).toBe('unavailable');
+ expect((await inbox()).state).toBe('unavailable');
 });
 it('microsecond/null/set ordering and legacy empty query facts replay without changing authorized outcomes',async()=>{
  await q("UPDATE time_off_requests SET created_at='2026-10-08T10:11:12.123456Z',start_time=NULL,end_time=NULL,reason=NULL WHERE id='own-request'");await intent();

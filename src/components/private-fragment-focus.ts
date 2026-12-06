@@ -3,7 +3,9 @@ import {useEffect,useRef} from 'react';
 
 /** A contextual review link can target a row that arrives after the protected
  * read. Focus it once, only while that row is in a current ready snapshot. */
-export function usePrivateFragmentFocus(prefix:string,ready:boolean){
+const byId = (id: string) => document.getElementById(id);
+
+export function usePrivateFragmentFocus(prefix:string,ready:boolean,resolveTarget=byId){
  const focused=useRef('');
  useEffect(()=>{
   if(!ready)return;
@@ -13,7 +15,7 @@ export function usePrivateFragmentFocus(prefix:string,ready:boolean){
    if(disposed)return;
    let id:string;try{id=decodeURIComponent(window.location.hash.slice(1));}catch{return;}
    if(!id.startsWith(prefix)||focused.current===id)return;
-   const row=document.getElementById(id);if(!row)return;
+   const row=resolveTarget(id);if(!row)return;
    // An independent protected read can still hide this ready row's section.
    // Observe its actual reveal; a failed native focus must not consume the intent.
    if(!row.getClientRects().length){
@@ -29,5 +31,5 @@ export function usePrivateFragmentFocus(prefix:string,ready:boolean){
   const changed=()=>{observer.disconnect();observed=null;cancelAnimationFrame(frame);frame=requestAnimationFrame(focus);};
   window.addEventListener('hashchange',changed);
   return()=>{disposed=true;observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('hashchange',changed);};
- },[prefix,ready]);
+ },[prefix,ready,resolveTarget]);
 }

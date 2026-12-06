@@ -4,10 +4,10 @@ name: CI
 
 on:
   push:
-    branches: [development, main, claude-codex-collab-nevora]
+    branches: [development, main, claude-codex-collab-nevora, nevora-release-ready]
     tags: ["candidate/backend-completion/**"]
   pull_request:
-    branches: [development, main, "phase-c/**", "release/**", "codex/verify-preview-33"]
+    branches: [development, main, nevora-first-release, "phase-c/**", "release/**", "codex/verify-preview-33"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -20,8 +20,8 @@ jobs:
   validate:
     name: validate
     runs-on: ubuntu-24.04
-    # Unit tests alone take 14-15 minutes on hosted runners (maxWorkers=1), so 20 left too little room.
-    timeout-minutes: 30
+    # Wave 3 unit tests took nearly 24 minutes on a hosted runner. Allow time for both builds and the audits.
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -68,6 +68,7 @@ jobs:
       - name: Source-bound production build
         env:
           PHASE_E_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NEXT_PUBLIC_NEVORA_ENGLISH_ONLY: ${{ (github.head_ref || github.ref_name) == 'nevora-release-ready' && 'true' || 'false' }}
           NEVORA_BUILD_RECEIPT: ${{ runner.temp }}/nevora-build-source.json
         run: node scripts/release-build.mjs
       - name: Production development-marker gate
@@ -383,6 +384,9 @@ jobs:
           PHASE_D_EVIDENCE_DIR: ${{ runner.temp }}/nevora-phase-d-browser-evidence
           PHASE_D_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/phase-d-owned.mjs browser
+      - name: Report navigation readiness controls
+        if: ${{ !cancelled() && steps.attendance_runtime.outcome == 'success' && matrix.group == 'attendance' }}
+        run: node --test scripts/browser-report-readiness.check.mjs
       - name: Independent Phase D audit remediation regressions
         if: ${{ !cancelled() && steps.attendance_runtime.outcome == 'success' && matrix.group == 'attendance' }}
         env:
@@ -728,6 +732,9 @@ jobs:
       - name: Actual pointer target and clipping regressions
         if: ${{ matrix.suite == 'home' }}
         run: node --test scripts/browser-pointer-target.check.mjs
+      - name: Sidebar resizing and reduced motion
+        if: ${{ matrix.leaf == 'home-chromium' }}
+        run: node --test scripts/sidebar-resize-motion.check.mjs
       - name: Home fresh-generation scheduling regression
         if: ${{ matrix.suite == 'home' }}
         env:
@@ -740,6 +747,12 @@ jobs:
       - name: Matching mobile availability owner readiness regressions
         if: ${{ matrix.suite == 'navigation' }}
         run: node --test scripts/availability-form-readiness.check.mjs
+      - name: Notification preview positioning, retry and keyboard order
+        if: ${{ matrix.suite == 'navigation' }}
+        run: node scripts/notification-preview-resize-check.mjs "$RUNNER_TEMP/notification-preview-resize.json"
+      - name: Notification read completion before navigation
+        if: ${{ matrix.suite == 'attention' }}
+        run: node --test scripts/attention-navigation-readiness.check.mjs
       - name: Actual React private-intent clearance regression
         if: ${{ matrix.suite == 'attention' }}
         run: node scripts/attention-intent-readiness.check.mjs

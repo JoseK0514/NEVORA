@@ -434,6 +434,7 @@ it.each(['omitted-suite', 'omitted-home-engine', 'duplicate-home-engine', 'wrong
   put(root, 'vercel.json', readFileSync('vercel.json', 'utf8'));
   // Keep the unrelated Clocker contract baseline complete while mutating E.
   put(root, 'vitest.clocker-integration.config.mts', readFileSync('vitest.clocker-integration.config.mts', 'utf8'));
+  put(root, 'vitest.timecard-absence-check-integration.config.mts', readFileSync('vitest.timecard-absence-check-integration.config.mts', 'utf8'));
   put(root, 'scripts/clocker-sql-shards.json', readFileSync('scripts/clocker-sql-shards.json', 'utf8'));
   const clockerDirectory=join(process.cwd(),'src/test/integration');
   const clockerFiles=readdirSync(clockerDirectory).filter(name=>/^clocker-.*\.integration\.ts$/.test(name));

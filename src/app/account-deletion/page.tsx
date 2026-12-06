@@ -6,11 +6,12 @@ import { POLICY_COPY } from "@/components/legal/policy-copy";
 import { PolicyFrame } from "@/components/legal/policy-page";
 import { PolicySections } from "@/components/legal/policy-sections";
 import { policiesVisible } from "@/lib/legal/policies";
-import { readAuthLang } from "@/lib/auth-lang.server";
+import { readPolicyNavigation } from "@/lib/legal/policy-navigation.server";
+import type { PolicyPageProps } from "@/lib/legal/policy-navigation";
 import { DELETION_COPY } from "./copy";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: DELETION_COPY[await readAuthLang()].metaTitle };
+export async function generateMetadata(props: PolicyPageProps = {}): Promise<Metadata> {
+  return { title: DELETION_COPY[(await readPolicyNavigation(props)).lang].metaTitle };
 }
 
 /** Public: readable without signing in. Starting a request signs the person in first, so the server knows whose
@@ -21,18 +22,18 @@ export async function generateMetadata(): Promise<Metadata> {
  * band. It is an outlined pill inside the card, under the how-to (which also says what to do if you cannot sign in), so
  * the action follows its explanation. The how-to is always open; the other sections open in place on phones and tablets
  * and read as plain headings from 1024px (PolicySections). */
-export default async function Page() {
+export default async function Page(props: PolicyPageProps = {}) {
   if (!policiesVisible()) notFound();
-  const lang = await readAuthLang();
+  const { lang, returnTo } = await readPolicyNavigation(props);
   const t = DELETION_COPY[lang], chrome = POLICY_COPY[lang];
   const sections = t.sections.map((section, index) => ({ id: `legal-section-${index + 1}`, heading: section.heading,
-    body: section.blocks.map((block, at) => <BlockView key={at} block={block} />) }));
+    body: section.blocks.map((block, at) => <BlockView key={at} block={block} policyReturnTo={returnTo} policyLang={lang} />) }));
   return (
-    <PolicyFrame lang={lang} title={t.title} sub={t.sub} summary={t.summary} current="account-deletion">
+    <PolicyFrame returnTo={returnTo} lang={lang} title={t.title} sub={t.sub} summary={t.summary} current="account-deletion">
       <div className="pl-body">
         <div className="pl-card">
           <PolicySections sections={sections} labels={{ openAll: chrome.openAll, closeAll: chrome.closeAll }} pinFirst
-            afterFirst={<p className="pl-start"><Link className="pl-start__btn" href="/login?returnTo=%2Fapp%2Faccount%2Fdelete">{t.start}</Link></p>} />
+            afterFirst={<p className="pl-start"><Link className="pl-start__btn" href={returnTo ? "/app/account/delete" : "/login?returnTo=%2Fapp%2Faccount%2Fdelete"}>{t.start}</Link></p>} />
         </div>
       </div>
     </PolicyFrame>

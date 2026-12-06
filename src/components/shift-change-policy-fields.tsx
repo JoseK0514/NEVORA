@@ -1,8 +1,14 @@
-import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
+"use client";
+
+import {useState,useSyncExternalStore} from "react";
 import { SelectField } from "./select-field";
+import { usePortalLang } from "@/lib/i18n/portal-lang";
+import { shiftCopy } from "./shift-copy";
 import type { ShiftChangePolicy } from "../lib/shift-changes/types";
-import { PolicyForm, PolicyOrderError } from "./wave-b-forms";
+import { PolicyForm, PolicyOrderError, PolicyCompletionInput } from "./wave-b-forms";
 import { saveShiftChangePolicyAction } from "../app/app/schedule/settings/actions";
+
+const subscribe=()=>()=>{};
 
 export function ShiftChangePolicyFields({
   policy,
@@ -11,96 +17,112 @@ export function ShiftChangePolicyFields({
   policy: ShiftChangePolicy | null;
   canEdit: boolean;
 }) {
+  const t = shiftCopy(usePortalLang()).policy;
+  const ready=useSyncExternalStore(subscribe,()=>true,()=>false);
+  const [drafts,setDrafts]=useState(()=>Object.fromEntries((["swap","coverage"] as const).map(scope=>[scope,{
+    mode:policy?.[scope]?.mode??"",
+    submissionAdvanceMinutes:String(policy?.[scope]?.submissionAdvanceMinutes??""),
+    completionAdvanceMinutes:String(policy?.[scope]?.completionAdvanceMinutes??""),
+  }])));
+  function edit(scope:string,field:string,value:string){setDrafts(previous=>({...previous,[scope]:{...previous[scope],[field]:value}}));}
   return (
-    <details className="wb-disclosure wb-disclosure--ruled wb-policy">
-      <summary><span>How trades and coverage work</span><CaretDownIcon size={20} weight="bold" aria-hidden="true" /></summary>
-      <p className="wb-note wb-card-lead">
-        {canEdit ? "Owners can edit these settings; managers can view them." : "Owners edit these settings; you can view them."} Until a rule is set, trades and coverage requests
-        wait for a manager. Trades and coverage save separately.
-      </p>
+    // Phase 2 (C9, Nov 23, 2026): Trades and Coverage straight under the rule's row (the rule's row already names it), with
+    // one line that matters: who sets them for a Manager, what happens before they are set for the Owner.
+    <div className="c-rf-policy">
+      <p className="c-rf-help">{canEdit ? t.ownerHelp : t.managerHelp}</p>
       {(["swap", "coverage"] as const).map((scope) => {
         const current = policy?.[scope];
         const content = (
           <>
             <input type="hidden" name="scope" value={scope} />
             <SelectField
+              disabled={!ready}
               name="mode"
-              label="How requests are approved"
-              defaultValue={current?.mode ?? ""}
+              label={t.approved}
+              className="c-field c-rf-selectfield"
+              value={drafts[scope].mode}
+              onChange={event=>edit(scope,"mode",event.target.value)}
               options={[
-                { value: "", label: "Not set yet" },
-                { value: "AUTOMATIC_WHEN_VALID", label: "Automatically" },
-                { value: "MANAGER_REVIEW", label: "Manager reviews" },
+                { value: "", label: t.notSet },
+                { value: "AUTOMATIC_WHEN_VALID", label: t.automatic },
+                { value: "MANAGER_REVIEW", label: t.managerReviews },
               ]}
             />
-            <label className="wb-field">
-              <span>Ask at least this many minutes before the shift</span>
+            <label className="c-field">
+              <span className="c-field__label">{t.askLabel}</span>
               <input
+                disabled={!ready}
+                className="c-in"
                 name="submissionAdvanceMinutes"
                 type="number"
                 min="0"
                 max="525600"
                 step="1"
-                defaultValue={current?.submissionAdvanceMinutes ?? ""}
+                value={drafts[scope].submissionAdvanceMinutes}
+                onInput={event=>edit(scope,"submissionAdvanceMinutes",event.currentTarget.value)}
+
               />
-              <span className="wb-help">Leave blank if you haven’t decided. 0 means right up to the start.</span>
+              <span className="c-field__help">{t.askHelp}</span>
             </label>
-            <label className="wb-field">
-              <span>Finish at least this many minutes before the shift</span>
-              <input
+            <label className="c-field">
+              <span className="c-field__label">{t.finishLabel}</span>
+              <PolicyCompletionInput
+                disabled={!ready}
+                className="c-in"
                 name="completionAdvanceMinutes"
                 type="number"
                 min="0"
                 max="525600"
                 step="1"
-                defaultValue={current?.completionAdvanceMinutes ?? ""}
+                value={drafts[scope].completionAdvanceMinutes}
+                onInput={event=>edit(scope,"completionAdvanceMinutes",event.currentTarget.value)}
+
               />
               {canEdit ? <PolicyOrderError /> : null}
-              <span className="wb-help">
-                Use the same number or less than the time to ask. Requests
-                already sent keep their earlier deadline.
-              </span>
+              <span className="c-field__help">{t.finishHelp}</span>
             </label>
           </>
         );
         return (
-          <section key={scope} className="wb-policy-scope">
-            <h3 className="wb-strong">{scope === "swap" ? "Trades" : "Coverage"}</h3>
+          <section key={scope} className="c-rf-scope">
+            <h2 className="c-rf-scope__t">{scope === "swap" ? t.trades : t.coverage}</h2>
             {canEdit ? (
               <PolicyForm
+                scope={scope}
                 revision={current?.revision ?? 0}
+                initiallyIncomplete={!current?.mode || current.submissionAdvanceMinutes === null || current.completionAdvanceMinutes === null}
                 action={saveShiftChangePolicyAction}
-                saveLabel={`Save ${scope === "swap" ? "trade" : "coverage"} policy`}
+                saveLabel={t.save(scope)}
               >
                 {content}
               </PolicyForm>
             ) : (
-              <dl className="wb-facts">
-                <div><dt>How requests are approved</dt>
+              <dl className="c-rf-facts">
+                <div><dt>{t.approved}</dt>
                 <dd>
                   {current?.mode === "AUTOMATIC_WHEN_VALID"
-                    ? "Automatically"
+                    ? t.automatic
                     : current?.mode === "MANAGER_REVIEW"
-                      ? "Manager reviews"
-                      : "Unknown"}
+                      ? t.managerReviews
+                      : t.unknown}
                 </dd></div>
-                <div><dt>Ask at least</dt>
+                <div><dt>{t.askAtLeast}</dt>
                 <dd>
                   {current?.submissionAdvanceMinutes == null
-                    ? "Unknown"
-                    : `${current.submissionAdvanceMinutes} minutes before`}
+                    ? t.unknown
+                    : t.minutesBefore(current.submissionAdvanceMinutes)}
                 </dd></div>
-                <div><dt>Finish at least</dt>
+                <div><dt>{t.finishAtLeast}</dt>
                 <dd>
                   {current?.completionAdvanceMinutes == null
-                    ? "Unknown"
-                    : `${current.completionAdvanceMinutes} minutes before`}
+                    ? t.unknown
+                    : t.minutesBefore(current.completionAdvanceMinutes)}
                 </dd></div>
               </dl>
             )}
           </section>
         );
       })}
-    </details>
+    </div>
   );
 }

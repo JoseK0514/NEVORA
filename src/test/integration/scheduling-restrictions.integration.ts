@@ -4,6 +4,7 @@ import {installFixtureCompanyAccess} from './fixture-company-access';
 import {fixtureProof} from './shift-change-api';
 import {managementProof} from '../fixtures/management';
 import {mutateSchedulingRestrictions,readSchedulingRestrictions} from '../../lib/data/scheduling-restrictions.server';
+import {readPendingAgreementChanges} from '../../lib/data/pending-agreement-changes.server';
 import type {SqlExecutor} from '../../lib/notifications/types';
 import {assignOperationalScope,readOwnerOperationalScope} from '../../lib/company-access/operational-scope.server';
 import {generateWeekDraft} from '../../lib/data/schedule-generation';
@@ -57,6 +58,37 @@ it('an employee can request a restriction but cannot approve it or read another 
  await expect(readSchedulingRestrictions(worker,'owner',database.executor)).rejects.toThrow();
  const approved=await mutateSchedulingRestrictions(owner,'worker',{kind:'DECIDE',operationId:'22222222-2222-4222-8222-222222222222',expectedRevision:1,requestId:operationId,decision:'APPROVE',effectiveWeek:'2030-10-07',reason:'Approved by management'},database.executor);
  expect(approved.document.versions).toHaveLength(1);expect(approved.document.requests[0].status).toBe('APPROVED');
+});
+it('lists only pending agreed availability changes for active people in the Owner workspace',async()=>{
+ const read=()=>readPendingAgreementChanges(owner,database.executor);
+ expect(await read()).toMatchObject({state:'ready',data:[]});
+ await mutateSchedulingRestrictions(worker,'worker',{...command,kind:'REQUEST'},database.executor);
+ const secondId='77777777-7777-4777-8777-777777777777';
+ await mutateSchedulingRestrictions(worker,'worker',{...command,kind:'REQUEST',operationId:secondId,expectedRevision:1},database.executor);
+ const expected={employeeId:'worker',firstName:'Fictional',lastName:'Worker',primaryLocation:'FUEL - 2',pendingCount:2};
+ expect((await read())).toMatchObject({state:'ready',data:[expected]});
+ const waiting=await read();if(waiting.state!=='ready')throw Error('Owner queue unavailable');
+ expect(waiting.data).toEqual([expected]);
+ await mutateSchedulingRestrictions(owner,'worker',{kind:'DECIDE',decision:'DENY',operationId:'33333333-3333-4333-8333-333333333333',requestId:secondId,expectedRevision:2,reason:'Schedule review'},database.executor);
+ expect(await read()).toMatchObject({state:'ready',data:[{...expected,pendingCount:1}]});
+ await q("UPDATE employees SET active=false WHERE id='worker'");
+ expect(await read()).toMatchObject({state:'ready',data:[]});
+ await q("UPDATE employees SET active=true WHERE id='worker'");
+ await mutateSchedulingRestrictions(owner,'worker',{kind:'DECIDE',decision:'APPROVE',operationId:'44444444-4444-4444-8444-444444444444',requestId:operationId,expectedRevision:3,reason:'Schedule review',effectiveWeek:command.effectiveWeek},database.executor);
+ expect(await read()).toMatchObject({state:'ready',data:[]});
+});
+it('keeps an unreadable agreement source distinct from an empty queue',async()=>{
+ await q(`INSERT INTO employee_scheduling_settings(employee_id,management_restrictions)
+  VALUES('worker','{"schemaVersion":1,"revision":1,"versions":[],"requests":[{"status":"UNRECOGNIZED"}]}'::jsonb)`);
+ expect(await readPendingAgreementChanges(owner,database.executor)).toEqual({state:'unavailable',reason:'read_failed'});
+});
+it('denies employee, manager, forged Owner role and revoked Owner session access to the agreed availability queue',async()=>{
+ const manager=await fixtureProof(database.executor,'manager');
+ for(const proof of [worker,manager,{...manager,employee:{...manager.employee,role:'OWNER' as const}}]){
+  expect(await readPendingAgreementChanges(proof,database.executor)).toEqual({state:'unavailable',reason:'access_denied'});
+ }
+ await q("DELETE FROM employee_sessions WHERE employee_id='owner'");
+ expect(await readPendingAgreementChanges(owner,database.executor)).toMatchObject({state:'unavailable',reason:'access_denied'});
 });
 it('protects a later published week even when the proposed earlier week is open',async()=>{
  await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('future-published','loc-1','2030-11-04','PUBLISHED','owner')");

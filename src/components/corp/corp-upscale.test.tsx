@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, rs } from '@rstest/core';
 
 rs.mock("next/link", () => ({ default: ({ href, children, prefetch: _prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => createElement("a", { href, ...props }, children) }));
-const nav = rs.hoisted(() => ({ pathname: "/app/schedule" }));
-rs.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }) }));
+const nav = rs.hoisted(() => ({ pathname: "/app/schedule", search: "" }));
+rs.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search), useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }) }));
 
 import { CORP_NO_VALUE, CorpCard, CorpEmpty, CorpEmptyRow, CorpLoadFailed, CorpPill, CorpSection, CorpSegments, CorpStats, countLabel } from "./corp";
 import { CorpSkeleton } from "./corp-client";
@@ -18,13 +18,13 @@ const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 
 describe("Nov 1 upscale: one count style", () => {
   it("writes every count as \"Label N\", the figure in the kit's count style and never in parentheses", () => {
-    expect(html(<>{countLabel("Team (9)")}</>)).toBe('Team<span class="c-count c-num">9</span>');
+    expect(html(<>{countLabel("Team (9)")}</>)).toBe('Team<span class="c-count c-num"><span class="sr-only">\u00a0</span>9</span>');
     expect(html(<>{countLabel("Open shifts")}</>)).toBe("Open shifts");
-    expect(html(<CorpCard id="t" label="Tablets (2)"><p /></CorpCard>)).toContain('id="t-label">Tablets<span class="c-count c-num">2</span></h2>');
-    expect(html(<CorpCard id="w" label="Waiting" count={2}><p /></CorpCard>)).toContain('id="w-label">Waiting<span class="c-count c-num">2</span></h2>');
-    expect(html(<CorpSection id="s" label="Inactive (1)"><p /></CorpSection>)).toContain('id="s-label">Inactive<span class="c-count c-num">1</span></h2>');
+    expect(html(<CorpCard id="t" label="Tablets (2)"><p /></CorpCard>)).toContain('id="t-label">Tablets<span class="c-count c-num"><span class="sr-only">\u00a0</span>2</span></h2>');
+    expect(html(<CorpCard id="w" label="Waiting" count={2}><p /></CorpCard>)).toContain('id="w-label">Waiting<span class="c-count c-num"><span class="sr-only">\u00a0</span>2</span></h2>');
+    expect(html(<CorpSection id="s" label="Inactive (1)"><p /></CorpSection>)).toContain('id="s-label">Inactive<span class="c-count c-num"><span class="sr-only">\u00a0</span>1</span></h2>');
     const seg = html(<CorpSegments label="Filter" items={[{ key: "a", label: "Not sent (1)", current: true, onSelect: () => {} }, { key: "b", label: "Sent (2)", onSelect: () => {} }]} />);
-    expect(seg).toContain('>Not sent<span class="c-count c-num">1</span></button>');
+    expect(seg).toContain('>Not sent<span class="c-count c-num"><span class="sr-only">\u00a0</span>1</span></button>');
     expect(seg).not.toMatch(/\(\d+\)/);
     expect(kit).toMatch(/span\.c-count\.c-count \{[^}]*margin-left: 6px; font-size: 13px; line-height: 18px; font-weight: 600;[^}]*color: var\(--c-grey, #6B7075\)/);
   });
@@ -34,32 +34,32 @@ describe("Nov 1 upscale: section labels, rows and hover", () => {
   it("puts section labels on the card's edge, 8px above the card, at 13/18 500 grey", () => {
     expect(kit).toContain(":is(#c-root, html) .c-section__label { margin: 0 0 -4px; font-size: 13px; line-height: 18px; font-weight: 500;");
     expect(kit).toContain(":is(#c-root, html) .c-sec-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 -4px; }");
-    expect(quietBridge).toContain(".q-grp { margin: 32px 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: #6B7075;");
+    expect(quietBridge).toContain(".q-grp { margin: 32px 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--b-grey);");
   });
   it("draws rows 60px for two lines and 52px for one, titles 15/500 and values 15/400 grey", () => {
     expect(kit).toMatch(/\.c-row \{[^}]*min-height: 60px;/);
     expect(kit).toContain(":is(#c-root, html) .c-row--one { min-height: 52px; }");
     expect(kit).toMatch(/\.c-row__title \{[^}]*font-size: 15px; line-height: 20px; font-weight: 500;/);
-    expect(kit).toMatch(/\.c-row__value \{[^}]*font-size: 15px; line-height: 20px; font-weight: 400; color: var\(--c-grey\);/);
+    expect(kit).toMatch(/\.c-row__value \{[^}]*font-size: 0\.9375rem; line-height: 1\.25rem; font-weight: 400; color: var\(--c-grey\);/);
     expect(quietBridge).toContain(".q-rt b { font-size: 15px; line-height: 20px; font-weight: 500; }");
     expect(quietBridge).toContain(".q-row { min-height: 60px;");
     // Employee rows: no 15/600 titles left (20/600 figures stay).
     expect(employeeBridge).not.toMatch(/(strong|dt) \{[^}]*font-size:15px !important; line-height:20px !important; font-weight:600 !important;/);
   });
-  it("gives every clickable row one hover (#F2F4F4) and pressed fill (#EDEEEF), 120ms ease-out, none with reduced motion", () => {
-    expect(kit).toContain("--c-row-hover: #F2F4F4; --c-row-press: #EDEEEF; --c-dur-row: 120ms;");
+  it("gives every clickable row one hover (--b-hover) and pressed fill (--b-press-tint), 120ms ease-out, none with reduced motion", () => {
+    expect(kit).toContain("--c-row-hover: var(--b-hover); --c-row-press: var(--b-press-tint); --c-dur-row: 120ms;");
     expect(kit).toContain("transition: background-color var(--c-dur-row) ease-out;");
     expect(kit).toMatch(/:is\(a, button, label, summary\)\.c-row:hover, [^{]*\{ background: var\(--c-row-hover\); \}/);
     expect(kit).toMatch(/:is\(a, button, label, summary\)\.c-row:active, [^{]*\{ background: var\(--c-row-press\); transition: none; \}/);
     expect(kit).not.toContain("background: #F7F8F8; transition-duration");
-    expect(quietBridge).toContain(".q-row:hover { background: #F2F4F4; }");
+    expect(quietBridge).toContain(".q-row:hover { background: var(--b-hover); }");
   });
 });
 
 describe("Nov 1 upscale: calm Employee statuses", () => {
   it("retires the blue tokens and draws Employee amber and blue pills as grey text", () => {
     for (const sheet of [kit, employeeBridge]) expect(sheet).not.toMatch(/#EAF0FD|#1D4ED8|--c-blue/i);
-    expect(employeeBridge).toMatch(/#employee-mobile\[data-nv-corp\] \.c-pill:is\(\.c-pill--amber, \.c-pill--blue\) \{\s*height:auto; padding:0; gap:0; border-radius:0; background:none; color:#6B7075; font-size:13px; line-height:18px; font-weight:500;/);
+    expect(employeeBridge).toMatch(/#employee-mobile\[data-nv-corp\] \.c-pill:is\(\.c-pill--amber, \.c-pill--blue\) \{\s*height:auto; padding:0; gap:0; border-radius:0; background:none; color:var\(--b-grey\); font-size:13px; line-height:18px; font-weight:500;/);
     // The pill keeps its words and its class (a page passes the same markup); only its look changes.
     // Phase 9 (spec 1.1): `blue` is the kit's quiet status words (b-status), the class kept.
     expect(html(<CorpPill tone="blue">Correction</CorpPill>)).toBe('<span class="c-pill c-pill--blue b-status">Correction</span>');
@@ -117,4 +117,18 @@ describe("Nov 1 upscale: loading placeholders shaped like each page", () => {
     expect(kit).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*html\[data-c-arrived\] main\.page-frame > [^{]*\{ animation: c-arrive 150ms ease-out both; \}/);
     expect(kit).toContain("@keyframes c-arrive { from { opacity: 0; } to { opacity: 1; } }");
   });
+});
+
+// Query-owned pages must reach the shared Direction B skeleton with their own identity.
+it("renders query-specific loading frames through CorpSkeleton", () => {
+  try {
+    nav.pathname = "/app/inbox"; nav.search = "view=more";
+    const later = html(<CorpSkeleton route="inbox" label="Later and done" />);
+    expect(later).toContain('data-b-for="/app/inbox?view=more"');
+    expect(later).toContain('Later and done');
+    nav.pathname = "/app"; nav.search = "location=loc-1&view=attendance";
+    const who = html(<CorpSkeleton route="home" label="Who’s working" />);
+    expect(who).toContain('data-b-for="/app?view=attendance"');
+    expect(who).toContain('Who’s working');
+  } finally { nav.pathname = "/app/schedule"; nav.search = ""; }
 });

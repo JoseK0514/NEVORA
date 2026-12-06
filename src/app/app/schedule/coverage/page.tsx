@@ -1,3 +1,5 @@
+import { rosterReturnHref, withRosterReturn } from "@/lib/scheduling/roster-return";
+import { routeTitle } from "@/app/app/route-titles";
 import {scopedObservation} from '@/lib/company-access/observation';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import {readOperationalAuthority,withOperationalCompany} from '@/lib/company-access/operational-scope.server';
@@ -13,28 +15,31 @@ import { requireSessionMutationProof } from "@/lib/auth/session";
 import { readCoverageRepair,readScopedCoverageRepair,readScopedCoverageSuggestions } from "@/lib/data/coverage-repair.server";
 import { coverDraftShiftUrl, coverageRepairUrl, parseCoverageRepairLocator, CoverageRepairConflictError } from "@/lib/scheduling/coverage-repair";
 import {
+  isAllDayRange,
   isDateInWeek,
   isValidWeekStart,
 } from "@/lib/date-utils";
 import { rankCoverageCandidates } from "@/lib/scheduling/coverage-ranking";
 import { businessDateStart, shiftPeriod } from "@/lib/scheduling/periods";
+import { readPortalLanguage } from "@/lib/activation/language.server";
+import { scheduleWords, type ScheduleLang } from "../schedule-copy";
 
 /** Review B1 (NV-022): the page title in the tab and for screen readers. */
-export const metadata = { title: "Coverage" };
+export const generateMetadata = routeTitle("coverage");
 
 /** What a coverage gap still needs, in words. Codex C2 adds a numeric `count` (and `positionName` on POSITION targets);
  * until that read reaches this branch, the server's sentence ("2 employees missing", "Cashier: 1 missing") is reworded,
  * and any other label is shown as it is. */
 type NeedTarget = { target: string; label: string; count?: number; positionName?: string };
-function needLabel({ target, label, count, positionName }: NeedTarget) {
-  const people = (n: number) => `${n} more ${n === 1 ? "person" : "people"} needed`;
-  if (target === "LEAD") return "Shift lead needed";
+function needLabel({ target, label, count, positionName }: NeedTarget, lang: ScheduleLang = "en") {
+  const t = scheduleWords(lang).cover, people = t.morePeople;
+  if (target === "LEAD") return t.leadNeeded;
   if (typeof count === "number" && target === "STAFFING") return people(count);
-  if (typeof count === "number" && target === "POSITION" && positionName) return `${positionName}: ${count} more needed`;
+  if (typeof count === "number" && target === "POSITION" && positionName) return t.positionMore(positionName, count);
   const staff = /^(\d+) employees (?:missing|needed)$/.exec(label);
   if (staff) return people(Number(staff[1]));
   const position = /^(.+): (\d+) (?:missing|needed)$/.exec(label);
-  if (position) return `${position[1]}: ${position[2]} more needed`;
+  if (position) return t.positionMore(position[1], position[2]);
   return label;
 }
 
@@ -42,6 +47,7 @@ export default async function CoverageSuggestionsPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    rosterReturn?: string;
     week?: string;
     date?: string;
     locationId?: string;
@@ -57,8 +63,11 @@ export default async function CoverageSuggestionsPage({
   await requireRoles(MANAGER_ROLES);
   const proof=await requireSessionMutationProof();
   const params = await searchParams;
+  const rosterReturn = rosterReturnHref(params.rosterReturn);
   const access = await readOperationalAuthority(proof);
   const scoped = access.state === 'ready' && access.scope?.mode === 'LOCATIONS';
+  let lang:ScheduleLang='en';try{lang=(await readPortalLanguage(proof)).language;}catch{/* English */}
+  const t=scheduleWords(lang).cover;
   if (params.repair !== undefined) {
     let locator;
     try { locator = parseCoverageRepairLocator(params.repair); }
@@ -67,7 +76,7 @@ export default async function CoverageSuggestionsPage({
       try{return await readCoverageRepair(locator,proof,params.refresh==='1');}
       catch(error){if(!(error instanceof CoverageRepairConflictError))throw error;return null;}
     });
-    if(source.state==='unavailable')return <OperationalUnavailable title="Coverage review unavailable" reason={source.reason} scoped={scoped}/>;
+    if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.reviewUnavailable} reason={source.reason} scoped={scoped}/>;
     const review=source.data;
     const back = `/app/schedule?week=${encodeURIComponent(locator.weekStart)}&location=${encodeURIComponent(locator.locationId)}`;
     const status = review?.status ?? 'STALE';
@@ -78,31 +87,31 @@ export default async function CoverageSuggestionsPage({
       locationName={review?.location.shortName ?? locator.locationId}
       positionName={review?.position?.name}
       designatedLead={review?.designatedLead ?? locator.reported.requiresLead}
-      backHref={back}
+      backHref={rosterReturn ?? back}
       status={status}
       repair
       saved={!scoped && params.saved === '1'}
       reviewOnly={scoped}
       addShiftHref={scoped
-        ? review && 'draft' in review && review.draft ? coverDraftShiftUrl(review.locator, review.designatedLead) : undefined
-        : coverDraftShiftUrl({...locator,positionId:undefined}, false)}
+        ? review && 'draft' in review && review.draft ? withRosterReturn(coverDraftShiftUrl(review.locator, review.designatedLead), rosterReturn) : undefined
+        : withRosterReturn(coverDraftShiftUrl({...locator,positionId:undefined}, false), rosterReturn)}
       rulesHref={scoped ? undefined : `/app/schedule/settings?week=${encodeURIComponent(locator.weekStart)}`}
-      refreshHref={coverageRepairUrl(locator, true)}
+      refreshHref={withRosterReturn(coverageRepairUrl(locator, true), rosterReturn)}
       requirements={review?.targets.map(target => ({
-        label: needLabel(target as NeedTarget),
+        label: needLabel(target as NeedTarget, lang),
         selected: target.target === review.locator.target && (target.target !== 'POSITION' || target.positionId === review.locator.positionId),
-        href: coverageRepairUrl({
+        href: withRosterReturn(coverageRepairUrl({
           ...review.locator,
           target: target.target,
           positionId: 'positionId' in target ? target.positionId : undefined,
-        }),
+        }), rosterReturn),
       }))}
       candidates={(review?.candidates ?? []).map(candidate => ({
         employeeId: candidate.employeeId,
         employeeName: candidate.employeeName,
         scheduledHours:candidate.scheduledHours,
         targetHours:candidate.targetHours,
-        href: `/app/schedule/new?review=${encodeURIComponent(candidate.review)}`,
+        href: withRosterReturn(`/app/schedule/new?review=${encodeURIComponent(candidate.review)}`, rosterReturn),
       }))}
     /></ScopedReadFrame>;
   }
@@ -126,17 +135,21 @@ export default async function CoverageSuggestionsPage({
     redirect("/app/schedule?error=INVALID_SHIFT");
   }
 
+  const period = {weekStart,date,locationId,startTime,endTime,positionId:params.positionId};
+  const draftPeriod = isAllDayRange(startTime, endTime) ? { ...period, endTime: undefined } : period;
+  const designatedLead = params.lead === '1';
+  // The ranking uses the full gap. Selecting a person starts a draft with an end the scheduler chooses.
+  const selectedPersonHref = (employeeId: string) => withRosterReturn(
+    coverDraftShiftUrl({ ...period, endTime: undefined }, designatedLead, employeeId), rosterReturn);
   if (scoped) {
-    const period = {weekStart,date,locationId,startTime,endTime,positionId:params.positionId};
-    const designatedLead = params.lead === '1';
     const source = await readScopedCoverageSuggestions(period,proof,designatedLead);
-    if (source.state === 'unavailable') return <OperationalUnavailable title="Coverage suggestions unavailable" reason={source.reason} scoped/>;
+    if (source.state === 'unavailable') return <OperationalUnavailable lang={lang} title={t.suggestionsUnavailable} reason={source.reason} scoped/>;
     const {locationName,positionName,candidates,draft} = source.data;
     return <ScopedReadFrame observation={scopedObservation(source)}><CoverageAssistant
       date={date} startTime={startTime} endTime={endTime} locationName={locationName} positionName={positionName}
-      designatedLead={designatedLead} backHref={`/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
-      status="READY" addShiftHref={draft ? coverDraftShiftUrl(period,designatedLead) : undefined}
-      candidates={candidates.map(person => ({...person, href:draft ? coverDraftShiftUrl(period,designatedLead,person.employeeId) : undefined}))}
+      designatedLead={designatedLead} backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
+      status="READY" addShiftHref={draft ? withRosterReturn(coverDraftShiftUrl(draftPeriod,designatedLead), rosterReturn) : undefined}
+      candidates={candidates.map(person => ({...person, href:draft ? selectedPersonHref(person.employeeId) : undefined}))}
     /></ScopedReadFrame>;
   }
 
@@ -187,7 +200,7 @@ export default async function CoverageSuggestionsPage({
   );
     return {locations,positions,candidates};
   });
-  if(source.state==='unavailable')return <OperationalUnavailable title="Coverage suggestions unavailable" reason={source.reason}/>;
+  if(source.state==='unavailable')return <OperationalUnavailable lang={lang} title={t.suggestionsUnavailable} reason={source.reason}/>;
   const {locations,positions,candidates}=source.data;
   const location = locations.find((item) => item.id === locationId);
   const position = positions.find(item => item.id === params.positionId);
@@ -199,9 +212,9 @@ export default async function CoverageSuggestionsPage({
     locationName={location?.shortName ?? locationId}
     positionName={position?.name}
     designatedLead={params.lead === '1'}
-    backHref={`/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
+    backHref={rosterReturn ?? `/app/schedule?week=${weekStart}&location=${encodeURIComponent(locationId)}`}
     status="READY"
-    addShiftHref={`/app/schedule/new?week=${weekStart}&date=${date}&locationId=${encodeURIComponent(locationId)}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`}
+    addShiftHref={withRosterReturn(coverDraftShiftUrl(draftPeriod,designatedLead), rosterReturn)}
     rulesHref={`/app/schedule/settings?week=${weekStart}`}
     candidates={candidates.map(candidate => ({
       employeeId: candidate.employeeId,
@@ -212,7 +225,7 @@ export default async function CoverageSuggestionsPage({
       targetHours: candidate.targetHours,
       hoursNeeded: candidate.hoursNeeded,
       priorUnderTargetWeeks: candidate.priorUnderTargetWeeks,
-      href: `/app/schedule/new?week=${weekStart}&date=${date}&locationId=${locationId}&employeeId=${candidate.employeeId}&start=${startTime}&end=${endTime}${params.lead === "1" ? "&lead=1" : ""}${params.positionId ? `&positionId=${encodeURIComponent(params.positionId)}` : ''}`,
+      href: selectedPersonHref(candidate.employeeId),
     }))}
   /></ScopedReadFrame>;
 }

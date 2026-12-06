@@ -1,21 +1,106 @@
 import {it,expect} from '@rstest/core';
 import {createRequire} from 'node:module';
+import {createHash,randomBytes} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {createDeletionBrowserApp} from './deletion-browser-app';
 import {createOwnedNextApp} from './owned-next-app';
 import {seedOwnedApp,seedOwnedScenario,TEST_PASSWORD} from './owned-app-fixture';
-import {AUTH_COPY} from '../../lib/auth-copy';
+import {AUTH_COPY,AUTH_LANG_COOKIE} from '../../lib/auth-copy';
 import {POLICY_FACTS,SUPPORT_EMAIL} from '../../lib/legal/policies';
 import {measureRenderedContrast} from '../../../scripts/browser-contrast.mjs';
 
 type BrowserRequest={url():string;headers():Record<string,string>;method():string};
 type Route={request():BrowserRequest;fetch():Promise<unknown>;abort(code?:string):Promise<void>;continue():Promise<void>;fallback():Promise<void>};
+
+it('shows a receipt during manual fulfillment and revokes only the requesting account sessions and calendar link',async()=>{
+ const evidence=process.env.NEVORA_EMPLOYEE_DELETION_EVIDENCE;
+ if(!evidence)throw Error('Select explicit external deletion evidence directory');
+ const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
+ const app=await createOwnedNextApp(evidence);
+ const browser=await runtime.chromium.launch({headless:true}).catch(async(error:unknown)=>{await app.close();throw error;});
+ const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
+ const origin=new URL(app.url).origin;
+ const deletionPath='/app/account/delete';
+ try{
+  await seedOwnedApp(app.database.executor);
+  for(const [index,lang] of (['en','es'] as const).entries()){
+   const expectedReceipt=lang==='es'?'Recibimos tu solicitud de eliminación':'Your deletion request was received';
+   const {actors:[subject,peer]}=await seedOwnedScenario(app.database.executor,lang==='es'?'DELRECEIPTES':'DELRECEIPTEN',index);
+   await q("UPDATE employees SET role='EMPLOYEE' WHERE id=ANY($1)",[[subject,peer]]);
+   const feeds=[];
+   for(const employee of [subject,peer]){
+    const token=randomBytes(32).toString('base64url');
+    const digest=createHash('sha256').update(token).digest('hex');
+    await q("INSERT INTO calendar_subscriptions(id,workspace_id,employee_id,digest,generation,allowed_location_ids) VALUES(gen_random_uuid(),'workspace-fuel',$1,$2,gen_random_uuid(),ARRAY['loc-1','loc-2'])",[employee,digest]);
+    feeds.push(app.url+'/api/calendar/'+token+'/schedule.ics');
+   }
+   const errors:string[]=[];
+   const signIn=async(employee:string)=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:lang==='es'?'es-PR':'en-US',serviceWorkers:'block'});
+    await context.addCookies([{name:AUTH_LANG_COOKIE,value:lang,url:origin}]);
+    await context.route('**/*',async(route:Route)=>{
+     const target=new URL(route.request().url());
+     if(['http:','https:'].includes(target.protocol)&&target.origin!==origin)await route.abort();
+     else await route.continue();
+    });
+    const page=await context.newPage();
+    page.setDefaultNavigationTimeout(90000);
+    page.on('pageerror',(error:Error)=>errors.push(error.message));
+    await page.goto(app.url+'/login?returnTo='+encodeURIComponent(deletionPath));
+    await page.getByLabel(AUTH_COPY[lang].employeeId,{exact:true}).fill(employee);
+    await page.getByLabel(AUTH_COPY[lang].password,{exact:true}).fill(TEST_PASSWORD);
+    await page.getByRole('button',{name:AUTH_COPY[lang].signIn,exact:true}).click();
+    await page.waitForURL(app.url+deletionPath);
+    return page;
+   };
+   const requestPage=await signIn(subject),secondDevice=await signIn(subject),peerPage=await signIn(peer);
+   for(const url of feeds){
+    const response=await fetch(url);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('BEGIN:VCALENDAR');
+   }
+   const password=requestPage.locator('#deletion-password'),confirm=requestPage.locator('.em-delete-confirm');
+   await password.fill('wrong-fictional-password');
+   await requestPage.locator('#deletion-understand').check();
+   await confirm.click();
+   await expect.poll(()=>requestPage.locator('#deletion-password-error').isVisible()).toBe(true);
+   expect(await q('SELECT id FROM account_deletion_requests WHERE employee_id=$1',[subject])).toEqual([]);
+   await password.fill(TEST_PASSWORD);
+   await confirm.click();
+   const receipt=requestPage.locator('#b-deletion-done-title:visible');
+   await receipt.waitFor();
+   expect(await receipt.innerText()).toBe(expectedReceipt);
+   const [saved]=await q<{reference:string;status:string}>('SELECT reference,status FROM account_deletion_requests WHERE employee_id=$1',[subject]);
+   expect(saved.status).toBe('received');
+   expect(await requestPage.locator('.em-delete .eb-ref__v:visible').innerText()).toBe(saved.reference);
+   expect(await q('SELECT employee_id FROM employee_sessions WHERE employee_id=ANY($1)',[[subject,peer]])).toEqual([{employee_id:peer}]);
+   const revoked=await fetch(feeds[0]);
+   expect(revoked.status).toBe(404);
+   expect(await revoked.text()).not.toContain('BEGIN:VCALENDAR');
+   expect((await fetch(feeds[1])).status).toBe(200);
+   await secondDevice.goto(app.url+deletionPath);
+   expect(new URL(secondDevice.url()).pathname).toBe('/login');
+   await peerPage.goto(app.url+deletionPath);
+   expect(new URL(peerPage.url()).pathname).toBe(deletionPath);
+
+   await q("UPDATE account_deletion_requests SET status='processing' WHERE reference=$1 AND employee_id=$2 AND status='received'",[saved.reference,subject]);
+   expect(await receipt.innerText()).toBe(expectedReceipt);
+   expect(await requestPage.locator('.em-delete .eb-ref__v:visible').innerText()).toBe(saved.reference);
+   await requestPage.screenshot({path:resolve(evidence,'chromium-'+lang+'-receipt-processing.png')});
+   expect(errors).toEqual([]);
+  }
+ }finally{
+  try{await browser.close();}finally{await app.close();}
+ }
+});
+
 // Own account-deletion request on Employee/Lead phones, against the actual Next server and PostgreSQL.
 it('requests own account deletion with truthful unknown outcomes and a recoverable reference in three engines',async()=>{
  const evidence=process.env.NEVORA_EMPLOYEE_DELETION_EVIDENCE;if(!evidence)throw Error('Select explicit external deletion evidence directory');
  await mkdir(evidence,{recursive:true});
  const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??resolve('tools/ci-browser-runtime/package.json'))('playwright');
- const app=await createOwnedNextApp(evidence),checks:{engine:string;name:string}[]=[],captures:string[]=[],contrasts:{engine:string;theme:string;width:number;subject:string;ratio:number}[]=[],messages:{engine:string;type:string;text:string;expected:boolean;stage:string}[]=[],media:Record<string,unknown>[]=[];
+ const app=await createDeletionBrowserApp(evidence),checks:{engine:string;name:string}[]=[],captures:string[]=[],contrasts:{engine:string;theme:string;width:number;subject:string;ratio:number}[]=[],messages:{engine:string;type:string;text:string;expected:boolean;stage:string}[]=[],media:Record<string,unknown>[]=[];
  const q=<T=Record<string,unknown>>(text:string,values:unknown[]=[])=>app.database.executor.query<T>({text,values});
  let browser:{close():Promise<void>}|undefined,failed:(()=>Promise<void>)|undefined;
  try{
@@ -24,7 +109,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    const f=await seedOwnedScenario(app.database.executor,'DELM'+index,index),[actor,landscapeActor,manager]=f.actors;
    await q("UPDATE employees SET role=$2 WHERE id=$1",[actor,index===1?'LEAD':'EMPLOYEE']);await q("UPDATE employees SET role='EMPLOYEE' WHERE id=$1",[landscapeActor]);
    const activeBrowser=await runtime[engine].launch({headless:true});browser=activeBrowser;
-   const context=await activeBrowser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+   const context=await activeBrowser.newContext({...app.network,viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
    // Light is the default since PR36; this journey's theme checks follow the device, which is the explicit System choice.
    // B2: the theme script now clears this stored choice and fixes Light (Direction B is light only).
    await context.addInitScript(()=>{try{localStorage.setItem('nv-theme','system');}catch{}});
@@ -77,14 +162,22 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
 
    await page.goto(app.url+'/login');await login(page,actor);await idle();
    stage='open-from-profile';/* An Employee reaches More from the header avatar (corporate shell); a Lead from its More tab. */await page.locator('a[href="/app/more"]:visible').first().click();await page.waitForURL(app.url+'/app/more');await page.locator('a[href="/app/profile"]:visible').first().click();await page.waitForURL(app.url+'/app/profile');
-   /* B2: the visible Profile row is the Direction B screen's. */await page.locator('a#b-profile-account-deletion').click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
+   // The own ID is visible only after the Profile controller hydrates.
+   await page.locator('#b-profile-personal').getByText(actor,{exact:true}).waitFor();
+   const deletionLink=page.locator('a#b-profile-account-deletion:visible');
+   await deletionLink.evaluate((element:HTMLElement)=>element.scrollIntoView({block:'center',behavior:'instant'}));
+   await expect.poll(()=>deletionLink.evaluate((element:HTMLElement)=>{
+    const {x,y,width,height}=element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x+width/2,y+height/2));
+   })).toBe(true);
+   await deletionLink.click();await page.waitForURL(app.url+'/app/account/delete');await state('idle');await idle();
    const body=await page.locator('.em-delete').innerText();
    for(const text of ['What we delete','keeps','What may be kept','Enter your password to confirm','with your password or a passkey','This can’t be undone.',POLICY_FACTS.DELETION_COMPLETION_PERIOD!])expect(body).toContain(text);
    expect(await page.locator('.em-delete input[name="account"]').inputValue()).toBe(actor);
    expect(body.indexOf('What we delete')).toBeLessThan(body.indexOf('Enter your password to confirm'));
-   /* The retention disclosure moved to the What may be kept page (board); its schedule is there. */await page.getByRole('link',{name:'What may be kept',exact:true}).click();await page.waitForURL(app.url+'/app/profile/account-deletion');/* B2: the policy page is the Direction B screen; its later sections are rows in #b-doc-sections. */const kept=page.locator('#b-doc-sections details.eb-doc__sec').filter({has:page.locator('summary',{hasText:'What may be kept'})});await kept.locator('summary').click();expect(await kept.innerText()).toContain(POLICY_FACTS.RETENTION_SCHEDULE!.slice(0,60));await page.goBack();await page.waitForURL(app.url+'/app/account/delete');await state('idle');
+   /* The retention disclosure moved to the What may be kept page (board); its schedule is there. */await page.getByRole('link',{name:'What may be kept',exact:true}).click();await page.waitForURL(app.url+'/app/profile/account-deletion?from=deletion');/* B2: the policy page is the Direction B screen; its later sections are rows in #b-doc-sections. */const kept=page.locator('#b-doc-sections details.eb-doc__sec').filter({has:page.locator('summary',{hasText:'What may be kept'})});await kept.locator('summary').click();expect(await kept.innerText()).toContain(POLICY_FACTS.RETENTION_SCHEDULE!.slice(0,60));await page.goBack();await page.waitForURL(app.url+'/app/account/delete');await state('idle');
    record('Profile row opens the deletion review: own account, actual consequences, retention disclosure, password last');
-   /* B2: consequences are the screen's notices, back is the hero's link, and "This can’t be undone." sits in the form's Confirm it’s you group. */await matrix('review',[['title','.em-delete h1:visible'],['consequence','#b-deletion-effects .b-notice__s'],['confirm','.em-delete-confirm'],['back','.em-delete .b-back'],['label','.em-delete .c-field__label'],['undone','.em-delete-form .eb-confirm > .c-note']]);
+   /* B2: consequences are the screen's notices, back is the hero's link, and "This can’t be undone." sits in the form's Confirm it’s you group. */await matrix('review',[['title','.em-delete h1:visible'],['consequence','#b-deletion-effects .b-notice__s'],['confirm','.em-delete-confirm'],['back','.em-delete .b-back'],['label','.em-delete .c-field__label'],['undone','.em-delete-form .eb-delete-go > .c-note']]);
    record('Review light/dark at 320/390/430, sampled contrast, 44px targets, token type, 200% text with actions above navigation');
 
    /* Board: Keep my account is the page's ‹ Profile back link. */stage='keep-account';/* B2: the hero's ‹ Profile link. */await page.locator('.em-delete .b-back').click();await page.waitForURL(app.url+'/app/profile#profile-account-deletion');
@@ -115,6 +208,37 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
 
    stage='wrong-password';await page.locator('.em-delete-confirm').click();await state('wrong_password');await shot('wrong-password');
    await expect.poll(()=>focused(page.locator('#deletion-password'))).toBe(true);expect(await page.locator('#deletion-password-error').innerText()).toBe('That password isn’t right. Try again.');expect(await page.locator('#deletion-password').inputValue()).toBe('');
+   await page.setViewportSize({width:1024,height:900});
+   const originalTextSize=await page.evaluate(()=>document.documentElement.style.fontSize);
+   try {
+    await page.evaluate(()=>{document.documentElement.style.fontSize='32px';});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+    const errorLayout=await page.locator('#deletion-password-error').evaluate((error:HTMLElement)=>{
+     const card=error.closest('.eb-confirm')!.getBoundingClientRect();
+     const range=document.createRange();range.selectNodeContents(error);
+     const password=document.querySelector<HTMLInputElement>('#deletion-password')!;
+     const style=getComputedStyle(password);
+     const focusBottom=password.getBoundingClientRect().bottom+parseFloat(style.outlineWidth)+parseFloat(style.outlineOffset);
+     const lines=Array.from(range.getClientRects(),rect=>({top:rect.top,left:rect.left,right:rect.right}));
+     const consent=document.querySelector('.em-delete-check > span')!;
+     const consentRange=document.createRange();consentRange.selectNodeContents(consent);
+     const consentBounds=consent.getBoundingClientRect();
+     const consentFits=[...consentRange.getClientRects()].every(rect=>rect.left>=consentBounds.left-1 && rect.right<=consentBounds.right+1);
+     return {lines,focusBottom,consentFits,cardLeft:card.left,cardRight:card.right,documentWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+    });
+    await writeFile(resolve(evidence,engine+'-password-error-layout.json'),JSON.stringify(errorLayout));
+    expect(errorLayout.lines.length).toBeGreaterThan(0);
+    expect(errorLayout.lines[0].top).toBeGreaterThanOrEqual(errorLayout.focusBottom);
+    for(const line of errorLayout.lines){
+     expect(line.left).toBeGreaterThanOrEqual(errorLayout.cardLeft-1);
+     expect(line.right).toBeLessThanOrEqual(errorLayout.cardRight+1);
+    }
+    expect(errorLayout.consentFits).toBe(true);
+    expect(errorLayout.documentWidth).toBeLessThanOrEqual(errorLayout.viewport);
+   } finally {
+    await page.evaluate((value:string)=>{document.documentElement.style.fontSize=value;},originalTextSize);
+    await page.setViewportSize({width:390,height:844});
+   }
    expect(await own()).toEqual([]);expect(await sessions(actor)).toBe(1);await idle();
    record('Wrong password: field error, focus returns to the password, nothing saved, still signed in');
 
@@ -132,7 +256,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    // React reset the field after the rejected reply; retrying is a deliberate re-entry.
    expect(await page.locator('#deletion-password').inputValue()).toBe('');await page.locator('#deletion-password').fill(TEST_PASSWORD);
    await page.locator('.em-delete-confirm').click();await expect.poll(()=>held).toBe(true);
-   expect(await page.locator('.em-delete-form').getAttribute('aria-busy')).toBe('true');expect(await page.locator('.em-delete-confirm').innerText()).toBe('Sending request…');expect(await page.locator('.em-delete-confirm').isDisabled()).toBe(true);expect(await own()).toEqual([]);await shot('pending');
+   expect(await page.locator('.em-delete-form').getAttribute('aria-busy')).toBe('true');expect(await page.locator('.em-delete-confirm').innerText()).toBe('Sending request…');expect(await page.locator('.em-delete-confirm').getAttribute('aria-disabled')).toBe('true');expect(await own()).toEqual([]);await shot('pending');
    release();await state('uncertain');expect(delivered).toBe(true);
    const [saved]=await own();expect(saved).toMatchObject({status:'received'});expect(await sessions(actor)).toBe(0);
    const unknown=await page.locator('.em-delete-outcome').innerText();expect(await page.locator('.em-delete-outcome.c-callout--red').count()).toBe(0);expect(unknown).toContain('We don’t know yet if your request was saved');expect(unknown).toContain('this sends your deletion request now');expect(unknown).not.toContain('Nothing was saved');expect(unknown).not.toContain(saved.reference);
@@ -144,7 +268,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    /* B2: the receipt card on screen is the Direction B one. */await expect.poll(()=>focused(page.locator('.em-delete .b-card[aria-labelledby="b-deletion-done-title"]'))).toBe(true);
    expect(await page.locator('.em-delete .eb-ref__v').innerText()).toBe(saved.reference);expect((await own()).length).toBe(1);
    const receipt=await page.locator('.em-delete').innerText();
-   for(const text of ['Your deletion request was received','Changed your mind? Contact support before the request is processed.','Received','You’re signed out everywhere','we’ll email you when it’s done','We’ll never ask for your password'])expect(receipt).toContain(text);
+   for(const text of ['Your deletion request was received','You can’t cancel this in the app.','Received','You’re signed out everywhere','we’ll email you when it’s done','We’ll never ask for your password'])expect(receipt).toContain(text);
    expect(await page.locator('.em-delete :is(.c-nav__back,.b-back)').count()).toBe(0);expect(await page.locator('#deletion-password').count()).toBe(0);expect(await page.locator('.em-delete h1:visible').first().innerText()).toBe('Deletion requested');
    expect(await page.locator('.mobile-nav').evaluate((el:HTMLElement)=>getComputedStyle(el).display)).toBe('none');
    /* B2: the hidden corp receipt keeps its own copy of the link; the visible one is counted. */expect(await page.locator(`a[href="mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Account deletion '+saved.reference)}"]:visible`).count()).toBe(1);
@@ -162,7 +286,7 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
    record('Done removes the dead cookie; the right password still cannot sign in while the request is open');
 
    stage='coarse-landscape';
-   const touch=engine!=='firefox';const landscape=await activeBrowser.newContext({viewport:{width:844,height:390},hasTouch:touch,...(engine==='chromium'?{isMobile:true}:{}),reducedMotion:'reduce',serviceWorkers:'block'});
+   const touch=engine!=='firefox';const landscape=await activeBrowser.newContext({...app.network,viewport:{width:844,height:390},hasTouch:touch,...(engine==='chromium'?{isMobile:true}:{}),reducedMotion:'reduce',serviceWorkers:'block'});
    try{
     const other=await landscape.newPage();await other.goto(app.url+'/login');await login(other,landscapeActor);await other.goto(app.url+'/app/account/delete');
     const metrics=await other.evaluate(()=>({coarse:matchMedia('(pointer: coarse)').matches,landscape:matchMedia('(orientation: landscape)').matches,touchPoints:navigator.maxTouchPoints,width:innerWidth,height:innerHeight}));
@@ -188,11 +312,21 @@ it('requests own account deletion with truthful unknown outcomes and a recoverab
 
    if(engine==='chromium'){
     stage='role-separation';await q("UPDATE employees SET role='MANAGER' WHERE id=$1",[manager]);
-    const managerContext=await activeBrowser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-    try{const m=await managerContext.newPage();await m.goto(app.url+'/login');await login(m,manager);await m.goto(app.url+'/app/account/delete');await m.locator('.q-deletion').waitFor();
-     expect(await m.locator('.em-delete').count()).toBe(0);expect(await m.locator('#employee-mobile').count()).toBe(0);const file=engine+'-manager-390.png';await m.screenshot({path:evidence+'/'+file,style:'nextjs-portal {visibility:hidden;}'});captures.push(file);}
+    const managerContext=await activeBrowser.newContext({...app.network,viewport:{width:390,height:844},serviceWorkers:'block'});
+    try{
+     const m=await managerContext.newPage();
+     await m.goto(app.url+'/login');await login(m,manager);await m.goto(app.url+'/app/account/delete');
+     const screen=m.locator('.em-delete--team');
+     await screen.waitFor();
+     expect(await screen.locator('h1:visible').first().innerText()).toBe('Delete account');
+     await screen.locator('#deletion-password:visible').waitFor();
+     expect(await screen.locator('a[href="/app/profile#profile-privacy"]:visible').count()).toBeGreaterThan(0);
+     expect(await screen.locator('a[href="/app/employees"], #last-owner-title').count()).toBe(0);
+     expect(await m.locator('#employee-mobile').count()).toBe(0);
+     const file=engine+'-manager-390.png';await m.screenshot({path:evidence+'/'+file,style:'nextjs-portal {visibility:hidden;}'});captures.push(file);
+    }
     finally{await managerContext.close();}
-    record('Manager at phone width keeps the incumbent Quiet page; the kit page is Employee/Lead only');
+    record('Manager at phone width uses the Direction B management screen and its own Profile return without employee navigation or Owner recovery');
    }
    await idle();await context.close();await browser!.close();browser=undefined;failed=undefined;
   }

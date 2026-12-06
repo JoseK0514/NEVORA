@@ -9,9 +9,11 @@ import type { OwnedDatabaseIdentity } from '../../src/test/integration/owned-pg-
 import {createCalendarLogRedactor} from '../../src/test/integration/calendar-log-redaction';
 
 const hash = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
-const applicationInput = (name: string) => ['src/', 'public/', 'scripts/'].some(prefix => name.startsWith(prefix)) || ['package.json', 'package-lock.json', 'tsconfig.json', 'next-env.d.ts', 'next.config.ts'].includes(name);
-function trackedApplicationFiles(source: string): string[] {
-  const gitPaths = (args: string[]) => execFileSync('git', args, { cwd: source, encoding: 'utf8' }).split('\0').filter(Boolean);
+const applicationRoots = ['src', 'public', 'scripts', 'services', 'db'];
+const applicationDirectory = (name: string) => applicationRoots.some(root => name === root || name.startsWith(root + '/'));
+const applicationInput = (name: string) => applicationRoots.some(root => name.startsWith(root + '/')) || ['package.json', 'package-lock.json', 'tsconfig.json', 'next-env.d.ts', 'next.config.ts'].includes(name);
+export function trackedApplicationFiles(source: string): string[] {
+  const gitPaths = (args: string[]) => execFileSync('git', args, { cwd: source, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   if (gitPaths(['ls-files', '-o', '--exclude-standard', '-z']).some(applicationInput)) throw Error('Untracked application source cannot produce exact-SHA evidence');
   if (gitPaths(['diff', '--name-only', 'HEAD', '-z']).some(applicationInput)) throw Error('Tracked application source differs from HEAD');
   return gitPaths(['ls-files', '-c', '-z']).filter(applicationInput).sort();
@@ -77,7 +79,7 @@ export function ownedPayrollEnvironment(options: {payrollEnabled?:boolean} = {})
  * generated dev type-reference paths. Production source,
  * existing databases and existing processes are never edited or reused.
  */
-export async function createOwnedNextApp(evidenceDirectory: string, options: { clockerPinKey?: string; clockerPunchEnabled?: boolean; payrollEnabled?: boolean; emptyDatabase?: boolean; recoverySmtpPort?:number; pinDevTypeReferences?: boolean; signal?: AbortSignal; processOwnerId?: string; onProcessStarted?: (child: ChildProcess, identity: { ownerId: string; root: string; source: string }) => Promise<void> } = {}) {
+export async function createOwnedNextApp(evidenceDirectory: string, options: { clockerPinKey?: string; clockerPunchEnabled?: boolean; payrollEnabled?: boolean; emptyDatabase?: boolean; releaseProfile?: "first" | "full"; recoverySmtpPort?:number; pinDevTypeReferences?: boolean; signal?: AbortSignal; processOwnerId?: string; onProcessStarted?: (child: ChildProcess, identity: { ownerId: string; root: string; source: string }) => Promise<void> } = {}) {
   if (options.clockerPinKey !== undefined && !/^[a-f0-9]{64}$/.test(options.clockerPinKey)) throw new Error('Owned Clocker PIN key must be 32-byte hex.');
   if(options.recoverySmtpPort!==undefined&&(!Number.isInteger(options.recoverySmtpPort)||options.recoverySmtpPort<1||options.recoverySmtpPort>65535))throw Error('Owned SMTP port must be explicit.');
   if (options.processOwnerId !== undefined && !/^[a-f0-9]{32}$/.test(options.processOwnerId)) throw Error('Owned process marker must identify the invocation.');
@@ -115,7 +117,7 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { c
     const queue = [''];
     for (const directory of queue) for (const entry of await readdir(join(mirror, directory), { withFileTypes: true })) {
       const name = directory ? directory + '/' + entry.name : entry.name;
-      if (entry.isDirectory() && (name === 'src' || name === 'public' || name === 'scripts' || name.startsWith('src/') || name.startsWith('public/') || name.startsWith('scripts/'))) queue.push(name);
+      if (entry.isDirectory() && applicationDirectory(name)) queue.push(name);
       else if (applicationInput(name)) {
         if (!entry.isFile()) throw Error('Application mirror contains unsafe input: ' + name);
         actual.push(name);
@@ -125,7 +127,7 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { c
     for (const [name, expected] of Object.entries(mirrorHashes)) if (hash(await readFile(join(mirror, name))) !== expected) throw Error('Application mirror bytes changed: ' + name);
   };
   const manifestPath = join(root, 'ownership.json');
-  const metadata: Record<string, unknown> = { ownerId, source, root, runtime: 'Next production-mode review build + owned PostgreSQL; substituted DB transport', started: false };
+  const metadata: Record<string, unknown> = { ownerId, source, root, runtime: 'Next development server + owned PostgreSQL; substituted DB transport', started: false };
   await writeFile(manifestPath, JSON.stringify(metadata, null, 2));
   const close = (): Promise<void> => {
     if (closed) return closureFailure ? Promise.reject(closureFailure) : Promise.resolve();
@@ -170,7 +172,7 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { c
       const originalTypes = await readFile(join(source, 'next-env.d.ts'), 'utf8');
       const derivedTypes = createOwnedDevTypeReferences(originalTypes);
       await writeFile(join(mirror, 'next-env.d.ts'), derivedTypes);
-      generatedTypeReferences = { originalHash: hash(originalTypes), derivedHash: hash(derivedTypes), reason: 'Next 16.4.2 dev generated type-reference paths' };
+      generatedTypeReferences = { originalHash: hash(originalTypes), derivedHash: hash(derivedTypes), reason: 'Next dev generated type-reference paths' };
       mirrorHashes['next-env.d.ts'] = hash(derivedTypes);
     }
     const manifestBytes = JSON.stringify({ checkpoint: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim(), hashes, originalDbHash: hash(originalDb), substitutedDbHash: hash(adapter), substitutedFiles: pinDevTypeReferences ? ['src/lib/db.ts', 'next-env.d.ts'] : ['src/lib/db.ts'], generatedTypeReferences }, null, 2);
@@ -180,6 +182,7 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { c
     const port = await availablePort(), url = `http://127.0.0.1:${port}`;
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'development', CI: '1',
+      NEXT_PUBLIC_NEVORA_RELEASE_PROFILE: options.releaseProfile ?? "full",
       NEVORA_CLOCKER_PIN_KEY: options.clockerPinKey,
       ...ownedPayrollEnvironment(options),
       NEVORA_CLOCKER_PUNCH_ENABLED: options.clockerPunchEnabled === true ? 'true' : 'false',
@@ -191,9 +194,8 @@ export async function createOwnedNextApp(evidenceDirectory: string, options: { c
     };
     options.signal?.throwIfAborted();
     const log = createWriteStream(join(root, 'next.log'));
-    // Review-only runtime: production build of the exact source mirror;
-    // no package build/start hook or hosted database is used.
-    // Kiosk review: development server so the Clocker accepts the local http origin.
+    // Review-only development server of the exact source mirror. No package
+    // build/start hook or hosted database is used; Clocker accepts local http.
     child = spawn(process.execPath, [join(mirror, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', String(port)], {
       cwd: mirror, env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
     });

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {describe,expect,it,rs} from '@rstest/core';
 import type {SqlExecutor,SqlStatement} from '../notifications/types';
 import type {SessionMutationProof} from '../shift-changes/types';
-import {neutralProfile} from './model';
+import {adpRunColumns, neutralProfile} from './model';
 import {stableExportJson} from './json';
 import {createPayrollExport,readExportProfiles,saveExportProfile,type ExportCommand} from './service';
 import {PayrollExportReviewError} from './errors';
@@ -31,6 +31,7 @@ function fixture(profile:unknown=neutralProfile()){
    queries.push(statement);
    if(statement.text.includes('FROM workspaces'))return [workspace] as T[];
    if(statement.text.includes('AS remaining'))return [{remaining:45000}] as T[];
+   if(statement.text.includes('AS aligned'))return [{aligned:true}] as T[];
    throw new Error('Unexpected fixture query');
   },
   async transaction(statements){
@@ -62,6 +63,11 @@ const invalidProfiles=[
  ...['REJECT_INEXACT','HALF_UP'].map(precision=>({label:'array '+precision,profile:{...neutralProfile(),hourDecimals:0,precision:[precision],columns:[{header:'Hours',source:'recordedHours'}]}})),
 ];
 describe('NVA-001 real export-service validation boundaries',()=>{
+ it('includes readable hours and original durations in a standard time export',async()=>{
+  const result=await createPayrollExport(proof,{...command,profileId:null,profileRevision:0},fixture().executor);
+  expect(result.csv).toContain('"Recorded hours (includes breaks)","Break hours"');
+  expect(result.csv).toContain('"1.500000","0.000000","5400000000000","0"');
+ });
  it('classifies a confirmed pre-write missing provider mapping as reviewable input',async()=>{
   const f=fixture({...neutralProfile(),columns:[{header:'Employee',source:'providerEmployeeId'}]});
   await expect(createPayrollExport(proof,command,f.executor)).rejects.toMatchObject({reason:'PROVIDER_EMPLOYEE_MAPPING_REQUIRED'});
@@ -151,3 +157,22 @@ describe('NVA-001 real export-service validation boundaries',()=>{
 // Current Company/lifecycle/receipt/rollback behavior uses owned real SQL in
 // company-access-period-export.integration.ts; retain real guard assembly here.
 rs.mock('@/lib/company-access/operational-scope.server', ()=>({...rstestOriginal0,assertOperationalAccess:async()=>({workspace,authority:'a'.repeat(64),scope:{mode:'COMPANY',locationIds:[]}})}));
+
+it('checks a finalized card against its original zone when the company moves',async()=>{
+ const currentZone=workspace.timeZone;
+ workspace.timeZone='America/Los_Angeles';
+ try{
+  const f=fixture();
+  await createPayrollExport(proof,command,f.executor);
+  const guard=f.queries.find(query=>query.text.includes('AS aligned'));
+  expect(JSON.parse(String(guard?.values[2]))).toMatchObject([{startZone:'America/Puerto_Rico',endZone:'America/Puerto_Rico'}]);
+ }finally{workspace.timeZone=currentZone;}
+});
+
+it('rejects a new recorded-hours ADP starter without writing a mapping revision', async () => {
+ const profile = {...neutralProfile(), format:'ADP_RUN_GENERIC_V1' as const, dateFormat:'US' as const, hourDecimals:2,
+  columns:adpRunColumns('FICTIONAL','W','TEST','TEST'), employeeMappings:[{employeeId:'E',providerEmployeeId:'001'}]};
+ const f=fixture(profile);
+ await expect(saveExportProfile(proof,{operationId,id:profileId,expectedRevision:0,profile},f.executor)).rejects.toMatchObject({reason:'LEGACY_MAPPING_REVIEW_REQUIRED'});
+ expect(f.writes).toHaveLength(0);
+});

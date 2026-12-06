@@ -2,6 +2,7 @@ import 'server-only';
 import {readSessionMutationProof} from '../auth/session';
 import {boundary, failure, json} from '../payroll/http';
 import {PayrollError} from '../payroll/model';
+import {moduleEnabled} from '../workspace-presentation/current.server';
 import type {SessionMutationProof} from '../shift-changes/types';
 import {readCorrectionJson} from '../time-corrections/http.server';
 
@@ -12,7 +13,7 @@ export async function compensationRequest(request: Request, action: (proof: Sess
   try {
     const proof = await readSessionMutationProof();
     if (!proof) throw new PayrollError('AUTHENTICATION_REQUIRED', 401);
-    if (proof.employee.role !== 'OWNER') throw new PayrollError('ACCESS_DENIED', 403);
+    if (proof.employee.role !== 'OWNER' || !(await moduleEnabled('payStatements'))) throw new PayrollError('ACCESS_DENIED', 403);
     let body: unknown;
     try { body = await readCorrectionJson(request, 131072); }
     catch { throw new PayrollError('INVALID_INPUT', 400); }

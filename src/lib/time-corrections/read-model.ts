@@ -35,6 +35,7 @@ export type PublicCorrectionItem = {
   kind: CorrectionKind;
   status: CorrectionStatus;
   revision: number;
+  assignmentId?: string | null;
   currentAdjustmentId?: string | null;
   createdAt: string;
   locationId: string;
@@ -139,6 +140,7 @@ function item(value: unknown): PublicCorrectionItem {
       !['ENTRY_BOUNDARY','BREAK_BOUNDARY','MISSING_ENTRY'].includes(String(value.kind)) ||
       !['PENDING','APPROVED','REJECTED'].includes(String(value.status)) ||
       !integer(value.revision, 1) || !instant(value.createdAt) ||
+      !(value.assignmentId===undefined||value.assignmentId===null||text(value.assignmentId,300)) ||
       !text(value.locationId, 200) || !text(value.locationName, 300) ||
       !instant(value.proposedStartAt) || !instant(value.proposedEndAt) ||
       !text(value.reason, 500) || typeof value.baseChanged!=='boolean' ||
@@ -167,6 +169,7 @@ function item(value: unknown): PublicCorrectionItem {
     status:value.status as CorrectionStatus,
     revision:value.revision,
     ...(value.currentAdjustmentId !== undefined ? {currentAdjustmentId:value.currentAdjustmentId as string|null} : {}),
+    ...(value.assignmentId!==undefined?{assignmentId:value.assignmentId as string|null}:{}),
     createdAt:value.createdAt,
     locationId:value.locationId,
     locationName:value.locationName,

@@ -1,4 +1,5 @@
 import {createECDH,timingSafeEqual} from 'node:crypto';
+import {firstReleaseEnabled} from '../first-release';
 import type {PushRuntimeConfig} from './types';
 import {decodePushKey} from './push-key';
 export {decodePushKey} from './push-key';
@@ -45,7 +46,7 @@ export function parseNotificationRuntimeConfig(env: Record<string, string | unde
         validSubject = subject.protocol === 'mailto:' ? /^[^@\s]+@[^@\s]+$/.test(subject.pathname) : subject.protocol === 'https:' && !subject.username && !subject.password;
     }
     catch { /* Unavailable. */ }
-    const featureEnabled = env.PUSH_FEATURE_ENABLED === 'true' && validEnvironment && !!portalOrigin && !!encryptionKey && validPublic;
+    const featureEnabled = !firstReleaseEnabled() && env.PUSH_FEATURE_ENABLED === 'true' && validEnvironment && !!portalOrigin && !!encryptionKey && validPublic;
     const safeProduction = environment !== 'production' || (env.VERCEL_ENV !== 'preview' && env.VERCEL_ENV !== 'development' && env.NODE_ENV !== 'test');
     const ready = featureEnabled && portalOrigin.startsWith('https:') && safeProduction && validPair && validSubject && (env.NOTIFICATION_WORKER_SECRET?.length ?? 0) >= 32;
     const testAccountIds = [...new Set((env.PUSH_TEST_ACCOUNT_IDS ?? '').split(',').map(s => s.trim()).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s)))];

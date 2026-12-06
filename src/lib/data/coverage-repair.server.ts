@@ -8,7 +8,7 @@ import type { SqlExecutor } from '../notifications/types';
 import { addDays, isValidWeekStart } from '../date-utils';
 import { businessDate, shiftBoundaryInstants } from '../business-time';
 import { minutesInWorkweek, shiftPeriod, type ShiftPeriodInput } from '../scheduling/periods';
-import { calculateScheduleHealth } from '../scheduling/schedule-health';
+import { calculateOpenShifts } from '../scheduling/open-shift-rule';
 import { rankCoverageCandidates, type RankedCoverageCandidate } from '../scheduling/coverage-ranking';
 import type { ValidationIssueCode } from '../scheduling/validate-shift';
 import { CoverageRepairConflictError, parseCoverageRepairLocator, reportedCoverageState, type CoverageRepairLocator } from '../scheduling/coverage-repair';
@@ -30,11 +30,13 @@ function coverageFacts(source: GenerationSource, weekStart: string, workspaceId 
   return mapSchedulingSourceFacts(source, {workspaceId,startDate:weekStart,endDate:addDays(weekStart,7),retainAdjacentCommitments:true});
 }
 
+/** One meaning of open shift (Jose, Dec 2, 2026): Find cover and the scoped open-shift rows work on places on a shift
+ * time nobody fills (open-shift-rule.ts), the blocks Home and the Schedule count. */
 function coverageHealth(facts: SchedulingSourceFacts, weekStart: string, visibleLocationIds?: readonly string[]) {
-  return calculateScheduleHealth({ workspace: facts.workspace, positions: facts.positions, shifts: facts.ledger,
+  return { coverageBlocks: calculateOpenShifts({ workspace: facts.workspace, positions: facts.positions, shifts: facts.ledger,
     locations: facts.locations.filter(l => l.active && (!visibleLocationIds || visibleLocationIds.includes(l.id))).map(l => ({ id: l.id, name: l.shortName, minimumStaffPerShift: facts.staffing.find(s => s.locationId === l.id)?.minimumStaffPerShift ?? null, requiresDesignatedLead: facts.staffing.find(s => s.locationId === l.id)?.requiresDesignatedLead ?? null })),
     employees: facts.employees.map(e => ({ ...e, name: `${e.firstName} ${e.lastName}` })), coverageWindows: facts.coverageWindows,
-    weekDates: Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) });
+    weekDates: Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) }) };
 }
 
 function coverageLocation(facts: SchedulingSourceFacts, period: CoveragePeriod) {
@@ -262,7 +264,7 @@ export async function readScopedCoverageActions(proof: SessionMutationProof, wee
 export async function readScopedCoverageGaps(proof: SessionMutationProof, weekStart: string, locationId?: string, executor?: SqlExecutor) {
   const result = await readScopedCoverageActions(proof, weekStart, locationId, executor);
   if (result.state !== 'ready') return result;
-  return { ...result, data: result.data.map(({id,title,detail,href}) => ({id,title,detail,href})) };
+  return { ...result, data: result.data.map(({id,title,detail,href,openPlaces}) => ({id,title,detail,href,openPlaces})) };
 }
 
 function safeCandidates(facts: SchedulingSourceFacts, locationId: string, candidates: ReturnType<typeof rankForPeriod>) {

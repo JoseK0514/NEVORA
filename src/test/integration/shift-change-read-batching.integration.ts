@@ -55,3 +55,17 @@ it('swap options share a real SQL planning source and retain every eligible targ
  expect(large.state).toBe('ready');if(large.state!=='ready')throw Error('Creation fixture unavailable');expect(large.targets).toHaveLength(3);expect(large.check.allowed).toBe(true);
  expect(second.calls()-first.calls()).toBe(0);
 });
+it('distinguishes a closed swap deadline from an unavailable eligibility check',async()=>{
+ const date=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
+ await fixtureShift(db.executor,'past-own','e2',date);
+ await fixtureShift(db.executor,'past-choice','e1',date);
+ const result=await readEmployeeCreation(proof('e2'),db.executor,'swap','past-own');
+ expect(result).toMatchObject({state:'ready',targets:[],partial:false,check:{allowed:false,notice:'The deadline for changes to this shift has passed.'}});
+});
+it('a checked scheduling conflict excludes the candidate without asking the employee to retry',async()=>{
+ await fixtureShift(db.executor,'conflict-own','e2','2035-10-02');
+ await fixtureShift(db.executor,'conflicting-peer','e1','2035-10-03');
+ await fixtureShift(db.executor,'existing-commitment','e2','2035-10-03');
+ const result=await readEmployeeCreation(proof('e2'),db.executor,'swap','conflict-own');
+ expect(result).toMatchObject({state:'ready',targets:[],partial:false,check:{allowed:false,notice:'No eligible shifts to swap with right now.'}});
+});

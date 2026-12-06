@@ -1,5 +1,6 @@
 import 'server-only';
 import {randomUUID} from 'node:crypto';
+import {firstReleaseEnabled} from '../first-release';
 import type {SessionMutationProof, ShiftChangeCommand} from '../shift-changes/types';
 import type {SqlExecutor, SqlStatement} from '../notifications/types';
 import {
@@ -27,6 +28,7 @@ import {readActivePresentation} from '../workspace-presentation/service';
 import {getCalloutShift, getPublishedShift, listSwapTargets} from './exchanges';
 import {readShiftChangeTerms} from './shift-change-snapshot';
 import {matchesCalloutShift, matchesDisplayedShift} from '../shift-changes/displayed-terms';
+import {SHIFT_CHANGE_DEADLINE_NOTICE} from '../shift-changes/policy';
 import {readShiftChangeReview} from './shift-changes';
 const unavailable: CreationCheck = {
   allowed: false,
@@ -39,10 +41,12 @@ export async function readEmployeeCreation(
   modeValue: string,
   selection: string,
 ): Promise<EmployeeCreationSnapshot> {
+  const allowCoverOffers = !firstReleaseEnabled();
   try {
     assertEmployeeViewProof(proof);
     if (
       !CREATION_MODES.includes(modeValue as CreationMode) ||
+      (modeValue === 'cover' && !allowCoverOffers) ||
       !employeeRequestId(selection) ||
       selection.length > 128
     )
@@ -137,7 +141,7 @@ export async function readEmployeeCreation(
           sourceTermsFingerprint: reviewed.sourceTermsFingerprint,
         };
         source = {...slot, id: selection, weekStart: shift.weekStart, fields};
-        if (mode !== 'callout') {
+        if (allowCoverOffers && mode !== 'callout') {
           const result = availability({
             kind: 'OFFER_COVERAGE',
             operationId: randomUUID(),
@@ -146,7 +150,9 @@ export async function readEmployeeCreation(
           coverage = {allowed: result.allowed === true, notice: result.notice};
         }
         if (mode === 'cover') check = coverage;
-        else if (mode === 'callout') {
+        else if (callout?.reportId) {
+          check = {allowed: false, notice: null, reportId: callout.reportId};
+        } else if (mode === 'callout') {
           // Admission is reason-independent; actual selected reason/note remain validated by the command parser on submit.
           const result = availability({
             kind: 'SUBMIT_CALLOUT',
@@ -197,16 +203,18 @@ export async function readEmployeeCreation(
                         person: marketplaceDisplayName(row.employeeName),
                         fields: targetFields,
                       }
-                    : result.refusal === 'review' || result.refusal === 'other'
-                      ? ('unavailable' as const)
-                      : null;
+                    : result.notice === SHIFT_CHANGE_DEADLINE_NOTICE
+                      ? ('expired' as const)
+                      : result.refusal === 'rules'
+                        ? null
+                        : ('unavailable' as const);
                 } catch {
                   return 'unavailable' as const;
                 }
               });
             partial = reads.includes('unavailable');
             targets = reads.filter(
-              (row): row is CreationTarget => row !== null && row !== 'unavailable',
+              (row): row is CreationTarget => row !== null && typeof row !== 'string',
             );
             check = {
               allowed: targets.length > 0,
@@ -214,7 +222,9 @@ export async function readEmployeeCreation(
                 ? 'Some shift options couldn’t be checked. Refresh to try again.'
                 : targets.length
                   ? null
-                  : 'No eligible shifts to swap with right now.',
+                  : reads.length && reads.every(row => row === 'expired')
+                    ? SHIFT_CHANGE_DEADLINE_NOTICE
+                    : 'No eligible shifts to swap with right now.',
             };
           }
         }

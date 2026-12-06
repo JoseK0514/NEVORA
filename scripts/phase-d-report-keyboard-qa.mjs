@@ -7,6 +7,7 @@ import {join,resolve} from 'node:path';
 import {createOwnedNextApp} from '../src/test/integration/owned-next-app.ts';
 import {seedOwnedApp,TEST_PASSWORD} from '../src/test/integration/owned-app-fixture.ts';
 import {waitForDisclosureReady,waitForPortalReady} from './browser-render-readiness.mjs';
+import {observeReportReads} from './browser-report-readiness.mjs';
 import {finishResponseByDeadline,runBeforeRecoveryDeadline} from './browser-response-deadline.mjs';
 const runtime=createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE??join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/package.json'));
 const pw=runtime('playwright');
@@ -27,19 +28,26 @@ try{
  await q("INSERT INTO time_entries(id,employee_id,location_id,device_id,clock_in_at,clock_out_at,status,version) VALUES('KEY-T','KEY-E','loc-1','key-device','2026-09-22T12:00:00Z','2026-09-22T20:00:00Z','CLOCKED_OUT',1)");
  for(const engine of ['webkit','chromium']){
   browser=await pw[engine].launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block'});
-  await context.route('**/*',r=>new URL(r.request().url()).origin!==app.url?r.abort():r.continue());const page=await context.newPage();page.setDefaultTimeout(15000);
+  await context.route('**/*',r=>new URL(r.request().url()).origin!==app.url?r.abort():r.continue());
   const diagnostic=(type,value)=>report.diagnostics.push({engine,type,at:Date.now(),...value});
-  page.on('console',message=>{diagnostic('console',{level:message.type(),text:message.text(),location:message.location()});if(message.type()==='error')report.errors.push({name:engine+' console',error:message.text()});});
-  page.on('request',request=>diagnostic('request',{url:request.url(),method:request.method(),resource:request.resourceType(),...(request.url().includes('/__nextjs_original-stack-frames')?{body:request.postData()}: {})}));
-  page.on('requestfailed',request=>diagnostic('requestfailed',{url:request.url(),failure:request.failure()}));
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())diagnostic('navigation',{url:frame.url()});});
-  await page.addInitScript(()=>{
-   const witness=(type,value)=>console.debug('OWNED_REPORT_WITNESS '+JSON.stringify({type,at:Date.now(),url:location.href,...value}));
-   for(const type of ['pagehide','pageshow','beforeunload','DOMContentLoaded','load'])addEventListener(type,event=>witness(type,{persisted:event.persisted}));
-   addEventListener('unhandledrejection',event=>witness('unhandledrejection',{message:String(event.reason),stack:event.reason?.stack}));
-   addEventListener('error',event=>witness('error',{message:event.message,stack:event.error?.stack}));
-  });
-  page.on('pageerror',e=>{diagnostic('pageerror',{message:e.message,stack:e.stack});report.errors.push({name:engine+' runtime',error:String(e)});});
+  const preparePage=async()=>{
+   const page=await context.newPage();
+   page.setDefaultTimeout(15000);
+   const finishReportReads=observeReportReads(page,app.url);
+   page.on('console',message=>{diagnostic('console',{level:message.type(),text:message.text(),location:message.location()});if(message.type()==='error')report.errors.push({name:engine+' console',error:message.text()});});
+   page.on('request',request=>diagnostic('request',{url:request.url(),method:request.method(),resource:request.resourceType(),...(request.url().includes('/__nextjs_original-stack-frames')?{body:request.postData()}: {})}));
+   page.on('requestfailed',request=>diagnostic('requestfailed',{url:request.url(),failure:request.failure()}));
+   page.on('framenavigated',frame=>{if(frame===page.mainFrame())diagnostic('navigation',{url:frame.url()});});
+   await page.addInitScript(()=>{
+    const witness=(type,value)=>console.debug('OWNED_REPORT_WITNESS '+JSON.stringify({type,at:Date.now(),url:location.href,...value}));
+    for(const type of ['pagehide','pageshow','beforeunload','DOMContentLoaded','load'])addEventListener(type,event=>witness(type,{persisted:event.persisted}));
+    addEventListener('unhandledrejection',event=>witness('unhandledrejection',{message:String(event.reason),stack:event.reason?.stack}));
+    addEventListener('error',event=>witness('error',{message:event.message,stack:event.error?.stack}));
+   });
+   page.on('pageerror',e=>{diagnostic('pageerror',{message:e.message,stack:e.stack});report.errors.push({name:engine+' runtime',error:String(e)});});
+   return {page,finishReportReads};
+  };
+  const {page:signInPage}=await preparePage();
   // Reports is not an allowed login return path. Land on the allowed Schedule
   // route, whose data is server-rendered, and finish the real shared-shell reads.
   // Home is unrelated to this report fixture and mounts a billing notice even
@@ -48,46 +56,45 @@ try{
   const prematureHome=process.env.PHASE_D_REPORT_PREMATURE_HOME_NEGATIVE_CONTROL==='1';
   const destination=prematureHome?'/app':'/app/schedule';
   const shellReads=['/api/company-access/operational-authority','/api/manager/inbox-count','/api/notifications'];
-  await page.goto(app.url+(prematureHome?'/login':'/login?returnTo=%2Fapp%2Fschedule'));await page.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await page.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
+  await signInPage.goto(app.url+(prematureHome?'/login':'/login?returnTo=%2Fapp%2Fschedule'));await signInPage.getByLabel('Employee ID',{exact:true}).fill('QAOWNER');await signInPage.getByLabel('Password',{exact:true}).fill(TEST_PASSWORD);
   const admissionDeadline=performance.now()+15000;
   const readyReads=prematureHome?[]:shellReads.map(async path=>{
-   const response=await page.waitForResponse(response=>{const url=new URL(response.url());return url.origin===app.url&&url.pathname===path&&response.request().method()==='GET';},{timeout:15000});
+   const response=await signInPage.waitForResponse(response=>{const url=new URL(response.url());return url.origin===app.url&&url.pathname===path&&response.request().method()==='GET';},{timeout:15000});
    assert.equal(response.status(),200,'The shared-shell read must succeed before report navigation: '+path);
    await finishResponseByDeadline(response,admissionDeadline);
    const body=await runBeforeRecoveryDeadline(()=>response.json(),admissionDeadline);assert.equal(body.state,'ready','The shared-shell client read must verify its state: '+path);
    return {path,status:response.status(),state:body.state,bodyFinished:true};
   });
-  const authentication=await runBeforeRecoveryDeadline(()=>Promise.all([page.waitForURL(u=>u.pathname===destination),page.getByRole('button',{name:'Sign in',exact:true}).click(),...readyReads]),admissionDeadline);
+  const authentication=await runBeforeRecoveryDeadline(()=>Promise.all([signInPage.waitForURL(u=>u.pathname===destination),signInPage.getByRole('button',{name:'Sign in',exact:true}).click(),...readyReads]),admissionDeadline);
   if(!prematureHome){
    await runBeforeRecoveryDeadline(async()=>{
-    await waitForPortalReady(page);
-    await page.locator('main').getByRole('heading',{name:'Schedule',exact:true,level:1}).waitFor();
-    for(const name of ['Previous week','Next week']){const link=page.locator('main').getByRole('link',{name,exact:true}).filter({visible:true});assert.equal(await link.count(),1,'The actual Schedule week control must be visible: '+name);assert((await link.getAttribute('href')).startsWith('/app/schedule?'),'Schedule week controls retain their real destinations');}
+    await waitForPortalReady(signInPage);
+    await signInPage.locator('main').getByRole('heading',{name:'Schedule',exact:true,level:1}).waitFor();
+    for(const name of ['Previous week','Next week']){const link=signInPage.locator('main').getByRole('link',{name,exact:true}).filter({visible:true});assert.equal(await link.count(),1,'The actual Schedule week control must be visible: '+name);assert((await link.getAttribute('href')).startsWith('/app/schedule?'),'Schedule week controls retain their real destinations');}
    },admissionDeadline);
   }
   report.authentication??=[];report.authentication.push({engine,destination,precondition:prematureHome?'premature Home URL-only negative control':'actual Schedule rendered and shared-shell reads ready',reads:authentication.slice(2)});
   if(process.env.PHASE_D_REPORT_RUNTIME_NEGATIVE_CONTROL==='1'&&engine==='webkit'){
-   const observed=page.waitForEvent('pageerror',error=>error.message.includes('Owned report runtime negative control'));
-   await page.evaluate(()=>{setTimeout(()=>{throw new Error('Owned report runtime negative control');},0);});await observed;
+   const observed=signInPage.waitForEvent('pageerror',error=>error.message.includes('Owned report runtime negative control'));
+   await signInPage.evaluate(()=>{setTimeout(()=>{throw new Error('Owned report runtime negative control');},0);});await observed;
    report.runtimeNegativeControl={injected:true,errorObserved:true};
   }
-  // The report responds before WebKit's load event settles in this owned dev
-  // runtime. DOM readiness plus the real Labor hours figure is the test precondition.
-  const navigationStarted=Date.now();
-  const response=await page.goto(app.url+'/app/reports?start=2026-09-21&end=2026-09-27',{waitUntil:'domcontentloaded'});
-  assert(response?.ok(),'Report navigation must return a successful response');
-  await page.locator('#ins-labor .c-ins__labor b').waitFor();
-  report.navigation.push({engine,waitUntil:'domcontentloaded',status:response.status(),elapsedMs:Date.now()-navigationStarted});
+  await signInPage.close();
   for(const width of [320,375,390,430,768,1024,1440]){
+   // WebKit keeps its sequential focus starting point in a reused document.
+   // Open a fresh page so the outgoing report's silent refresh cannot race a
+   // same-page reload. Keep the request and runtime observers on every page.
+   const {page,finishReportReads}=await preparePage();
    await page.setViewportSize({width,height:1000});
-   // Start each native traversal in a fresh document: WebKit preserves its
-   // sequential focus starting point across refreshes of the reused disclosure.
-   await page.goto(app.url+'/app/reports?start=2026-09-21&end=2026-09-27',{waitUntil:'domcontentloaded'});
+   const navigationStarted=Date.now();
+   const response=await page.goto(app.url+'/app/reports?start=2026-09-21&end=2026-09-27',{waitUntil:'domcontentloaded'});
+   assert(response?.ok(),'Report navigation must return a successful response');
    // Insights (board O-Insights, Release 1) is one page at every width: the periods, Labor hours, Attendance and Hours by
    // day with "How we count" (plus the period menu and Export on wide screens). The full tables (Period details,
    // Hours by person, their jump links and scroll regions) and the phone's former "This period · Review timecards" card are
    // no longer on screen; the tables are the printable report, checked below under print.
    await page.bringToFront();const labor=page.locator('#ins-labor .c-ins__labor b');await labor.waitFor();
+   report.navigation.push({engine,width,waitUntil:'domcontentloaded',status:response.status(),elapsedMs:Date.now()-navigationStarted});
    const tab=process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab';
    const backTab=process.platform==='darwin'&&engine==='webkit'?'Alt+Shift+Tab':'Shift+Tab';
    const counted=page.locator('.c-page.c-ins details.c-ins__counted'),countedSummary=counted.locator(':scope > summary');
@@ -135,6 +142,8 @@ try{
    await page.screenshot({path:join(evidence,engine+'-'+width+'.png'),fullPage:true});
    const axeFile=process.env.NEVORA_AXE_RUNTIME_FILE??runtime.resolve('axe-core/axe.min.js');if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({path:axeFile});
    await check(engine+' report scroll accessibility '+width,async()=>{const result=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'rule',values:['scrollable-region-focusable']}});return {violations:r.violations,passes:r.passes.length};});report.accessibility.push({engine,width,...result});assert.deepEqual(result.violations,[]);});
+   diagnostic('report-close-readiness',{width,...await finishReportReads()});
+   await page.close();
   }
   await context.close();await browser.close();browser=null;
  }

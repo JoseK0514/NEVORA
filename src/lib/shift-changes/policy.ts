@@ -1,4 +1,6 @@
 import type { DeadlineInput, DeadlineResult, OperationalRuleProfile, RuleSetting, ShiftChangePolicy, WorkflowPolicy } from './types';
+export const SHIFT_CHANGE_DEADLINE_NOTICE = 'The deadline for changes to this shift has passed.';
+export const COVERAGE_SETUP_NOTICE = 'The owner needs to set the Coverage approval mode and deadlines before this shift can be released.';
 const object = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);
 const revision = (raw: unknown): raw is number => Number.isSafeInteger(raw) && (raw as number) >= 0;
 const minutes = (raw: unknown): raw is number => Number.isSafeInteger(raw) && (raw as number) >= 0 && (raw as number) <= 525600;

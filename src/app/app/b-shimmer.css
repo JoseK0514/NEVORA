@@ -85,6 +85,10 @@
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/schedule"] { --b-ph-band: 503px; }
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/timecards"] { --b-ph-band: 358px; }
   html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/inbox"] { --b-ph-band: 251px; }
+  /* Home and Inbox query views have their own measured phone bands, not their parent tab's. */
+  html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app/inbox?view=more"] { --b-ph-band: 170px; }
+  html body .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="management"][data-b-for="/app?view=attendance"] { --b-ph-band: 191px; }
+
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen[data-b-load][data-b-shell="employee"][data-b-for="/app/more"] .b-hero .b-skel--strip { height: 132px; border-radius: var(--b-radius-card); }
   :is(#c-root, html) .app-shell[data-nv-b] .b-screen[data-b-load][data-b-for="/app"] .b-hero .b-skel--title { margin-top: 20px; }
   /* The same two pages while their own list is still loading (the state card that follows the placeholder): the band
@@ -105,4 +109,21 @@
     :is(#c-root, html) body .app-shell[data-nv-b] main.page-frame :is(:is(html[data-c-arrived] .b-screen, .b-screen[data-b-arrived]) :is(.b-hero > .b-title, .b-stack > *), .c-page:has(> :is(html[data-c-arrived] .b-screen, .b-screen[data-b-arrived])) > :is(.eb-fix, .b-keep), .c-page.eb-host:has(> :is(html[data-c-arrived] .b-screen, .b-screen[data-b-arrived])) ~ .b-keep) { animation: none !important; }
     :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > :is(html[data-c-arrived] .b-screen, .b-screen[data-b-arrived]) .b-home-col > :not(#b-home-on):not(#p7c):not(#p7c2):not(#p7c3):not(#p7c4):not(#p7c5) { animation: none !important; }
   }
+}
+
+/* Forced colours (Z3, A4-05, Nov 23, 2026): a skeleton block is drawn by its fill alone, which Windows contrast themes drop,
+ * so a loading page showed empty cards. Each block keeps a GrayText edge (grey, as it is a placeholder, not content). */
+@media (forced-colors: active) {
+  :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen[data-b-load] .b-skel, .b-skel-card .b-skel, .be-skel__bar, .be-skel__dot, .kn-skel__bar, .kn-skel__dot, .wk-skel__bar, .fw-skel__bar, .fw-skel__track, .lc-skel__bar, .mg-skel__bar) { border: 1px solid GrayText; }
+}
+
+/* Saving dots: the same fixed slot before/during a save. Only the mounted dots animate; reduced motion keeps all
+ * three solid. Opacity steps turn them on in order without moving the button or its label. */
+:is(#c-root, html) body .app-shell[data-nv-b] :is(.b-save-dots, .b-save-dots-slot) { display: inline-flex; flex: none; align-items: center; gap: 3px; width: 18px; height: 16px; }
+:is(#c-root, html) body .app-shell[data-nv-b] .b-save-dots > i { display: block; width: 4px; height: 4px; flex: none; border-radius: 50%; background: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-save-dots > i { opacity: 0.3; animation: b-save-dot var(--b-dur-shimmer) step-end infinite; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-save-dots > i:nth-child(2) { animation-delay: calc(var(--b-dur-shimmer) / 6); }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-save-dots > i:nth-child(3) { animation-delay: calc(var(--b-dur-shimmer) / 3); }
+  @keyframes b-save-dot { 0%, 75%, 100% { opacity: 0.3; } 25%, 74% { opacity: 1; } }
 }

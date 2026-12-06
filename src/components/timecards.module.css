@@ -243,3 +243,16 @@ html body :global(.employee-corporate-timecards).root .card .issues:not(#nv-kit)
   html:is([data-text-step="150"], [data-text-step="200"]) body :global(.employee-corporate-timecards).root .toolbar:not(#nv-kit) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html:is([data-text-step="150"], [data-text-step="200"]) body :global(.employee-corporate-timecards).root .toolbar:not(#nv-kit) > button { width: 100%; }
 }
+
+.zeroAcknowledgement {
+  display: flex;
+  align-items: center;
+  min-height: var(--b-btn-h);
+  gap: var(--b-space-12);
+  min-width: 0;
+  padding-inline: var(--b-space-8);
+  white-space: normal;
+  cursor: pointer;
+}
+.zeroAcknowledgement input { flex: none; }
+.zeroAcknowledgement span { min-width: 0; overflow-wrap: anywhere; }

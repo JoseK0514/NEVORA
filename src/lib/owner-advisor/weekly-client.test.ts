@@ -72,6 +72,11 @@ describe("saved coverage scope", () => {
   it("keeps the reviewed locations when the scope is unchanged", () => {
     expect(parseWeeklyResult(saved({ coverageScope: { includedLocationIds: ["loc-1"], changed: false } })).progress?.coverageScope).toEqual({ includedLocationIds: ["loc-1"], changed: false });
   });
+  it("keeps the reviewed schedule week and accepts older receipts without it", () => {
+    expect(parseWeeklyResult(saved({weekStart:"2026-11-16"})).progress?.weekStart).toBe("2026-11-16");
+    expect(parseWeeklyResult(saved({})).progress?.weekStart).toBeUndefined();
+    expect(() => parseWeeklyResult(saved({weekStart:"2026-11-17"}))).toThrow();
+  });
   it("reads a changed scope only with the changed state", () => {
     expect(parseWeeklyResult(saved({ state: "changed", coverageScope: { includedLocationIds: ["loc-1"], changed: true } })).progress?.coverageScope?.changed).toBe(true);
     expect(() => parseWeeklyResult(saved({ state: "draft", coverageScope: { includedLocationIds: ["loc-1"], changed: true } }))).toThrow();
@@ -163,5 +168,39 @@ describe("words", () => {
     expect(clockText("16:30")).toBe("4:30 PM");
     expect(clockText("00:15")).toBe("12:15 AM");
     expect(hours(480)).toBe("8 h"); expect(hours(90)).toBe("1.5 h");
+  });
+});
+
+
+describe("caller deadline", () => {
+  const command = { op: "compare_week" as const, requestId: OP, weekStart: "2026-11-16", mode: "FILL_GAPS_ONLY" as const, locationScope: { kind: "ALL" as const } };
+  it.each(["headers", "body"])("settles a stalled %s, aborts transport and retries the exact operation", async stage => {
+    let signal: AbortSignal | null | undefined;
+    const fetcher = rs.fn(async (_url: string, init: RequestInit) => {
+      signal = init.signal;
+      if (stage === "headers") return await new Promise<Response>(() => {});
+      return { ok: true, status: 200, json: () => new Promise(() => {}) } as Response;
+    });
+    const send = createWeeklyClient(fetcher, 5);
+    const outcome = await Promise.race([send(command), new Promise(resolve => setTimeout(() => resolve("still pending"), 100))]);
+    expect(outcome).toEqual({ kind: "uncertain", code: "timeout" });
+    expect(signal?.aborted).toBe(true);
+    fetcher.mockImplementation(async () => new Response(JSON.stringify(result()), { status: 200 }));
+    expect((await send(command)).kind).toBe("result");
+    expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init.body)))).toEqual([command, command]);
+  });
+  it("settles caller cancellation even if the resolver ignores abort", async () => {
+    const controller = new AbortController();
+    const fetcher = rs.fn(async () => new Promise<Response>(() => {}));
+    const pending = createWeeklyClient(fetcher)(command, controller.signal);
+    controller.abort();
+    expect(await pending).toEqual({ kind: "uncertain", code: "cancelled" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("does not dispatch an already cancelled request", async () => {
+    const fetcher = rs.fn(async () => new Response());
+    const controller = new AbortController(); controller.abort();
+    expect(await createWeeklyClient(fetcher)(command, controller.signal)).toEqual({ kind: "uncertain", code: "cancelled" });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,11 @@
 import {businessDateStart,periodsOverlap,shiftPeriod,splitBusinessDays,timeMinutes} from '../scheduling/periods';
 
 export type StaffingLeave={id:string;employeeId:string;startDate:string;endDate:string;startTime?:string;endTime?:string;status:string;reviewedBy:string|null;reviewedAt:string|null};
-export type StaffingAssignment={id:string;employeeId:string;employeeName:string;locationId:string;locationName:string;date:string;startTime:string;endTime:string;publicationId:string;revisionNumber:number;isCalloutApproved:boolean};
+export type StaffingAssignment={id:string;employeeId:string;employeeName:string;locationId:string;locationName:string;date:string;startTime:string;endTime:string;publicationId:string|null;revisionNumber:number|null;isCalloutApproved:boolean};
 export type StaffingConflict={
   id:string;requestId:string;state:'approval_conflict'|'repair_required';employeeId:string;employeeName:string;
   ownerEmployeeId:string|null;reviewedAt:string|null;employeeInstruction:'awaiting_decision'|'approved_leave';
-  publicationId:string;revisionNumber:number;shiftId:string;locationId:string;locationName:string;
+  publicationId:string|null;revisionNumber:number|null;shiftId:string;locationId:string;locationName:string;
   date:string;startTime:string;endTime:string;overlapMinutes:number;overlapDates:string[];
 };
 export type StaffingSnapshot={state:'ready';authority:string;weekStart:string;observedAt:string;validForMs:number;items:StaffingConflict[]}|{state:'unavailable';reason:'access_denied'|'read_failed'};
@@ -17,7 +17,7 @@ export function projectStaffingConflict(leave:StaffingLeave,assignment:StaffingA
   businessDateStart(leave.startDate); businessDateStart(leave.endDate);
   if(leave.endDate<leave.startDate || Boolean(leave.startTime)!==Boolean(leave.endTime))throw Error('Invalid leave period');
   const start=leave.startTime?timeMinutes(leave.startTime):0,end=leave.endTime?timeMinutes(leave.endTime,true):1440;
-  if(start>=end || !leave.id || !assignment.id || !assignment.publicationId || !Number.isSafeInteger(assignment.revisionNumber)||assignment.revisionNumber<1)throw Error('Invalid staffing source');
+  if(start>=end || !leave.id || !assignment.id || !validStaffingRevision(assignment.publicationId,assignment.revisionNumber))throw Error('Invalid staffing source');
   let overlapMinutes=0;
   const overlapDates:string[]=[];
   for(const day of splitBusinessDays(shiftPeriod(assignment))){
@@ -33,4 +33,9 @@ export function projectStaffingConflict(leave:StaffingLeave,assignment:StaffingA
     employeeInstruction:approved?'approved_leave':'awaiting_decision',publicationId:assignment.publicationId,revisionNumber:assignment.revisionNumber,
     shiftId:assignment.id,locationId:assignment.locationId,locationName:assignment.locationName,date:assignment.date,
     startTime:assignment.startTime,endTime:assignment.endTime,overlapMinutes,overlapDates};
+}
+
+export function validStaffingRevision(id:unknown,revision:unknown) {
+  return id===null && revision===null ||
+    typeof id==='string' && id.length>0 && typeof revision==='number' && Number.isSafeInteger(revision) && revision>0;
 }

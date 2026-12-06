@@ -1,4 +1,5 @@
 import 'server-only';
+import type {OutcomeKind,OutcomeReadReceipt} from '../employee-attention/outcome';
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import type {AttentionCommand,AttentionRef,CommandResult} from '../employee-attention/types';
 import type {SessionMutationProof} from '../shift-changes/types';
@@ -90,6 +91,15 @@ export async function readEmployeeAttentionDetail(proof:SessionMutationProof,ref
   if(hash(fresh)!==hash(detail))return {state:'unavailable'};
   return {state:'ready',ref:current,detail,read:final[employeeReadLimits.length+guards.length+1].length>0,intent:informational(current,detail)?attentionIntent(proof,workspace.id,'MARK_READ',current):null};
  }catch{return {state:'unavailable'};}
+}
+
+/** Issue a receipt only for the same authorized record and state displayed in the employee detail. */
+export async function readOutcomeReceipt(proof:SessionMutationProof,kind:OutcomeKind,id:string,status:string,executor:SqlExecutor,
+ expectedVersion?:string):Promise<OutcomeReadReceipt>{
+ const attention=await readEmployeeAttentionDetail(proof,{kind,id,version:''},executor);
+ if(attention.state!=='ready'||attention.detail.status!==status||expectedVersion!==undefined&&attention.ref.version!==expectedVersion)return {state:'unavailable'};
+ if(attention.read)return {state:'read'};
+ return attention.intent?{state:'unread',version:attention.ref.version,...attention.intent}:{state:'unavailable'};
 }
 
 /**

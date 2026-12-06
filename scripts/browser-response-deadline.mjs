@@ -17,3 +17,21 @@ export async function finishResponseByDeadline(response,deadline){
   if(result!==null)throw Error('Browser response body failed');
  },deadline);
 }
+
+/** Wait for the selected reader before a test deliberately navigates away. */
+export function observePendingBrowserReads(page, {origin, pathname, method}) {
+  const pending = new Set();
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin && url.pathname === pathname && request.method() === method) pending.add(request);
+  });
+  page.on('requestfinished', request => pending.delete(request));
+  page.on('requestfailed', request => pending.delete(request));
+  return async function finishReads(deadline = performance.now() + 15000) {
+    const startedWith = pending.size;
+    await runBeforeRecoveryDeadline(async () => {
+      while (pending.size && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+    }, deadline);
+    return {startedWith, pending: pending.size};
+  };
+}

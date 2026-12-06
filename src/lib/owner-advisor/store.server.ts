@@ -60,7 +60,22 @@ export class AdvisorStore {
       knowledgeFingerprint: string | null;
       hasKnowledgeColumn: boolean;
     }>({
-      text: "SELECT priorities,revision,history,to_jsonb(p)->>'knowledge_fingerprint' AS \"knowledgeFingerprint\",to_jsonb(p)?'knowledge_fingerprint' AS \"hasKnowledgeColumn\" FROM owner_advisor_profiles p WHERE workspace_id=$1 AND owner_id=$2",
+      // Earlier financial answers lived in ordinary conversation history. Keep their original
+      // records, but exclude those turns from reusable context just like newly fenced receipts.
+      text: `SELECT priorities,revision,coalesce((
+        SELECT jsonb_agg(item ORDER BY n) FROM (
+          SELECT item,n,CASE WHEN item->>'role'='assistant' THEN item->>'content'
+            ELSE lead(item->>'content') OVER (ORDER BY n) END AS reply
+          FROM jsonb_array_elements(p.history) WITH ORDINALITY AS messages(item,n)
+        ) turns WHERE NOT EXISTS (
+          SELECT 1 FROM owner_advisor_requests r WHERE r.workspace_id=p.workspace_id AND r.owner_id=p.owner_id
+          AND r.kind='ask' AND r.state='completed' AND r.result->>'text'=turns.reply
+          AND (r.result#>>'{periodReview,payroll,state}' IN ('ready','unavailable') OR r.result->'sources' @> '[{"href":"/app/payroll"}]'::jsonb)
+        ) AND coalesce(turns.reply,'') NOT LIKE '%Payroll financial readiness remains unverified.%'
+          AND coalesce(turns.reply,'') NOT LIKE '%La preparación financiera de nómina sigue sin verificar.%'
+      ),'[]'::jsonb) AS history,to_jsonb(p)->>'knowledge_fingerprint' AS "knowledgeFingerprint",
+        to_jsonb(p)?'knowledge_fingerprint' AS "hasKnowledgeColumn"
+        FROM owner_advisor_profiles p WHERE workspace_id=$1 AND owner_id=$2`,
       values: this.scope,
     });
     this.hasKnowledgeColumn = row?.hasKnowledgeColumn ?? false;

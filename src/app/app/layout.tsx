@@ -60,6 +60,7 @@ import "./b-review-details.css";
 // Review 30 (Nov 18, 2026): the 30-day phase screens (Edit employee's band, the date fields, Christmas bonus hours, Shift
 // matching, the attendance review). After the area and feature sheets.
 import "./b-thirty-day.css";
+import "./b-sheet-heads.css";
 // Phase 4 (Nov 17, 2026): the Employee and Lead screens, one sheet per group of screens.
 import "./employee-b-work.css";
 import "./employee-b-account.css";
@@ -87,11 +88,16 @@ import { wordPreset } from "@/lib/workspace-presentation/words";
 import {readOperationalAuthority} from '@/lib/company-access/operational-scope.server';
 import {readNativeRegistrationConfig} from '@/lib/native-push/config';
 import { PasskeyOffer } from "@/components/passkeys/passkey-offer";
-import {nativeContext, nativeRoleSupported} from '@/lib/native-shell/context';
+import {nativePlatform, nativeRoleSupported} from '@/lib/native-shell/context';
 import {UnsupportedNativeRole} from '@/components/native-shell/unsupported-role';
+import {firstReleaseEnabled} from '@/lib/first-release';
 import {commerceEnabled} from '@/lib/commerce/access';
 import {isCommerceRecoveryRoute, RECOVERY_ROUTE_HEADER} from '@/lib/commerce/recovery-routes';
 import {CommerceRecoveryBoundary} from '@/lib/commerce/recovery-boundary';
+import { englishOnlyRelease } from '@/lib/i18n/release-language';
+import {readPortalLanguage} from '@/lib/activation/language.server';
+import {readSignedInLanguageFallback} from '@/lib/auth-lang.server';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
 
 export const metadata: Metadata = {
   // Review fix (23/24 of 50): one title per page, so tab changes are announced and tabs are tellable apart.
@@ -117,11 +123,12 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   // Wave C ST-11: fetch Inter with the page, so the first visit doesn't paint in a fallback font and then rewrap.
   preload("/fonts/typeface/inter/variable.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   const session = await requireSession();
-  const nativeApp=nativeContext((await headers()).get('user-agent'));
+  const platform = nativePlatform((await headers()).get('user-agent'));
+  const nativeApp = platform !== null;
   // Presentation qualification only. Every protected reader/command retains its
   // existing server authorization; this marker never grants account privileges.
-  if (nativeContext((await headers()).get('user-agent')) && !nativeRoleSupported(session.role)) {
-    return <UnsupportedNativeRole />;
+  if (platform && !nativeRoleSupported(session.role)) {
+    return <UnsupportedNativeRole platform={platform} firstRelease={firstReleaseEnabled()} lang={await readSignedInLanguageFallback()} />;
   }
   const recoveryEnabled = commerceEnabled();
   if (recoveryEnabled && isCommerceRecoveryRoute((await headers()).get(RECOVERY_ROUTE_HEADER))) {
@@ -129,12 +136,13 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
   }
   const workspace = await getWorkspace();
   const proof = await requireSessionMutationProof();
-  const [operationalAuthority,payrollCapabilities]=await Promise.all([readOperationalAuthority(proof),payrollFeatureEnabled()?readPayrollCapabilities(proof):Promise.resolve(undefined)]);
+  const [operationalAuthority,brand,lang]=await Promise.all([readOperationalAuthority(proof),currentBrand(),
+    englishOnlyRelease() ? 'en' as const : readPortalLanguage(proof).then(result=>result.language).catch(readSignedInLanguageFallback)]);
   const preferenceCookie = "nevora_sidebar_" + createHash("sha256").update(workspace.id + ":" + session.id).digest("hex").slice(0,16);
   const initialCollapsed = (await cookies()).get(preferenceCookie)?.value === "collapsed";
-  const brand = await currentBrand();
+  const payrollCapabilities = brand.modules.payStatements && payrollFeatureEnabled() ? await readPayrollCapabilities(proof) : undefined;
   return (
-    <CommerceRecoveryBoundary enabled={recoveryEnabled} shell={<AppShell
+    <PortalLangProvider lang={lang}><CommerceRecoveryBoundary enabled={recoveryEnabled} shell={<AppShell
       key={session.id}
       workspaceName={workspace.name}
       initialCollapsed={initialCollapsed}
@@ -167,6 +175,6 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
       <PasskeyOffer />
       {/* Review B6 (NV-326): the B entrance plays on the first page of a session only. */}
       <BEntrance />
-    </AppShell>}>{children}</CommerceRecoveryBoundary>
+    </AppShell>}>{children}</CommerceRecoveryBoundary></PortalLangProvider>
   );
 }

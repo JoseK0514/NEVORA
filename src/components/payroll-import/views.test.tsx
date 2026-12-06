@@ -85,7 +85,7 @@ async function exportStates(lang: PayrollImportLang): Promise<[string, string][]
   const saved = (k: string): BatchState => ({ phase: "saved", custody: { key: k, body: "" }, receipt: {} });
   const mixed: Record<string, BatchState> = { [keys[0]]: saved(keys[0]), [keys[1]]: { phase: "unknown", custody: { key: keys[1], body: "" }, seen: "nothing" } };
   const allSaved = Object.fromEntries(keys.map(k => [k, saved(k)]));
-  const breaks = (decisions: Decisions, shown = people.slice(0, 3), locked = false) => html(<BreaksStep copy={copy} headingId="h" people={shown} decisions={decisions} gate={breakGate(shown, decisions)} timeZone="America/Puerto_Rico" locked={locked} onDecide={nothing} />);
+  const breaks = (decisions: Decisions, shown = people.slice(0, 3), locked = false) => html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={shown} decisions={decisions} gate={breakGate(shown, decisions)} timeZone="America/Puerto_Rico" locked={locked} onDecide={nothing} />);
   const planStep = (extra: Partial<ComponentProps<typeof PlanStep>> = {}) => html(<PlanStep copy={copy} headingId="h" batches={batches} problem={null} covered={{ included: 30, zero: 1, excluded: 2 }} exportsHref="/app/payroll-export" {...extra} />);
   const run = (states: Record<string, BatchState>) => html(<RunStep copy={copy} headingId="h" batches={batches} states={states} onCheck={nothing} onDownload={nothing} />);
   const finish = (states: Record<string, BatchState>, record: WriteState<unknown>) => html(<FinishStep copy={copy} headingId="h" finish={finishState(plan, states, record)} record={record} periodLabel={period} exportsHref="/app/payroll-export" onBackToRun={nothing} />);
@@ -99,7 +99,7 @@ async function exportStates(lang: PayrollImportLang): Promise<[string, string][]
     ["breaks: none recorded", breaks({}, periodBreaks(readiness.included.slice(0, 2), { startDate: "2026-09-27", endDate: "2026-09-27" }))],
     ["breaks: nobody included (empty)", breaks({}, [])],
     ["breaks: blocked reason", html(<StepActions id="s" primary={{ label: copy.exp.breaks.next, why: copy.exp.breaks.blocked(7) }} />)],
-    ["breaks: over the limit", html(<BreaksStep copy={copy} headingId="h" people={people.slice(0, 1)} decisions={all} gate={{ ...breakGate(people.slice(0, 1), all), overLimit: true }} timeZone="America/Puerto_Rico" onDecide={nothing} />)],
+    ["breaks: over the limit", html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={people.slice(0, 1)} decisions={all} gate={{ ...breakGate(people.slice(0, 1), all), overLimit: true }} timeZone="America/Puerto_Rico" onDecide={nothing} />)],
     ["plan: three batches", planStep()],
     ["plan: planning", planStep({ batches: null })],
     ["plan: nothing to send", planStep({ batches: [] })],
@@ -183,7 +183,10 @@ describe.each(["en", "es"] as const)("the paid time export in %s", lang => {
     for (const [name, markup] of states) expect(words(markup).length, name).toBeGreaterThan(3);
     expect(states.length).toBeGreaterThan(40);
     const undecided = of("breaks: undecided (partial)");
-    expect((undecided.match(/type="radio"/g) ?? []).length).toBe(3 * 38 * 2);
+    expect(undecided).toContain('class="nv-compact-action"');
+    expect(undecided).toContain(copy.exp.breaks.correctionFor("Person 01"));
+    expect(copy.exp.breaks.correctionCompact).toBe(lang === "es" ? "Pedir corrección" : "Request a fix");
+    expect((undecided.match(/type="radio"/g) ?? []).length).toBe(3 * 38 * 3);
     expect((undecided.match(/checked=""/g) ?? []).length).toBe(2 * 38);
     expect(undecided).not.toMatch(/type="checkbox"|<select/);
     expect(words(undecided)).toContain(copy.exp.breaks.undecided(38));
@@ -200,6 +203,25 @@ describe.each(["en", "es"] as const)("the paid time export in %s", lang => {
       expect(words(of(name)), name).not.toContain(copy.exp.finish.completeTitle);
     }
     expect(words(of("finish: complete"))).toContain(copy.exp.finish.scope);
+  });
+  it("describes the worked-through choice and keeps the original punch and correction route visible", () => {
+    const readiness = exportReadiness(exportSource(1, 1));
+    if (!("included" in readiness)) throw Error("held");
+    const breakEntry = readiness.included[0].card.card.entries[0].breaks[0];
+    breakEntry.endAt = "2026-09-21T13:15:00Z";
+    const people = periodBreaks(readiness.included, PERIOD);
+    const decisions = { [people[0].breaks[0].key]: "PAID_AS_WORKED" } as const;
+    const markup = html(<BreaksStep copy={copy} period={PERIOD} headingId="h" people={people} decisions={decisions} gate={breakGate(people, decisions)} timeZone="America/Puerto_Rico" onDecide={nothing} />);
+    const selected = markup.match(/<input[^>]*checked=""[^>]*>/g);
+    expect(selected).toHaveLength(1);
+    expect(selected?.[0]).toContain('value="PAID_AS_WORKED"');
+    expect(selected?.[0]).toMatch(/aria-describedby="[^"]+-worked"/);
+    expect(words(markup)).toContain(lang === "en" ? "Worked through break" : "Trabajó durante el descanso");
+    expect(words(markup)).toContain(copy.exp.breaks.workedThrough);
+    expect(words(markup)).toContain(copy.exp.breaks.partialWork);
+    expect(words(markup)).toContain(copy.exp.breaks.originalPunch("").trim());
+    expect(markup).toContain(`href="/app/timecards/corrections/new/emp-01?start=${PERIOD.startDate}&amp;end=${PERIOD.endDate}&amp;from=paid-time"`);
+    expect(markup).toContain('id="breaks-emp-01"');
   });
 });
 
@@ -249,5 +271,33 @@ describe("payroll scope and reuse", () => {
     expect(refusalFix("RUN_UNAVAILABLE", [])).toBe("payroll");
     expect(refusalFix("IMPORT_PERIOD_CONFLICT", [])).toBe("file");
     expect(refusalFix("REVISION_CONFLICT", [])).toBe("amounts");
+  });
+});
+
+// DEC5 (Jose approved option B, Nov 23, 2026): the paid time export's hold card sits under "‹ Time exports", so its line
+// doesn't send people back to Time exports again and its button names what to do there. English and Spanish together.
+describe("DEC5: the hold card says Time exports once", () => {
+  const holds = ["peopleNotReviewed", "peopleChanged", "alreadyComplete"] as const;
+  it("English", () => {
+    const { hold } = payrollImportCopy.en.exp;
+    expect(holds.map(kind => [hold.line({ kind }), hold.action({ kind })])).toEqual([
+      ["Go through everyone on the team for this period, then come back.", "Review who’s included"],
+      ["The export uses exactly the list of who’s included.", "Review who’s included"],
+      ["The server already has a complete record of this period.", "See the files"],
+    ]);
+    for (const kind of holds) expect(`${hold.line({ kind })} ${hold.action({ kind })}`).not.toContain("Time exports");
+    expect(hold.action({ kind: "notFinalized", names: [] })).toBe("Open Timecards");
+    expect(hold.action({ kind: "tooManyPeople" })).toBe("Go to Payroll");
+  });
+  it("Spanish", () => {
+    const { hold } = payrollImportCopy.es.exp;
+    expect(holds.map(kind => [hold.line({ kind }), hold.action({ kind })])).toEqual([
+      ["Repasa a todas las personas del equipo para este período y vuelve aquí.", "Revisar quién está incluido"],
+      ["La exportación usa exactamente la lista de quién está incluido.", "Revisar quién está incluido"],
+      ["El servidor ya tiene un registro completo de este período.", "Ver los archivos"],
+    ]);
+    for (const kind of holds) expect(`${hold.line({ kind })} ${hold.action({ kind })}`).not.toContain("Exportar horas");
+    expect(hold.action({ kind: "notFinalized", names: [] })).toBe("Abrir Tarjetas de tiempo");
+    expect(hold.action({ kind: "tooManyPeople" })).toBe("Ir a Nómina");
   });
 });

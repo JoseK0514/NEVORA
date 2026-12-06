@@ -1,9 +1,10 @@
+import { ALL_MODULES_ON } from './workspace-presentation/modules';
 import {expect,it} from '@rstest/core';
 import {employeeMobileChrome} from './employee-mobile-chrome';
 import {mobileTabsForRole} from './navigation';
 import type {PayrollCapabilities} from './payroll/contracts';
 const pay:PayrollCapabilities={enabled:true,canConfigure:false,canReview:false,canApprove:false,internalCalculatorAvailable:false,bankCompatibility:'UNVERIFIED'};
-const hours=mobileTabsForRole('EMPLOYEE'),paid=mobileTabsForRole('EMPLOYEE',pay);
+const hours=mobileTabsForRole('EMPLOYEE'),paid=mobileTabsForRole('EMPLOYEE',pay,{modules:ALL_MODULES_ON});
 const chrome=(path:string,query='',tabs=hours)=>employeeMobileChrome('EMPLOYEE',path,tabs,new URLSearchParams(query));
 it.each(['/app','/app/schedule','/app/requests/hub','/app/my-time','/app/more'])('brands the actual root %s',path=>expect(chrome(path)).toBe('root'));
 it.each(['/app/profile','/app/notifications','/app/updates','/app/availability','/app/requests','/app/exchange','/app/exchange/swap','/app/delete-account'])('uses contextual navigation at %s',path=>expect(chrome(path)).toBe('detail'));

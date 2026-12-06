@@ -1,3 +1,5 @@
+import {firstReleaseEnabled} from "./first-release";
+
 /** Opt-in gates only. Availability still requires each feature's configuration,
  * current workspace/session authority and release approval. No secret values or
  * process environment snapshots belong in this client-safe registry. */
@@ -26,6 +28,14 @@ export const FEATURE_FLAGS = Object.freeze({
 } as const);
 
 export type FeatureFlags = Readonly<{[K in keyof typeof FEATURE_FLAGS]: boolean}>;
+const deferred = new Set<keyof typeof FEATURE_FLAGS>([
+  "payroll", "commerce", "commerceApi", "ownerAdvisor", "managerAdvisor", "ownerAdvisorKnowledge",
+  "ownerAdvisorWeekly", "ownerAdvisorBusinessImports", "ownerAdvisorBusinessRetrieval", "webAnalytics",
+]);
+
 export function readFeatureFlags(env: Readonly<Record<string, string | undefined>>): FeatureFlags {
-  return Object.fromEntries(Object.entries(FEATURE_FLAGS).map(([key, name]) => [key, env[name] === 'true'])) as FeatureFlags;
+  const first = firstReleaseEnabled();
+  return Object.fromEntries(Object.entries(FEATURE_FLAGS).map(([key, name]) => [
+    key, env[name] === 'true' && (!first || !deferred.has(key as keyof typeof FEATURE_FLAGS)),
+  ])) as FeatureFlags;
 }

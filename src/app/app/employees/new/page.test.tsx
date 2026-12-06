@@ -6,8 +6,9 @@ const access=rs.hoisted(()=>({denied:false}));
 rs.mock('@/lib/company-access/operational-scope.server',()=>({withOperationalCompany:async(_proof:unknown,load:()=>Promise<unknown>)=>access.denied?{state:'unavailable',reason:'access_denied'}:{state:'ready',data:await load(),coverage:{kind:'COMPANY',locationIds:[]},authority:'fixture',observedAt:'2026-10-14T12:00:00Z',validForMs:15000}}));
 rs.mock('@/lib/auth/session',()=>({requireSessionMutationProof:async()=>({employee:{id:'reviewer',role:'MANAGER'},sessionTokenHash:'a'.repeat(64)})}));
 
-const m = rs.hoisted(() => ({ role: "MANAGER", noLocations: false }));
-beforeEach(() => { m.role = "MANAGER"; m.noLocations = false; access.denied=false; });
+const m = rs.hoisted(() => ({ role: "MANAGER", noLocations: false, importAvailable: false, employees: undefined as { id: string; role: string }[] | null | undefined }));
+rs.mock("@/lib/onboarding/roster-import-available.server", () => ({ rosterImportAvailable: () => m.importAvailable }));
+beforeEach(() => { m.importAvailable = false; m.role = "MANAGER"; m.noLocations = false; access.denied=false; });
 
 rs.mock("next/link", () => ({
   default: ({ href, children, ...props }: React.ComponentProps<"a">) =>
@@ -18,17 +19,12 @@ rs.mock("@/lib/auth/permissions", () => ({
   requireRoles: async () => ({ id: "actor", role: m.role }),
 }));
 rs.mock("@/lib/data/employees", () => ({
+  listEmployees: async () => { if (m.employees === null) throw Error("read failed"); return m.employees ?? []; },
   listLocations: async () => [
     { id:"loc",workspaceId:"w",clockerKey:"loc",name:"Main Office",shortName:"Main",active: !m.noLocations },
   ],
 }));
 rs.mock("@/lib/data/positions", () => ({ listPositions: async () => [] }));
-rs.mock("@/components/phone-input", () => ({
-  PhoneInput: (props: React.ComponentProps<"input">) => createElement("input", props),
-}));
-rs.mock("@/components/employee-scheduling-fields", () => ({
-  EmployeeSchedulingFields: () => null,
-}));
 
 rs.mock("@/app/app/employees/actions", () => ({ createEmployeeFormAction: rs.fn() }));
 
@@ -96,8 +92,8 @@ it("announces a server validation error without rendering untrusted error codes"
   expect(html).not.toContain("<script>invalid</script>");
 });
 
-// Review 30 (D09): the closed state names the page ("Employee creation") and keeps Return to Home as its one step.
-it('honors company-read denial before loading employee-creation catalogs (presentation boundary)',async()=>{access.denied=true;const html=renderToStaticMarkup(await NewEmployeePage({searchParams:Promise.resolve({})}));expect(html).toContain('<h1>Employee creation</h1>');expect(html).toContain('Company-wide access needed');expect(html).toContain('Return to Home');expect(html).not.toContain('new-employee-form');});
+// Review 30 (D09): the closed state names the page ("Add employee", Phase 2 gate) and keeps Return to Home as its one step.
+it('honors company-read denial before loading employee-creation catalogs (presentation boundary)',async()=>{access.denied=true;const html=renderToStaticMarkup(await NewEmployeePage({searchParams:Promise.resolve({})}));expect(html).toContain('<h1>Add employee</h1>');expect(html).toContain('Company-wide access needed');expect(html).toContain('Return to Home');expect(html).not.toContain('new-employee-form');});
 
 // This suite checks server-page composition. Mounted lifetime behavior has its own browser harness.
 rs.mock('@/components/company-access/scoped-read-frame',()=>({ScopedReadFrame:({children,unavailable}:{children?:React.ReactNode;unavailable?:React.ReactNode})=>children??unavailable??null}));
@@ -118,4 +114,25 @@ it("offers the three optional employment dates on step 1, none required", async 
   }
   expect(html).toContain("Termination date (optional)");
   expect(html).toContain("It doesn’t deactivate anyone.");
+});
+
+
+it.each([
+  ["OWNER", true, true], ["MANAGER", true, false], ["OWNER", false, false],
+] as const)("shows the roster import shortcut for role %s and availability %s", async (role, available, visible) => {
+  m.role = role;
+  m.importAvailable = available;
+  const html = renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) }));
+  expect(html.includes('href="/app/employees/import"')).toBe(visible);
+});
+
+it("suggests the next Employee ID from staff IDs, leaves Owners out, and stays blank when the read fails", async () => {
+  const input = (html: string) => html.match(/<input[^>]*id="new-id"[^>]*>/)?.[0] ?? "";
+  m.employees = [{ id: "OWNER-1", role: "OWNER" }, { id: "0041", role: "EMPLOYEE" }, { id: "0042", role: "MANAGER" }];
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).toContain('value="0043"');
+  m.employees = [{ id: "OWNER-1", role: "OWNER" }, { id: "DM-01", role: "EMPLOYEE" }];
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).not.toContain("value=");
+  m.employees = null;
+  expect(input(renderToStaticMarkup(await NewEmployeePage({ searchParams: Promise.resolve({}) })))).not.toContain("value=");
+  m.employees = undefined;
 });

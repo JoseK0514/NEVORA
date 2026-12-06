@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
+import { FinderBackLink } from "../finder-back-link";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
@@ -58,10 +59,10 @@ export function Masthead({ eyebrow, title, summary, back, product, actions, extr
       <MastheadMark />
       <div className="nv-masthead__bar">
         {back ? (
-          <Link className="nv-masthead__back" href={back.href}>
+          <FinderBackLink className="nv-masthead__back" href={back.href}>
             <CaretLeftIcon size={20} weight="bold" aria-hidden="true" />
             {back.label}
-          </Link>
+          </FinderBackLink>
         ) : (
           <span className="nv-masthead__brand">
             <BrandWordmark />
@@ -102,10 +103,10 @@ export function PageBand({ eyebrow, title, summary, back, aside, extra, titleId,
       <MastheadMark />
       {back ? (
         <div className="nv-pageband__bar">
-          <Link className="nv-masthead__back" href={back.href}>
+          <FinderBackLink className="nv-masthead__back" href={back.href}>
             <CaretLeftIcon size={20} weight="bold" aria-hidden="true" />
             {back.label}
-          </Link>
+          </FinderBackLink>
           {aside}
         </div>
       ) : null}

@@ -1,0 +1,19 @@
+[
+  {
+    "stage": "Owner reviewed the audience and published version one; only the employee at the selected location was included among the two employees under test"
+  },
+  {
+    "stage": "Employee opened version one without acknowledging; excluded coworker saw no link or body, including at its direct URL"
+  },
+  {
+    "stage": "Explicit employee confirmation created exactly one receipt tied to that employee and revision; the Owner saw their timestamp"
+  },
+  {
+    "stage": "Republished revision requests fresh confirmation; earlier-version command returned 409 and the earlier receipt was preserved",
+    "oldReceipt": 1,
+    "newReceipt": 0
+  },
+  {
+    "stage": "Owner withdrew the update; reloading the original URL removed the body and confirmation action, and preserved historical receipts"
+  }
+]

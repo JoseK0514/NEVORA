@@ -1,0 +1,44 @@
+.staff-inspection { padding: var(--b-inset-wide); color: var(--b-ink); }
+.staff-inspection__close { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8); }
+.staff-inspection__close > :last-child { margin-inline-start: auto; }
+.staff-inspection h2 { margin: var(--b-space-12) 0 !important; font-size: var(--b-fs-title-sm) !important; line-height: var(--b-lh-title-sm) !important; font-weight: 700 !important; overflow-wrap: anywhere; }
+.staff-inspection p { margin: var(--b-space-12) 0 !important; }
+.staff-inspection__actions { display: flex; flex-wrap: wrap; gap: var(--b-space-8); margin-top: var(--b-space-16); }
+.staff-inspection__actions > * { max-width: 100%; }
+.staff-hour { appearance: none; width: 100%; height: 100%; min-height: var(--b-target); min-width: var(--b-target); border: 0; padding: 0; background: transparent; display: flex; align-items: flex-end; cursor: pointer; }
+.staff-hour > i { display: block; box-sizing: border-box; width: 100%; border: 1px solid var(--b-field-edge); border-radius: var(--b-space-4) var(--b-space-4) 0 0; background: var(--b-teal-50); }
+.staff-hour[data-state="past"] > i { background: var(--b-line); }
+.staff-hour[data-state="now"] > i { background: var(--b-teal); }
+.staff-hour:focus-visible { outline: 2px solid var(--b-teal); outline-offset: 2px; }
+@media (max-width: 767px) { .staff-inspection__actions { flex-direction: column; } }
+
+.staff-chart { overflow-x: auto; }
+.staff-chart__in { min-width: calc(var(--n) * (var(--b-target) + var(--b-space-4)) + var(--b-inset-wide) * 2); }
+/* Round 4 review (Dec 1, 2026): the strip read as cut off. With a pointer the bars needn't be a finger wide, so the whole
+ * day fits the card. On touch screens each bar keeps its 44px target; the strip stops on whole bars and both ends fade
+ * over the card's inset, so a bar is never sliced at the edge and the strip reads as one you can swipe. */
+/* Dec 2 UX review (finding 2): with a pointer each bar (two hours) is at least 24px wide, the WCAG 2.2 minimum target;
+ * a day too long for the column scrolls instead of shrinking its bars under it. */
+@media (pointer: fine) {
+  .staff-chart__in { min-width: calc(var(--n) * (24px + var(--b-space-4)) + var(--b-inset-wide) * 2); }
+  .staff-hour { min-width: 24px; }
+}
+@media (pointer: coarse) {
+  .staff-chart { scroll-snap-type: x proximity; scroll-padding-inline: var(--b-inset); overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--b-inset), #000 calc(100% - var(--b-inset)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--b-inset), #000 calc(100% - var(--b-inset)), transparent 100%); }
+  .staff-hour { scroll-snap-align: start; }
+}
+
+.staff-inspection .b-row { padding-inline: 0 !important; }
+.staff-inspection__actions .b-btn { white-space: normal !important; text-align: center; }
+
+/* Finding 14 (Dec 2, 2026): who can cover the rest of a shift opens inside the person's sheet, under its Back and Close,
+ * so the list sits on the sheet's own inset (no second padding) and keeps the list's own paragraph spacing. */
+.staff-inspection--cover .cv { padding: var(--b-space-12) 0 0; }
+.staff-inspection--cover .cv p { margin: 0 !important; }
+.staff-inspection--cover .cv .cv__head p { margin: 2px 0 0 !important; font-size: var(--b-fs-body-sm) !important; line-height: 1.35 !important; }
+.staff-inspection--cover .cv .cv__head p.cv__note { margin-top: var(--b-space-8) !important; color: var(--b-ink2); }
+/* Wave 4: the sheet moves focus to its heading so a screen reader starts there; the heading isn't a control, so no ring
+ * (the same rule as other Direction B headings focused this way). */
+.staff-inspection h2[tabindex="-1"]:focus, .staff-inspection h2[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none !important; }

@@ -3,7 +3,9 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it} from '@rstest/core';
 import {CorpCorrections,CorpFixTime,CorpHoursFrame,CorpPastTimecards,CorpTimeEntry,CorpTimeTab} from '../employee-mobile/hours-corp';
 import {HoursCorrectionOperation} from '../employee-mobile/hours-operation';
-import {HoursBContext,type HoursBHead} from './time-b';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
+import type {PublicCorrectionItem} from '@/lib/time-corrections/read-model';
+import {CorrectionsB,HoursBContext,type HoursBHead} from './time-b';
 import {AvailabilityB,AvailabilityStatusB} from './availability-b';
 import {onlyB,withoutB} from '../owner-b/test-support';
 import type {EmployeeTimeEntry,EmployeeTimeReady} from '@/lib/employee-time';
@@ -32,15 +34,17 @@ describe('Time tab (e-time)',()=>{
  it('shows the week on glass, right now, this week’s days and the way to fix a punch',()=>{
   const b=onlyB(inPage(timeHead,<CorpTimeTab data={ready()}/>)),plain=text(b);
   expect(b).toContain('<h1 id="b-hours-title" tabindex="-1">Time</h1>');expect(plain).toContain('Tue, Oct 27 · Condado');
-  expect(plain).toMatch(/This week 8 h 02 8 h 2 min Breaks 30 min/);
+  expect(plain).toMatch(/Punches this week 8 h 02 8 h 2 min Breaks 30 min/);
   expect(plain).toContain('Right now');expect(plain).toContain('Not clocked in');expect(plain).toContain('Clock in on the Condado tablet');
   expect(plain).toContain('This week · Oct 26–Nov 1');expect(plain).toContain('In progress');
   expect(b).toContain('href="/app/my-time?entry=own-1"');expect(b).toContain('id="b-hours-entry-own-1"');expect(plain).toContain('30 min break');
-  expect(b).toContain('href="/app/my-time?view=corrections&amp;edit=new"');expect(plain).toContain('Fix a missed punch');expect(plain).toContain('Hours include breaks.');
-  // Final polish, round 2 (T1): a day row's range carries both dashes (time.css shows the leading one from 360px and the
-  // trailing one under it, so a 320px row reads "7:59 AM –" over "4:01 PM"); the link's spoken label is the plain range.
-  expect(b).toContain('<span id="b-hours-entry-own-1"><span class="eb-nb">7:59\u00a0AM<span class="eb-dayrange__trail">\u00a0–</span></span> <span class="eb-nb"><span class="eb-dayrange__lead">–\u00a0</span>4:01\u00a0PM</span></span>');
-  expect(b).toContain('aria-label="Monday, October 26, 7:59 AM – 4:01 PM, 8 h 2 min, 30 min break"');
+  expect(b).toContain('href="/app/my-time?view=corrections&amp;edit=new"');expect(plain).toContain('Fix my time');expect(plain).toContain('Hours include breaks.');
+  // Final polish, round 2 (T1), Nov 23, 2026: a day row's range is Range, which breaks only after the dash, so a 320px row
+  // reads "7:59 AM –" over "4:01 PM"; the link's spoken label is the plain range.
+  expect(b).toContain('<span id="b-hours-entry-own-1"><span class="b-sr">Monday, October 26, </span><span class="eb-nb">7:59\u00a0AM\u00a0–</span> <span class="eb-nb">4:01\u00a0PM</span></span>');
+  // Phase 2 gate (Nov 23): the row is named by what it shows, with the day (drawn aria-hidden) said first for screen readers.
+  expect(b).not.toContain('aria-label="Monday, October 26');
+  expect(b).toContain('<span id="b-hours-entry-own-1"><span class="b-sr">Monday, October 26, </span>');
   // Last week is its own private read: hidden until it arrives.
   expect(plain).not.toContain('Last week');
  });
@@ -54,7 +58,7 @@ describe('Time tab (e-time)',()=>{
   expect(b).toContain('<span class="b-status" data-dot="amber"><span class="b-ldot" data-tone="amber" aria-hidden="true"></span>Clocked in</span>');expect(b).not.toContain('b-chip--amber');
   expect(b).toContain('<div class="b-callout" data-tone="amber" role="status">');expect(b).not.toContain('b-ico b-ico--amber');
   expect(b).toMatch(/<p class="b-callout__t">Still clocked in since 9:02\sAM<\/p>/);
-  expect(plain).toContain('Still clocked in since 9:02 AM');expect(plain).toContain('Your 9 AM – 5 PM shift has ended. Clock out on the Condado tablet.');
+  expect(plain).toContain('Still clocked in since 9:02 AM');expect(plain).toContain('Your 9:00 AM – 5:00 PM shift has ended. Clock out on the Condado tablet.');
   // Without today's shifts the card says Clocked in (green live dot), never guessing that a shift ended.
   const plainB=onlyB(inPage(timeHead,<CorpTimeTab data={data}/>));
   expect(plainB).toContain('<span class="b-status" data-dot="green"><span class="b-ldot" data-tone="green" aria-hidden="true"></span>Clocked in</span>');expect(text(plainB)).not.toContain('Still clocked in');expect(plainB).not.toContain('b-callout');
@@ -79,7 +83,7 @@ describe('Time tab (e-time)',()=>{
   expect(onHtml).toContain('Condado\u00a0· <span class="eb-nb eb-sofar"><span aria-hidden="true">1 h 32</span><span class="b-sr">1 h 32 min</span>\u00a0so\u00a0far</span>');expect(onHtml).not.toContain('1 h 32 min so far');
   expect(on).toContain('Take breaks and clock out on your location’s tablet.');
   const cut=text(onlyB(inPage(timeHead,<CorpTimeTab data={ready({recent:{entries:[done],total:40,limit:20}})}/>)));
-  expect(cut).toMatch(/This week — Breaks —/);
+  expect(cut).toMatch(/Punches this week — Breaks —/);
   const none=onlyB(inPage(timeHead,<CorpTimeTab data={ready({recent:{entries:[],total:0,limit:20}})}/>));
   expect(text(none)).toContain('No time recorded yet this week');expect(none).not.toContain('b-live');
  });
@@ -124,12 +128,26 @@ describe('Your corrections (e-corrections) and Fix my time (e-fix)',()=>{
   const b=onlyB(inPage(head,<CorpCorrections snapshot={empty} decisions={[]} requestId={null} filter="waiting" onRefresh={noop}/>)),plain=text(b);
   expect(b).toMatch(/class="b-seg b-glass"/);expect(b).toMatch(/aria-current="page" href="\/app\/my-time\?view=corrections"|href="\/app\/my-time\?view=corrections" aria-current="page"/);
   expect(plain).toContain('Nothing waiting for review');/* B7 wording (NV-035) */expect(plain).toContain('Requests you send stay here until your manager decides.');
-  expect(plain).toContain('Fix a missed punch');expect(plain).toContain('To fix a day you already clocked, open it from Time.');
+  expect(plain).toContain('Fix my time');expect(plain).toContain('To fix a day you already clocked, open it from Time.');
   expect(text(onlyB(inPage(head,<CorpCorrections snapshot={empty} decisions={[]} requestId={null} filter="decided" onRefresh={noop}/>)))).toContain('No decided requests');
  });
  const snapshot={state:'ready' as const,authority:'a'.repeat(64),observedAt:'2026-10-27T18:00:00Z',timeZone:zone,totalRequests:0,locations:[{id:'loc-1',name:'Condado'}],requests:[],targets:[]};
  const fix=(snap:typeof snapshot)=>inPage({title:'Fix my time',back:{href:'/app/my-time',label:'Cancel',close:true}},
   <CorpFixTime snapshot={snap} basis={'b'.repeat(32)} edit="new" draft={undefined} onDraft={noop} operation={new HoursCorrectionOperation()} isActive otherPending={false} onSubmit={noop} onRetry={noop} onReset={noop} onRefresh={noop} onEdit={noop} cancel="/app/my-time"/>);
+ it.each([
+  ['en', 'View older requests', 'View newer requests', 'No requests on this page'],
+  ['es', 'Ver solicitudes anteriores', 'Ver solicitudes más recientes', 'No hay solicitudes en esta página'],
+ ] as const)('opens older decisions, retains their return page and recovers from an empty page in %s',(lang,older,newer,noRows)=>{
+  const old={id:'16a12d8a-7b98-43fd-9270-24be7f87230f',kind:'MISSING_ENTRY',status:'APPROVED',
+   proposedStartAt:'2026-10-01T12:00:00Z',proposedEndAt:'2026-10-01T13:00:00Z'} as PublicCorrectionItem;
+  const render=(page:number,requests:PublicCorrectionItem[])=>onlyB(inPage(head,<PortalLangProvider lang={lang}><CorrectionsB
+   snapshot={{...empty,totalRequests:51,requests}} decided page={page}/></PortalLangProvider>));
+  const first=render(1,[old]),second=render(2,[old]),pastEnd=render(3,[]);
+  expect(first).toContain(older);expect(first).toContain('filter=decided&amp;page=2');expect(first).not.toContain(newer);
+  expect(second).toContain(newer);expect(second).not.toContain(older);
+  expect(second).toContain('requestId='+old.id+'&amp;filter=decided&amp;page=2');
+  expect(pastEnd).toContain(noRows);expect(pastEnd).toContain(newer);expect(pastEnd).not.toContain(older);
+ });
  it('keeps one form: the hero says what a lone missed shift is, the form card ends in Send and the review line',()=>{
   const html=fix(snapshot),b=onlyB(html),rest=withoutB(html);
   expect(text(b)).toContain('Fix my time');expect(text(b)).toContain('Cancel');expect(text(b)).toContain('A missed whole shift, with no clock-in or clock-out');expect(b).not.toContain('<form');

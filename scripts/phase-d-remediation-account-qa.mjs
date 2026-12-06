@@ -22,7 +22,7 @@ const q=(text,values=[])=>app.database.executor.query({text,values});
 const headers=()=>({'X-Nevora-Time-Correction':'1',Origin:app.url,'Content-Type':'application/json'});
 const local=instant=>Temporal.Instant.from(instant).toZonedDateTimeISO('America/Puerto_Rico').toPlainDateTime().toString().slice(0,16);
 async function record(name,fn){activeCase=name;let observations={};try{await fn(v=>Object.assign(observations,v));results.push({name,result:'PASS',observations});}catch(e){results.push({name,result:'FAIL',observations,error:String(e.stack??e)});}await writeFile(dir+'/report.json',JSON.stringify({checkpoint,tree,sourceClean,results,consoleErrors,runtimeErrors},null,2));console.log(name+': '+results.at(-1).result);}
-// Managers stay on the 390px phone. Employees use corporate Time (Release 1) at 768px: "Fix a missed punch" opens the Fix my
+// Managers stay on the 390px phone. Employees use corporate Time (Release 1) at 768px: "Fix my time" opens the Fix my
 // time sheet, which sends through the saveEmployeeHoursCorrection Server Action and keeps one exact-operation recovery
 // ("Check submission status") while the outcome is unconfirmed. Its Day field offers the last 31 days, so these
 // browser-driven missed shifts use recent business dates.
@@ -31,6 +31,25 @@ async function login(c,id){const p=await c.newPage();p.setDefaultTimeout(12000);
 async function page(c,path){const p=await c.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>runtimeErrors.push({case:activeCase,message:String(e).replaceAll(app.url,'[owned-origin]'),stack:e.stack?.replaceAll(app.url,'[owned-origin]')}));p.on('console',m=>{if(m.type()==='error')consoleErrors.push({case:activeCase,message:m.text().replaceAll(app.url,'[owned-origin]')});});const response=await p.goto(app.url+path,{waitUntil:'domcontentloaded'});assert(response?.ok());await p.bringToFront();return p;}
 // Replays a captured correction Server Action from the same browser context (whatever session its cookies now hold).
 async function replayAction(c,captured){const response=await c.request.post(app.url+MISSED_SHIFT_PATH,{headers:{'next-action':captured.headers['next-action'],'content-type':captured.headers['content-type'],accept:'text/x-component',origin:app.url},data:captured.body,maxRedirects:0});const text=await response.text();return {status:response.status(),recorded:/"status":"recorded"/.test(text),denied:/"status":"denied"/.test(text)};}
+// Headless bringToFront does not reliably deliver document visibility transitions.
+// Employee Time deliberately ignores focus alone: explicitly model a persisted
+// page resume, and prove the server rejects the old authority. This does not
+// certify focus-only invalidation of a continuously visible window.
+async function resumeEmployeeHours(p){
+ const denied=p.waitForResponse(r=>new URL(r.url()).pathname.startsWith('/api/employee/hours/')&&[401,403].includes(r.status()));
+ await p.bringToFront();
+ await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+ const response=await denied;
+ assert([401,403].includes(response.status()),'Resumed employee Hours rejects the previous session authority');
+ return response.status();
+}
+async function waitForAccessChanged(p){
+ try{await accessChanged(p).waitFor();}catch(error){
+  const name=activeCase.replace(/[^a-z0-9]+/gi,'-');
+  await writeFile(dir+'/'+name+'-access-failure.json',JSON.stringify({url:p.url().replaceAll(app.url,'[owned-origin]'),text:await p.locator('body').innerText(),formCount:await fixForm(p).count(),retryCount:await checkSubmission(p).count()},null,2));
+  await p.screenshot({path:dir+'/'+name+'-access-failure.png',fullPage:true});throw error;
+ }
+}
 async function settleReply(release,done){release();let timer;try{await Promise.race([done,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Held committed reply did not settle')),12000);})]);}finally{clearTimeout(timer);}}
 try{
  for(const engine of ['chromium','webkit']){
@@ -50,11 +69,11 @@ try{
     const commands=[];await p.route('**/app/my-time**',route=>{if(!isCorrectionAction(route.request()))return route.continue();commands.push({body:route.request().postData(),payload:correctionPayload(route.request())});return commands.length===1?route.abort('failed'):route.continue();});
     await sendFix(p).click();await checkSubmission(p).waitFor();
     const operationId=commands[0].payload.command.operationId;const preCount=(await q('SELECT count(*)::int AS n FROM time_correction_requests WHERE id=$1',[operationId]))[0].n;assert.equal(preCount,0);
-    await login(c,'RV-E2');await p.bringToFront();await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await accessChanged(p).waitFor();
+    await login(c,'RV-E2');const resumeStatus=await resumeEmployeeHours(p);
+    await waitForAccessChanged(p);
     const retryCount=await checkSubmission(p).count();
     await p.screenshot({path:dir+'/'+engine+'-employee-account-switch.png',fullPage:true,caret:'initial'});
-    o({beforeCommit:true,originalAccount:'RV-E1',currentAccount:'RV-E2',retryCount,formAfterSwitch:await fixForm(p).count(),commandsBeforeRetry:commands.map(command=>command.payload),originalRequestCount:preCount});
+    o({resumeStatus,beforeCommit:true,originalAccount:'RV-E1',currentAccount:'RV-E2',retryCount,formAfterSwitch:await fixForm(p).count(),commandsBeforeRetry:commands.map(command=>command.payload),originalRequestCount:preCount});
     if(retryCount){await checkSubmission(p).click();await recordedReceipt(p).waitFor();o({replayedCommand:commands[1]?.payload,sameCommand:commands[1]?.body===commands[0].body,persisted:await q('SELECT id::text,employee_id,reason FROM time_correction_requests WHERE id=$1',[operationId])});}
     assert.equal(retryCount,0,'Recovery must be cleared when the authenticated account changes in another tab');
     assert.equal(await fixForm(p).count(),0,'The original account\'s unsent sheet is not shown to the new account');
@@ -99,7 +118,7 @@ try{
       catch{replyFailure=true;}finally{finishReply();}
      });
      await sendFix(p).click();const deadline=Date.now()+15000;while(!committed&&!replyFailure){assert(Date.now()<deadline);await new Promise(resolve=>setTimeout(resolve,20));}assert.equal(replyFailure,false);
-     await login(c,currentAccount);await p.bringToFront();await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await accessChanged(p).waitFor();
+     await login(c,currentAccount);const resumeStatus=await resumeEmployeeHours(p);await waitForAccessChanged(p);
      await settleReply(release,replyDone);assert.equal(replyFailure,false);assert(['fulfilled','request-aborted'].includes(replyOutcome));if(replyOutcome!=='fulfilled')assert(originalRequest.failure());
      // Wait for the obsolete promise to settle; it must not resurrect shared recovery.
      await p.waitForTimeout(150);assert.equal(await checkSubmission(p).count(),0);assert.equal(await fixForm(p).count(),0);assert(!await p.locator('body').innerText().then(t=>t.includes('late private fictional reason')));
@@ -111,7 +130,7 @@ try{
      const rows=await q('SELECT employee_id FROM time_correction_requests WHERE id=$1',[original.payload.command.operationId]);assert.deepEqual(rows,[{employee_id:'RV-E1'}]);
      assert.equal((await q("SELECT count(*)::int AS n FROM time_correction_requests WHERE employee_id='RV-E1'"))[0].n,ownBefore+1,'One logical request');assert.equal((await q("SELECT count(*)::int AS n FROM time_correction_requests WHERE employee_id='RV-E2'"))[0].n,0);
      await p.reload({waitUntil:'networkidle'});assert.equal(await checkSubmission(p).count(),0);
-     o({originalAccount:'RV-E1',currentAccount,staleReplays:replies,logicalRequests:1,lateReplyDiscarded:true,replyOutcome,remountHasNoStaleRetry:true});
+     o({resumeStatus,originalAccount:'RV-E1',currentAccount,staleReplays:replies,logicalRequests:1,lateReplyDiscarded:true,replyOutcome,remountHasNoStaleRetry:true});
     }finally{release?.();await c.close();}
    });
   }
@@ -120,9 +139,9 @@ try{
     await login(c,'RV-E1');const p=await page(c,MISSED_SHIFT_PATH);await fillMissedShiftForm(p,{date:days.expired,start:'2am',end:'3am',note:'Expired fictional intent '+engine});let captured;
     await p.route('**/app/my-time**',route=>{if(!isCorrectionAction(route.request()))return route.continue();captured={headers:route.request().headers(),body:route.request().postData(),payload:correctionPayload(route.request())};return route.abort('failed');});
     await sendFix(p).click();await checkSubmission(p).waitFor();
-    await q("UPDATE employee_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE employee_id='RV-E1'");await p.evaluate(()=>window.dispatchEvent(new Event('focus')));await accessChanged(p).waitFor();assert.equal(await checkSubmission(p).count(),0);
+    await q("UPDATE employee_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE employee_id='RV-E1'");const resumeStatus=await resumeEmployeeHours(p);await waitForAccessChanged(p);assert.equal(await checkSubmission(p).count(),0);
     const reply=await replayAction(c,captured);assert.equal(reply.recorded,false);assert.equal((await q('SELECT count(*)::int AS n FROM time_correction_requests WHERE id=$1',[captured.payload.command.operationId]))[0].n,0);
-    o({expiredReplay:reply,logicalRequests:0,retryCleared:true});
+    o({resumeStatus,expiredReplay:reply,logicalRequests:0,retryCleared:true});
    }finally{await c.close();}
   });
 

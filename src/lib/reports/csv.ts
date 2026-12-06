@@ -9,7 +9,7 @@ export function csvDocument(rows:readonly (readonly unknown[])[]):string{return 
 /** Serialize the observed report with BOM, exact nanosecond columns and explicit
  * unavailable/definition rows. Keep source provenance and formula-safe cell escaping
  * when adding categories so a spreadsheet cannot silently reinterpret source text. */
-export function reportCsv(r:PeriodReports):string{
+export function reportCsv(r:PeriodReports,lang:'en'|'es'='en'):string{
  const rows:unknown[][]=[['model_version','workspace_id','period_start','period_end','time_zone','observed_at','category','record_id','employee_id','label','recorded_nanoseconds','break_nanoseconds','scheduled_nanoseconds','difference_nanoseconds','state','revision','source_hash','start_at','end_at','detail']];
  const scope=[1,r.workspaceId,r.period.startDate,r.period.endDate,r.timeZone,r.observedAt];
  const add=(category:string,id:string,employeeId:string,label:string,recorded:string|null='',breaks:string|null='',scheduled:string|null='',difference:string|null='',state='',revision:number|string='',hash='',start='',end='',detail='')=>rows.push([...scope,category,id,employeeId,label,recorded,breaks,scheduled,difference,state,revision,hash,start,end,detail]);
@@ -22,6 +22,9 @@ export function reportCsv(r:PeriodReports):string{
  for(const l of r.attendance.limitations)add('attendance_limitation',l.entryId,'',l.reason,'','','','', 'unavailable','','','','',l.breakId??'');
  for(const id of r.attendance.unavailableEmployeeIds)add('attendance_source',id,id,'Source unavailable','','','','','unavailable');
  for(const row of [...r.callouts,...r.timeOff])add(row.kind.toLowerCase(),row.id,row.employeeId,row.employeeName,'','','','',row.status,'','',row.date,row.endDate);
+ const submittedBasis=lang==='es'?'Solicitudes enviadas durante el período; las fechas de días libres pueden ser posteriores. Cada persona cuenta una vez.':'Requests submitted during the period; time-off dates may be later. Each person counts once.';
+ add('time_off_submitted_summary','','',lang==='es'?'Personas que solicitaron días libres':'People who requested time off','','','','','recorded','','','','',`${new Set(r.timeOffSubmitted.map(row=>row.employeeId)).size}; ${submittedBasis}`);
+ for(const row of r.timeOffSubmitted)add('time_off_submitted',row.id,row.employeeId,row.employeeName,'','','','',row.status,'','',row.date,row.endDate,`${lang==='es'?'Enviada':'Submitted'}: ${row.createdAt}`);
  for(const row of r.shiftChanges)add('shift_change',row.id,row.employeeId,row.requestKind,'','','','',row.eventKind,row.requestRevision,'',row.sourceDate,'',`${row.kind}; request: ${row.requestId}; outcome: ${row.outcomeMode??'unavailable'}`);
  add('overtime','','','Overtime','','','','','unavailable','','','','',r.overtime.reason);
  add('coverage','','','Coverage outcomes','','','','','recorded','','','','',`${r.coverageReliability.completedCoverageRequests}/${r.coverageReliability.observedCoverageRequests}; ${r.coverageReliability.definition}`);

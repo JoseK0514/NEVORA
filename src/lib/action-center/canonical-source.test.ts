@@ -285,3 +285,18 @@ describe('coverage request complete subject capture regression',()=>{
     expect(row).not.toHaveProperty('meta'); expect(row).not.toHaveProperty('readAllowed');
   });
 });
+
+
+it('R4 preserves every archived revision location while public timecard history is bounded',()=>{
+  const original=card(),base=original.projection.cards[0];
+  const history=Array.from({length:100},(_,index)=>({...base.history[0],revision:101-index}));
+  const projection=parseTimecardsResponse({...original.projection,cards:[{...base,revision:101,history,
+    historyPaging:{total:101,nextBeforeRevision:2}}]},original.projection.period);
+  const archive=Array.from({length:101},(_,index)=>({revision:101-index,occurredAt:base.history[0].occurredAt,
+    correctionIds:[],locationIds:[index===100?'oldest-retained-location':'retained-card-location']}));
+  const capture={...original,projection,currentSources:[{...original.currentSources[0],historyArchive:archive}]};
+  const result=prepareTimecardActionRows(capture);
+  expect(result.rows[0].capturedLocationIds).toContain('oldest-retained-location');
+  expect(()=>prepareTimecardActionRows({...capture,currentSources:[{...capture.currentSources[0],historyArchive:archive.slice(0,100)}]})).toThrow();
+  expect(()=>prepareTimecardActionRows({...capture,currentSources:[{...capture.currentSources[0],historyArchive:archive.map((h,i)=>i===0?{...h,locationIds:['wrong-location']}:h)}]})).toThrow();
+});

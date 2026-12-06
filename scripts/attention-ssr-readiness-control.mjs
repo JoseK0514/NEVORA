@@ -17,12 +17,12 @@ export async function runAttentionSsrReadinessControl(){
   b.onResolve({filter:/^next\/navigation$/},()=>({path:'router',namespace:'fixture'}));
   b.onResolve({filter:/^@\/app\/app\/schedule\/acknowledge-actions$/},()=>({path:'action',namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='router'
-   ?'const router={refresh(){window.fictionalRefreshes=(window.fictionalRefreshes??0)+1;}};export function useRouter(){return typeof window!=="undefined"&&window.fictionalRouter?window.fictionalRouter:router;}'
+   ?'export const usePathname=()=>"/app/schedule";export const useSearchParams=()=>new URLSearchParams();const router={refresh(){window.fictionalRefreshes=(window.fictionalRefreshes??0)+1;}};export function useRouter(){return typeof window!=="undefined"&&window.fictionalRouter?window.fictionalRouter:router;}'
    :'export async function acknowledgeScheduleAction(){throw Error("No action is submitted in this lifecycle control");}',loader:'js',resolveDir:source}));
  }};
- const options={bundle:true,write:false,jsx:'automatic',loader:{'.css':'empty'},plugins:[plugin]};
+ const options={bundle:true,write:false,outdir:join(source,'.attention-fixture'),jsx:'automatic',loader:{'.css':'empty','.module.css':'local-css'},plugins:[plugin]};
  const serverBundle=await build({...options,stdin:{contents:imports+"import{renderToString}from'react-dom/server';export function render(){return renderToString("+element+");}",resolveDir:source,loader:'tsx'},platform:'node',format:'cjs',external:['react','react-dom/server']});
- const fixtureModule={exports:{}};new Function('module','exports','require',serverBundle.outputFiles[0].text)(fixtureModule,fixtureModule.exports,project);
+ const fixtureModule={exports:{}};new Function('module','exports','require',serverBundle.outputFiles.find(file => file.path.endsWith('.js')).text)(fixtureModule,fixtureModule.exports,project);
  const markup=fixtureModule.exports.render();
  const clientBundle=await build({...options,stdin:{contents:imports+"import{hydrateRoot}from'react-dom/client';let root;window.startHydration=()=>{root=hydrateRoot(document.getElementById('root'),"+element+");};window.renderConfirmation=()=>root.render("+element+");window.unmountConfirmation=()=>root.render(null);window.replaceRouter=()=>{window.fictionalRouter={refresh(){window.fictionalRefreshes=(window.fictionalRefreshes??0)+1;}};window.renderConfirmation();};",resolveDir:source,loader:'tsx'},platform:'browser',format:'iife',define:{'process.env.NODE_ENV':'"development"','process.env':'{}'}});
  // Preserve native registration/removal, callback arguments and this. This leaf
@@ -48,11 +48,15 @@ window.MessageChannel=class extends NativeMessageChannel{constructor(){super();c
 window.releaseReactTasks=()=>{window.holdReactTasks=false;for(const run of window.heldReactTasks.splice(0))run();};
 window.snapshotLifecycle=()=>({at:performance.now(),authorityFields:document.querySelectorAll('input[name="authority"]').length,sameOperation:document.querySelector('input[name="operationId"]')?.value==='fictional-ssr-operation',activeListeners:window.effectRecords.filter(r=>r.active).length,registrations:window.effectRecords.reduce((n,r)=>n+r.registrations,0),removals:window.effectRecords.reduce((n,r)=>n+r.removals,0),invocations:window.effectRecords.reduce((n,r)=>n+r.invocations,0),heldTasks:window.heldReactTasks.length,preparing:[...document.querySelectorAll('[role="status"]')].some(node=>node.textContent==='Preparing confirmation…'),buttons:document.querySelectorAll('button').length});
 window.observeConfirmation=()=>{let present=false;new MutationObserver(()=>{const state=window.snapshotLifecycle();if(state.authorityFields&&!present)window.effectClock.push({event:'form-attached',...state});present=state.authorityFields>0;}).observe(document.getElementById('root'),{childList:true,subtree:true});};`;
+ const javascript = clientBundle.outputFiles.find(file => file.path.endsWith('.js'));
+ const styles = clientBundle.outputFiles.find(file => file.path.endsWith('.css'));
+ assert(javascript?.contents.length && styles?.contents.length, 'Fixture must serve the application script and CSS modules');
  const server=createServer((req,res)=>{
+  if(req.url==='/fixture.css'){res.setHeader('Content-Type','text/css');res.end(styles.contents);return;}
   res.setHeader('Cache-Control','no-store');
-  if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript; charset=utf-8');res.end(clientBundle.outputFiles[0].contents);return;}
+  if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript; charset=utf-8');res.end(javascript.contents);return;}
   res.setHeader('Content-Type','text/html; charset=utf-8');
-  res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fictional SSR readiness control</title><script>'+controls+'</script></head><body><main id="root">'+markup+'</main><script>window.observeConfirmation();</script><script src="/bundle.js"></script></body></html>');
+  res.end('<!doctype html><html lang="en"><head><link rel="stylesheet" href="/fixture.css"><meta charset="utf-8"><title>Fictional SSR readiness control</title><script>'+controls+'</script></head><body><main id="root">'+markup+'</main><script>window.observeConfirmation();</script><script src="/bundle.js"></script></body></html>');
  });
  await new Promise(ready=>server.listen(0,'127.0.0.1',ready));
  const origin='http://127.0.0.1:'+server.address().port,results=[];

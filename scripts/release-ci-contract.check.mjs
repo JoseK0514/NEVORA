@@ -17,7 +17,9 @@ test('the collaboration branch receives the same CI push gates as development',(
 });
 
 test('release validation scans the production build for development-only markers',()=>{
- const steps=workflow.jobs.validate.steps;
+ const validation=workflow.jobs.validate;
+ assert(validation['timeout-minutes']>=40,'Validation needs at least 40 minutes for the unit suite, production builds, and audits');
+ const steps=validation.steps;
  const build=steps.findIndex(step=>step.run==='node scripts/release-build.mjs');
  const scan=steps.findIndex(step=>step.run==='npm run test:dev:production');
  assert(build>=0&&scan>build,'Production marker gate must follow the source-bound build');
@@ -293,9 +295,9 @@ test('runtime installers prefer the existing official mirror before every apt de
  }
 });
 test('feature candidates run through PRs without a duplicate branch-push execution',()=>{
- assert.deepEqual(workflow.on.push.branches,['development','main','claude-codex-collab-nevora']);
+ assert.deepEqual(workflow.on.push.branches,['development','main','claude-codex-collab-nevora','nevora-release-ready']);
  assert.deepEqual(workflow.on.push.tags,['candidate/backend-completion/**']);
- for(const target of ['development','main','codex/verify-preview-33'])assert(workflow.on.pull_request.branches.includes(target));
+ for(const target of ['development','main','nevora-first-release','codex/verify-preview-33'])assert(workflow.on.pull_request.branches.includes(target));
  assert.equal(workflow.concurrency['cancel-in-progress'],"${{ github.event_name == 'pull_request' }}");
 });
 test('all triggered candidate branches receive mandatory SQL and browser gates',()=>{
@@ -464,4 +466,16 @@ test('release SQL has a bounded overall budget for all mandatory sequential suit
  };
  const job=workflow.jobs['release-postgres'];verify(job);
  for(const minutes of [0,30,51,undefined])assert.throws(()=>verify({...job,'timeout-minutes':minutes}));
+});
+test('timecard absence lookup runs in canonical SQL and the normal targeted owned runner',()=>{
+ const file='src/test/integration/clocker-timecard-absence-check.integration.ts';
+ const expected=expectedClockerFiles(process.cwd());
+ assert(expected.includes(file),'Absence lookup missing from canonical SQL inventory');
+ const groups=verifyClockerAllocation(JSON.parse(readFileSync('scripts/clocker-sql-shards.json','utf8')),expected);
+ assert(groups['4/4'].includes(file),'Absence lookup missing beside timecard SQL scenarios');
+ const target=readFileSync('vitest.timecard-absence-check-integration.config.mts','utf8');
+ assert(target.includes(file),'Targeted configuration omitted absence lookup');
+ const fixture=readFileSync(file,'utf8');
+ assert(fixture.includes('createDisposableFoundationDatabase'), 'Normal Clocker runner requires an owned foundation fixture');
+ assert(!fixture.includes('createDisposableExchangeDatabase'),'Exchange-prefix fixture is incompatible with normal Clocker runner');
 });

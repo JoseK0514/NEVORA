@@ -155,7 +155,7 @@ describe('portal service worker source', () => {
     } finally { clearTimeout(deadline); }
     expect(completed).toBe(assets.length);
     expect(h.writes.slice().sort()).toEqual(assets.slice().sort());
-    const cache = await h.caches.open('fuel-portal-public-v5');
+    const cache = await h.caches.open('fuel-portal-public-v6');
     for (const path of assets) {
       const response = await cache.match(path);
       expect(response?.headers.get('X-Public-Asset')).toBe(path);
@@ -187,7 +187,9 @@ describe('portal service worker source', () => {
     const h = harness(); await h.message('SET_OWNER'); await h.push(buildPushEnvelope(intent, generation));
     expect(h.notices).toHaveLength(1); expect(JSON.stringify(h.notices[0].data)).not.toContain('private');
   });
-  it.each([...PUSH_KINDS])('retains exact legacy copy pairs for queued %s envelopes',async kind=>{
+  // MISSED_CLOCK_IN (Dec 2, 2026) is new: it has only its current pair, never a legacy one.
+  const LEGACY_KINDS=PUSH_KINDS.filter(kind=>kind!=='MISSED_CLOCK_IN');
+  it.each([...LEGACY_KINDS])('retains exact legacy copy pairs for queued %s envelopes',async kind=>{
     const pair=kind==='COMMUNICATION'?['NEVORA update','Open NEVORA to review an update.']
       :['SCHEDULE_PUBLISHED','SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(kind)?['Your NEVORA Schedule Is Ready','Open NEVORA to review your schedule.']
       :kind==='SCHEDULE_CHANGED'?['Your NEVORA Schedule Changed','Open NEVORA to review your schedule.']
@@ -195,6 +197,13 @@ describe('portal service worker source', () => {
       :['NEVORA Request Update','Open NEVORA to review your pending task.'];
     const h=harness();await h.message('SET_OWNER');await h.push({...envelope,kind,title:pair[0],body:pair[1]});
     expect(h.notices).toHaveLength(1);
+  });
+  it('shows the missed clock-in alert only with its own generic pair',async()=>{
+    const shown=harness();await shown.message('SET_OWNER');await shown.push({...envelope,kind:'MISSED_CLOCK_IN',title:'Someone hasn\u2019t clocked in',body:'Open NEVORA to see who.'});
+    expect(shown.notices).toHaveLength(1);
+    for(const [title,body] of [['NEVORA Request Update','Open NEVORA to review your pending task.'],['A shift needs cover','Open NEVORA to find cover.'],['Ana Rivera hasn\u2019t clocked in','Open NEVORA to see who.'],[null,null]]){
+      const h=harness();await h.message('SET_OWNER');await h.push({...envelope,kind:'MISSED_CLOCK_IN',title,body});expect(h.notices).toEqual([]);
+    }
   });
   it.each([
     ['SCHEDULE_CHANGED','Your schedule changed','Open NEVORA to review your schedule.'],
@@ -302,14 +311,14 @@ describe('portal service worker source', () => {
     expect(h.windows[0].navigate).not.toHaveBeenCalled(); expect(h.self.clients.openWindow).not.toHaveBeenCalled();
   });
   it('updates retain the normal waiting lifecycle and clean only owned cache versions', async () => {
-    const h = harness(); h.stores.set('fuel-portal-public-v0', new Map()); h.stores.set('fuel-portal-public-v1', new Map()); h.stores.set('fuel-portal-public-v2', new Map()); h.stores.set('fuel-portal-public-v3', new Map()); h.stores.set('fuel-portal-public-v4', new Map()); h.stores.set('another-app-v1', new Map());
+    const h = harness(); h.stores.set('fuel-portal-public-v0', new Map()); h.stores.set('fuel-portal-public-v1', new Map()); h.stores.set('fuel-portal-public-v2', new Map()); h.stores.set('fuel-portal-public-v3', new Map()); h.stores.set('fuel-portal-public-v4', new Map()); h.stores.set('fuel-portal-public-v5', new Map()); h.stores.set('another-app-v1', new Map());
     await h.dispatch('install'); await h.dispatch('activate'); await h.message('UPDATE_WAITING');
-    expect(h.stores.has('fuel-portal-public-v0')).toBe(false); expect(h.stores.has('fuel-portal-public-v1')).toBe(false); expect(h.stores.has('fuel-portal-public-v2')).toBe(false); expect(h.stores.has('fuel-portal-public-v3')).toBe(false); expect(h.stores.has('fuel-portal-public-v4')).toBe(false); expect(h.stores.has('fuel-portal-public-v5')).toBe(true); expect(h.stores.has('another-app-v1')).toBe(true);
+    expect(h.stores.has('fuel-portal-public-v0')).toBe(false); expect(h.stores.has('fuel-portal-public-v1')).toBe(false); expect(h.stores.has('fuel-portal-public-v2')).toBe(false); expect(h.stores.has('fuel-portal-public-v3')).toBe(false); expect(h.stores.has('fuel-portal-public-v4')).toBe(false); expect(h.stores.has('fuel-portal-public-v5')).toBe(false); expect(h.stores.has('fuel-portal-public-v6')).toBe(true); expect(h.stores.has('another-app-v1')).toBe(true);
     expect(h.self.skipWaiting).not.toHaveBeenCalled(); expect(h.self.clients.claim).not.toHaveBeenCalled(); expect(h.self.registration.unregister).not.toHaveBeenCalled(); expect(h.windows[0].navigate).not.toHaveBeenCalled();
     expect(h.windows[0].postMessage).toHaveBeenCalledWith({ version: 1, type: 'UPDATE_WAITING' });
   });
   it('retirement variant only removes owned caches and own registration', async () => {
-    const h = harness(undefined, true); h.stores.set('fuel-portal-public-v0', new Map()); h.stores.set('fuel-portal-public-v1', new Map()); h.stores.set('fuel-portal-public-v2', new Map()); h.stores.set('another-app-v1', new Map());
+    const h = harness(undefined, true); h.stores.set('fuel-portal-public-v0', new Map()); h.stores.set('fuel-portal-public-v1', new Map()); h.stores.set('fuel-portal-public-v2', new Map()); h.stores.set('fuel-portal-public-v5', new Map()); h.stores.set('another-app-v1', new Map());
     await h.dispatch('install'); await h.dispatch('activate');
     expect(h.self.registration.unregister).toHaveBeenCalledOnce(); expect([...h.stores.keys()]).toEqual(['another-app-v1']); expect(h.writes).toEqual([]); expect(await h.fetchRequest('/app')).toBeUndefined();
     expect(h.self.skipWaiting).not.toHaveBeenCalled(); expect(h.self.clients.claim).not.toHaveBeenCalled();
