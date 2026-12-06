@@ -2,7 +2,7 @@ import type {BillingOwner} from "./owner-authority";
 import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import type { PoolClient } from "pg";
-import type { BillingPort,PlanChangeResult } from "./service";
+import type { BillingPort,PlanChangeResult,ClosureMode,ClosureResult } from "./service";
 import { CommerceStore, type Business } from "./store";
 import { CommerceError, type PlanKey } from "./model";
 import {prepareCheckoutPlan,executeCheckoutCustomer,prepareCheckoutIntent,executePreparedCheckout,recoverCheckouts,type CheckoutPlan,type PreparedCheckout,type KnownCheckout} from "./checkout";
@@ -162,6 +162,29 @@ export class StripeBilling implements BillingPort {
       const safe=error instanceof Error&&'type' in error&&error.type==='StripeIdempotencyError'?new CommerceError('idempotency_conflict',409):error;
       return op.fail(safe);
     }
+  }
+  /** Company closure (docs/native/company-closure-contract.md). `now` cancels at once without proration or a final
+   * invoice, so nothing more is charged and unused days aren't refunded (Jose, Dec 5, 2026). `period_end` stops renewal;
+   * `resume` turns it back on after an undo. Idempotent per closure operation and mode; the business row follows through
+   * the same subscription sync as a webhook. */
+  async closure(business: Business, operation: string, mode: ClosureMode): Promise<ClosureResult> {
+    await this.verifyAccount();
+    const id = business.subscriptionId;
+    if (!id) return { state: "none" };
+    const subscription = await this.stripe.subscriptions.retrieve(id);
+    assertOwnedSubscription(subscription, business);
+    if (terminalSubscription(subscription.status)) return { state: mode === "resume" ? "none" : "done" };
+    const key = `nevora-closure:${business.id}:${operation}:${mode}`;
+    try {
+      if (mode === "now") await this.stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false }, { idempotencyKey: key });
+      else if (subscription.cancel_at_period_end !== (mode === "period_end"))
+        await this.stripe.subscriptions.update(id, { cancel_at_period_end: mode === "period_end" }, { idempotencyKey: key });
+    } catch (error) {
+      if (error instanceof Error && "type" in error && error.type === "StripeIdempotencyError") throw new CommerceError("idempotency_conflict", 409);
+      throw error;
+    }
+    await this.syncSubscription(id);
+    return { state: "done" };
   }
   async webhook(raw: string, signature: string) {
     if(!this.options.webhookSecret)throw new CommerceError('webhook_not_configured',503);

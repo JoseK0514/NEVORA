@@ -14,7 +14,13 @@ export interface BillingPort {
   portal(business: Business, operation: string,owner?:BillingOwner|null,lang?:CommerceLanguage,context?:BillingOperationContext): Promise<string>;
   planChange?(business:Business,operation:string,plan:PlanKey,owner?:BillingOwner|null,lang?:CommerceLanguage,context?:BillingOperationContext):Promise<PlanChangeResult>;
   webhook(raw: string, signature: string): Promise<void>;
+  /** Company closure from the app (docs/native/company-closure-contract.md): stop billing now, at the period end, or
+   * resume renewal after an undo. `none`: there is no live subscription to change. */
+  closure?(business: Business, operation: string, mode: ClosureMode): Promise<ClosureResult>;
 }
+export type ClosureMode = 'now' | 'period_end' | 'resume';
+export type ClosureResult = { state: 'done' | 'none' };
+const CLOSURE_MODES: readonly string[] = ['now', 'period_end', 'resume'];
 export type PlanChangeResult={url:string;plan:PlanKey;effective:'after_payment'|'period_end'};
 export type CommerceOptions = {
   store: CommerceStore;
@@ -136,6 +142,16 @@ export function createCommerce(options: CommerceOptions) {
             url: `${options.uiOrigin ?? options.origin}/pages/plans#handoff=${proof}`,
             expiresIn: 120,
           });
+        }
+        if (path === "/internal/closure" && request.method === "POST") {
+          if (!options.billing?.closure) throw new CommerceError("billing_unavailable", 503);
+          let input: unknown;
+          try { input = JSON.parse(await body(request, 1024)); } catch { throw new CommerceError("invalid_json"); }
+          const { operationId, mode } = (input && typeof input === "object" && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+          if (typeof operationId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(operationId)
+            || typeof mode !== "string" || !CLOSURE_MODES.includes(mode) || Object.keys(input as object).length !== 2)
+            throw new CommerceError("invalid_closure");
+          return answer(await options.billing.closure(business, operationId, mode as ClosureMode));
         }
         throw new CommerceError("not_found", 404);
       }

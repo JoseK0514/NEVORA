@@ -56,3 +56,14 @@ it('signs an Owner in through the same guarded session as an Employee', async ()
   expect(result.state).toBe('signed_in');
   if (result.state === 'signed_in') expect(result.employee.role).toBe('OWNER');
 });
+
+// Company closure (Jose, Dec 5, 2026): a closed company answers workspace_closed, whether the password check saw it or
+// the closing transaction fenced the session insert.
+it('answers workspace_closed for a closed company and creates no session', async () => {
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'closed'}), executor})).toEqual({state: 'workspace_closed'});
+  expect(transaction).not.toHaveBeenCalled();
+  transaction.mockRejectedValue(new Error('invalid input syntax for type integer: "session_workspace_closed"'));
+  expect(await nativeSignIn('x', 'y', null, {check: async () => ({state: 'verified', employee: credential() as never}), executor})).toEqual({state: 'workspace_closed'});
+  const statements = (transaction.mock.calls[0] as unknown[])[0] as {text: string}[];
+  expect(statements.some(s => s.text.includes('session_workspace_closed'))).toBe(true);
+});

@@ -164,14 +164,23 @@ final class OwnerRequestsUITests: XCTestCase {
         XCTAssertTrue(el(app, "owner.decision.approve").waitForExistence(timeout: 10), "Approve opens the request")
         let question = app.staticTexts.matching(NSPredicate(format: "label IN {'Approve this request?', '¿Aprobar esta solicitud?'}")).firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 5), "The confirmation asks before approving")
+        XCTAssertTrue(app.alerts.firstMatch.exists, "The confirmation is an alert VoiceOver can reach")
         sleep(1)
         snapshot("\(tag)-06-approve-confirm")
         try audit(app, "\(tag) approve confirmation", into: found)
-        // Leave without deciding: Cancel where the dialog shows one, otherwise a tap outside it.
+        // Leave without deciding. The audit's text-size pass runs while the alert is up, so wait for it to settle.
         let cancel = app.buttons.matching(NSPredicate(format: "label IN {'Not now', 'Ahora no'}")).firstMatch
-        // At default sizes iOS shows a pop-up whose cancel button is hidden: a tap outside it, inside the sheet, closes it.
-        if tag.contains("xxxl") { XCTAssertTrue(cancel.isHittable, "At the largest text the confirmation shows its way out") }
-        if cancel.isHittable { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap() }
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: cancel)
+        let result = XCTWaiter().wait(for: [settled], timeout: 5)
+        if result != .completed {
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "\(tag) tree without a way out"; tree.lifetime = .keepAlways; add(tree)
+            if let dir = ProcessInfo.processInfo.environment["NEVORA_DUMP_DIR"] {
+                try? app.debugDescription.write(toFile: dir + "/\(tag)-tree.txt", atomically: true, encoding: .utf8)
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/\(tag)-no-way-out.png"))
+            }
+        }
+        XCTAssertEqual(result, .completed, "The confirmation shows its way out, to VoiceOver too")
+        cancel.tap()
         sleep(1)
         snapshot("\(tag)-07-sheet-after-cancel")
         try audit(app, "\(tag) decision sheet", into: found)

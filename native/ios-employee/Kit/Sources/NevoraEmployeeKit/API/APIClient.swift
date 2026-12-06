@@ -162,6 +162,7 @@ public actor APIClient {
         case (_, "invalid"): return .invalid
         case (_, "busy"): return .busy
         case (_, "deleting"): return .deleting
+        case (_, "workspace_closed"): return .workspaceClosed
         case (_, "password_setup_required"): return .passwordSetupRequired(replacementCode: reply?.replacementProof)
         case (_, "role_unsupported"): return .roleUnsupported
         default: throw Self.error(status: status, data: data)

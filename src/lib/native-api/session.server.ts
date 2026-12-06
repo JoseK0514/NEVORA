@@ -12,7 +12,7 @@ import type { SqlExecutor } from '@/lib/notifications/types';
 export type NativeSignIn =
   | { state: 'signed_in'; token: string; expiresAt: string; employee: { id: string; firstName: string; lastName: string; role: UserRole } }
   | { state: 'password_setup_required'; replacementProof: string | null }
-  | { state: 'invalid' | 'busy' | 'deleting' | 'role_unsupported' };
+  | { state: 'invalid' | 'busy' | 'deleting' | 'workspace_closed' | 'role_unsupported' };
 
 type Deps = {
   check: typeof checkPasswordSignIn; executor: () => SqlExecutor; seal: (token: string, expiresAt: number) => Promise<string>;
@@ -36,6 +36,7 @@ export async function nativeSignIn(employeeId: string, password: string, forward
   const deps: Deps = { ...defaults, ...overrides };
   const check = await deps.check(employeeId, password, forwardedFor);
   if (check.state === 'invalid' || check.state === 'busy' || check.state === 'deleting') return { state: check.state };
+  if (check.state === 'closed') return { state: 'workspace_closed' };
   if (check.state === 'replace') {
     if (!nativeApiRole(check.employee.role)) return { state: 'role_unsupported' };
     const replacement = await deps.replacement(check.employee.id, check.employee);
@@ -49,6 +50,7 @@ export async function nativeSignIn(employeeId: string, password: string, forward
     await deps.executor().transaction([...prepared.guards, prepared.insert]);
   } catch (error) {
     if (error instanceof Error && error.message.includes('session_login_changed')) return { state: 'invalid' };
+    if (error instanceof Error && error.message.includes('session_workspace_closed')) return { state: 'workspace_closed' };
     throw error;
   }
   return {

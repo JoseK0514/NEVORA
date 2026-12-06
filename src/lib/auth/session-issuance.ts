@@ -21,5 +21,9 @@ export function prepareSession(employeeId: string, reviewed: ReviewedLoginCreden
       WHERE e.id=$1 AND e.active AND e.updated_at::text=$2
         AND NOT c.must_change_password AND c.password_hash=$3 AND c.password_updated_at::text=$4
     ) THEN '1' ELSE 'session_login_changed' END)::integer`, values: [employeeId, reviewed.updated_at, reviewed.password_hash, reviewed.password_updated_at] },
+    // A closed company issues no session on any path, passkeys included (docs/native/company-closure-contract.md).
+    // A sign-in already in flight is fenced by the updated_at check above: closing bumps every employee row.
+    { text: `SELECT (CASE WHEN NOT EXISTS (SELECT 1 FROM workspaces WHERE singleton AND NOT active)
+      THEN '1' ELSE 'session_workspace_closed' END)::integer`, values: [] },
   ], insert: { text: "INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,$2,$3)", values: [tokenHash, employeeId, expiresAt.toISOString()] } };
 }

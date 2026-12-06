@@ -26,7 +26,7 @@ export async function login(formData: FormData) {
 
   // Shared with the native sign-in route: admission, timing-safe verification and account-state checks.
   const check = await checkPasswordSignIn(typedId, password, (await headers()).get("x-forwarded-for"));
-  if (check.state === "invalid" || check.state === "busy" || check.state === "deleting") {
+  if (check.state === "invalid" || check.state === "busy" || check.state === "deleting" || check.state === "closed") {
     await keepLoginId(typedId);
     redirect(`/login?error=${check.state}${returnQuery}`);
   }
@@ -46,6 +46,7 @@ export async function login(formData: FormData) {
   try { await createSession(employee.id, employee); }
   catch (error) {
     if (error instanceof Error && error.message.includes('session_login_changed')) { await keepLoginId(typedId); redirect(`/login?error=invalid${returnQuery}`); }
+    if (error instanceof Error && error.message.includes('session_workspace_closed')) { await keepLoginId(typedId); redirect(`/login?error=closed${returnQuery}`); }
     throw error;
   }
   await clearLoginId();

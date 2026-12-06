@@ -1,6 +1,6 @@
 import * as rstestOriginal0 from "../../lib/auth/login-limits.server" with { rstest: 'importActual' };
 import { beforeEach, expect, it, rs } from '@rstest/core';
-const state = rs.hoisted(() => ({ replacement: rs.fn(), envelope: rs.fn(), allowed: rs.fn(async () => true), create: rs.fn(), destroy: rs.fn(), prepare: rs.fn(), credential: rs.fn(), activation: rs.fn(), verify: rs.fn(), activate: rs.fn(), deletion: rs.fn(), admit: rs.fn(), release: rs.fn(), forwarded: null as string | null, jar: new Map<string, { value: string; options: Record<string, unknown> }>() }));
+const state = rs.hoisted(() => ({ replacement: rs.fn(), envelope: rs.fn(), allowed: rs.fn(async () => true), create: rs.fn(), destroy: rs.fn(), prepare: rs.fn(), credential: rs.fn(), activation: rs.fn(), verify: rs.fn(), activate: rs.fn(), deletion: rs.fn(), closed: rs.fn(), admit: rs.fn(), release: rs.fn(), forwarded: null as string | null, jar: new Map<string, { value: string; options: Record<string, unknown> }>() }));
 rs.mock('@/lib/auth/login-limits', () => ({ passwordLoginAllowed: state.allowed }));
 rs.mock('next/headers', () => ({ headers: async () => new Headers(state.forwarded ? { 'x-forwarded-for': state.forwarded } : {}),
   cookies: async () => ({ get: (name: string) => state.jar.get(name), set: (name: string, value: string, options: Record<string, unknown>) => { if (options.maxAge === 0) state.jar.delete(name); else state.jar.set(name, { value, options }); } }) }));
@@ -13,13 +13,14 @@ rs.mock('@/lib/auth/password', () => ({ verifyPassword: state.verify, hashPasswo
 rs.mock('@/lib/notifications/logout', () => ({ prepareInstallationForLogin: state.prepare }));
 
 rs.mock('@/lib/account-deletion/requests.server', () => ({ activeDeletionRequest: state.deletion }));
+rs.mock('@/lib/workspace-closure/state.server', () => ({ workspaceClosed: state.closed }));
 rs.mock('@/lib/auth/recovery.server', () => ({issueInitialPasswordReplacement:state.replacement}));
 rs.mock('@/lib/workspace-routing/token-envelope.server', () => ({publicWorkspaceToken:state.envelope}));
 import { login, logout } from './actions';
 import { activateAccountAction } from '../activate/actions';
 function form(returnTo?: string) { const f = new FormData(); f.set('employeeId', ' employee '); f.set('password', 'test-password'); f.set('confirmPassword', 'test-password'); f.set('phone', '7875550123'); if (returnTo)
     f.set('returnTo', returnTo); return f; }
-beforeEach(() => { rs.clearAllMocks(); state.jar.clear(); state.allowed.mockResolvedValue(true); state.deletion.mockResolvedValue(null); state.admit.mockResolvedValue(true); state.forwarded = null; state.activation.mockResolvedValue(null); state.credential.mockResolvedValue({ id: 'EMPLOYEE', active: true, password_hash: 'fictional', updated_at:'2030-01-01 00:00:00.123456+00', password_updated_at:'2030-01-01 00:00:00.234567+00' }); state.verify.mockResolvedValue(true); state.activate.mockResolvedValue(true); state.prepare.mockResolvedValue({ state: 'complete' }); });
+beforeEach(() => { rs.clearAllMocks(); state.jar.clear(); state.allowed.mockResolvedValue(true); state.deletion.mockResolvedValue(null); state.closed.mockResolvedValue(false); state.admit.mockResolvedValue(true); state.forwarded = null; state.activation.mockResolvedValue(null); state.credential.mockResolvedValue({ id: 'EMPLOYEE', active: true, password_hash: 'fictional', updated_at:'2030-01-01 00:00:00.123456+00', password_updated_at:'2030-01-01 00:00:00.234567+00' }); state.verify.mockResolvedValue(true); state.activate.mockResolvedValue(true); state.prepare.mockResolvedValue({ state: 'complete' }); });
 it('login_defaults_and_permissions_remain_unchanged', async () => { await expect(login(form())).rejects.toThrow('redirect:/app'); expect(state.create).toHaveBeenCalledWith('EMPLOYEE',await state.credential()); state.credential.mockResolvedValue(null); await expect(login(form('/app/requests?tab=my'))).rejects.toThrow('redirect:/login?error=invalid'); });
 it('a shared login rate denial cannot create a password session', async () => {
   state.allowed.mockResolvedValueOnce(false);
@@ -162,4 +163,15 @@ it('replacement issuance failure and a wrong operator password stay signed out',
  // An expected failure keeps the Employee ID as typed for the form (HttpOnly, short-lived).
  expect(state.jar.get('nv-login-id')?.value).toBeTruthy();expect(state.jar.get('nv-login-id')?.options.httpOnly).toBe(true);
  state.replacement.mockClear();state.verify.mockResolvedValue(false);await expect(login(form())).rejects.toThrow('redirect:/login?error=invalid');expect(state.replacement).not.toHaveBeenCalled();
+});
+
+// Company closure (Jose, Dec 5, 2026): after the password matches, a closed company says so, before the Owner's own
+// deletion request, and no session is created. A sign-in fenced by the closing transaction says the same.
+it('a closed company refuses sign-in after the password matches, and says closed', async () => {
+  state.closed.mockResolvedValue(true); state.deletion.mockResolvedValue({ reference: 'DEL-7KQ2M9XA', status: 'received', confirmedAt: '2030-01-01' });
+  await expect(login(form())).rejects.toThrow('redirect:/login?error=closed'); expect(state.create).not.toHaveBeenCalled();
+  state.verify.mockResolvedValue(false); await expect(login(form())).rejects.toThrow('redirect:/login?error=invalid');
+  state.verify.mockResolvedValue(true); state.closed.mockResolvedValue(false); state.deletion.mockResolvedValue(null);
+  state.create.mockRejectedValueOnce(new Error('invalid input syntax for type integer: "session_workspace_closed"'));
+  await expect(login(form())).rejects.toThrow('redirect:/login?error=closed');
 });

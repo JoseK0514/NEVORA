@@ -50,3 +50,12 @@ export function contactEmailConfirmEmail(link:string,context?:AccountEmailContex
   `Pediste usar esta dirección como tu correo de contacto en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, tu correo de contacto sigue igual. Los correos para restablecer tu contraseña siguen llegando al correo con el que se creó tu cuenta.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
  ],['Confirm email','Confirmar correo'],context);
 }
+/** Company closure (Jose, Dec 5, 2026; docs/native/company-closure-contract.md): one notice to each employee after
+ * their workplace closed its NEVORA account. Every session already ended; the link is NEVORA's support page. */
+export function workspaceClosedEmail(origin:string,context:AccountEmailContext&{supportEmail:string}):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200),mail=textValue(context.supportEmail,254);
+ return build(link,[`${company} closed its NEVORA account`,`${company} cerró su cuenta de NEVORA`],[
+  `${company} stopped using NEVORA, so you can't sign in to it anymore. Talk to ${company} about your schedule, hours and pay.\n\nYour records are kept for the periods the law requires, then deleted. To ask about your information, write to ${mail}.\n\n${link}`,
+  `${company} dejó de usar NEVORA, así que ya no puedes iniciar sesión. Habla con ${company} sobre tu horario, tus horas y tu pago.\n\nTus registros se guardan por el tiempo que exige la ley y luego se eliminan. Si tienes preguntas sobre tu información, escribe a ${mail}.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}

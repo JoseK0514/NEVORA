@@ -5,13 +5,14 @@ import { readNativeAccess } from '@/lib/native-api/access.server';
 import { NATIVE_API_VERSION, nativeFailure, nativeJson, withNativeEmployee } from '@/lib/native-api/http.server';
 import { projectProfile } from '@/lib/native-api/projections';
 import { moduleEnabled } from '@/lib/workspace-presentation/current.server';
+import { finalizeDueClosures } from '@/lib/workspace-closure/service.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Who is signed in, their company, and which Employee features this company has on. The app calls this at launch and
  * on every return to the foreground; 401 means the session ended (signed out elsewhere, deactivated, password reset). */
-export const GET = (request: Request) => withNativeEmployee(request, false, async proof => {
+const read = (request: Request) => withNativeEmployee(request, false, async proof => {
   const [view, language, timeOff, shiftChanges] = await Promise.all([
     readEmployeeProfile(proof), readPortalLanguage(proof).catch(() => null), moduleEnabled('timeOff'), moduleEnabled('marketplace'),
   ]);
@@ -26,3 +27,11 @@ export const GET = (request: Request) => withNativeEmployee(request, false, asyn
     access: await readNativeAccess(),
   });
 });
+
+/** A scheduled company closure whose date has come closes here too, before the session is checked, so the app never
+ * keeps working past the date when the worker is late (docs/native/company-closure-contract.md). Billing was already
+ * set to stop at the period end, so this path doesn't wait on commerce. */
+export async function GET(request: Request): Promise<Response> {
+  await finalizeDueClosures({ changeBilling: async () => 'none' }).catch(() => 0);
+  return read(request);
+}

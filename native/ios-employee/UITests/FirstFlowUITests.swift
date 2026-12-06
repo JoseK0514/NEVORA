@@ -44,7 +44,7 @@ final class FirstFlowUITests: XCTestCase {
     /// The "Delete your NEVORA account?" dialog: waits until its button can take the tap, and taps again only if the
     /// dialog is still up (the first tap landed while it was still appearing).
     private func confirmDeletion(_ app: XCUIApplication) {
-        let confirm = app.sheets["Delete your NEVORA account?"].buttons["Delete my account"]
+        let confirm = app.alerts["Delete your NEVORA account?"].buttons["Delete my account"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Deletion is confirmed in a dialog")
         let hittable = NSPredicate(format: "isHittable == true")
         wait(for: [expectation(for: hittable, evaluatedWith: confirm)], timeout: 5)

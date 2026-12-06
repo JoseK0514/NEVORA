@@ -4,6 +4,7 @@ import { dummyPasswordHash, verifyPassword } from "@/lib/auth/password";
 import { admitLogin, clientAddress, releaseLoginAddress } from "@/lib/auth/login-limits.server";
 import { activeDeletionRequest } from "@/lib/account-deletion/requests.server";
 import { passwordLoginAllowed } from "@/lib/auth/login-limits";
+import { workspaceClosed } from "@/lib/workspace-closure/state.server";
 
 export type VerifiedCredential = NonNullable<Awaited<ReturnType<typeof findEmployeeCredential>>>;
 
@@ -13,6 +14,7 @@ export type PasswordSignInCheck =
   | { state: "invalid" }
   | { state: "busy" }
   | { state: "deleting" }
+  | { state: "closed" }
   | { state: "replace"; employee: VerifiedCredential }
   | { state: "verified"; employee: VerifiedCredential };
 
@@ -41,6 +43,8 @@ export async function checkPasswordSignIn(typedId: string, password: string, for
   try { await releaseLoginAddress(address, admission); } catch { /* the attempt stays counted */ }
 
   // Checked only after the password matches, so the answer never reveals anything to someone who doesn't control it.
+  // A closed company comes first: its Owner also has a deletion request, and "closed" tells everyone more.
+  if (await workspaceClosed()) return { state: "closed" };
   if (await activeDeletionRequest(employee.id)) return { state: "deleting" };
   if (employee.must_change_password) return { state: "replace", employee };
   return { state: "verified", employee };

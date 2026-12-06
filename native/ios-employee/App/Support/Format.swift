@@ -132,6 +132,13 @@ enum Format {
         return String(format: "%04d-%02d-%02d", d.year ?? 0, d.month ?? 0, d.day ?? 0)
     }
 
+    /// "January 4, 2027" for an instant, in the company's zone: the day a company closes.
+    static func instantFullDay(_ date: Date, timeZone: String) -> String {
+        var f = Date.FormatStyle(locale: locale).month(.wide).day().year()
+        f.timeZone = zone(timeZone)
+        return date.formatted(f)
+    }
+
     /// "Wed, Dec 2" for an instant, in the company's zone.
     static func instantDayLong(_ date: Date, timeZone: String) -> String {
         var f = Date.FormatStyle(locale: locale).weekday(.abbreviated).month(.abbreviated).day()

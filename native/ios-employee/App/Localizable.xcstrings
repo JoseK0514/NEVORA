@@ -1,12 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ already has a closing date.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya tiene una fecha de cierre."
+          }
+        }
+      }
+    },
     "%@ and %@ get a notification.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ y %2$@ reciben una notificación."
+          }
+        }
+      }
+    },
+    "%@ can’t become Owner right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no puede ser dueño en este momento."
+          }
+        }
+      }
+    },
+    "%@ closes on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ cierra el %2$@"
           }
         }
       }
@@ -41,6 +71,16 @@
         }
       }
     },
+    "%@ has another Owner now, so you can delete your own account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya tiene otro dueño, así que puedes borrar tu propia cuenta."
+          }
+        }
+      }
+    },
     "%@ in all": {
       "localizations": {
         "es": {
@@ -67,6 +107,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desactivaste a %@ y se cerró su sesión. Su historial se conserva."
+          }
+        }
+      }
+    },
+    "%@ is now an Owner. You can delete your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ahora es dueño. Ya puedes borrar tu cuenta."
+          }
+        }
+      }
+    },
+    "%@ keeps running. Then you delete your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sigue funcionando. Después borras tu cuenta."
+          }
+        }
+      }
+    },
+    "%@ stays open.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sigue abierta."
           }
         }
       }
@@ -571,6 +641,16 @@
         }
       }
     },
+    "A person needs an active account with their own password before they can become Owner. Add someone in Team, or close %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para ser dueño, una persona necesita una cuenta activa con su propia contraseña. Añade a alguien en Equipo o cierra %@."
+          }
+        }
+      }
+    },
     "A shift or part of one that didn’t get recorded": {
       "localizations": {
         "es": {
@@ -951,6 +1031,16 @@
         }
       }
     },
+    "Attendance and pay records are kept for the periods the law requires, then deleted.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los registros de asistencia y pago se guardan por el tiempo que exige la ley y luego se borran."
+          }
+        }
+      }
+    },
     "Availability": {
       "localizations": {
         "es": {
@@ -997,6 +1087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volver a esta semana"
+          }
+        }
+      }
+    },
+    "Before you delete your account, choose what happens to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de borrar tu cuenta, decide qué pasa con %@."
           }
         }
       }
@@ -1351,6 +1451,16 @@
         }
       }
     },
+    "Choose a person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escoge a una persona"
+          }
+        }
+      }
+    },
     "Choose a plan to reopen NEVORA for your team. Your records are kept.": {
       "localizations": {
         "es": {
@@ -1461,6 +1571,66 @@
         }
       }
     },
+    "Close %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar %@"
+          }
+        }
+      }
+    },
+    "Close %@ now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar %@ ahora"
+          }
+        }
+      }
+    },
+    "Close %@ on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar %1$@ el %2$@"
+          }
+        }
+      }
+    },
+    "Close %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar %@?"
+          }
+        }
+      }
+    },
+    "Close now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar ahora"
+          }
+        }
+      }
+    },
+    "Close on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar el %@"
+          }
+        }
+      }
+    },
     "Close this and sign in with the temporary password again.": {
       "localizations": {
         "es": {
@@ -1477,6 +1647,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerrada"
+          }
+        }
+      }
+    },
+    "Closing needs it, so nothing can change yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hace falta para cerrar, así que todavía no se puede cambiar nada."
+          }
+        }
+      }
+    },
+    "Company closed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compañía cerrada"
           }
         }
       }
@@ -1881,6 +2071,16 @@
         }
       }
     },
+    "Each person with an email on file gets a notice from NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada persona con correo electrónico registrado recibe un aviso de NEVORA."
+          }
+        }
+      }
+    },
     "Each signup creates one company. Sign in to open it.": {
       "localizations": {
         "es": {
@@ -2257,6 +2457,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe la dirección de tu lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Everyone at %@ is signed out and can’t sign in again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas de %@ salen de su sesión y no pueden volver a entrar."
+          }
+        }
+      }
+    },
+    "Everyone is signed out right away and can’t sign in again. This can’t be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas salen de su sesión enseguida y no pueden volver a entrar. Esto no se puede deshacer."
+          }
+        }
+      }
+    },
+    "Everyone is signed out. Closure reference %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas salieron de su sesión. Referencia del cierre: %@."
+          }
+        }
+      }
+    },
+    "Everyone is signed out. Closure reference %@. Your account deletion reference %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas salieron de su sesión. Referencia del cierre: %1$@. Referencia del borrado de tu cuenta: %2$@."
+          }
+        }
+      }
+    },
+    "Everyone loses access, and your account is deleted too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie podrá entrar y tu cuenta también se borra."
+          }
+        }
+      }
+    },
+    "Everything works until then. After that, everyone is signed out and your account is deleted. Reference %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo funciona hasta esa fecha. Después, todas las personas salen de su sesión y tu cuenta se borra. Referencia %@"
           }
         }
       }
@@ -2851,6 +3111,16 @@
         }
       }
     },
+    "Keep %@ open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener %@ abierta"
+          }
+        }
+      }
+    },
     "Keep active": {
       "localizations": {
         "es": {
@@ -3047,6 +3317,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Localidades"
+          }
+        }
+      }
+    },
+    "Make %@ Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer dueño a %@"
+          }
+        }
+      }
+    },
+    "Make %@ an Owner?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Hacer dueño a %@?"
+          }
+        }
+      }
+    },
+    "Make Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer dueño"
+          }
+        }
+      }
+    },
+    "Make someone else Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer dueño a otra persona"
           }
         }
       }
@@ -3431,6 +3741,16 @@
         }
       }
     },
+    "Nobody can take over yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía nadie puede encargarse"
+          }
+        }
+      }
+    },
     "Not active": {
       "localizations": {
         "es": {
@@ -3681,6 +4001,26 @@
         }
       }
     },
+    "On %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El %@"
+          }
+        }
+      }
+    },
+    "On %@, everyone is signed out and can’t sign in again. You can keep %@ open until then.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El %1$@, todas las personas salen de su sesión y no pueden volver a entrar. Puedes mantener %2$@ abierta hasta entonces."
+          }
+        }
+      }
+    },
     "On break": {
       "localizations": {
         "es": {
@@ -3837,6 +4177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otra"
+          }
+        }
+      }
+    },
+    "Other choices": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otras opciones"
           }
         }
       }
@@ -5341,6 +5691,16 @@
         }
       }
     },
+    "The closing date has passed, so %@ can’t stay open.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fecha de cierre ya pasó, así que %@ no puede seguir abierta."
+          }
+        }
+      }
+    },
     "The email didn’t go out": {
       "localizations": {
         "es": {
@@ -5501,6 +5861,16 @@
         }
       }
     },
+    "Their details changed. Choose them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos cambiaron. Escoge a esa persona otra vez."
+          }
+        }
+      }
+    },
     "Their details were saved, but the positions weren’t. Tap Save changes again.": {
       "localizations": {
         "es": {
@@ -5561,6 +5931,26 @@
         }
       }
     },
+    "There’s no paid period to wait for. Close now instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay un periodo pagado que esperar. Cierra ahora."
+          }
+        }
+      }
+    },
+    "There’s no subscription to cancel.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay suscripción que cancelar."
+          }
+        }
+      }
+    },
     "These are already the recorded times. Change the start or the end.": {
       "localizations": {
         "es": {
@@ -5597,6 +5987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estas no cargaron."
+          }
+        }
+      }
+    },
+    "They get full access to %@, including the team and billing. You stay an Owner until you delete your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendrá acceso completo a %@, incluidos el equipo y la facturación. Sigues siendo dueño hasta que borres tu cuenta."
           }
         }
       }
@@ -5681,6 +6081,16 @@
         }
       }
     },
+    "They’ll have full access to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendrá acceso completo a %@."
+          }
+        }
+      }
+    },
     "They’re signed out right away. Their history stays. You still need to review future shifts, open time and final pay.": {
       "localizations": {
         "es": {
@@ -5747,6 +6157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este cambio no se permite ahora."
+          }
+        }
+      }
+    },
+    "This company closed its NEVORA account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta compañía cerró su cuenta de NEVORA"
           }
         }
       }
@@ -6381,6 +6801,16 @@
         }
       }
     },
+    "Until %@, everything works as usual. You can keep %@ open until then.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta el %1$@, todo funciona como siempre. Puedes mantener %2$@ abierta hasta entonces."
+          }
+        }
+      }
+    },
     "Update your payment to reopen NEVORA for your team. Your records are kept.": {
       "localizations": {
         "es": {
@@ -6511,6 +6941,16 @@
         }
       }
     },
+    "We couldn’t check your billing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos revisar tu facturación"
+          }
+        }
+      }
+    },
     "We couldn’t check your company’s plan": {
       "localizations": {
         "es": {
@@ -6561,6 +7001,16 @@
         }
       }
     },
+    "We couldn’t confirm it. Try again: it won’t happen twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmarlo. Inténtalo otra vez: no se hará dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm that step.": {
       "localizations": {
         "es": {
@@ -6577,6 +7027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar el cambio. Desliza hacia abajo para verificar antes de intentarlo otra vez."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the change. Try again: it won’t happen twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Inténtalo otra vez: no se hará dos veces."
           }
         }
       }
@@ -6657,6 +7117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No encontramos ese lugar de trabajo"
+          }
+        }
+      }
+    },
+    "We couldn’t reach billing, so nothing changed. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos comunicarnos con facturación, así que nada cambió. Inténtalo en un momento."
           }
         }
       }
@@ -6811,12 +7281,42 @@
         }
       }
     },
+    "When your free trial ends. Nothing is charged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termine tu prueba gratis. No se cobra nada."
+          }
+        }
+      }
+    },
+    "When your paid period ends. It won’t renew.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termine tu periodo pagado. No se renueva."
+          }
+        }
+      }
+    },
     "Which hours": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Qué horas"
+          }
+        }
+      }
+    },
+    "Who becomes Owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién será dueño"
           }
         }
       }
@@ -6981,6 +7481,16 @@
         }
       }
     },
+    "You can’t sign in. Talk to your employer about your schedule, hours and pay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes iniciar sesión. Habla con tu patrono sobre tu horario, tus horas y tu pago."
+          }
+        }
+      }
+    },
     "You get your Employee ID when you set up your account. If you don’t have it, ask your manager or Owner.": {
       "localizations": {
         "es": {
@@ -7101,16 +7611,6 @@
         }
       }
     },
-    "Your company needs another Owner before you can delete this account. Email support@thevelani.com.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu empresa necesita otro dueño antes de que puedas borrar esta cuenta. Escribe a support@thevelani.com."
-          }
-        }
-      }
-    },
     "Your details": {
       "localizations": {
         "es": {
@@ -7137,6 +7637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu prueba gratis terminó"
+          }
+        }
+      }
+    },
+    "Your free trial ends today. Nothing is charged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu prueba gratis termina hoy. No se cobra nada."
           }
         }
       }
@@ -7237,6 +7747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu nota"
+          }
+        }
+      }
+    },
+    "Your own account is deleted too.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu propia cuenta también se borra."
           }
         }
       }
@@ -7347,6 +7867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus turnos no cargaron."
+          }
+        }
+      }
+    },
+    "Your subscription ends today. Unused days aren’t refunded.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu suscripción termina hoy. Los días sin usar no se reembolsan."
           }
         }
       }
@@ -7477,6 +8007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya iniciaste sesión."
+          }
+        }
+      }
+    },
+    "You’re now the only Owner. Choose what happens to your company first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora eres el único dueño. Primero decide qué pasa con tu compañía."
           }
         }
       }
@@ -7637,6 +8177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva."
+          }
+        }
+      }
+    },
+    "You’re the only Owner of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eres el único dueño de %@"
           }
         }
       }

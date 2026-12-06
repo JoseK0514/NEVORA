@@ -72,6 +72,11 @@ struct SignInView: View {
                 message = Message(text: "Account deletion requested", detail: "You’re signed out on every device. Reference \(request.reference)", tone: .done)
                 messageFocused = true
             }
+            if case .companyClosed(let reference, let deletion) = reason {
+                message = deletion.map { Message(text: "Company closed", detail: "Everyone is signed out. Closure reference \(reference). Your account deletion reference \($0).", tone: .done) }
+                    ?? Message(text: "Company closed", detail: "Everyone is signed out. Closure reference \(reference).", tone: .done)
+                messageFocused = true
+            }
         }
         .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
         .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
@@ -286,6 +291,7 @@ struct SignInView: View {
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
             case .busy: show(Message(text: "Too many attempts", detail: "Try again in 15 minutes, or reset your password.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted", detail: "It can’t sign in. For help, email support@thevelani.com with your reference.", tone: .stop))
+            case .workspaceClosed: show(Message(text: "This company closed its NEVORA account", detail: "You can’t sign in. Talk to your employer about your schedule, hours and pay.", tone: .stop))
             case .passwordSetupRequired(let code?):
                 replacing = Replacement(employeeId: employeeId.trimmingCharacters(in: .whitespaces), code: code)
             case .passwordSetupRequired(nil):

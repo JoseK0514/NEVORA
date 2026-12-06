@@ -4,7 +4,7 @@ import { nativeSignIn } from '@/lib/native-api/session.server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const status = { signed_in: 200, invalid: 401, busy: 429, deleting: 403, password_setup_required: 409, role_unsupported: 403 } as const;
+const status = { signed_in: 200, invalid: 401, busy: 429, deleting: 403, workspace_closed: 403, password_setup_required: 409, role_unsupported: 403 } as const;
 
 /** POST {employeeId, password} → the session token for the app's Keychain. Same password check and session
  * authority as the web form; no cookie is set. */

@@ -244,7 +244,8 @@ struct Requirement: View {
 /// Delete my account (App Store Review Guideline 5.1.1(v)): what happens, the password again, and one confirmation.
 /// The server saves the request, ends every session and returns a reference; the app then shows sign-in with it.
 struct DeleteAccountView: View {
-    /// The signed-in person's ID, Employee or Owner. The server applies the role rules (an Owner needs another owner).
+    /// The signed-in person's ID, Employee or Owner. The server applies the role rules: the only Owner first makes
+    /// someone else Owner or closes the company (SoleOwnerExit).
     let employeeId: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -255,16 +256,31 @@ struct DeleteAccountView: View {
     @State private var confirming = false
     @State private var working = false
     @State private var problem: String?
+    /// An Owner's company: whether they are its only Owner, and a closure waiting for its date (Phase 0B).
+    @State private var company: WorkspaceClosureStatus?
+    @State private var done: String?
     @FocusState private var focused: Bool
+
+    private var timeZone: String { app.owner?.profile.timeZone ?? TimeZone.current.identifier }
 
     var body: some View {
         SheetScaffold(title: Text("Delete my account"), close: { dismiss() }) {
+            if let done { InsetNote(icon: "checkCircle", tone: .success, title: Text(verbatim: done)).card(padding: 0).dropIn() }
             if let status = status.value {
                 if let open = status.request {
                     InsetNote(icon: "check", tone: .success, title: Text("Account deletion requested"),
                               detail: Text("Quote reference \(open.reference) when you email support@thevelani.com.")).card(padding: 0)
                 } else if !status.enabled {
+                    // Only while the policy pages aren't published, which an App Store build can't ship without.
                     support
+                } else if let company, let scheduled = company.closure {
+                    ScheduledClosureCard(company: company.company, closure: scheduled, timeZone: timeZone, reload: load) {
+                        show(done: String(localized: "\(company.company) stays open."))
+                    }
+                } else if let company, company.onlyOwner {
+                    SoleOwnerExit(status: company, timeZone: timeZone, reload: load) { name in
+                        show(done: String(localized: "\(name) is now an Owner. You can delete your account."))
+                    }
                 } else {
                     explanation
                     form
@@ -353,9 +369,19 @@ struct DeleteAccountView: View {
 
     private func load() async {
         status = .loading(previous: status.value)
-        do { status = .loaded(try await app.client.deletionStatus()) }
+        do {
+            let deletion = try await app.client.deletionStatus()
+            // Owners also need their company's facts: the only Owner chooses what happens to it first.
+            company = app.owner != nil && deletion.enabled && deletion.request == nil ? try await app.client.workspaceClosure() : nil
+            status = .loaded(deletion)
+        }
         catch let error as APIError { app.handle(error); status = .failed(error, previous: status.value) }
         catch { status = .failed(.unavailable, previous: status.value) }
+    }
+
+    private func show(done message: String) {
+        withMotion(Motion.arrive) { done = message; problem = nil }
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     private func delete() async {
@@ -365,7 +391,10 @@ struct DeleteAccountView: View {
         case .received: password = "" // The app is now on sign-in with the reference.
         case .wrongPassword: show(String(localized: "That password isn’t right."))
         case .busy: show(String(localized: "Too many attempts. Try again in 15 minutes."))
-        case .unavailable(let reason?) where reason == "LAST_OWNER": show(String(localized: "Your company needs another Owner before you can delete this account. Email support@thevelani.com."))
+        case .unavailable(let reason?) where reason == "LAST_OWNER":
+            // Another Owner left meanwhile: show the two ways out.
+            show(String(localized: "You’re now the only Owner. Choose what happens to your company first."))
+            await load()
         case .unavailable: show(String(localized: "You can’t delete your account in the app right now. Email support@thevelani.com."))
         case .unknown: show(String(localized: "We couldn’t confirm your request. Try again: it won’t be sent twice."))
         }

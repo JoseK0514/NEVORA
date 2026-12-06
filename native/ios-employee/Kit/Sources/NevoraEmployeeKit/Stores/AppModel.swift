@@ -8,6 +8,8 @@ public enum SignedOutReason: Equatable, Sendable {
     case sessionEnded
     /// The person asked to delete their account; the reference is what support asks for.
     case accountDeletion(DeletionRequest)
+    /// The Owner closed the company; every session ended. Both references are what support asks for.
+    case companyClosed(reference: String, deletion: String?)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -117,6 +119,31 @@ public final class AppModel {
                 case let other?: return other
                 case nil: handle(.sessionEnded); return .unknown // The session ended for another reason.
                 }
+            } catch APIError.offline, APIError.unavailable, APIError.unreadable {
+                continue
+            } catch {
+                return .unknown
+            }
+        }
+        return .unknown
+    }
+
+    /// Close the company (docs/native/company-closure-contract.md). The same operation is retried after a lost reply,
+    /// so it never closes twice. Closing now ends every session, so the app goes to sign-in with both references.
+    public func closeCompany(_ mode: ClosureMode, password: String, operationId: UUID = UUID()) async -> ClosureOutcome {
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
+            do {
+                let outcome = try await client.closeWorkspace(mode, password: password, operationId: operationId)
+                if case .unknown = outcome { continue }
+                if case .closed(let reference, let deletion) = outcome {
+                    lastConfirmed = nil; access = nil; billingUnavailable = false
+                    phase = .signedOut(.companyClosed(reference: reference, deletion: deletion))
+                }
+                return outcome
+            } catch APIError.sessionEnded {
+                // The close may have committed and ended this session before the reply arrived. Sign-in tells them.
+                handle(.sessionEnded); return .unknown
             } catch APIError.offline, APIError.unavailable, APIError.unreadable {
                 continue
             } catch {

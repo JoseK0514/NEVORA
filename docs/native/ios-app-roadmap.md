@@ -18,10 +18,10 @@ approves the exact build before any main merge, production promotion or App Stor
 
 | | Owner | Employee |
 |---|---|---|
-| In the app | Signup and 30-day trial, Home (Today figures, missed clock-ins, trial), Team (add, invite, edit, deactivate, reactivate), request approvals (time off, shift changes, time fixes), paused company, Help, policies, delete account | Sign-in and account setup, Home (next shift, Needs you), Schedule and confirm week, Time and fix requests, Availability, time off, swaps, cover, pickup, Requests, paused, Help, delete account |
+| In the app | Signup and 30-day trial, Home (Today figures, missed clock-ins, trial), Team (add, invite, edit, deactivate, reactivate), request approvals (time off, shift changes, time fixes), paused company, Help, policies, delete account (including close the company or make someone else Owner, Phase 0B, waiting on deployment) | Sign-in and account setup, Home (next shift, Needs you), Schedule and confirm week, Time and fix requests, Availability, time off, swaps, cover, pickup, Requests, paused, Help, delete account |
 | Still on the web, on in the first release | Schedule (view, build, publish, copy week), find cover, notifications, timecards, fix someone's time, Clocker recovery, help someone sign in and Clocker PINs, decided history, team availability, time-off balances, hours export, own profile and password, Clocker setup, Lead/Manager roles, Settings, roster import | Notifications, edit own details, change password, calendar feed, role-specific Help, passkeys (if on), language switch |
 | Off on the web too (wait) | Pay and payroll, open shifts, cover offers, Updates, memos, AI manager, reports | Pay statements, open shifts, memos, device alerts |
-| Not yet built at all | Apple in-app subscription and day 31, in-app workspace closure, App Store readiness | Notifications on the phone |
+| Not yet built at all | Apple in-app subscription and day 31, App Store readiness | Notifications on the phone |
 
 Web handoffs in the app today: `OwnerViews.swift:233-243` (Schedule), `OwnerRequestsView.swift:101-103` (decided
 history), `SignInView.swift:293` (Managers), `OwnerViews.swift:107` (Clocker), `OwnerRequestsView.swift:272, 273, 424`
@@ -185,6 +185,59 @@ swipe, on the same decision, and approving still asks for confirmation. Tapping 
 
 Decisions needed before 0B: plan prices and packaging, who may buy, deletion and retention semantics, minimum iOS (17
 or 18).
+
+Decided by Jose on December 5, 2026:
+- **Closing a company.** When the only Owner closes the company, every employee is signed out right away and gets one
+  email or push: the workplace closed its NEVORA account, and they should talk to their employer. Their records are
+  kept under the existing retention schedule.
+- **Stripe on close now.** The subscription is cancelled at once with no refund for unused days. The screen says so
+  before the Owner confirms.
+- **Close at the end of the paid period.** Offered next to close now. The company keeps working until then, the Owner
+  can undo it, and then it closes on its own. This adds a scheduled close, which the November 16 backend contract
+  left out.
+- **Minimum iOS.** Stays at iOS 17.
+- Still open: plan prices and packaging, and who may buy. Needed before the Apple subscription item.
+
+#### 0B progress: Delete my account, complete (December 5, 2026)
+
+Built on branch `claude/ios-employee-swiftui` (worktree `.claude/worktrees/ios-employee-swiftui`), committed locally
+and not pushed. The contract is in `docs/native/company-closure-contract.md`.
+
+- **Server.** Migration `0101_workspace_closure.sql`. `src/lib/workspace-closure/` holds the status, request, undo,
+  scheduled finish, the Owner transfer check, the closed-company check and the closure email (leased, retried with
+  backoff, five attempts at most). Commerce route `/internal/closure` cancels Stripe with no refund, or at the period
+  end. Native routes: `account/workspace-closure` (GET, POST, DELETE) and `owner/team/{id}/owner`. Worker route
+  `internal/workspace-closure/run`. Sign-in, the web login and session issuance refuse a closed company.
+- **App.** The only Owner chooses between making someone else Owner and closing the company, now or on the paid
+  period's last day. The screen shows the billing consequence by source and asks for the password again, then a
+  confirmation. A scheduled closure shows its date, its reference and a way to keep the company open. Closing now
+  signs out with both references; the next sign-in says the company closed. The support card stays only for builds
+  whose policy pages aren't published.
+- **Fixed on the way.** `Confirmation` (`App/Design/Kit.swift`) rebuilt the whole screen when text size crossed into
+  the accessibility sizes, which reset the chosen path and typed password in every sheet that asks to confirm. It's
+  now the full-width alert at every text size, so nothing swaps. Two other fixes were tried and dropped: hanging the
+  alert on an empty background, and attaching the alert and the dialog together. Both drew the alert but left it out
+  of the accessibility tree, so VoiceOver couldn't reach "Ahora no". The Owner Requests test now checks the alert is
+  reachable.
+- **Checks run.** Kit 80 of 80. TypeScript and lint clean. Unit tests 18,226 passed, one failure that also fails at
+  HEAD (`src/test/manual-publication.test.ts`, the web manuals are stale). Postgres integration: workspace closure 6
+  of 6, passkeys 40, account recovery 42. Strings: 790 keys, no problems. UI tests on a local fictional stand-in
+  (`CloseCompanyUITests`): schedule, keep open and transfer in English; close now with both references and the
+  refused sign-in; the same flow in Puerto Rico Spanish at the largest accessibility size. All passed, Apple's audit
+  ran on every state, and the password never reached a log. The audit's remaining flags: disabled submit buttons
+  before a password is entered; dark text on white read during the audit's own text-size pass (Phase 0A saw the
+  same); and the sign-in links' small hit areas and capped sizes, which predate this work. After the `Confirmation`
+  change, every suite that uses it ran again and passed: `CloseCompanyUITests` 3 of 3, `TeamAccessibilityUITests` 2 of
+  2, `OwnerRequestsUITests` 2 of 2 (English, and Spanish at the largest size with the alert reachable after the
+  audit's text-size pass). No password in any log.
+- **Not covered.** No screen reader pass. No run against development Neon or real Stripe: that waits for the
+  deployment below. `FirstFlowUITests` (the Employee's own deletion) now finds the confirmation as an alert; it needs
+  the QA backend's mail fixture and wasn't run again.
+- **Release sequence.** Codex deploys migration 0101, the commerce route and a schedule for the worker route to
+  development. Codex also regenerates the web manuals, which `manual-publication` requires before any release. Then
+  Claude checks the flow on development with fictional data and a Stripe test subscription. Promotion to main and
+  production waits for Jose's approval. Until commerce is deployed, a paying company gets "We couldn't reach
+  billing" and nothing changes; a trial company can close.
 
 ## Phase 1: the Owner runs the week from the phone
 

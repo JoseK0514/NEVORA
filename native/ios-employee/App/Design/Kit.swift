@@ -266,22 +266,19 @@ struct ConfirmSheet<Facts: View>: View {
     }
 }
 
-/// A simple yes-or-no confirmation. At default text sizes it's the system dialog; at accessibility sizes iOS draws that
-/// dialog as a narrow pop-up that splits words and hides its buttons, so it becomes a full-width alert that scrolls.
+/// A simple yes-or-no confirmation, as a full-width alert at every text size. The system dialog was tried at default
+/// sizes, but at accessibility sizes iOS draws it as a narrow pop-up that splits words and hides its buttons, and every
+/// way of swapping between the two lost something: swapping the content rebuilt the screen and reset what someone
+/// chose or typed, and hanging either presentation anywhere but the content kept the alert out of VoiceOver.
 /// Every caller supplies its own cancel button ("Keep it", "Not now").
 struct Confirmation<Actions: View, Message: View>: ViewModifier {
     let title: Text
     @Binding var isPresented: Bool
     let actions: Actions
     let message: Message
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
-        if typeSize.isAccessibilitySize {
-            content.alert(title, isPresented: $isPresented) { actions } message: { message }
-        } else {
-            content.confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) { actions } message: { message }
-        }
+        content.alert(title, isPresented: $isPresented) { actions } message: { message }
     }
 }
 
