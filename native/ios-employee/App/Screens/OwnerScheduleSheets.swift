@@ -206,13 +206,29 @@ struct ShiftEditorSheet: View {
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
     }
 
+    @ViewBuilder
     private func timePicker(_ label: LocalizedStringKey, _ key: WritableKeyPath<ShiftDraft, String>, id: String) -> some View {
-        DatePicker(selection: Binding(get: { Self.date(draft[keyPath: key]) }, set: { draft[keyPath: key] = Self.hhmm($0) }),
-                   displayedComponents: .hourAndMinute) {
-            Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+        let time = Binding(get: { Self.date(draft[keyPath: key]) }, set: { draft[keyPath: key] = Self.hhmm($0) })
+        if typeSize.isAccessibilitySize {
+            // The picker lays out its own label beside the time pill and breaks it mid-word at these sizes, so the label
+            // goes above it, the way the other fields read. The picker keeps its own accessibility label too.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("\(id).label")
+                DatePicker(selection: time, displayedComponents: .hourAndMinute) { Text(label) }
+                    .labelsHidden()
+                    .environment(\.timeZone, .gmt)
+                    .accessibilityLabel(Text(label))
+                    .accessibilityIdentifier(id)
+            }
+        } else {
+            DatePicker(selection: time, displayedComponents: .hourAndMinute) {
+                Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+            }
+            .environment(\.timeZone, .gmt)
+            .accessibilityIdentifier(id)
         }
-        .environment(\.timeZone, .gmt)
-        .accessibilityIdentifier(id)
     }
 
     private static func date(_ hhmm: String) -> Date {

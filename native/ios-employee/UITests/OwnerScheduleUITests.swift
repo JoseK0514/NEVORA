@@ -232,7 +232,8 @@ final class OwnerScheduleUITests: XCTestCase {
         saveEditor(app)
         XCTAssertTrue(shifts(app, containing: "Lead").firstMatch.waitForExistence(timeout: 15), "Edited draft shows Lead")
 
-        // Long press: Edit, Duplicate, Move, Delete.
+        // Long press: Edit, Duplicate, Move, Delete. Wait for the result line to finish pushing the rows down first.
+        sleep(2)
         shifts(app, containing: "Draft").firstMatch.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Duplicate"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Move"].exists)
@@ -368,6 +369,14 @@ final class OwnerScheduleUITests: XCTestCase {
         shifts(app).firstMatch.tap()
         XCTAssertTrue(el(app, "owner.schedule.editor.save").waitForExistence(timeout: 10))
         sleep(2)
+        // The time labels sit above their pickers on one line each, never broken mid-word ("Em/pie/za").
+        for id in ["owner.schedule.editor.start.label", "owner.schedule.editor.end.label"] {
+            let label = app.staticTexts[id]
+            XCTAssertTrue(label.waitForExistence(timeout: 5), "\(id) shows above its picker")
+            let frame = label.frame, picker = el(app, String(id.dropLast(".label".count))).frame
+            XCTAssertGreaterThan(frame.width, frame.height, "\(id) fits on one line: \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxY, picker.minY + 1, "\(id) sits above its picker")
+        }
         snapshot("xxxl-es-06-editor")
         try audit(app, "ES XXXL editor", into: found)
         app.swipeUp(); snapshot("xxxl-es-07-editor-scrolled")
