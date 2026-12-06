@@ -32,9 +32,13 @@ export function BackFit() {
       });
     };
     fit();
+    // Watch only the back control and the header tools: their sizes follow text size and labels, never the page's
+    // content height. Observing the root element raised "ResizeObserver loop completed" on pages where another
+    // observer (HoldHeight) changes a height inside its callback; the window resize event covers width changes.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
     observer?.observe(back);
-    observer?.observe(document.documentElement);
+    const tools = document.querySelector<HTMLElement>(".mobile-header-actions");
+    if (tools) observer?.observe(tools);
     window.addEventListener("resize", fit);
     return () => {
       cancelAnimationFrame(frame);
