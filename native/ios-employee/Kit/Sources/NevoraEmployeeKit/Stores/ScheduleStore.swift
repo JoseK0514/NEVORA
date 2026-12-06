@@ -45,6 +45,9 @@ public final class ScheduleStore {
         await load(start)
     }
 
+    /// Reloads one week without selecting it, for another screen's pull to refresh (Time's estimate).
+    public func reload(_ start: String) async { await load(start) }
+
     /// Weeks with a confirm in flight, so the button can't send twice.
     public private(set) var confirming: Set<String> = []
 

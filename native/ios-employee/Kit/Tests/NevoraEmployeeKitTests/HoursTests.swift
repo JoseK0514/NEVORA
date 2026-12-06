@@ -36,4 +36,35 @@ import Testing
         let week = try JSONDecoder.nevora.decode(HoursWeek.self, from: Data(json.utf8))
         #expect(week.status == .draft && week.entries.first?.endAt == nil)
     }
+    @Test func weekEstimateCountsWhatIsStillAhead() {
+        let tz = "America/Puerto_Rico" // UTC-4, no daylight saving
+        let shift = { (id: String, date: String, a: String, b: String, off: Bool?) in
+            Shift(id: id, date: date, startTime: a, endTime: b, locationId: "loc-1", locationName: "Calle Loíza", calloutApproved: off)
+        }
+        let shifts = [
+            shift("mon", "2026-11-30", "09:00", "17:00", nil),  // worked already
+            shift("wed", "2026-12-02", "09:00", "17:00", nil),  // running at noon on Wednesday
+            shift("thu", "2026-12-03", "09:00", "17:00", nil),  // ahead: 8 h
+            shift("fri", "2026-12-04", "22:00", "06:00", nil),  // ahead, crosses midnight: 8 h
+            shift("sat", "2026-12-05", "09:00", "13:00", true), // approved can't-work: not counted
+            shift("nxt", "2026-12-07", "09:00", "17:00", nil),  // next week: not counted
+        ]
+        let noon = Date(timeIntervalSince1970: 1_796_227_200) // 2026-12-02 16:00 UTC, 12:00 in San Juan
+        let clockedIn = WeekEstimate.remainingSeconds(shifts, from: "2026-11-30", through: "2026-12-06", timeZone: tz, now: noon, clockedIn: true)
+        #expect(clockedIn == (16 + 5) * 3600)
+        let notIn = WeekEstimate.remainingSeconds(shifts, from: "2026-11-30", through: "2026-12-06", timeZone: tz, now: noon, clockedIn: false)
+        #expect(notIn == 16 * 3600)
+        #expect(WeekEstimate.total(recorded: 18 * 3600 + 20 * 60, remaining: 16 * 3600) == 34 * 3600 + 1800)
+        #expect(WeekEstimate.total(recorded: 18 * 3600 + 10 * 60, remaining: 16 * 3600) == 34 * 3600)
+    }
+    @Test func aRepeatedPlaceIsNamedOnce() throws {
+        let row = { (id: String, place: String) in
+            #"{"id":"\#(id)","locationId":null,"locationName":"\#(place)","startAt":"2026-12-01T13:00:00.000Z","endAt":"2026-12-01T21:00:00.000Z","seconds":28800,"breakSeconds":0,"breaks":[],"corrected":false,"canFix":true}"#
+        }
+        let rows = [row("a", "Calle Loíza"), row("b", "Calle Loíza"), row("c", "Plaza Las Américas"), row("d", "Calle Loíza")].joined(separator: ",")
+        let json = #"{"state":"ready","timeZone":"America/Puerto_Rico","start":"2026-11-30","end":"2026-12-06","status":"DRAFT","seconds":0,"breakSeconds":0,"pendingCorrections":0,"entries":["# + rows + "]}"
+        let week = try JSONDecoder.nevora.decode(HoursWeek.self, from: Data(json.utf8))
+        #expect((0..<4).map(week.showsLocation(at:)) == [true, false, true, true])
+        #expect(!week.showsLocation(at: 4))
+    }
 }

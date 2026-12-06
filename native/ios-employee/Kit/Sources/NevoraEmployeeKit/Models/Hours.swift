@@ -45,6 +45,13 @@ public struct HoursWeek: Codable, Equatable, Sendable {
     public let breakSeconds: Int
     public let pendingCorrections: Int
     public let entries: [HoursEntry]
+
+    /// Whether a punch's row names its place: the first row does, and a row whose place differs from the row above.
+    /// Repeating the same place on every row is noise.
+    public func showsLocation(at index: Int) -> Bool {
+        guard entries.indices.contains(index) else { return false }
+        return index == 0 || entries[index - 1].locationName != entries[index].locationName
+    }
 }
 
 /// GET /employee/hours/corrections: own time fixes, plus the basis a new one is checked against.
@@ -155,5 +162,37 @@ public enum AvailabilityRules {
     public static func same(_ a: [AvailabilityWindow], _ b: [AvailabilityWindow]) -> Bool {
         let key = { (w: [AvailabilityWindow]) in w.sorted { ($0.dayOfWeek, $0.startTime) < ($1.dayOfWeek, $1.startTime) } }
         return key(a) == key(b)
+    }
+}
+
+/// About how many hours a week comes to: the time already recorded plus the published shifts still ahead. A shift that
+/// hasn't started counts in full; the shift running now counts its remaining minutes while the person is clocked in, so
+/// the part already worked isn't counted twice. Shifts with approved can't-work don't count. An estimate for Time's
+/// header, never a figure for pay.
+public enum WeekEstimate {
+    public static func remainingSeconds(_ shifts: [Shift], from start: String, through end: String, timeZone: String,
+                                        now: Date, clockedIn: Bool) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        return shifts.reduce(0) { sum, shift in
+            guard shift.calloutApproved != true, shift.date >= start, shift.date <= end,
+                  let begins = instant(shift.date, shift.startTime, calendar) else { return sum }
+            let length = shift.minutes * 60, ends = begins.addingTimeInterval(TimeInterval(length))
+            if begins >= now { return sum + length }
+            if clockedIn, ends > now { return sum + Int(ends.timeIntervalSince(now)) }
+            return sum
+        }
+    }
+
+    /// Recorded plus remaining, to the nearest half hour: it's an estimate, so it doesn't show minutes it can't know.
+    public static func total(recorded: Int, remaining: Int) -> Int {
+        let seconds = recorded + remaining, half = 1800
+        return (seconds + half / 2) / half * half
+    }
+
+    static func instant(_ day: String, _ hhmm: String, _ calendar: Calendar) -> Date? {
+        let d = day.split(separator: "-").compactMap { Int($0) }, t = hhmm.split(separator: ":").compactMap { Int($0) }
+        guard d.count == 3, t.count >= 2 else { return nil }
+        return calendar.date(from: DateComponents(year: d[0], month: d[1], day: d[2], hour: t[0], minute: t[1]))
     }
 }

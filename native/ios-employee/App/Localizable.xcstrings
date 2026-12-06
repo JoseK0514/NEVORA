@@ -1041,6 +1041,16 @@
         }
       }
     },
+    "About %@ this week · %@ so far": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca de %1$@ esta semana · llevas %2$@"
+          }
+        }
+      }
+    },
     "Accept": {
       "localizations": {
         "es": {
@@ -3567,6 +3577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Corregir mi tiempo"
+          }
+        }
+      }
+    },
+    "Fix the time on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir el tiempo del %@"
           }
         }
       }

@@ -83,13 +83,18 @@ struct HeroTitle: View {
     var eyebrow: Text? = nil
     let title: Text
     var sub: Text? = nil
+    /// For UI tests that read the sub line; an identifier on the whole title would land on the title text.
+    var subID = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let eyebrow { eyebrow.font(NV.Font.inter(14, .medium, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand) }
             title.font(NV.Font.hero).tracking(-0.9).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let sub { sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand).monospacedDigit() }
+            if let sub {
+                sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand).monospacedDigit()
+                    .accessibilityIdentifier(subID)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -31,7 +31,7 @@ struct MainTabs: View {
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(AppTab.schedule)
-            NavigationStack { if let hours { TimeView(store: hours) } }
+            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
             NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule) } }

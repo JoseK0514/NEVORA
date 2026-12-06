@@ -16,6 +16,7 @@ struct CorrectionSheet: View {
     @State private var sent = false
     @State private var lastDraft: CorrectionDraft?
     @State private var ready = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var timeZoneId: String { store.corrections.value?.timeZone ?? store.now.value?.timeZone ?? "UTC" }
     private var timeZone: TimeZone { TimeZone(identifier: timeZoneId) ?? .current }
@@ -85,10 +86,8 @@ struct CorrectionSheet: View {
                     .accessibilityIdentifier("fix.location")
                 }
             }
-            DatePicker(selection: $start, in: ...Date.now) { Text("Started").font(NV.Font.bodySmallStrong) }
-                .accessibilityIdentifier("fix.start")
-            DatePicker(selection: $end, in: start...) { Text("Ended").font(NV.Font.bodySmallStrong) }
-                .accessibilityIdentifier("fix.end")
+            when("Started", $start, in: Date.distantPast...Date.now, id: "fix.start")
+            when("Ended", $end, in: start...Date.distantFuture, id: "fix.end")
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText())
@@ -113,6 +112,26 @@ struct CorrectionSheet: View {
     private var isEntry: Bool { if case .entry = target { true } else { false } }
 
     /// 09:00 on a business date in the company's zone.
+    /// At accessibility sizes the picker sets its own label beside the date and time pills and squeezes it to a letter
+    /// a line, so the label goes above it there. The picker keeps the label for VoiceOver either way.
+    @ViewBuilder
+    private func when(_ label: LocalizedStringKey, _ date: Binding<Date>, in range: ClosedRange<Date>, id: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+                DatePicker(selection: date, in: range) { Text(label) }
+                    .labelsHidden()
+                    .accessibilityLabel(Text(label))
+                    .accessibilityIdentifier(id)
+            }
+        } else {
+            DatePicker(selection: date, in: range) { Text(label).font(NV.Font.bodySmallStrong) }
+                .accessibilityIdentifier(id)
+        }
+    }
+
     private func at(_ day: String, hour: Int) -> Date {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = timeZone
