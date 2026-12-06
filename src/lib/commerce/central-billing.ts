@@ -3,10 +3,10 @@ export {publicBillingApiOrigin} from './central-billing-config';
 import {parseCommerceStatus,type CommerceStatus} from './status';
 
 export type BillingLanguage='en'|'es';
-/** Plans anyone can start (docs/native/pricing-and-subscription-contract.md); the legacy small and team are not. */
-export type SalePlan='up30'|'up50'|'up100';
-export const SALE_PLANS:readonly SalePlan[]=['up30','up50','up100'];
-const SALE_LIMITS:Record<SalePlan,number>={up30:30,up50:50,up100:100};
+/** Plans anyone can start (docs/native/pricing-and-subscription-contract.md). */
+export type SalePlan='small'|'team';
+export const SALE_PLANS:readonly SalePlan[]=['small','team'];
+const SALE_LIMITS:Record<SalePlan,number>={small:15,team:30};
 export type BillingAction='checkout'|'portal'|SalePlan;
 export type BillingCatalog={currency:'usd';trialDays:30;plans:{key:SalePlan;employees:number;amount:number}[]};
 export type CentralStatus=CommerceStatus&{subscriptionStatus?:string|null;businessName:string|null;applicationUrl:string|null;timeZone:string|null;billingAction:'checkout'|'portal'|null};

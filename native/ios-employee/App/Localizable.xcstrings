@@ -2631,12 +2631,12 @@
         }
       }
     },
-    "Ends %@. Covers up to 100 employees.": {
+    "Ends %@. Covers up to %lld employees.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Termina el %@. Cubre hasta 100 empleados."
+            "value": "Termina el %1$@. Cubre hasta %2$lld empleados."
           }
         }
       }
@@ -5201,12 +5201,12 @@
         }
       }
     },
-    "Plans in the app cover up to 100. Email %@ and we’ll set up a plan that fits.": {
+    "Plans in the app cover up to 30. Email %@ and we’ll set up a plan that fits.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los planes de la app cubren hasta 100. Escribe a %@ y preparamos un plan a tu medida."
+            "value": "Los planes de la app cubren hasta 30. Escribe a %@ y preparamos un plan a tu medida."
           }
         }
       }
@@ -8021,32 +8021,12 @@
         }
       }
     },
-    "Up to 100 employees": {
+    "Up to %lld employees · %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hasta 100 empleados"
-          }
-        }
-      }
-    },
-    "Up to 30 employees": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hasta 30 empleados"
-          }
-        }
-      }
-    },
-    "Up to 50 employees": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hasta 50 empleados"
+            "value": "Hasta %1$lld empleados · %2$@"
           }
         }
       }

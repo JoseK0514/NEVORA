@@ -196,7 +196,9 @@ Decided by Jose on December 5, 2026:
   can undo it, and then it closes on its own. This adds a scheduled close, which the November 16 backend contract
   left out.
 - **Minimum iOS.** Stays at iOS 17.
-- Still open: plan prices and packaging, and who may buy. Needed before the Apple subscription item.
+- **Plan prices (Jose, Dec 6, 2026).** The app sells the web's plans through the App Store at the same prices: Small
+  $19 a month for up to 15 employees, Team $29 for up to 30, the Owner not counted. Teams over 30 get a quote. Any
+  Owner can buy. Details: `docs/native/pricing-and-subscription-contract.md`.
 
 #### 0B progress: Delete my account, complete (December 5, 2026)
 
@@ -522,7 +524,7 @@ Checked on every phase by the strings lint and by review.
 
 | Decision | Recommendation | Blocks |
 |---|---|---|
-| Plan prices and packaging for Apple | Match the web plans so Apple and Stripe sell the same products | Phase 0 |
+| Plan prices and packaging for Apple | Decided Dec 6: the web's Small ($19) and Team ($29), same price in both stores | Done |
 | Who can buy | Any Owner; show whose Apple ID pays | Phase 0 |
 | Deletion and retention | Offer transfer, close now, or close at period end; keep legally required time records | Phase 0 |
 | Minimum iOS | Raise to 18 | Phase 0 |

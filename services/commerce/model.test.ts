@@ -43,14 +43,9 @@ describe("commerce access", () => {
     ).toBe(false);
   });
   it("enforces seat bands with server selected amounts", () => {
-    // Jose, Dec 5, 2026: 1-30 $17, 31-50 $27, 51-100 $45; the Owner isn't counted.
-    expect(planFor(1)).toEqual({ key: "up30", employees: 30, amount: 1700 });
-    expect(planFor(30)).toEqual({ key: "up30", employees: 30, amount: 1700 });
-    expect(planFor(31)).toEqual({ key: "up50", employees: 50, amount: 2700 });
-    expect(planFor(50).key).toBe("up50");
-    expect(planFor(51)).toEqual({ key: "up100", employees: 100, amount: 4500 });
-    expect(planFor(100).key).toBe("up100");
-    for (const count of [0, -1, 1.1, 101, NaN])
+    expect(planFor(15)).toEqual({ key: "small", employees: 15, amount: 1900 });
+    expect(planFor(16).amount).toBe(2900);
+    for (const count of [0, -1, 1.1, 31, NaN])
       expect(() => planFor(count)).toThrow();
   });
 });
@@ -81,8 +76,7 @@ describe("signup validation", () => {
     expect(() =>
       parseSignup({ ...input, businessName: "Bad\nName" }),
     ).toThrow();
-    expect(() => parseSignup({ ...input, employeeCount: 101 })).toThrow();
-    expect(parseSignup({ ...input, employeeCount: 100 }).employeeCount).toBe(100);
+    expect(() => parseSignup({ ...input, employeeCount: 99 })).toThrow();
   });
   it('returns stable enrollment reasons rather than a generic password failure',()=>{
     for(const [password,reason] of [['short phrase','too_short'],['qwertyuiopasdfgh','breached'],['Example Shop2026!','company_name']] as const){

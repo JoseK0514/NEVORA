@@ -3,12 +3,12 @@
  * commerce service's `/internal/plans` reply to the app's fields: nothing about Stripe or internal ids reaches the
  * phone. Employees never call it.
  */
-export type NativePlanKey = 'up30' | 'up50' | 'up100';
+export type NativePlanKey = 'small' | 'team';
 export type NativeBilling = {
   plans: { key: NativePlanKey; employees: number; amount: number; productId: string | null }[];
   /** The smallest plan covering today's active employees; null when the team needs a quote. */
   recommended: NativePlanKey | null;
-  current: 'small' | 'team' | NativePlanKey | null;
+  current: NativePlanKey | null;
   source: 'apple' | 'stripe' | null;
   paidThrough: string | null;
   trialEndsAt: string | null;
@@ -17,8 +17,8 @@ export type NativeBilling = {
   apple: { accountToken: string; subscribeOpensAt: string | null } | null;
 };
 
-const SALE: readonly NativePlanKey[] = ['up30', 'up50', 'up100'];
-const LIMITS: Record<NativePlanKey, number> = { up30: 30, up50: 50, up100: 100 };
+const SALE: readonly NativePlanKey[] = ['small', 'team'];
+const LIMITS: Record<NativePlanKey, number> = { small: 15, team: 30 };
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const instant = (value: unknown) => {
   if (value === null) return null;
@@ -38,9 +38,9 @@ export function projectNativeBilling(value: unknown): NativeBilling {
     return { key, employees: LIMITS[key], amount: Number(row.amount), productId };
   });
   const active = value.activeEmployees, limit = value.employeeLimit;
-  if (!Number.isSafeInteger(active) || Number(active) < 0 || ![15, 30, 50, 100].includes(limit as number)) throw Error('invalid_plans');
+  if (!Number.isSafeInteger(active) || Number(active) < 0 || ![15, 30].includes(limit as number)) throw Error('invalid_plans');
   const current = value.plan;
-  if (current !== null && !['small', 'team', ...SALE].includes(current as string)) throw Error('invalid_plans');
+  if (current !== null && !SALE.includes(current as NativePlanKey)) throw Error('invalid_plans');
   const source = value.billingSource;
   if (source !== null && source !== 'apple' && source !== 'stripe') throw Error('invalid_plans');
   let apple: NativeBilling['apple'] = null;

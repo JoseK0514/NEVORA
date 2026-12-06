@@ -78,13 +78,12 @@ it('gives one sentence per reason access is paused, in both languages',()=>{
  for(const reason of ['payment_required','setup_required','setup_pending'] as const)for(const lang of ['en','es'] as const)expect(accessNotice(lang,{...paused,reason})?.text).toMatch(/\.$/);
  expect(accessNotice('en',{...paused,reason:'setup_required'})?.contact).toBe(true);
 });
-it('explains the bare headcount: upgrade or deactivate up to 100 people, a quote with the support address above 100',()=>{
+it('explains the bare headcount: upgrade or deactivate up to 30 people, a quote with the support address above 30',()=>{
  expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:17})).toEqual({text:'Your team has 17 active people and your plan covers 15. Upgrade, or deactivate people you no longer need.',tone:'red',contact:false});
  expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:17})?.text).toBe('Tu equipo tiene 17 personas activas y tu plan cubre 15. Mejora tu plan o desactiva a las personas que ya no necesitas.');
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:31,employeeLimit:30})?.contact).toBe(false);
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:100,employeeLimit:50})?.contact).toBe(false);
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:101,employeeLimit:100})).toEqual({text:'Teams over 100 need a custom plan. Contact us for a quote.',tone:'red',contact:true});
- expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:101})?.text).toBe('Los equipos de más de 100 personas necesitan un plan a la medida. Contáctanos para una cotización.');
+ expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:30})?.contact).toBe(false);
+ expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:31,employeeLimit:30})).toEqual({text:'Teams over 30 need a custom plan. Contact us for a quote.',tone:'red',contact:true});
+ expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:31})?.text).toBe('Los equipos de más de 30 personas necesitan un plan a la medida. Contáctanos para una cotización.');
  expect(contactLabel('en')).toBe('Email support@thevelani.com');expect(contactLabel('es')).toBe('Escribir a support@thevelani.com');
 });
 

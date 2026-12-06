@@ -1,6 +1,6 @@
 """Generate the NEVORA Employee SwiftUI Xcode project deterministically (Python stdlib only).
 
-Configuration/NEVORA.storekit is the local App Store for Run in Xcode: the three plans at their prices, signed by
+Configuration/NEVORA.storekit is the local App Store for Run in Xcode: the two plans at their prices, signed by
 Xcode, so NEVORA's server refuses them (only Apple's own chain is accepted). Use it to try the purchase sheet.
 Folders are Xcode 16+ synchronized groups, so adding a Swift file, string catalog or asset under App/ or UITests/
 needs no regeneration. Re-run only when targets or build settings change:  python3 native/ios-employee/generate-project.py

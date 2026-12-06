@@ -42,10 +42,10 @@ function planning(status='canceled',cancelAtPeriodEnd=false){
  const handoff=rs.fn(async()=>{}),creates=rs.fn(async()=>{throw Error('unexpected_mutation');});
  const business={...original,subscriptionStatus:status};
  const stripe={customers:{retrieve:async()=>({id:'cus_fixture',metadata:{nevora_business_id:business.id}}),create:creates},
-  prices:{retrieve:async()=>({id:'price_up30',active:true,livemode:false,currency:'usd',unit_amount:1700,recurring:{interval:'month',interval_count:1}})},
+  prices:{retrieve:async()=>({id:'price_small',active:true,livemode:false,currency:'usd',unit_amount:1900,recurring:{interval:'month',interval_count:1}})},
   subscriptions:{retrieve:rs.fn(async()=>({id:'sub_fixture',customer:'cus_fixture',status,cancel_at_period_end:cancelAtPeriodEnd,metadata:{nevora_business_id:business.id}})),list:async()=>({data:[],has_more:false}),create:creates},
   checkout:{sessions:{create:creates}}};
- const ports={store:{key:Buffer.alloc(32,9),handoff},stripe,prices:{up30:'price_up30',up50:'price_up50',up100:'price_up100'},
+ const ports={store:{key:Buffer.alloc(32,9),handoff},stripe,prices:{small:'price_small',team:'price_team'},
   origin:'https://billing.example.test',now:()=>stamp,live:false,headcount:async()=>1};
  const client={query:rs.fn(async()=>({rowCount:0,rows:[]}))};
  return {ports,business,client,handoff,creates};

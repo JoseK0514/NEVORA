@@ -101,7 +101,7 @@ export const CURRENT_MIGRATIONS = [
   '0099_employee_contact_email_confirmation.sql',
   '0100_missed_clock_in_alert.sql',
   '0101_workspace_closure.sql',
-  '0102_commerce_tier_limits.sql',
+  '0102_closure_apple_billing.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

@@ -2,15 +2,15 @@ import Foundation
 import Testing
 @testable import NevoraEmployeeKit
 
-/// The Owner's plans and App Store purchases (Jose, Dec 5, 2026; docs/native/pricing-and-subscription-contract.md).
+/// The Owner's plans and App Store purchases (Jose, Dec 6, 2026: Small $19 for up to 15, Team $29 for up to 30; docs/native/pricing-and-subscription-contract.md).
 @MainActor
 struct BillingTests {
     static let path = "/api/mobile/v1/owner/billing"
     static let applePath = "/api/mobile/v1/owner/billing/apple"
     nonisolated static let token = UUID(uuidString: "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b")!
-    static func reply(active: Int = 12, source: String = "null", current: String = "null", opens: String = "null", apple: Bool = true, recommended: String = #""up30""#) -> String {
+    static func reply(active: Int = 12, source: String = "null", current: String = "null", opens: String = "null", apple: Bool = true, recommended: String = #""small""#) -> String {
         let appleJSON = apple ? #"{"accountToken":"3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b","subscribeOpensAt":\#(opens)}"# : "null"
-        return #"{"apiVersion":1,"state":"ready","billing":{"plans":[{"key":"up30","employees":30,"amount":1700,"productId":"com.nevora.plan.up30"},{"key":"up50","employees":50,"amount":2700,"productId":"com.nevora.plan.up50"},{"key":"up100","employees":100,"amount":4500,"productId":"com.nevora.plan.up100"}],"recommended":\#(recommended),"current":\#(current),"source":\#(source),"paidThrough":null,"trialEndsAt":"2026-12-30T12:00:00.000Z","activeEmployees":\#(active),"employeeLimit":100,"apple":\#(appleJSON)}}"#
+        return #"{"apiVersion":1,"state":"ready","billing":{"plans":[{"key":"small","employees":15,"amount":1900,"productId":"com.nevora.plan.small"},{"key":"team","employees":30,"amount":2900,"productId":"com.nevora.plan.team"}],"recommended":\#(recommended),"current":\#(current),"source":\#(source),"paidThrough":null,"trialEndsAt":"2026-12-30T12:00:00.000Z","activeEmployees":\#(active),"employeeLimit":100,"apple":\#(appleJSON)}}"#
     }
 
     final class FakeStore: AppStoreClient, @unchecked Sendable {
@@ -24,13 +24,13 @@ struct BillingTests {
         let stream: AsyncStream<StoreTransaction>
         let push: AsyncStream<StoreTransaction>.Continuation
         init() { (stream, push) = AsyncStream.makeStream(of: StoreTransaction.self) }
-        func transaction(_ id: UInt64, token: UUID? = BillingTests.token, product: String = "com.nevora.plan.up30") -> StoreTransaction {
+        func transaction(_ id: UInt64, token: UUID? = BillingTests.token, product: String = "com.nevora.plan.small") -> StoreTransaction {
             StoreTransaction(id: id, productId: product, accountToken: token, signed: "aGVhZA.Ym9keS\(id).c2ln", renewal: nil) { [weak self] in
                 self?.lock.withLock { self?.finished.append(id) }
             }
         }
         func products(_ ids: [String]) async throws -> [StoreProduct] {
-            ids.map { StoreProduct(id: $0, displayPrice: $0.hasSuffix("up30") ? "$17.00" : $0.hasSuffix("up50") ? "$27.00" : "$45.00") }
+            ids.map { StoreProduct(id: $0, displayPrice: $0.hasSuffix(".small") ? "$19.00" : "$29.00") }
         }
         func purchase(_ productId: String, accountToken: UUID) async throws -> StorePurchase { purchasedWith = accountToken; return purchaseResult }
         func entitlements() async -> [StoreTransaction] { held }
@@ -52,11 +52,11 @@ struct BillingTests {
         transport.on("GET", Self.path, 200, Self.reply())
         await billing.load()
         let value = try #require(billing.billing.value ?? nil)
-        #expect(value.plans.map(\.key) == [.up30, .up50, .up100])
-        #expect(value.plans.map(\.amount) == [1700, 2700, 4500])
-        #expect(value.recommended == .up30)
+        #expect(value.plans.map(\.key) == [.small, .team])
+        #expect(value.plans.map(\.amount) == [1900, 2900])
+        #expect(value.recommended == .small)
         #expect(value.apple?.accountToken == Self.token)
-        #expect(value.plans.map { billing.price($0) } == ["$17.00", "$27.00", "$45.00"])
+        #expect(value.plans.map { billing.price($0) } == ["$19.00", "$29.00"])
         #expect(value.offer() == .open)
     }
 
@@ -68,15 +68,15 @@ struct BillingTests {
         let now = ISO8601DateFormatter().date(from: "2026-12-10T12:00:00Z")!
         #expect(try decode(Self.reply(opens: #""2026-12-23T12:00:00.000Z""#)).offer(now: now) == .opensOn(ISO8601DateFormatter().date(from: "2026-12-23T12:00:00Z")!))
         #expect(try decode(Self.reply(opens: #""2026-12-09T12:00:00.000Z""#)).offer(now: now) == .open)
-        #expect(try decode(Self.reply(source: #""apple""#, current: #""up50""#)).offer(now: now) == .subscribed)
+        #expect(try decode(Self.reply(source: #""apple""#, current: #""team""#)).offer(now: now) == .subscribed)
         #expect(try decode(Self.reply(source: #""stripe""#, current: #""team""#)).offer(now: now) == .billedElsewhere)
-        #expect(try decode(Self.reply(active: 104, recommended: "null")).offer(now: now) == .quote)
+        #expect(try decode(Self.reply(active: 31, recommended: "null")).offer(now: now) == .quote)
         #expect(try decode(Self.reply(apple: false)).offer(now: now) == .unavailable)
-        // A team of 34 can't pick the 30-person plan; a team of 0 can pick every plan.
-        let big = try decode(Self.reply(active: 34, recommended: #""up50""#))
-        #expect(big.plans.map(big.fits) == [false, true, true])
+        // A team of 16 can't pick Small; a team of 0 can pick either plan.
+        let big = try decode(Self.reply(active: 16, recommended: #""team""#))
+        #expect(big.plans.map(big.fits) == [false, true])
         let empty = try decode(Self.reply(active: 0))
-        #expect(empty.plans.map(empty.fits) == [true, true, true])
+        #expect(empty.plans.map(empty.fits) == [true, true])
     }
 
     @Test func aCompanyWithoutBillingHasNoPlanScreen() async {
@@ -174,7 +174,7 @@ struct BillingTests {
     @Test func watchSendsWhatTheAccountHoldsThenEachRenewal() async throws {
         let transport = StubTransport(), store = FakeStore()
         let billing = BillingStore(app: await signedIn(transport), store: store)
-        transport.on("GET", Self.path, 200, Self.reply(source: #""apple""#, current: #""up30""#))
+        transport.on("GET", Self.path, 200, Self.reply(source: #""apple""#, current: #""small""#))
         transport.on("POST", Self.applePath, 200, #"{"apiVersion":1,"state":"stale"}"#)
         store.held = [store.transaction(4)]
         let watching = Task { await billing.watch() }

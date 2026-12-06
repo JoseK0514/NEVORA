@@ -14,12 +14,12 @@ import styles from './recovery.module.css';
 import {CentralBilling} from './central';
 import {parseCentralStatus} from '@/lib/commerce/central-billing';
 const base={state:'paid',operational:true,trialEndsAt:'2026-12-09T00:06:15.800Z',paidThrough:'2026-12-09T00:29:58.000Z',
- graceEndsAt:null,plan:'up30',employeeLimit:30,activeEmployees:1,reason:null,billing:true,export:true,
+ graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:1,reason:null,billing:true,export:true,
  businessName:'Fictional recovery',applicationUrl:'https://company.example.test',timeZone:'America/Puerto_Rico'};
 function render(action:unknown,lang:'en'|'es'='en',returning=false,status:Record<string,unknown>={}){
  fixture.snapshot={state:'ready',observedAt:'2026-11-13T23:52:28.000Z',validForMs:15000,
   status:parseCentralStatus({...base,...status,...(action===undefined?{}:{billingAction:action})}),
-  catalog:{currency:'usd',trialDays:30,plans:[{key:'up30',employees:30,amount:1700},{key:'up50',employees:50,amount:2700},{key:'up100',employees:100,amount:4500}]}};
+  catalog:{currency:'usd',trialDays:30,plans:[{key:'small',employees:15,amount:1900},{key:'team',employees:30,amount:2900}]}};
  return renderToStaticMarkup(<CentralBilling apiOrigin="http://127.0.0.1:39991" initialLanguage={lang} returning={returning}/>);
 }
 afterEach(()=>{fixture.snapshot=null;});
@@ -27,16 +27,16 @@ it.each(['en','es'] as const)('renders replacement Checkout for paid access with
  const html=render('checkout',lang);
  expect(html).toContain(lang==='en'?'Review subscription in Stripe':'Revisar suscripción en Stripe');
  expect(html).not.toContain(lang==='en'?'Manage billing in Stripe':'Administrar facturación en Stripe');
- expect(html).not.toContain(lang==='en'?'Review the plan for up to 50 employees':'Revisar el plan para hasta 50 empleados');
+ expect(html).not.toContain(lang==='en'?'Review Team plan':'Revisar plan Team');
  expect(html).toContain(lang==='en'?'Active':'Activo');
 });
 it('keeps current subscriptions on Portal with existing paid plan-change controls',()=>{
- const html=render('portal');expect(html).toContain('Manage billing in Stripe');expect(html).toContain('Review the plan for up to 50 employees');expect(html).toContain('Review the plan for up to 100 employees');expect(html).not.toContain('Review the plan for up to 30 employees');
+ const html=render('portal');expect(html).toContain('Manage billing in Stripe');expect(html).toContain('Review Team plan');
  expect(html).not.toContain('Review subscription in Stripe');
 });
 it.each([null,undefined])('does not infer a financial action from paid access when billingAction is %s',action=>{
  const html=render(action);expect(html).not.toContain('Manage billing in Stripe');expect(html).not.toContain('Review subscription in Stripe');
- expect(html).not.toContain('Review the plan for');
+ expect(html).not.toContain('Review Team plan');
 });
 it('rejects an unknown billing-action value rather than rendering a guessed replacement',()=>{
  expect(()=>render('unknown')).toThrow();
@@ -61,20 +61,14 @@ it.each(['en','es'] as const)('confirms a Stripe return in %s only from a curren
  expect(unpaid).not.toContain(lang==='en'?'You’re subscribed.':'Tu suscripción está activa.');expect(unpaid).toContain(lang==='en'?'We couldn’t charge your card.':'No pudimos cobrar a tu tarjeta.');
  expect(render('checkout',lang)).not.toContain(lang==='en'?'Confirming your payment':'Confirmando tu pago');
 });
-it('sends a team over 100 to a quote with the support address',()=>{
- const html=render('portal','en',false,{state:'restricted',operational:false,plan:'up100',employeeLimit:100,activeEmployees:101,reason:'employee_limit_exceeded'});
- expect(html).toContain('Teams over 100 need a custom plan. Contact us for a quote.');expect(html).toContain('href="mailto:support@thevelani.com"');expect(html).toContain('Email support@thevelani.com');expect(html).toContain('101 / 100');
-});
-it('offers only plans that cover the team, and names legacy plans as they were sold',()=>{
- const html=render('portal','en',false,{plan:'small',employeeLimit:15,activeEmployees:40});
- expect(html).toContain('<dd>Small</dd>');expect(html).not.toContain('Review the plan for up to 30 employees');
- expect(html).toContain('Review the plan for up to 50 employees');expect(html).toContain('Review the plan for up to 100 employees');
- expect(html).toContain('Up to 30 employees · ');expect(html).toContain('USD');
+it('sends a team over 30 to a quote with the support address',()=>{
+ const html=render('portal','en',false,{state:'restricted',operational:false,plan:'team',employeeLimit:30,activeEmployees:31,reason:'employee_limit_exceeded'});
+ expect(html).toContain('Teams over 30 need a custom plan. Contact us for a quote.');expect(html).toContain('href="mailto:support@thevelani.com"');expect(html).toContain('Email support@thevelani.com');expect(html).toContain('31 / 30');
 });
 it.each(['en','es'] as const)('explains an App Store subscription instead of offering web billing in %s',lang=>{
  const html=render(null,lang,false,{billingSource:'apple'});
  expect(html).toContain(lang==='en'?'This workplace pays through the App Store.':'Este negocio paga a través de App Store.');
- expect(html).not.toContain(lang==='en'?'Review subscription in Stripe':'Revisar suscripción en Stripe');expect(html).not.toContain('Review the plan for');
+ expect(html).not.toContain(lang==='en'?'Review subscription in Stripe':'Revisar suscripción en Stripe');expect(html).not.toContain(lang==='en'?'Review Team plan':'Revisar plan Team');
 });
 // Phase 5 (Nov 17, 2026): the sign-in look's rule on the billing page. One filled button per state; a payment choice
 // that is not the main one is an outlined pill; everything else (the way back while there is something to do here) is a
@@ -91,7 +85,7 @@ const kinds=(html:string)=>{
 it.each(['en','es'] as const)('draws one filled button per billing state in %s, with the way back as a text link',lang=>{
  const paid=kinds(render('portal',lang));
  expect(paid.filled).toEqual([lang==='en'?'Manage billing in Stripe':'Administrar facturación en Stripe']);
- expect(paid.outlined).toEqual(lang==='en'?['Review the plan for up to 50 employees','Review the plan for up to 100 employees']:['Revisar el plan para hasta 50 empleados','Revisar el plan para hasta 100 empleados']);
+ expect(paid.outlined).toEqual([lang==='en'?'Review Team plan':'Revisar plan Team']);
  expect(paid.quiet).toEqual([lang==='en'?'Back to Fictional recovery':'Volver a Fictional recovery']);
  const trial=kinds(render('checkout',lang,false,{state:'trial',plan:null}));
  expect(trial.filled).toEqual([lang==='en'?'Review subscription in Stripe':'Revisar suscripción en Stripe']);
@@ -101,8 +95,8 @@ it.each(['en','es'] as const)('draws one filled button per billing state in %s, 
  expect(done.filled).toEqual([lang==='en'?'Back to Fictional recovery':'Volver a Fictional recovery']);
  expect(done.outlined[0]).toBe(lang==='en'?'Manage billing in Stripe':'Administrar facturación en Stripe');
  expect(done.quiet).toEqual([]);
- // A team over 100: writing to us is the main action.
- const quote=kinds(render('portal',lang,false,{state:'restricted',operational:false,plan:'up100',employeeLimit:100,activeEmployees:101,reason:'employee_limit_exceeded'}));
+ // A team over 30: writing to us is the main action.
+ const quote=kinds(render('portal',lang,false,{state:'restricted',operational:false,plan:'team',employeeLimit:30,activeEmployees:31,reason:'employee_limit_exceeded'}));
  expect(quote.filled).toEqual([lang==='en'?'Email support@thevelani.com':'Escribir a support@thevelani.com']);
  // No status at all: the only thing to do is go back, so that is the filled button.
  fixture.snapshot=null;

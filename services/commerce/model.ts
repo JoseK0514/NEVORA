@@ -13,21 +13,18 @@ export class CommerceError extends Error {
     super(code);
   }
 }
-/** Every plan NEVORA bills. `sale` plans are the ones anyone can start (docs/native/pricing-and-subscription-contract.md);
- * `small` and `team` stay only for subscriptions that started on them. `employees` counts active people who aren't the
- * Owner; `amount` is the monthly price in US cents. */
+/** Every plan NEVORA bills (docs/native/pricing-and-subscription-contract.md), on the web and in the App Store alike.
+ * `employees` counts active people who aren't the Owner; `amount` is the monthly price in US cents. Larger teams get a
+ * quote. `sale` stays so a plan can stop being sold without breaking the subscriptions already on it. */
 export const PLANS = {
-  small: { employees: 15, amount: 1900, sale: false },
-  team: { employees: 30, amount: 2900, sale: false },
-  up30: { employees: 30, amount: 1700, sale: true },
-  up50: { employees: 50, amount: 2700, sale: true },
-  up100: { employees: 100, amount: 4500, sale: true },
+  small: { employees: 15, amount: 1900, sale: true },
+  team: { employees: 30, amount: 2900, sale: true },
 } as const;
 export type PlanKey = keyof typeof PLANS;
 export const PLAN_KEYS = Object.keys(PLANS) as PlanKey[];
 export const SALE_PLANS = PLAN_KEYS.filter(key => PLANS[key].sale);
 /** The largest team anyone can buy for themselves; also the trial's limit. Larger teams get a quote. */
-export const MAX_EMPLOYEES = 100;
+export const MAX_EMPLOYEES = 30;
 export const isPlanKey = (value: unknown): value is PlanKey =>
   typeof value === "string" && Object.prototype.hasOwnProperty.call(PLANS, value);
 export const isSalePlan = (value: unknown): value is PlanKey => isPlanKey(value) && PLANS[value].sale;

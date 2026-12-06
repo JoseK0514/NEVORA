@@ -1,12 +1,11 @@
 import Foundation
 
-// The Owner's plan screen (docs/native/pricing-and-subscription-contract.md; Jose, Dec 5, 2026): up to 30 employees
-// for $17, up to 50 for $27, up to 100 for $45 a month. The Owner isn't counted. Employees never see plans or prices.
+// The Owner's plan screen (docs/native/pricing-and-subscription-contract.md; Jose, Dec 6, 2026): Small covers up to 15
+// employees for $19 a month, Team up to 30 for $29, the same as on the web. The Owner isn't counted. Larger teams get a
+// quote. Employees never see plans or prices.
 
 public enum PlanKey: String, Codable, Sendable, CaseIterable {
-    /// Legacy web plans: existing subscriptions keep them; nobody can start one.
     case small, team
-    case up30, up50, up100
 }
 
 /// GET /api/mobile/v1/owner/billing. The server decides every limit and the subscribe window; the app shows them.
@@ -33,7 +32,7 @@ public struct OwnerBilling: Decodable, Equatable, Sendable {
     }
 
     public let plans: [Plan]
-    /// The smallest plan that covers today's team; nil when the team is larger than 100.
+    /// The smallest plan that covers today's team; nil when the team is larger than 30.
     public let recommended: PlanKey?
     public let current: PlanKey?
     /// Who bills a live subscription: nil during the trial or after one lapsed.
@@ -75,7 +74,7 @@ public enum PlanOffer: Equatable, Sendable {
     case subscribed
     /// A subscription outside the App Store pays for NEVORA. The app shows it and sells nothing.
     case billedElsewhere
-    /// More than 100 people: support quotes a plan.
+    /// More than 30 people: support quotes a plan.
     case quote
     /// This server can't take App Store purchases.
     case unavailable
@@ -127,7 +126,7 @@ public extension APIClient {
 /// A subscription product as the App Store prices it for this person's storefront.
 public struct StoreProduct: Equatable, Sendable {
     public let id: String
-    /// "$17.00": the App Store's price, the one the person pays.
+    /// "$19.00": the App Store's price, the one the person pays.
     public let displayPrice: String
     public init(id: String, displayPrice: String) { self.id = id; self.displayPrice = displayPrice }
 }

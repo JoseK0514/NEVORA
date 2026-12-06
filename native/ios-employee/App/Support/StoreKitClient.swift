@@ -55,12 +55,12 @@ struct StoreKitClient: AppStoreClient {
 }
 
 #if DEBUG
-/// Local UI tests only (`-nevora-test-store`): a stand-in App Store with the three plans at their prices, so the plan
+/// Local UI tests only (`-nevora-test-store`): a stand-in App Store with the two plans at their prices, so the plan
 /// screen can be tested against the fictional stub without an Apple Account. Compiled out of Release.
 struct TestAppStore: AppStoreClient {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-nevora-test-store") }
     func products(_ ids: [String]) async throws -> [StoreProduct] {
-        ids.map { StoreProduct(id: $0, displayPrice: $0.hasSuffix("up30") ? "$17.00" : $0.hasSuffix("up50") ? "$27.00" : "$45.00") }
+        ids.map { StoreProduct(id: $0, displayPrice: $0.hasSuffix(".small") ? "$19.00" : "$29.00") }
     }
     func purchase(_ productId: String, accountToken: UUID) async throws -> StorePurchase {
         try await Task.sleep(for: .milliseconds(400))

@@ -12,14 +12,14 @@ const token = appleAccountToken(key, businessId);
 const config = (): AppleConfig => ({ bundleId, environments: ['Sandbox'], rootFingerprint: chain.rootFingerprint });
 const now = Date.now();
 const transaction = (overrides: Record<string, unknown> = {}) => ({
-  transactionId: '2000000000000002', originalTransactionId: '2000000000000001', bundleId, productId: `${bundleId}.plan.up50`,
+  transactionId: '2000000000000002', originalTransactionId: '2000000000000001', bundleId, productId: `${bundleId}.plan.team`,
   type: 'Auto-Renewable Subscription', environment: 'Sandbox', appAccountToken: token,
   purchaseDate: now - 1000, expiresDate: now + 30 * 86_400_000, signedDate: now, ...overrides,
 });
 
 it('verifies a chained ES256 signature and returns the payload', () => {
   const payload = verifyAppleJws(chain.sign(transaction()), { rootFingerprint: chain.rootFingerprint });
-  expect(payload.productId).toBe(`${bundleId}.plan.up50`);
+  expect(payload.productId).toBe(`${bundleId}.plan.team`);
 });
 
 it('pins Apple Root CA - G3 unless a test passes its own root', () => {
@@ -30,7 +30,7 @@ it('pins Apple Root CA - G3 unless a test passes its own root', () => {
 it('refuses tampering, other algorithms, broken chains, missing markers and expired certificates', () => {
   const good = chain.sign(transaction());
   const [head, , signature] = good.split('.');
-  const forged = Buffer.from(JSON.stringify(transaction({ productId: `${bundleId}.plan.up100` }))).toString('base64url');
+  const forged = Buffer.from(JSON.stringify(transaction({ productId: `${bundleId}.plan.small` }))).toString('base64url');
   const refuse = (jws: unknown, options: { now?: number } = {}) =>
     expect(() => verifyAppleJws(jws, { rootFingerprint: chain.rootFingerprint, ...options })).toThrow('apple_signature_invalid');
   refuse(`${head}.${forged}.${signature}`);
@@ -43,17 +43,17 @@ it('refuses tampering, other algorithms, broken chains, missing markers and expi
   for (const value of [undefined, '', 'a.b', 'a.b.c.d', 42, 'x'.repeat(40000), `${head}.${forged}`]) refuse(value);
 });
 
-it('accepts only this app, its three plans, an allowed environment and the company\'s own token', () => {
+it('accepts only this app, its two plans, an allowed environment and the company\'s own token', () => {
   const read = (overrides: Record<string, unknown>) => readAppleTransaction(transaction(overrides), config(), token);
-  expect(read({})).toMatchObject({ plan: 'up50', originalTransactionId: '2000000000000001', environment: 'Sandbox', revoked: false });
+  expect(read({})).toMatchObject({ plan: 'team', originalTransactionId: '2000000000000001', environment: 'Sandbox', revoked: false });
   expect(read({ revocationDate: now })).toMatchObject({ revoked: true });
-  for (const overrides of [{ bundleId: 'com.other.app' }, { productId: `${bundleId}.plan.small` }, { productId: `${bundleId}.plan.team` },
+  for (const overrides of [{ bundleId: 'com.other.app' }, { productId: `${bundleId}.plan.up30` }, { productId: `${bundleId}.plan.enterprise` },
     { type: 'Consumable' }, { transactionId: 'abc' }, { expiresDate: undefined }, { signedDate: -1 }])
     expect(() => read(overrides)).toThrow('apple_transaction_invalid');
   for (const environment of ['Production', 'Xcode', undefined]) expect(() => read({ environment })).toThrow('apple_environment_refused');
   for (const appAccountToken of [undefined, appleAccountToken(key, '22222222-2222-4222-8222-222222222222')])
     expect(() => read({ appAccountToken })).toThrow('apple_transaction_owned');
-  expect(read({ appAccountToken: token.toUpperCase() }).plan).toBe('up50');
+  expect(read({ appAccountToken: token.toUpperCase() }).plan).toBe('team');
 });
 
 it('derives a stable UUID token per company that does not reveal its id', () => {
@@ -64,9 +64,10 @@ it('derives a stable UUID token per company that does not reveal its id', () => 
 });
 
 it('names one product per plan on sale', () => {
-  expect(['up30', 'up50', 'up100'].map(plan => appleProductId(bundleId, plan as 'up30'))).toEqual([
-    `${bundleId}.plan.up30`, `${bundleId}.plan.up50`, `${bundleId}.plan.up100`]);
-  expect(applePlanFor(bundleId, `${bundleId}.plan.small`)).toBeNull();
-  expect(applePlanFor(bundleId, `other.plan.up30`)).toBeNull();
+  expect((['small', 'team'] as const).map(plan => appleProductId(bundleId, plan))).toEqual([
+    `${bundleId}.plan.small`, `${bundleId}.plan.team`]);
+  expect(applePlanFor(bundleId, `${bundleId}.plan.team`)).toBe('team');
+  expect(applePlanFor(bundleId, `${bundleId}.plan.up30`)).toBeNull();
+  expect(applePlanFor(bundleId, `other.plan.small`)).toBeNull();
   expect(readAppleConfig({}, 'development')).toBeUndefined();
 });

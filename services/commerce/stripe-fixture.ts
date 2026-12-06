@@ -53,11 +53,6 @@ type Session = {
 };
 export class StripeFixture {
   readonly prices = new Map<string, Price>([
-    // The tiers on sale (docs/native/pricing-and-subscription-contract.md), then the legacy small and team.
-    ...([["up30", 1700], ["up50", 2700], ["up100", 4500]] as const).map(([plan, amount]) => [`price_${plan}`, {
-      id: `price_${plan}`, livemode: false, active: true, unit_amount: amount, currency: "usd", type: "recurring",
-      product: "prod_nevora", recurring: { interval: "month", interval_count: 1 },
-    }] as [string, Price]),
     [
       "price_small",
       {
@@ -96,7 +91,7 @@ export class StripeFixture {
     { end: number; price: string; amount: number; lineAmount?:number; automatic_tax?: { enabled: boolean; status: string | null; disabled_reason: string | null } }[]
   >();
   readonly openInvoices = new Set<string>();
-  readonly portalConfigurations = new Map(['up30','up50','up100'].map(plan=>[`bpc_${plan}`,{
+  readonly portalConfigurations = new Map(['small','team'].map(plan=>[`bpc_${plan}`,{
     id:`bpc_${plan}`,object:'billing_portal.configuration',active:true,livemode:false,
     features:{subscription_update:{enabled:true,default_allowed_updates:['price'],billing_cycle_anchor:'unchanged',proration_behavior:'always_invoice',trial_update_behavior:'continue_trial',schedule_at_period_end:{conditions:[{type:'decreasing_item_amount'}]},products:[{product:'prod_nevora',prices:[`price_${plan}`],adjustable_quantity:{enabled:false}}]}},
   }]));

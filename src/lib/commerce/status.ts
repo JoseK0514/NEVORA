@@ -16,7 +16,7 @@ export type CommerceStatus = {
   trialEndsAt: string | null;
   paidThrough: string | null;
   graceEndsAt: string | null;
-  plan: "small" | "team" | "up30" | "up50" | "up100" | null;
+  plan: "small" | "team" | null;
   /** Which store bills the company; absent from older services. */
   billingSource?: "stripe" | "apple" | null;
   employeeLimit: number;
@@ -46,8 +46,8 @@ export function parseCommerceStatus(value: unknown): CommerceStatus {
     ) ||
     typeof v.operational !== "boolean" ||
     v.operational !== (v.state !== "restricted") ||
-    !([null, "small", "team", "up30", "up50", "up100"] as unknown[]).includes(v.plan) ||
-    !([15, 30, 50, 100] as unknown[]).includes(v.employeeLimit) ||
+    !([null, "small", "team"] as unknown[]).includes(v.plan) ||
+    (v.employeeLimit !== 15 && v.employeeLimit !== 30) ||
     (v.billingSource !== undefined && !([null, "stripe", "apple"] as unknown[]).includes(v.billingSource)) ||
     !Number.isSafeInteger(v.activeEmployees) ||
     Number(v.activeEmployees) < 0 ||

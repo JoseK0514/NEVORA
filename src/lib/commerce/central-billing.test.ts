@@ -1,7 +1,7 @@
 import {afterEach,expect,it,rs} from '@rstest/core';
 import {billingRefusal,createCentralBillingClient,parseBillingCatalog,parseCentralStatus,publicBillingApiOrigin,stripeBillingDestination,takeBillingFragment} from './central-billing';
 const proof='a'.repeat(43),token='b'.repeat(43),operation='12121212-1212-4212-8212-121212121212',origin='http://127.0.0.1:39991';
-const catalog={currency:'usd',trialDays:30,plans:[{key:'up30',employees:30,amount:1700},{key:'up50',employees:50,amount:2700},{key:'up100',employees:100,amount:4500}]};
+const catalog={currency:'usd',trialDays:30,plans:[{key:'small',employees:15,amount:1900},{key:'team',employees:30,amount:2900}]};
 const status={state:'paid',operational:true,trialEndsAt:null,paidThrough:'2026-12-01T00:00:00.000Z',graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:4,reason:null,billing:true,export:true,businessName:'Fictional business',applicationUrl:'https://fixture.example.invalid',timeZone:'America/Puerto_Rico'};
 const json=(value:unknown,status=200)=>Response.json(value,{status});
 function fixture(){let stamp=Date.parse('2026-11-13T00:00:00Z');const transport=rs.fn(async(url:string,_init:RequestInit):Promise<Response>=>url.endsWith('/exchange')?json({accessToken:token,expiresIn:28800}):url.endsWith('/status')?json(status):url.endsWith('/plans')?json(catalog):json({url:'https://checkout.stripe.com/c/pay/fictional'}));const key=rs.fn(()=>operation);const client=createCentralBillingClient(origin,transport,key,()=>stamp);return {client,transport,key,advance:(ms:number)=>{stamp+=ms;}};}
@@ -24,7 +24,7 @@ it('recovers a lost reply with the exact original key/body and rejects changed a
  expect((await f.client.retry()).kind).toBe('navigate');expect(f.key).toHaveBeenCalledTimes(1);
  const attempts=f.transport.mock.calls.filter(([url])=>url.endsWith('/checkout'));expect(attempts).toHaveLength(2);expect(attempts[0][1].body).toBe(attempts[1][1].body);expect(attempts[0][1].headers).toEqual(attempts[1][1].headers);expect(JSON.parse(String(attempts[1][1].body))).toEqual({lang:'es'});
 });
-it('binds a reviewed plan change to its original plan and language',async()=>{const f=fixture();await f.client.enter(proof);await f.client.action('up50','es');const call=f.transport.mock.calls.at(-1)!;expect(call[0]).toBe(origin+'/v1/plan-change');expect(JSON.parse(String(call[1].body))).toEqual({lang:'es',plan:'up50'});expect(await f.client.action('up30','es')).toEqual({kind:'conflict'});});
+it('binds a reviewed plan change to its original plan and language',async()=>{const f=fixture();await f.client.enter(proof);await f.client.action('team','es');const call=f.transport.mock.calls.at(-1)!;expect(call[0]).toBe(origin+'/v1/plan-change');expect(JSON.parse(String(call[1].body))).toEqual({lang:'es',plan:'team'});expect(await f.client.action('small','es')).toEqual({kind:'conflict'});});
 it.each(['http://checkout.stripe.com/c/pay/fake','https://checkout.stripe.com.evil.invalid/c/pay/fake','https://user:secret@checkout.stripe.com/c/pay/fake','https://checkout.stripe.com:444/c/pay/fake','https://billing.stripe.com/elsewhere'])('rejects unsafe financial navigation %s',url=>expect(()=>stripeBillingDestination({url})).toThrow());
 it('navigates to the Stripe Checkout session URL returned by the provider',async()=>{
  const f=fixture();

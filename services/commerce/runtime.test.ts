@@ -8,9 +8,8 @@ const base = {
   NEVORA_COMMERCE_ORIGIN: "http://localhost:3100",
   NEVORA_COMMERCE_DATABASE_URL: "postgresql://fictional@127.0.0.1/catalog",
   STRIPE_SECRET_KEY: "sk_test_fictional_only",
-  STRIPE_PRICE_UP30: "price_up30",
-  STRIPE_PRICE_UP50: "price_up50",
-  STRIPE_PRICE_UP100: "price_up100",
+  STRIPE_PRICE_SMALL: "price_small",
+  STRIPE_PRICE_TEAM: "price_team",
   STRIPE_WEBHOOK_SECRET: "whsec_fictional_only",
 };
 function runtime(overrides: Record<string, string | undefined> = {}) {
@@ -50,19 +49,14 @@ it("defaults Tax off and carries an explicit Tax choice only when enabled", () =
   expect(runtime().billing?.options).not.toHaveProperty("tax");
   expect(runtime({ NEVORA_COMMERCE_TAX_ENABLED: "true", NEVORA_COMMERCE_TAX_CODE: "txcd_10103000", NEVORA_COMMERCE_TAX_BEHAVIOR: "exclusive" }).billing?.options).toMatchObject({ tax: { code: "txcd_10103000", behavior: "exclusive" } });
 });
-it('enables plan changes only with three explicit distinct Portal configurations',()=>{
+it('enables plan changes only with two explicit distinct Portal configurations',()=>{
  expect(runtime().billing?.options).not.toHaveProperty('portalConfigurations');
- const portals={STRIPE_PORTAL_UP30_CONFIG:'bpc_up30',STRIPE_PORTAL_UP50_CONFIG:'bpc_up50',STRIPE_PORTAL_UP100_CONFIG:'bpc_up100'};
- expect(runtime(portals).billing?.options).toMatchObject({portalConfigurations:{up30:'bpc_up30',up50:'bpc_up50',up100:'bpc_up100'}});
- for(const patch of [{STRIPE_PORTAL_UP30_CONFIG:'bpc_up30'},{...portals,STRIPE_PORTAL_UP50_CONFIG:undefined},{...portals,STRIPE_PORTAL_UP30_CONFIG:'https://foreign.invalid'},{...portals,STRIPE_PORTAL_UP50_CONFIG:'bpc_up30'}])expect(()=>runtime(patch)).toThrow('stripe_portal_configuration_invalid');
+ expect(runtime({STRIPE_PORTAL_SMALL_CONFIG:'bpc_small',STRIPE_PORTAL_TEAM_CONFIG:'bpc_team'}).billing?.options).toMatchObject({portalConfigurations:{small:'bpc_small',team:'bpc_team'}});
+ for(const patch of [{STRIPE_PORTAL_SMALL_CONFIG:'bpc_small'},{STRIPE_PORTAL_TEAM_CONFIG:'bpc_team'},{STRIPE_PORTAL_SMALL_CONFIG:'https://foreign.invalid',STRIPE_PORTAL_TEAM_CONFIG:'bpc_team'},{STRIPE_PORTAL_SMALL_CONFIG:'bpc_same',STRIPE_PORTAL_TEAM_CONFIG:'bpc_same'}])expect(()=>runtime(patch)).toThrow('stripe_portal_configuration_invalid');
 });
-it("sells only with every new tier Price and keeps legacy Prices optional", () => {
-  for (const missing of ["STRIPE_PRICE_UP30", "STRIPE_PRICE_UP50", "STRIPE_PRICE_UP100"])
-    expect(() => runtime({ [missing]: undefined })).toThrow("stripe_configuration_incomplete");
-  expect(() => runtime({ STRIPE_PRICE_UP50: "price_up30" })).toThrow("stripe_configuration_incomplete");
-  expect(runtime().billing?.options.prices).toEqual({ up30: "price_up30", up50: "price_up50", up100: "price_up100" });
-  expect(runtime({ STRIPE_PRICE_SMALL: "price_small", STRIPE_PRICE_TEAM: "price_team" }).billing?.options.prices)
-    .toEqual({ small: "price_small", team: "price_team", up30: "price_up30", up50: "price_up50", up100: "price_up100" });
+it("opens billing workers without giving them the receiver signing secret", async () => {
+ const result=createRuntime({...base,...staging,STRIPE_ACCOUNT_ID:'acct_fictional',STRIPE_WEBHOOK_SECRET:undefined},'worker');
+ try{expect(result.billing?.options).toMatchObject({live:false});expect(result.billing?.options.webhookSecret).toBeUndefined();await expect(result.billing!.webhook('{}','fixture')).rejects.toThrow('webhook_not_configured');}finally{await result.pool.end();}
 });
 it("reads the Apple bundle and allows Production purchases only in production", () => {
   expect(runtime().apple).toBeUndefined();
@@ -73,8 +67,4 @@ it("reads the Apple bundle and allows Production purchases only in production", 
     { NEVORA_APPLE_BUNDLE_ID: "com.velani.nevora.employee", NEVORA_APPLE_ENVIRONMENTS: "Xcode" }])
     if (env.NEVORA_APPLE_BUNDLE_ID) expect(() => runtime(env)).toThrow("apple_configuration_invalid");
     else expect(runtime(env).apple).toBeUndefined();
-});
-it("opens billing workers without giving them the receiver signing secret", async () => {
- const result=createRuntime({...base,...staging,STRIPE_ACCOUNT_ID:'acct_fictional',STRIPE_WEBHOOK_SECRET:undefined},'worker');
- try{expect(result.billing?.options).toMatchObject({live:false});expect(result.billing?.options.webhookSecret).toBeUndefined();await expect(result.billing!.webhook('{}','fixture')).rejects.toThrow('webhook_not_configured');}finally{await result.pool.end();}
 });

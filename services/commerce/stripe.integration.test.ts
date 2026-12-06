@@ -59,7 +59,7 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     provider = new StripeFixture();
     billing = new StripeBilling(store, provider.client, {
       origin: "https://accounts.example.test",
-      prices: { small: "price_small", team: "price_team", up30: "price_up30", up50: "price_up50", up100: "price_up100" },
+      prices: { small: "price_small", team: "price_team" },
       webhookSecret: secret,
       live: false,
       now: () => now,
@@ -104,7 +104,7 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     await legacyCheckout(true);enablePlanChanges();
     const before=(await pool.query('SELECT row_to_json(i) intent FROM commerce.checkout_intents i')).rows;
     const current=await store.business(id),key=randomUUID();
-    const request=action==='checkout'?()=>billing.checkout(current,key):action==='portal'?()=>billing.portal(current,key):()=>billing.planChange(current,key,'up50');
+    const request=action==='checkout'?()=>billing.checkout(current,key):action==='portal'?()=>billing.portal(current,key):()=>billing.planChange(current,key,'team');
     await expect(request()).rejects.toMatchObject({code:'legacy_operation_reconciliation_required',status:409});
     expect(provider.sessions.size).toBe(1);expect(provider.subscriptions.size).toBe(0);
     expect(provider.requests.filter(r=>r.path==='/v1/billing_portal/sessions'&&r.method==='POST')).toHaveLength(0);
@@ -224,14 +224,14 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     expect(provider.sessions.size).toBe(1);
   });
   it("rejects a price from another mode before creating a customer", async () => {
-    provider.prices.get("price_up30")!.livemode = true;
+    provider.prices.get("price_small")!.livemode = true;
     await expect(checkout()).rejects.toThrow("invalid_billing_price");
     expect(provider.customers.size).toBe(0);
   });
   function enableTax() {
     billing.options.tax = { code: "txcd_10103000", behavior: "exclusive" };
-    provider.prices.get("price_up30")!.tax_behavior = "exclusive";
-    provider.prices.get("price_up50")!.tax_behavior = "exclusive";
+    provider.prices.get("price_small")!.tax_behavior = "exclusive";
+    provider.prices.get("price_team")!.tax_behavior = "exclusive";
   }
   it("enables Tax for immediate subscription Checkout with a persisted billing address", async () => {
     enableTax();
@@ -274,7 +274,7 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   it.each(["classification", "behavior"])("rejects incorrect Tax %s before checkout", async (kind) => {
     enableTax();
     if (kind === "classification") provider.products.get("prod_nevora")!.tax_code = "txcd_10000000";
-    else provider.prices.get("price_up30")!.tax_behavior = "inclusive";
+    else provider.prices.get("price_small")!.tax_behavior = "inclusive";
     await expect(checkout()).rejects.toThrow("stripe_tax_price_mismatch");
     expect(provider.customers.size).toBe(0);
     expect(provider.sessions.size).toBe(0);
@@ -377,8 +377,8 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     provider.failCheckoutBeforeCreate = true;
     await expect(checkout(id, operation)).rejects.toThrow();
     provider.products.set("prod_alternate", { id: "prod_alternate", object: "product", tax_code: "txcd_10103000" });
-    provider.prices.set("price_alternate", { ...provider.prices.get("price_up30")!, id: "price_alternate", product: "prod_alternate" });
-    billing.options.prices.up30 = "price_alternate";
+    provider.prices.set("price_alternate", { ...provider.prices.get("price_small")!, id: "price_alternate", product: "prod_alternate" });
+    billing.options.prices.small = "price_alternate";
     provider.products.get("prod_nevora")!.tax_code = "txcd_10000000";
     await expect(checkout(id, operation)).rejects.toThrow("invalid_billing_price");
     expect(provider.sessions.size).toBe(0);
@@ -636,17 +636,17 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   });
   it('rejects a malformed durable reconciliation position',async()=>{await pool.query("INSERT INTO commerce.rate_limits(key,count,expires_at) VALUES('reconcile-cursor:',1,clock_timestamp()+interval '1 day')");await expect(billing.reconcile({limit:1})).rejects.toThrow('invalid_reconcile_position');});
   it("restricts operational access when a downgrade is below actual active headcount", async () => {
-    provider.counts.set(id, 40);
+    provider.counts.set(id, 30);
     const { subscription } = await subscribed();
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
-    expect((await store.business(id)).planKey).toBe("up50");
-    subscription.items.data[0].price = provider.prices.get("price_up30")!;
+    expect((await store.business(id)).planKey).toBe("team");
+    subscription.items.data[0].price = provider.prices.get("price_small")!;
     await billing.syncJob({ subscriptionId: subscription.id });
-    expect((await store.business(id)).planKey).toBe("up50");
+    expect((await store.business(id)).planKey).toBe("team");
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
-    expect((await store.business(id)).planKey).toBe("up30");
+    expect((await store.business(id)).planKey).toBe("small");
     await pool.query(
       "INSERT INTO commerce.tokens(hash,account_id,purpose,expires_at) VALUES($1,$2,'session',$3)",
       [digest("k".repeat(43)), id, new Date(now + 86400000)],
@@ -669,7 +669,7 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     expect(status.reason).toBe("employee_limit_exceeded");
     expect(status.export).toBe(true);
   });
-  function enablePlanChanges(){Object.assign(billing.options,{portalConfigurations:{up30:'bpc_up30',up50:'bpc_up50',up100:'bpc_up100'}});}
+  function enablePlanChanges(){Object.assign(billing.options,{portalConfigurations:{small:'bpc_small',team:'bpc_team'}});}
   it('preserves the primary billing refusal when persisting that refusal also fails',async()=>{
     await pool.query("CREATE FUNCTION commerce.test_refusal_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.resolved_at IS NOT NULL THEN RAISE EXCEPTION 'owned_refusal_write_failed'; END IF; RETURN NEW; END $$; CREATE TRIGGER test_refusal_failure BEFORE UPDATE ON commerce.billing_operations FOR EACH ROW EXECUTE FUNCTION commerce.test_refusal_failure()");
     const operation=randomUUID();let caught:unknown;
@@ -679,67 +679,59 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     expect((await pool.query('SELECT result_secret,resolved_at FROM commerce.billing_operations WHERE operation=$1',[operation])).rows).toEqual([{result_secret:null,resolved_at:null}]);
     expect(provider.requests.filter(r=>r.method==='POST')).toHaveLength(0);
   });
-  it('moves a legacy $29 Team subscriber to a new tier, cheaper at renewal and dearer at once',async()=>{
-    enablePlanChanges();provider.counts.set(id,20);const {subscription}=await subscribed();
-    subscription.items.data[0].price=provider.prices.get('price_team')!;provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    const team=await store.business(id);expect(team.planKey).toBe('team');
-    expect(await billing.planChange(team,randomUUID(),'up30')).toMatchObject({plan:'up30',effective:'period_end'});
-    expect(await billing.planChange(team,randomUUID(),'up50')).toMatchObject({plan:'up50',effective:'period_end'});
-    expect(await billing.planChange(team,randomUUID(),'up100')).toMatchObject({plan:'up100',effective:'after_payment'});
-  });
   it('refuses web Checkout while an Apple subscription is live, and keeps it when an old web subscription ends',async()=>{
-    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='up50',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
+    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='team',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
     await expect(billing.checkout(await store.business(id),randomUUID())).rejects.toMatchObject({code:'billed_by_apple',status:409});
     expect(provider.requests.filter(r=>r.method==='POST')).toHaveLength(0);
   });
   it('lets a lapsed web subscription change nothing for a company Apple now bills',async()=>{
     const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='up100',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
+    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='team',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
     subscription.status='canceled';await billing.syncJob({subscriptionId:subscription.id});
-    expect(await store.business(id)).toMatchObject({billingSource:'apple',planKey:'up100',subscriptionStatus:'active'});
+    expect(await store.business(id)).toMatchObject({billingSource:'apple',planKey:'team',subscriptionStatus:'active'});
   });
   it('creates a target-only upgrade confirmation and reuses its exact provider operation',async()=>{
     enablePlanChanges();const {subscription}=await subscribed(),before=await store.business(id),operation=randomUUID();
-    const first=await billing.planChange(before,operation,'up50',null,'es');
-    expect(first).toEqual({url:'https://billing.stripe.com/p/session_fixture',plan:'up50',effective:'after_payment'});
-    expect(await billing.planChange(before,operation,'up50',null,'es')).toEqual(first);
+    const first=await billing.planChange(before,operation,'team',null,'es');
+    expect(first).toEqual({url:'https://billing.stripe.com/p/session_fixture',plan:'team',effective:'after_payment'});
+    expect(await billing.planChange(before,operation,'team',null,'es')).toEqual(first);
     const requests=provider.requests.filter(r=>r.method==='POST'&&r.path==='/v1/billing_portal/sessions');
     expect(requests).toHaveLength(1);
     const form=requests[0].form;
-    expect(form.get('configuration')).toBe('bpc_up50');expect(form.get('locale')).toBe('es');
+    expect(form.get('configuration')).toBe('bpc_team');expect(form.get('locale')).toBe('es');
     expect(form.get('flow_data[type]')).toBe('subscription_update_confirm');
     expect(form.get('flow_data[subscription_update_confirm][subscription]')).toBe(subscription.id);
     expect(form.get('flow_data[subscription_update_confirm][items][0][id]')).toBe(subscription.items.data[0].id);
-    expect(form.get('flow_data[subscription_update_confirm][items][0][price]')).toBe('price_up50');
+    expect(form.get('flow_data[subscription_update_confirm][items][0][price]')).toBe('price_team');
     expect(form.get('flow_data[subscription_update_confirm][items][0][quantity]')).toBe('1');
     const returned=new URL(form.get('return_url')!);expect(returned.origin).toBe('https://accounts.example.test');expect(returned.pathname).toBe('/pages/es-facturacion');expect(returned.hash).toMatch(/^#handoff=[A-Za-z0-9_-]{43}$/);
     expect(form.get('flow_data[after_completion][redirect][return_url]')).toBe(returned.href);
     const after=await store.business(id);expect(after.planKey).toBe(before.planKey);expect(after.paidThrough).toBe(before.paidThrough);expect(after.trialEnd).toBe(before.trialEnd);
   });
-  it.each([0,30])('offers the smaller renewal flow only when current headcount fits and preserves paid larger coverage: %s',async count=>{
-    enablePlanChanges();provider.counts.set(id,31);const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    await expect(billing.planChange(await store.business(id),randomUUID(),'up30')).rejects.toMatchObject({code:'plan_employee_limit',status:409});
-    provider.counts.set(id,count);expect(await billing.planChange(await store.business(id),randomUUID(),'up30')).toMatchObject({plan:'up30',effective:'period_end'});
-    expect(provider.requests.find(r=>r.path==='/v1/billing_portal/sessions')!.form.get('configuration')).toBe('bpc_up30');
-    expect((await store.business(id)).planKey).toBe('up50');
+  it.each([0,15])('offers the Small renewal flow only when current headcount fits and preserves paid Team coverage: %s',async count=>{
+    enablePlanChanges();provider.counts.set(id,16);const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
+    await expect(billing.planChange(await store.business(id),randomUUID(),'small')).rejects.toMatchObject({code:'plan_employee_limit',status:409});
+    provider.counts.set(id,count);expect(await billing.planChange(await store.business(id),randomUUID(),'small')).toMatchObject({plan:'small',effective:'period_end'});
+    expect(provider.requests.find(r=>r.path==='/v1/billing_portal/sessions')!.form.get('configuration')).toBe('bpc_small');
+    expect((await store.business(id)).planKey).toBe('team');
   });
   it('rechecks actual headcount after an accepted downgrade when the team grows before renewal', async () => {
     enablePlanChanges();
-    provider.counts.set(id, 31);
+    provider.counts.set(id, 16);
     const { subscription } = await subscribed();
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
-    provider.counts.set(id, 30);
-    expect(await billing.planChange(await store.business(id), randomUUID(), 'up30')).toMatchObject({ plan: 'up30', effective: 'period_end' });
-    expect((await store.business(id)).planKey).toBe('up50');
+    provider.counts.set(id, 15);
+    expect(await billing.planChange(await store.business(id), randomUUID(), 'small')).toMatchObject({ plan: 'small', effective: 'period_end' });
+    expect((await store.business(id)).planKey).toBe('team');
 
     // The old commerce snapshot still fits; the workforce count changes after the offer.
-    await pool.query('UPDATE commerce.businesses SET employee_count=30 WHERE id=$1', [id]);
-    provider.counts.set(id, 31);
-    subscription.items.data[0].price = provider.prices.get('price_up30')!;
+    await pool.query('UPDATE commerce.businesses SET employee_count=15 WHERE id=$1', [id]);
+    provider.counts.set(id, 16);
+    subscription.items.data[0].price = provider.prices.get('price_small')!;
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
-    expect((await store.business(id)).planKey).toBe('up30');
+    expect((await store.business(id)).planKey).toBe('small');
     const token = 'j'.repeat(43);
     await pool.query("INSERT INTO commerce.tokens(hash,account_id,purpose,expires_at) VALUES($1,$2,'session',$3)", [digest(token), id, new Date(now + 86400000)]);
     const headcount = rs.fn(async (b: { id: string }) => provider.counts.get(b.id)!);
@@ -751,38 +743,38 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   });
   it.each([-400,0])('keeps unpaid upgrades and non-positive credit lines from granting paid Team capacity: %s',async lineAmount=>{
     const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    const before=await store.business(id);expect(before.planKey).toBe('up30');
-    subscription.items.data[0].price=provider.prices.get('price_up50')!;
-    await billing.syncJob({subscriptionId:subscription.id});expect((await store.business(id)).planKey).toBe('up30');
-    provider.payments.get(subscription.id)!.push({end:1799236800,price:'price_up50',amount:1000,lineAmount});
-    await billing.syncJob({subscriptionId:subscription.id});expect((await store.business(id)).planKey).toBe('up30');
-    provider.payments.get(subscription.id)!.push({end:1799236800,price:'price_up50',amount:500,lineAmount:500});
-    await billing.syncJob({subscriptionId:subscription.id});const paid=await store.business(id);expect(paid.planKey).toBe('up50');expect(paid.trialEnd).toBe(before.trialEnd);
+    const before=await store.business(id);expect(before.planKey).toBe('small');
+    subscription.items.data[0].price=provider.prices.get('price_team')!;
+    await billing.syncJob({subscriptionId:subscription.id});expect((await store.business(id)).planKey).toBe('small');
+    provider.payments.get(subscription.id)!.push({end:1799236800,price:'price_team',amount:1000,lineAmount});
+    await billing.syncJob({subscriptionId:subscription.id});expect((await store.business(id)).planKey).toBe('small');
+    provider.payments.get(subscription.id)!.push({end:1799236800,price:'price_team',amount:500,lineAmount:500});
+    await billing.syncJob({subscriptionId:subscription.id});const paid=await store.business(id);expect(paid.planKey).toBe('team');expect(paid.trialEnd).toBe(before.trialEnd);
   });
   it('retains Small trial capacity before the first paid Team invoice without changing the trial deadline',async()=>{
     const {subscription}=await subscribed(),before=await store.business(id);
-    expect(before.planKey).toBe('up30');expect(before.paidThrough).toBeNull();
+    expect(before.planKey).toBe('small');expect(before.paidThrough).toBeNull();
     const policy=rs.fn(async()=>{});Object.assign(billing.options,{policy});
-    subscription.items.data[0].price=provider.prices.get('price_up50')!;
+    subscription.items.data[0].price=provider.prices.get('price_team')!;
     await billing.syncJob({subscriptionId:subscription.id});
-    expect((await store.business(id)).planKey).toBe('up30');expect(policy).toHaveBeenLastCalledWith(expect.anything(),30);
+    expect((await store.business(id)).planKey).toBe('small');expect(policy).toHaveBeenLastCalledWith(expect.anything(),15);
     expect((await store.business(id)).trialEnd).toBe(before.trialEnd);
     provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    expect((await store.business(id)).planKey).toBe('up50');expect(policy).toHaveBeenLastCalledWith(expect.anything(),50);
+    expect((await store.business(id)).planKey).toBe('team');expect(policy).toHaveBeenLastCalledWith(expect.anything(),30);
     expect((await store.business(id)).trialEnd).toBe(before.trialEnd);
   });
   it('keeps legitimate initial Team trial assignment when there is no earlier plan',async()=>{
-    provider.counts.set(id,31);const {subscription}=await subscribed();
-    const initial=await store.business(id);expect(initial.planKey).toBe('up50');expect(initial.paidThrough).toBeNull();expect(subscription.status).toBe('trialing');expect(provider.payments.get(subscription.id)).toBeUndefined();
+    provider.counts.set(id,16);const {subscription}=await subscribed();
+    const initial=await store.business(id);expect(initial.planKey).toBe('team');expect(initial.paidThrough).toBeNull();expect(subscription.status).toBe('trialing');expect(provider.payments.get(subscription.id)).toBeUndefined();
   });
   it('rejects changed confirmation parameters on the same operation rather than silently selecting a different language',async()=>{
     enablePlanChanges();await subscribed();const b=await store.business(id),operation=randomUUID();
-    await billing.planChange(b,operation,'up50',null,'en');
-    await expect(billing.planChange(b,operation,'up50',null,'es')).rejects.toMatchObject({code:'idempotency_conflict',status:409});
+    await billing.planChange(b,operation,'team',null,'en');
+    await expect(billing.planChange(b,operation,'team',null,'es')).rejects.toMatchObject({code:'idempotency_conflict',status:409});
   });
   it('keeps plan-change disabled until configured and rejects a second selection of the current plan',async()=>{
-    await subscribed();await expect(billing.planChange(await store.business(id),randomUUID(),'up50')).rejects.toMatchObject({code:'plan_changes_unavailable',status:503});
-    enablePlanChanges();await expect(billing.planChange(await store.business(id),randomUUID(),'up30')).rejects.toMatchObject({code:'plan_already_selected',status:409});
+    await subscribed();await expect(billing.planChange(await store.business(id),randomUUID(),'team')).rejects.toMatchObject({code:'plan_changes_unavailable',status:503});
+    enablePlanChanges();await expect(billing.planChange(await store.business(id),randomUUID(),'small')).rejects.toMatchObject({code:'plan_already_selected',status:409});
     expect(provider.requests.filter(r=>r.path==='/v1/billing_portal/sessions')).toHaveLength(0);
   });
   it.each(['pending','scheduled','canceling','past_due','open_invoice','wrong_customer','live_mode','wrong_price','wrong_merchant'] as const)('refuses an unsafe plan-change source: %s',async reason=>{
@@ -796,19 +788,19 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     if(reason==='live_mode')subscription.livemode=true;
     if(reason==='wrong_price')subscription.items.data[0].price={...subscription.items.data[0].price,unit_amount:1};
     if(reason==='wrong_merchant')Object.assign(billing.options,{expectedAccountId:'acct_foreign'});
-    await expect(billing.planChange(await store.business(id),randomUUID(),'up50')).rejects.toThrow();
+    await expect(billing.planChange(await store.business(id),randomUUID(),'team')).rejects.toThrow();
     expect(provider.requests.filter(r=>r.path==='/v1/billing_portal/sessions')).toHaveLength(0);
   });
   it.each(['immediate_downgrade','end_trial','free_upgrade','quantity','wrong_target','live_config','inactive'] as const)('rejects a Portal configuration that violates the approved policy: %s',async reason=>{
-    enablePlanChanges();await subscribed();const config=provider.portalConfigurations.get('bpc_up50')!,update=config.features.subscription_update;
+    enablePlanChanges();await subscribed();const config=provider.portalConfigurations.get('bpc_team')!,update=config.features.subscription_update;
     if(reason==='immediate_downgrade')update.schedule_at_period_end.conditions=[];
     if(reason==='end_trial')update.trial_update_behavior='end_trial';
     if(reason==='free_upgrade')update.proration_behavior='none';
     if(reason==='quantity')update.default_allowed_updates.push('quantity');
-    if(reason==='wrong_target')update.products[0].prices=['price_up30'];
+    if(reason==='wrong_target')update.products[0].prices=['price_small'];
     if(reason==='live_config')config.livemode=true;
     if(reason==='inactive')config.active=false;
-    await expect(billing.planChange(await store.business(id),randomUUID(),'up50')).rejects.toMatchObject({code:'plan_change_policy_unavailable',status:503});
+    await expect(billing.planChange(await store.business(id),randomUUID(),'team')).rejects.toMatchObject({code:'plan_change_policy_unavailable',status:503});
     expect(provider.requests.filter(r=>r.path==='/v1/billing_portal/sessions')).toHaveLength(0);
   });
   // Jose explicitly approved the stricter durable contract on November12.
@@ -858,8 +850,8 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   });
   it('strict billing refuses a changed plan on the same key before another confirmation is created',async()=>{
     enablePlanChanges();await subscribed();const before=await store.business(id),operation=randomUUID();
-    await billing.planChange(before,operation,'up50',null,'en');
-    await expect(billing.planChange(before,operation,'up30',null,'en')).rejects.toMatchObject({code:'idempotency_conflict',status:409});
+    await billing.planChange(before,operation,'team',null,'en');
+    await expect(billing.planChange(before,operation,'small',null,'en')).rejects.toMatchObject({code:'idempotency_conflict',status:409});
     expect(provider.requests.filter(r=>r.method==='POST'&&r.path==='/v1/billing_portal/sessions')).toHaveLength(1);
     expect((await store.business(id)).trialEnd).toBe(before.trialEnd);
   });

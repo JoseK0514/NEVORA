@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       }
     const body = JSON.parse(raw);
     if (
-      ![15, 30, 50, 100].includes(body.employeeLimit) ||
+      ![15, 30].includes(body.employeeLimit) ||
       typeof body.businessId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(body.businessId)
     )

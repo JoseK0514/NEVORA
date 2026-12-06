@@ -73,7 +73,7 @@ struct PlanContent: View {
                        message: Text("Changes to it are made there too. Your team and records stay the same in the app."))
         case .quote:
             StatePanel(tone: .info, title: Text("Your team has \(value.activeEmployees) people"),
-                       message: Text("Plans in the app cover up to 100. Email \(AccountSections.supportEmail) and we’ll set up a plan that fits."),
+                       message: Text("Plans in the app cover up to 30. Email \(AccountSections.supportEmail) and we’ll set up a plan that fits."),
                        actionTitle: "Email support") { await mail() }
         case .unavailable:
             StatePanel(tone: .warning, title: Text("You can’t subscribe in the app right now"),
@@ -93,7 +93,7 @@ struct PlanContent: View {
                             detail: currentDetail(value), trailing: { EmptyView() })
                 } else if let ends = value.trialEndsAt, ends > .now {
                     CardRow(leading: { RowGlyph(name: "hourglass") }, title: Text("Free trial"),
-                            detail: Text("Ends \(Self.day(ends)). Covers up to 100 employees."), trailing: { EmptyView() })
+                            detail: Text("Ends \(Self.day(ends)). Covers up to \(value.employeeLimit) employees."), trailing: { EmptyView() })
                 } else {
                     CardRow(leading: { RowGlyph(name: "lock") }, title: Text("No plan"),
                             detail: Text("Nothing is charged until you subscribe."), trailing: { EmptyView() })
@@ -106,7 +106,7 @@ struct PlanContent: View {
                     detail: value.activeEmployees == 1 ? Text("1 active employee. You aren’t counted.") : Text("\(value.activeEmployees) active employees. You aren’t counted."),
                     trailing: { EmptyView() })
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("plan.team")
+                .accessibilityIdentifier("plan.headcount")
             Spacer().frame(height: 6)
         }
         .card(padding: 0)
@@ -268,14 +268,11 @@ struct PlanContent: View {
 
     static func day(_ date: Date) -> String { date.formatted(.dateTime.month(.wide).day().year()) }
 
-    /// "Up to 30 employees"; the legacy web plans by their old names.
+    /// The plan names the web uses too.
     static func name(_ key: PlanKey, employees: Int) -> Text {
         switch key {
         case .small: Text("Small")
         case .team: Text("Team")
-        case .up30: Text("Up to 30 employees")
-        case .up50: Text("Up to 50 employees")
-        case .up100: Text("Up to 100 employees")
         }
     }
 }
@@ -317,8 +314,9 @@ private struct PlanRow: View {
 
     private var detail: Text {
         let cost = price.map { Text("\($0) a month") } ?? Text("Price loading")
-        if current { return Text("\(cost) · Your plan") }
-        if !fits { return Text("\(cost) · Your team has \(team) people") }
-        return cost
+        let covers = Text("Up to \(plan.employees) employees · \(cost)")
+        if current { return Text("\(covers) · Your plan") }
+        if !fits { return Text("\(covers) · Your team has \(team) people") }
+        return covers
     }
 }

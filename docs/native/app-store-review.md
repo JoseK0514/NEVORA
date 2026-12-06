@@ -43,8 +43,8 @@ diagnostics, crash data.
 > Demo Owner (company in its free trial): workplace `<demo workplace>`, employee ID `<id>`, password in the
 > credentials field. Demo Employee in the same company: employee ID `<id>`.
 >
-> Subscriptions: in More › Plan, the Owner picks a plan sized to the team (up to 30, 50 or 100 employees, the Owner
-> not counted). The demo company's team fits every plan.
+> Subscriptions: in More › Plan, the Owner picks a plan sized to the team: Small for up to 15 employees, Team for up
+> to 30, the Owner not counted. The demo company's team fits both plans.
 >
 > Notifications: the app asks after the Employee opens Schedule or on the Owner's Home. (Update this line once
 > delivery is on; today the app only registers the device.)
@@ -53,8 +53,8 @@ diagnostics, crash data.
 
 1. **Demo accounts (Jose).** A demo company on development, in its trial, with one Owner and one Employee and a
    published week. Creating them needs Jose's go-ahead; the values above stay placeholders until then.
-2. **App Store Connect (Jose).** The subscription group with `<bundle>.plan.up30`, `.up50`, `.up100` at $17, $27
-   and $45 a month; the App Store Server Notifications URL; the App Privacy answers above; screenshots.
+2. **App Store Connect (Jose).** The subscription group with `<bundle>.plan.small` and `.team` at $19 and $29 a
+   month, the same as on the web; the App Store Server Notifications URL; the App Privacy answers above; screenshots.
 3. **Push (Jose, then Codex).** Push Notifications on for the app ID, `aps-environment` added to
    `Configuration/NevoraEmployee.entitlements`, and the `NATIVE_PUSH_*` settings on development.
 4. **Signed build on Jose's iPhone.** Archive with the team's signing, then TestFlight.

@@ -40,7 +40,7 @@ describe.skipIf(!enabled)('Apple subscriptions in the commerce catalog', () => {
     headcount: async () => headcount, capacity: async (business: Business, limit: number) => { limits.push({ business: business.id, limit }); } });
   const signed = (business: string, overrides: Record<string, unknown> = {}) => chain.sign({
     transactionId: String(2_000_000_000_000_000 + Math.floor(Math.random() * 1e9)), originalTransactionId: '2000000000000001', bundleId,
-    productId: `${bundleId}.plan.up30`, type: 'Auto-Renewable Subscription', environment: 'Sandbox',
+    productId: `${bundleId}.plan.small`, type: 'Auto-Renewable Subscription', environment: 'Sandbox',
     appAccountToken: appleAccountToken(store.key, business), purchaseDate: now, expiresDate: now + 30 * DAY, signedDate: now, ...overrides });
   const internal = (handler: ReturnType<typeof createCommerce>, business: string, path: string, body?: unknown) => handler(new Request(`https://billing.example.test${path}`, {
     method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer fictional', 'x-nevora-installation': business, 'content-type': 'application/json' },
@@ -48,24 +48,23 @@ describe.skipIf(!enabled)('Apple subscriptions in the commerce catalog', () => {
   const row = async (id: string) => (await pool.query('SELECT billing_source,apple_original_transaction_id,apple_environment,plan_key,paid_through,subscription_status FROM commerce.businesses WHERE id=$1', [id])).rows[0];
 
   it('applies the 0006 migration again without changing a catalog that already has it', async () => {
-    await pool.query(await readFile(new URL('./migrations/0006_pricing_tiers_apple.sql', import.meta.url), 'utf8'));
-    await expect(pool.query("UPDATE commerce.businesses SET plan_key='up100',employee_count=100 WHERE id=$1", [first])).resolves.toBeTruthy();
-    await expect(pool.query("UPDATE commerce.businesses SET employee_count=101 WHERE id=$1", [first])).rejects.toThrow();
-    await expect(pool.query("UPDATE commerce.businesses SET plan_key='enterprise' WHERE id=$1", [first])).rejects.toThrow();
+    await pool.query(await readFile(new URL('./migrations/0006_apple_billing.sql', import.meta.url), 'utf8'));
+    await expect(pool.query("UPDATE commerce.businesses SET plan_key='team',employee_count=30 WHERE id=$1", [first])).resolves.toBeTruthy();
+    await expect(pool.query("UPDATE commerce.businesses SET employee_count=31 WHERE id=$1", [first])).rejects.toThrow();
+    await expect(pool.query("UPDATE commerce.businesses SET plan_key='up30' WHERE id=$1", [first])).rejects.toThrow();
     await expect(pool.query("UPDATE commerce.businesses SET billing_source='paypal' WHERE id=$1", [first])).rejects.toThrow();
     const ready = await createCommerce({ store, origin: 'https://billing.example.test', allowedOrigins: [] })(new Request('https://billing.example.test/ready'), '127.0.0.1');
     expect(ready.status).toBe(200);
   });
 
-  it('shows the Owner the three plans, the trial and when the in-app purchase opens', async () => {
+  it('shows the Owner the two plans, the trial and when the in-app purchase opens', async () => {
     const response = await internal(app(), first, '/internal/plans');
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.plans).toEqual([
-      { key: 'up30', employees: 30, amount: 1700, appleProductId: `${bundleId}.plan.up30` },
-      { key: 'up50', employees: 50, amount: 2700, appleProductId: `${bundleId}.plan.up50` },
-      { key: 'up100', employees: 100, amount: 4500, appleProductId: `${bundleId}.plan.up100` }]);
-    expect(body).toMatchObject({ plan: null, billingSource: null, activeEmployees: 12, employeeLimit: 100 });
+      { key: 'small', employees: 15, amount: 1900, appleProductId: `${bundleId}.plan.small` },
+      { key: 'team', employees: 30, amount: 2900, appleProductId: `${bundleId}.plan.team` }]);
+    expect(body).toMatchObject({ plan: null, billingSource: null, activeEmployees: 12, employeeLimit: 30 });
     expect(body.apple.accountToken).toBe(appleAccountToken(store.key, first));
     expect(Date.parse(body.apple.subscribeOpensAt)).toBe(Date.parse(body.trialEndsAt) - 7 * DAY);
   });
@@ -73,24 +72,24 @@ describe.skipIf(!enabled)('Apple subscriptions in the commerce catalog', () => {
   it('records a purchase, applies the plan limit, ignores an older copy and refuses another company', async () => {
     const handler = app(), purchase = signed(first);
     const response = await internal(handler, first, '/internal/apple', { signedTransaction: purchase });
-    expect(await response.json()).toMatchObject({ state: 'applied', plan: 'up30' });
-    expect(await row(first)).toMatchObject({ billing_source: 'apple', apple_original_transaction_id: '2000000000000001', apple_environment: 'Sandbox', plan_key: 'up30', subscription_status: 'active' });
-    expect(limits).toEqual([{ business: first, limit: 30 }]);
+    expect(await response.json()).toMatchObject({ state: 'applied', plan: 'small' });
+    expect(await row(first)).toMatchObject({ billing_source: 'apple', apple_original_transaction_id: '2000000000000001', apple_environment: 'Sandbox', plan_key: 'small', subscription_status: 'active' });
+    expect(limits).toEqual([{ business: first, limit: 15 }]);
     // An upgrade in the same group arrives as a newer signature for the same original transaction.
-    const upgrade = signed(first, { productId: `${bundleId}.plan.up50`, signedDate: now + 1000 });
-    expect(await (await internal(handler, first, '/internal/apple', { signedTransaction: upgrade })).json()).toMatchObject({ state: 'applied', plan: 'up50' });
-    expect(await (await internal(handler, first, '/internal/apple', { signedTransaction: purchase })).json()).toMatchObject({ state: 'stale', plan: 'up50' });
-    expect((await row(first)).plan_key).toBe('up50');
+    const upgrade = signed(first, { productId: `${bundleId}.plan.team`, signedDate: now + 1000 });
+    expect(await (await internal(handler, first, '/internal/apple', { signedTransaction: upgrade })).json()).toMatchObject({ state: 'applied', plan: 'team' });
+    expect(await (await internal(handler, first, '/internal/apple', { signedTransaction: purchase })).json()).toMatchObject({ state: 'stale', plan: 'team' });
+    expect((await row(first)).plan_key).toBe('team');
     // The same Apple subscription can't pay for a second company, even with that company's token.
     const stolen = await internal(handler, second, '/internal/apple', { signedTransaction: signed(second) });
     expect(stolen.status).toBe(409);
     expect((await stolen.json()).error.code).toBe('apple_transaction_owned');
     const access = await internal(handler, first, '/internal/access');
-    expect(await access.json()).toMatchObject({ state: 'paid', operational: true, plan: 'up50', employeeLimit: 50, billingSource: 'apple' });
+    expect(await access.json()).toMatchObject({ state: 'paid', operational: true, plan: 'team', employeeLimit: 30, billingSource: 'apple' });
   });
 
   it('refuses an Apple purchase while the web subscription is live, and web checkout while Apple is', async () => {
-    await pool.query("UPDATE commerce.businesses SET stripe_subscription_id='sub_fictional',subscription_status='active',billing_source='stripe',plan_key='up30',paid_through=$2 WHERE id=$1", [first, new Date(now + 10 * DAY)]);
+    await pool.query("UPDATE commerce.businesses SET stripe_subscription_id='sub_fictional',subscription_status='active',billing_source='stripe',plan_key='small',paid_through=$2 WHERE id=$1", [first, new Date(now + 10 * DAY)]);
     const refused = await internal(app(), first, '/internal/apple', { signedTransaction: signed(first) });
     expect(refused.status).toBe(409);
     expect((await refused.json()).error.code).toBe('billed_on_web');
@@ -98,7 +97,7 @@ describe.skipIf(!enabled)('Apple subscriptions in the commerce catalog', () => {
     await pool.query("UPDATE commerce.businesses SET subscription_status='canceled',paid_through=$2 WHERE id=$1", [first, new Date(now - DAY)]);
     expect(await (await internal(app(), first, '/internal/apple', { signedTransaction: signed(first) })).json()).toMatchObject({ state: 'applied' });
     const plans = await (await internal(app(), first, '/internal/plans')).json();
-    expect(plans).toMatchObject({ billingSource: 'apple', plan: 'up30', apple: { subscribeOpensAt: null } });
+    expect(plans).toMatchObject({ billingSource: 'apple', plan: 'small', apple: { subscribeOpensAt: null } });
   });
 
   it('ends access on a refund, keeps it during Apple billing grace, and changes nothing for a lapsed stranger', async () => {
@@ -123,13 +122,13 @@ describe.skipIf(!enabled)('Apple subscriptions in the commerce catalog', () => {
     const notify = (uuid: string, transaction: string, environment = 'Sandbox') => handler(new Request('https://billing.example.test/v1/apple/notifications', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ signedPayload: chain.sign({ notificationType: 'DID_RENEW', notificationUUID: uuid, data: { bundleId, environment, signedTransactionInfo: transaction } }) }) }), '17.0.0.1');
-    const renewal = signed(first, { expiresDate: now + 60 * DAY, signedDate: now + 5000, productId: `${bundleId}.plan.up100` });
+    const renewal = signed(first, { expiresDate: now + 60 * DAY, signedDate: now + 5000, productId: `${bundleId}.plan.team` });
     const uuid = randomUUID();
     expect((await notify(uuid, renewal)).status).toBe(200);
-    expect((await row(first)).plan_key).toBe('up100');
-    await pool.query("UPDATE commerce.businesses SET plan_key='up30' WHERE id=$1", [first]);
+    expect((await row(first)).plan_key).toBe('team');
+    await pool.query("UPDATE commerce.businesses SET plan_key='small' WHERE id=$1", [first]);
     expect((await notify(uuid, renewal)).status).toBe(200);
-    expect((await row(first)).plan_key).toBe('up30');
+    expect((await row(first)).plan_key).toBe('small');
     // Unknown subscriptions and other environments change nothing.
     expect((await notify(randomUUID(), signed(second, { originalTransactionId: '4000000000000001' }))).status).toBe(200);
     expect((await row(second)).billing_source).toBeNull();
