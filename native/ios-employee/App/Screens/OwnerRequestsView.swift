@@ -23,6 +23,7 @@ struct OwnerRequestsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var opened: Opened?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var decided: LocalizedStringKey?
 
     var body: some View {
@@ -92,7 +93,7 @@ struct OwnerRequestsView: View {
                         .padding(.horizontal, 12).padding(.bottom, 12)
                 }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 52) }
                     row(item)
                 }
             }
@@ -105,10 +106,23 @@ struct OwnerRequestsView: View {
     }
 
     /// Requests the server lets the Owner decide can be swiped: right to approve, left to decline. Either swipe opens
-    /// the request on that decision, so the Owner still sees what they're deciding and confirms it.
+    /// the request on that decision, so the Owner still sees what they're deciding and confirms it. At accessibility
+    /// text sizes a swipe would cover most of the name, so Approve and Decline sit under the request instead, and open
+    /// the same sheet and confirmation.
     @ViewBuilder private func row(_ item: OwnerItem) -> some View {
         let label = OwnerItemRow(item: item, timeZone: store.requests.value?.timeZone ?? "UTC")
-        if item.blocked {
+        if !item.blocked && typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { opened = Opened(item: item) } label: { label }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("owner.request.\(item.id)")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
+                    VStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
+                }
+                .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+            }
+        } else if item.blocked {
             Button { opened = Opened(item: item) } label: { label }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("owner.request.\(item.id)")
@@ -120,6 +134,15 @@ struct OwnerRequestsView: View {
                 identifier: "owner.request.\(item.id)"
             ) { label }
         }
+    }
+
+    private func decide(_ item: OwnerItem, approve: Bool) -> some View {
+        let tint = approve ? NV.Color.teal : NV.Color.red
+        return Button { opened = Opened(item: item, intent: approve) } label: { Text(approve ? "Approve" : "Decline") }
+            .buttonStyle(SecondaryButtonStyle(tint: tint, edge: tint.opacity(0.35)))
+            .accessibilityLabel(approve ? Text("Approve, \(item.employeeName)") : Text("Decline, \(item.employeeName)"))
+            .accessibilityInputLabels([Text(approve ? "Approve" : "Decline")])
+            .accessibilityIdentifier("owner.request.\(item.id).\(approve ? "approve" : "decline")")
     }
 
     private var history: some View {

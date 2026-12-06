@@ -149,14 +149,29 @@ Still open:
 - A recording that shows Reduce Motion's effect. Still screenshots can't show it.
 - Employee Time and Schedule screens weren't photographed this pass. The stub only serves Owner data. They use the
   same range format that was checked on Owner Requests.
-- At the largest text size, a swiped row's 160 pt action leaves room for only part of the name ("Luis Or…" fades
-  out). The sheet and the confirmation that open next show the full name. Decision: Jose chose keeping the slide
-  with a wider fade over an overlay drawer, on December 5, 2026.
+- At the largest text size, a swiped row's 160 pt action left room for only part of the name ("Luis Or…" faded
+  out). Resolved below with Approve and Decline under each request at accessibility sizes.
 
 Swipe edge, after Jose's decision: the row still slides with the finger. The fade now spans the whole distance the
 row has moved, and its outer third is fully clear, so words fade out before the card's edge instead of showing cut
 fragments. `OwnerRequestsUITests` passed again in both languages. Screenshots are in
 `phase-0a/visual-pass-2/wide-fade-*`.
+
+Accessibility text sizes, Jose's decision on December 5, 2026: at standard sizes the row keeps the wider fade and
+the slide that follows the finger. At accessibility sizes, each request has full-width Approve and Decline buttons
+under it, and the swipe is off, so the full name and dates stay readable. Each button opens the same sheet as the
+swipe, on the same decision, and approving still asks for confirmation. Tapping the request still opens it.
+- The buttons sit side by side when they fit, and stacked when they don't. At the largest size they're stacked.
+- VoiceOver reads them as "Approve, Luis Ortiz" ("Aprobar, Luis Ortiz"), and Voice Control answers to the visible word.
+- The test checks that all four buttons are at least 44 pt tall, that a swipe does nothing at this size, that
+  Decline opens the note step, and that Approve opens the confirmation with "Ahora no" visible.
+- Apple's audit changes the text size while it checks Dynamic Type. An open row passes through an accessibility
+  size, so it comes back closed. The English test now swipes again after each audit. In the app this is the
+  intended behaviour: raising the text size to an accessibility size closes an open swipe.
+- Results: `OwnerRequestsUITests` passed in both languages, 2 of 2. The password never reached the log. The audit's
+  remaining contrast flags are text under the tab bar's or top bar's glass, swiped text fading on purpose, the sheet's
+  edge, and one ink-on-white name the page moved under during the audit's text-size pass (ink on white measures 18:1).
+- Screenshots: `phase-0a/visual-pass-2/large-text-buttons-*`.
 
 ### 0B. Release blockers
 

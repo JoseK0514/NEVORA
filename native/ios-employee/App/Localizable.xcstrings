@@ -851,6 +851,16 @@
         }
       }
     },
+    "Approve, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar, %@"
+          }
+        }
+      }
+    },
     "Approved": {
       "localizations": {
         "es": {
@@ -1767,6 +1777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Rechazar esta solicitud?"
+          }
+        }
+      }
+    },
+    "Decline, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechazar, %@"
           }
         }
       }

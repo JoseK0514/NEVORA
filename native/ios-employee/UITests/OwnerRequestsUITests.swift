@@ -1,10 +1,11 @@
 import UIKit
 import XCTest
 
-/// Owner Requests against a local fictional stand-in: the list, each swipe, the decision sheet opened by a swipe, the
-/// confirmation, and the decline step. Apple's accessibility audit runs on every state (clipped text, hit regions,
-/// contrast, Dynamic Type) in English, then again in Puerto Rico Spanish at the largest accessibility text size. Nothing
-/// is decided, so the fixture stays as it was.
+/// Owner Requests against a local fictional stand-in: the list, each swipe (or, at accessibility sizes, the Approve
+/// and Decline buttons under each request), the decision sheet they open, the confirmation, and the decline step.
+/// Apple's accessibility audit runs on every state (clipped text, hit regions, contrast, Dynamic Type) in English, then
+/// again in Puerto Rico Spanish at the largest accessibility text size. Nothing is decided, so the fixture stays as it
+/// was.
 ///
 /// Expected fixture: two time-off requests waiting, `to-1` (a full day) and `to-2` (a partial day).
 final class OwnerRequestsUITests: XCTestCase {
@@ -98,31 +99,68 @@ final class OwnerRequestsUITests: XCTestCase {
         snapshot("\(tag)-01-list")
         try audit(app, "\(tag) list", into: found)
 
-        // Swipe left on the partial day: Decline is revealed.
-        _ = swipe(app, partial, left: true)
-        snapshot("\(tag)-02-swiped-decline")
-        try audit(app, "\(tag) swiped to decline", into: found)
-        // A tap on the row while it's open closes it and opens nothing.
-        let f = partial.frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 40, dy: f.minY + min(44, f.height / 2))).tap()
-        sleep(1)
-        XCTAssertFalse(el(app, "owner.decision.approve").exists, "Tapping an open row only closes it")
-        snapshot("\(tag)-03-closed-again")
+        if tag.contains("xxxl") {
+            // At accessibility sizes there's no swipe: Approve and Decline sit under each request, at least 44 pt tall.
+            for id in ["t-to-1", "t-to-2"] {
+                for verb in ["approve", "decline"] {
+                    let button = el(app, "owner.request.\(id).\(verb)")
+                    bringIntoView(app, button)
+                    XCTAssertTrue(button.exists, "\(verb) under \(id)")
+                    XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(verb) under \(id) is a full-size target")
+                }
+            }
+            _ = swipe(app, full, left: true)
+            XCTAssertFalse(el(app, "owner.decision.note").exists, "A swipe does nothing at this size")
+            snapshot("\(tag)-02-buttons-under-request")
+            try audit(app, "\(tag) buttons under request", into: found)
 
-        // Decline from the swipe: the sheet opens on the note step.
-        swipe(app, partial, left: true).tap()
-        XCTAssertTrue(el(app, "owner.decision.note").waitForExistence(timeout: 10), "Decline opens the note step")
-        sleep(1)
-        snapshot("\(tag)-04-decline-note")
-        try audit(app, "\(tag) decline note", into: found)
-        el(app, "sheet.close").tap()
-        sleep(1)
+            let decline = el(app, "owner.request.t-to-2.decline")
+            bringIntoView(app, decline)
+            snapshot("\(tag)-03-second-request-buttons")
+            decline.tap()
+            XCTAssertTrue(el(app, "owner.decision.note").waitForExistence(timeout: 10), "Decline opens the note step")
+            sleep(1)
+            snapshot("\(tag)-04-decline-note")
+            try audit(app, "\(tag) decline note", into: found)
+            el(app, "sheet.close").tap()
+            sleep(1)
 
-        // Swipe right on the full day: Approve is revealed, then the confirmation.
-        let approve = swipe(app, full, left: false)
-        snapshot("\(tag)-05-swiped-approve")
-        try audit(app, "\(tag) swiped to approve", into: found)
-        approve.tap()
+            let approve = el(app, "owner.request.t-to-1.approve")
+            bringIntoView(app, approve)
+            snapshot("\(tag)-05-approve-button")
+            approve.tap()
+        } else {
+            // Apple's audit checks Dynamic Type by passing through accessibility sizes, where a row has no swipe, so an
+            // open row comes back closed. Each audited swipe is swiped again before the next tap.
+            // Swipe left on the partial day: Decline is revealed.
+            _ = swipe(app, partial, left: true)
+            snapshot("\(tag)-02-swiped-decline")
+            try audit(app, "\(tag) swiped to decline", into: found)
+            // A tap on the row while it's open closes it and opens nothing.
+            _ = swipe(app, partial, left: true)
+            XCTAssertTrue(app.buttons["Decline"].exists, "The swipe shows Decline")
+            let f = partial.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + 40, dy: f.minY + min(44, f.height / 2))).tap()
+            sleep(1)
+            XCTAssertFalse(el(app, "owner.decision.approve").exists, "Tapping an open row only closes it")
+            XCTAssertFalse(app.buttons["Decline"].exists, "The row is closed again")
+            snapshot("\(tag)-03-closed-again")
+
+            // Decline from the swipe: the sheet opens on the note step.
+            swipe(app, partial, left: true).tap()
+            XCTAssertTrue(el(app, "owner.decision.note").waitForExistence(timeout: 10), "Decline opens the note step")
+            sleep(1)
+            snapshot("\(tag)-04-decline-note")
+            try audit(app, "\(tag) decline note", into: found)
+            el(app, "sheet.close").tap()
+            sleep(1)
+
+            // Swipe right on the full day: Approve is revealed, then the confirmation.
+            _ = swipe(app, full, left: false)
+            snapshot("\(tag)-05-swiped-approve")
+            try audit(app, "\(tag) swiped to approve", into: found)
+            swipe(app, full, left: false).tap()
+        }
         XCTAssertTrue(el(app, "owner.decision.approve").waitForExistence(timeout: 10), "Approve opens the request")
         let question = app.staticTexts.matching(NSPredicate(format: "label IN {'Approve this request?', '¿Aprobar esta solicitud?'}")).firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 5), "The confirmation asks before approving")
