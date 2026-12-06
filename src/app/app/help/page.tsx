@@ -20,6 +20,10 @@ import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
 import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpSection, CorpTitle } from "@/components/corp/corp";
 import { EmployeeHelpB } from "@/components/employee-b/account-b";
 import { BCallout, BCard, BIcon, BList, BRow, BScreen } from "@/components/owner-b/b-kit";
+import { SupportAssistantPanel } from "@/app/support/assistant-panel";
+import { supportAiAvailable } from "@/app/support/runtime.server";
+import { readAuthLang } from "@/lib/auth-lang.server";
+import { HelpDisclosure } from "@/components/legal/help-disclosure";
 import "./help.css";
 
 export const metadata: Metadata = { title: "Help" };
@@ -28,13 +32,12 @@ const section = (heading: string) => SUPPORT.sections.find(item => item.heading 
 
 /** One question that opens its answer in place: a kit row (title, chevron that turns) over the answer. */
 function Question({ title, detail, blocks, employee }: { title: string; detail?: string; blocks: Block[]; employee: boolean }) {
-  return <li><details className="c-help__q">
-    <summary className={detail ? "c-row" : "c-row c-row--one"}>
+  return <li><HelpDisclosure className="c-help__q" rowClassName={detail ? "c-row" : "c-row c-row--one"} label={<>
       <span className="c-row__main"><span className="c-row__title">{title}</span>{detail ? <span className="c-row__detail"><span>{detail}</span></span> : null}</span>
       <CaretDownIcon className="c-chev c-chev--down" weight="bold" size={16} aria-hidden="true" />
-    </summary>
+    </>}>
     <div className="c-help__a">{blocks.map((block, index) => <BlockView key={index} block={block} context={employee ? "employee" : undefined} />)}</div>
-  </details></li>;
+  </HelpDisclosure></li>;
 }
 
 type HowTo = { href: string; title: string; icon?: ReactNode };
@@ -86,6 +89,7 @@ async function howTo(role: UserRole, proof: SessionMutationProof): Promise<HowTo
  * links are drawn one per width by help.css. */
 export default async function HelpPage() {
   const session = await requireSession();
+  const language = await readAuthLang();
   const manager = isManagerRole(session.role);
   const jobs = await howTo(session.role, await requireSessionMutationProof());
   const employee = !manager;
@@ -98,6 +102,9 @@ export default async function HelpPage() {
   return <CorpPage className="c-help c-page--narrow" labelledBy="help-title">
     {/* Direction B on an Employee's phone (mock e-help): the same content, links and questions. */}
     {employee ? <EmployeeHelpB email={SUPPORT_EMAIL} response={response ?? null} signIn={signIn?.blocks ?? null} work={work?.blocks ?? null} report={reportBlocks} legal={legal} /> : null}
+    <div className="b-keep">
+      <SupportAssistantPanel language={language} management={manager} ai={supportAiAvailable()} />
+    </div>
     {/* How to for an Employee or Lead: one more Direction B card, kept under the screen's own cards (b-keep) at every
       width. The inner b-screen gives the card the kit's own tokens, resets and desktop sizes; it holds no hero or stack. */}
     {employee && jobs.length ? <div className="b-keep c-help__how">

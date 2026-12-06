@@ -1,0 +1,99 @@
+.panel {
+  background: var(--b-btn-surface);
+  border: 1px solid var(--b-line);
+  border-radius: var(--b-radius-card);
+  color: var(--b-ink);
+  padding: var(--b-space-20);
+  margin-block: var(--b-space-16);
+}
+
+.panel h2 {
+  font-size: var(--b-fs-body);
+  margin: 0 0 var(--b-space-12);
+}
+
+.panel form {
+  display: grid;
+  gap: var(--b-space-8);
+}
+
+.panel label {
+  font-weight: 600;
+}
+
+.panel input {
+  appearance: none;
+  background: var(--b-canvas);
+  border: 1px solid var(--b-quiet-edge);
+  border-radius: var(--b-radius-btn);
+  color: var(--b-ink);
+  font: inherit;
+  min-block-size: var(--b-space-48);
+  min-inline-size: 0;
+  padding: var(--b-space-8) var(--b-space-12);
+}
+
+.hint {
+  color: var(--b-ink2);
+  font-size: var(--b-fs-body-sm);
+  margin: 0;
+}
+
+.panel button {
+  background: var(--b-quiet);
+  border: 0;
+  border-radius: var(--b-radius-btn);
+  color: var(--b-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-block-size: var(--b-space-48);
+  padding: var(--b-space-8) var(--b-space-12);
+}
+
+.panel button.primary {
+  background: var(--b-teal);
+  color: var(--b-on-band);
+  justify-self: start;
+}
+
+.panel button:disabled {
+  background: var(--b-disabled-bg);
+  color: var(--b-disabled-ink);
+  cursor: default;
+}
+
+.panel :is(button, input, a):focus-visible {
+  outline: var(--b-focus-width) solid var(--b-focus);
+  outline-offset: var(--b-focus-offset);
+}
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b-space-8);
+  list-style: none;
+  margin: var(--b-space-12) 0 0;
+  padding: 0;
+}
+
+.answer:not(:empty) {
+  border-block-start: 1px solid var(--b-line);
+  margin-block-start: var(--b-space-16);
+  padding-block-start: var(--b-space-12);
+}
+
+.answer p {
+  margin-block: 0 var(--b-space-8);
+}
+
+.answer a {
+  color: var(--b-teal);
+  text-decoration: underline;
+}
+
+.answer > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--b-space-48);
+}

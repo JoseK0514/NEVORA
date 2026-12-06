@@ -8,6 +8,8 @@ import { PolicyFrame } from "@/components/legal/policy-page";
 import { POLICY_FACTS, SUPPORT, SUPPORT_EMAIL, policiesVisible, type Block } from "@/lib/legal/policies";
 import { readAuthLang } from "@/lib/auth-lang.server";
 import { SUPPORT_COPY, SUPPORT_ES } from "./copy";
+import { SupportAssistantPanel } from "./assistant-panel";
+import { HelpDisclosure } from "@/components/legal/help-disclosure";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: SUPPORT_COPY[await readAuthLang()].metaTitle };
@@ -31,8 +33,10 @@ export default async function Page() {
   const answers = es ? { signIn: SUPPORT_ES.signIn, work: SUPPORT_ES.work, report: SUPPORT_ES.report }
     : { signIn: signIn?.blocks, work: work?.blocks, report: [...(contact?.blocks.slice(1) ?? []), ...(report?.blocks ?? [])] };
   const question = (title: string, detail: string | null, blocks: Block[]) => <li>
-    <details className="q-details"><summary className={detail ? "q-row" : "q-row q-row--one"}><span className="q-rt"><b>{title}</b>{detail ? <i>{detail}</i> : null}</span><CaretDownIcon className="q-chev" weight="bold" aria-hidden="true" /></summary>
-      <div className="q-doc__body">{blocks.map((block, index) => <BlockView key={index} block={block} />)}</div></details>
+    <HelpDisclosure className="q-details" rowClassName={detail ? "q-row" : "q-row q-row--one"}
+      label={<><span className="q-rt"><b>{title}</b>{detail ? <i>{detail}</i> : null}</span><CaretDownIcon className="q-chev" weight="bold" aria-hidden="true" /></>}>
+      <div className="q-doc__body">{blocks.map((block, index) => <BlockView key={index} block={block} />)}</div>
+    </HelpDisclosure>
   </li>;
   return (
     <PolicyFrame lang={lang} title={t.title} summary={es ? SUPPORT_ES.summary : SUPPORT.summary} current="support">
@@ -44,14 +48,15 @@ export default async function Page() {
       <h2 className="q-sr">{t.contact}</h2>
       <div className="q-doc__card">
         <BCallout tone="teal" icon="privacy" title={t.safetyTitle}>{keepPairs(t.safety)}</BCallout>
-        <ul className="q-list"><li><a className="q-row" href={`mailto:${SUPPORT_EMAIL}`}><span className="q-rt"><b>{t.emailSupport}</b><i>{SUPPORT_EMAIL}</i></span><CaretRightIcon className="q-chev" weight="bold" aria-hidden="true" /></a></li></ul>
+        <ul className="q-list"><li><a className="q-row" href={`mailto:${SUPPORT_EMAIL}`} aria-label={`${t.emailSupport}, ${SUPPORT_EMAIL}`}><span className="q-rt"><b>{t.emailSupport}</b><i>{SUPPORT_EMAIL}</i></span><CaretRightIcon className="q-chev" weight="bold" aria-hidden="true" /></a></li></ul>
       </div>
       <p className="q-help q-doc__promise">{es ? SUPPORT_ES.promise : POLICY_FACTS.SUPPORT_RESPONSE_TIME}</p>
+      <SupportAssistantPanel language={lang} />
       <h2 className="pl-grp" id="support-common">{t.common}</h2>
       <ul className="q-list" aria-labelledby="support-common">
         {answers.signIn ? question(t.cantSignIn, null, answers.signIn) : null}
         {answers.work ? question(t.work, null, answers.work) : null}
-        {question(t.report, null, answers.report)}
+        {answers.report.length ? question(t.report, null, answers.report) : null}
       </ul>
       <h2 className="pl-grp">{t.mail}</h2>
       <p className="q-body q-doc__address">{POLICY_FACTS.BUSINESS_CONTACT_DETAILS}</p>

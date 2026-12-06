@@ -1,13 +1,14 @@
 import "server-only";
 import type { AuthLang } from "@/lib/auth-copy";
-import { SUPPORT, SUPPORT_EMAIL } from "@/lib/legal/policies";
-import { SUPPORT_ES } from "./copy";
+import { SUPPORT_EMAIL } from "@/lib/legal/policies";
+import { supportArticle, type SupportTopic } from "./assistant-content";
 
 const MODEL = "claude-haiku-5-5";
-const SIGN_IN_QUESTIONS = {
-  en: "I forgot my password. How do I sign in?",
-  es: "Olvidé mi contraseña. ¿Cómo inicio sesión?",
-} satisfies Record<AuthLang, string>;
+const QUESTIONS: Record<SupportTopic, Record<AuthLang, string>> = {
+  "sign-in": { en: "I forgot my password. How do I sign in?", es: "Olvidé mi contraseña. ¿Cómo inicio sesión?" },
+  work: { en: "Who can help with my shift, time or pay?", es: "¿Quién me puede ayudar con mi turno, ponche o pago?" },
+  report: { en: "How do I report an issue in NEVORA?", es: "¿Cómo reporto un problema en NEVORA?" },
+};
 
 function readDecision(value: unknown) {
   if (typeof value !== "object" || !value) return null;
@@ -22,17 +23,17 @@ function readDecision(value: unknown) {
   return decision === "answer" || decision === "escalate" ? decision : null;
 }
 
-/** Internal connectivity check with fixed fictional input and public support text. */
-export async function checkSignInSupport(
+/** Only fixed general intents and the corresponding public article reach Claude. */
+export async function reviewSupportTopic(
+  topic: SupportTopic,
   language: AuthLang,
   { apiKey, request = fetch }: {
     apiKey?: string;
     request?: (url: string, init: RequestInit) => Promise<Response>;
   } = {},
 ) {
-  const blocks = language === "es" ? SUPPORT_ES.signIn :
-    SUPPORT.sections.find(section => section.heading === "Signing in")?.blocks;
-  const support = { article: blocks ?? [], contact: `mailto:${SUPPORT_EMAIL}` };
+  const blocks = supportArticle(topic, language);
+  const support = { article: blocks, contact: `mailto:${SUPPORT_EMAIL}` };
   const key = apiKey?.trim();
   if (!key || !blocks?.length) return { ...support, connection: "skipped", decision: null } as const;
 
@@ -51,8 +52,8 @@ export async function checkSignInSupport(
         model: MODEL,
         max_tokens: 48,
         thinking: { type: "disabled" },
-        system: "This is a NEVORA support connectivity check. Use the supplied public article. Reply with exactly answer if the article covers the question. Reply with exactly escalate if human support is needed.",
-        messages: [{ role: "user", content: JSON.stringify({ question: SIGN_IN_QUESTIONS[language], article: blocks }) }],
+        system: "Route this general NEVORA support question using the supplied public article. Reply with exactly answer if the article covers the question. Reply with exactly escalate if human support is needed.",
+        messages: [{ role: "user", content: JSON.stringify({ question: QUESTIONS[topic][language], article: blocks }) }],
       }),
     });
     if (!res.ok) return fallback;
@@ -62,3 +63,6 @@ export async function checkSignInSupport(
     return fallback;
   }
 }
+
+export const checkSignInSupport = (language: AuthLang, options?: Parameters<typeof reviewSupportTopic>[2]) =>
+  reviewSupportTopic("sign-in", language, options);

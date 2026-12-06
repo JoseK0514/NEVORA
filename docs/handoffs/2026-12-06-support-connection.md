@@ -4,7 +4,7 @@
 
 The local check started from `development` at `12263073083a2e5fc387a4728ed13ead7b346cc4`. It uses the sign-in answers already maintained in [the English support policy](../../src/lib/legal/policies.ts) and [the Spanish support copy](../../src/app/support/copy.ts). Each request contains one fixed fictional question and the corresponding sign-in article. The model can indicate whether the article answers the question or human support is needed. NEVORA supplies the article and the existing support email link in both cases, including when Claude is unavailable.
 
-The CLI runs locally and reports whether the article and contact are available. It prints the model decision and connection status for each language. The check uses no workplace data and sends no email. The hosted Help pages have no chat connected to this check.
+The CLI runs locally and reports whether the article and contact are available. It prints the model decision and connection status for each language. The check uses no workplace data and sends no email. Two approved live requests through the scoped NEVORA Support service account returned `answer` in English and Spanish on December 6, 2026. The development credential is stored in the operator's login Keychain and expires on January 5, 2027.
 
 ```sh
 npm test -- connection-check.test.ts
@@ -15,10 +15,13 @@ The unit tests simulate the Anthropic Messages API. They cover both languages, t
 
 ## Live connection
 
-1. Verify credit availability in the Anthropic Console organization that will own Support. Confirm the budget for the development test and create a dedicated Support workspace key stored under `NEVORA_SUPPORT_ANTHROPIC_API_KEY` in the approved secret store. The check uses only this key. Vercel metadata inspection showed the existing Fuel preview key and no dedicated Support key.
-2. Load the dedicated key into the development test process from that store. Run the command below with `--live` and confirm both languages return `responded` with `answer`. The check makes up to two requests to the [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages). Verify observed usage against the Support workspace in the Console.
-3. Confirm who owns `support@thevelani.com` and verify receipt and reply with an authorized test. The current check verifies the address used for the handoff.
-4. Codex owns backend and hosting. Claude owns placement in the existing Help and Support UI. Integrate and verify the bilingual experience on the development release. Production promotion requires Jose's approval of the verified release.
+The public Support page resolves general questions in the browser. Signed-in Help can send a recognized topic and language to Claude. The browser keeps the typed question, and the server sends a predefined question and the corresponding Help article. Claude can choose the article or a human handoff. NEVORA renders its own Help text and mailbox link. The same articles remain available when Claude, authentication or the rate-limit store is unavailable. Neither flow changes any account or workplace record.
+
+The hosted provider reads three server-only settings. Set `NEVORA_SUPPORT_ANTHROPIC_API_KEY` as a Preview secret scoped to `development`. Set `NEVORA_SUPPORT_AI_UNTIL` to the independently verified credit expiry in UTC, and activate with `NEVORA_SUPPORT_AI=on`. The current credit grant expires at `2026-12-18T00:00:00Z`. Extend the cutoff only after checking the next grant and key life. Set the switch to `off` and redeploy the verified target to stop provider traffic. The local Help panel continues to work. Calls require a signed-in session, and counters allow up to four per user and 75 total per 15-minute window. A provider error retrieves the same local article.
+
+An email link opens the user's mail app. Confirm receipt and reply independently from the support inbox. A sent test alone does not establish mailbox ownership, delivery or human coverage.
+
+Run the following after loading the dedicated credential into the development test process. A successful check returns `responded` and `answer` in both languages. The check makes at most two requests to the [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages).
 
 ```sh
 node --conditions=react-server --import ./scripts/node-server-context.mjs --import tsx scripts/check-support-connection.mts --live
