@@ -13,16 +13,10 @@ it('request links are named with the words the row shows, in both languages', ()
     const html = renderToStaticMarkup(<PortalLangProvider lang={lang}><ExchangeListB mode="mine" state={null} enabled recoveries={null} rows={[item]}/></PortalLangProvider>);
     const row = html.match(/<a[^>]*id="b-exchange-request-fictional-request"[^>]*>[\s\S]*?<\/a>/)?.[0];
     expect(row).toBeDefined();
-    if (lang === 'es') {
-      expect(row).not.toMatch(/^<a[^>]*aria-label=/);
-      expect(row).toContain(item.title);
-      expect(row).toContain('Con compañero');
-    } else {
-      // Codex review of 36042a715: the name repeats the visible chip, not the fuller status the row doesn't show.
-      expect(row).toContain('aria-label="Swap request, Tue, Nov 24, With teammate"');
-      expect(row).toContain('>With teammate<');
-      expect(row).not.toContain('Waiting on teammate');
-    }
+    expect(row).not.toMatch(/^<a[^>]*aria-label(?:ledby)?=/);
+    expect(row).toContain(item.title);
+    expect(row).toContain(lang === 'es' ? '>Con compañero<' : '>With teammate<');
+    expect(row).not.toContain('Waiting on teammate');
   }
 });
 

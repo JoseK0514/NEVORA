@@ -123,6 +123,16 @@
     white-space: normal;
   }
   :is(#c-root, html) .app-shell[data-nv-b] :is(.b-screen--back-below-tools, .b-screen--back-fit) .b-back__ic { flex: none; }
+  /* Reserve the Back row at large text sizes before the page hydrates. The fit check still handles long labels at regular size. */
+  @container not style(--nv-rem: 16px) {
+    :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back .b-back {
+      position: static;
+      margin-inline: var(--b-gutter);
+      max-inline-size: calc(100% - 2 * var(--b-gutter));
+      white-space: normal;
+    }
+    :is(#c-root, html) .app-shell[data-nv-b] .b-screen--back .b-back__ic { flex: none; }
+  }
 }
 :is(#c-root, html) .app-shell[data-nv-b] .b-title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--b-space-12); padding: 14px var(--b-space-20) 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-title__text { min-width: 0; }

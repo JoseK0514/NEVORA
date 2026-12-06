@@ -50,7 +50,7 @@ it("names the week, each location's state and shift count, and publishes every d
   expect(out).toMatch(/Hato Rey.*Nothing scheduled.*Not started/);
   expect(out).toContain('name="locationId" value="loc-2"');
   expect(out).not.toContain('name="locationId" value="loc-1"');
-  expect(out).toContain("Your team is notified when you publish.");
+  expect(out).toContain("Your team can see the schedule after you publish. Notifications may be delayed during quiet hours.");
   expect(out).toContain(">Publish Dorado<");
   expect(out).toContain('href="/app/schedule?week=2026-11-02"');
   // Board O-BuildPublish: a sheet with Cancel. Schedule simplification (Nov 29, 2026): building, copying last week and
@@ -119,7 +119,7 @@ it("lists changes to the published week and publishes them once with Publish cha
   expect(words).toMatch(/Sam OrtizWed, Nov 4 · 8:00 AM – 4:00 PMAdded/);
   expect(words).not.toContain("Added · ");
   expect(out).toContain(">Publish changes<");
-  expect(out).toContain("Each person with a change is notified once when you publish.");
+  expect(out).toContain("Each person with a change gets one notification. It may be delayed during quiet hours.");
   expect(out).not.toContain('name="locationId"');
   // Warnings for the published locations are reviewed here first; Publish changes anyway confirms.
   f.warnings["loc-1"] = true;

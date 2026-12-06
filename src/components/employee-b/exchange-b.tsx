@@ -161,13 +161,13 @@ export function ExchangeListB({mode, state, enabled, recoveries, rows, split, hi
   </BScreen>;
 }
 
-/** A request row as one link with its own id, so the list can return focus to it after its page closes. Its English name
- * is the row's visible words (title, details and chip); the fuller status shows on the request's own page. Beside the
+/** A request row as one link with its own id, so the list can return focus to it after its page closes. The link's
+ * content provides its name in both languages, including the visible status chip. Beside the
  * desktop pane, choosing it shows the request there instead (its address still opens the page in a new tab). */
 function BRowLink({item, split}: {item: ExchangeRowB; split?: ExchangeSplitB | null}) {
   const chosen = split?.chosen === item.row.id;
   const lang = usePortalLang(), chip = pillIn(item.chip.text, lang);
-  return <Link className="b-row b-row--link" id={`b-exchange-request-${item.row.id}`} href={item.href} aria-label={lang === "es" ? undefined : `${item.title}, ${item.sub}, ${chip}`}
+  return <Link className="b-row b-row--link" id={`b-exchange-request-${item.row.id}`} href={item.href}
     aria-current={chosen ? 'true' : undefined} aria-controls={split ? 'b-xpane' : undefined}
     onClick={split ? event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return; event.preventDefault(); split.onChoose(item.row.id, event.detail === 0); } : undefined}>
     <RequestTypeIcon kind={item.row.kind === 'callout' ? 'callout' : 'shift'}/>
