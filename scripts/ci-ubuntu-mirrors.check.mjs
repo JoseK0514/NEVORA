@@ -11,13 +11,13 @@ test('prefers the existing official HTTPS archive while retaining the Azure runn
  assert.equal(prioritizeUbuntuArchive(result),result);
 });
 test('retains each observed AWS Ubuntu fallback while preferring the same signed official archives',()=>{
- for(const region of ['us-east-1','us-east-2']){
+ for(const region of ['us-east-1','us-east-2','us-west-2']){
   const mirror=`http://${region}.ec2.archive.ubuntu.com`;
   const source=runnerMirrors.replace('http://azure.archive.ubuntu.com',mirror);
   const result=prioritizeUbuntuArchive(source);
   assert.equal(result,`https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\n${mirror}/ubuntu/\tpriority:3\n`);
   assert.equal(prioritizeUbuntuArchive(result),result);
-  for(const value of [mirror+'.evil.invalid','http://us-west-2.ec2.archive.ubuntu.com'])assert.throws(()=>prioritizeUbuntuArchive(source.replace(mirror,value)),/Unexpected Ubuntu mirror inventory/);
+  for(const value of [mirror+'.evil.invalid','http://us-west-1.ec2.archive.ubuntu.com'])assert.throws(()=>prioritizeUbuntuArchive(source.replace(mirror,value)),/Unexpected Ubuntu mirror inventory/);
  }
 });
 test('refuses an unexpected mirror inventory instead of changing package trust',()=>{

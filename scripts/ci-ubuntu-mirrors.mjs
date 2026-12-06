@@ -8,6 +8,7 @@ export function prioritizeUbuntuArchive(source){
   'http://azure.archive.ubuntu.com/ubuntu/',
   'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/',
   'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/',
+  'http://us-west-2.ec2.archive.ubuntu.com/ubuntu/',
  ];
  const lines=source.trim().split(/\r?\n/).map(line=>line.trim().split(/\s+/));
  const fallback=lines.find(([url])=>fallbacks.includes(url))?.[0];
