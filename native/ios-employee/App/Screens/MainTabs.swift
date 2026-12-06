@@ -14,6 +14,9 @@ struct MainTabs: View {
     @State private var shiftChanges: ShiftChangeStore?
     @State private var hours: HoursStore?
     @State private var availability: AvailabilityStore?
+    @State private var inbox: InboxStore?
+    @State private var showingInbox = false
+    @State private var showingAvailability = false
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -22,7 +25,7 @@ struct MainTabs: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let home, let schedule { HomeView(me: me, store: home, schedule: schedule, tab: $tab) } }
+            NavigationStack { if let home, let schedule, let inbox { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, openInbox: { showingInbox = true }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(AppTab.home)
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
@@ -34,7 +37,7 @@ struct MainTabs: View {
             NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .tag(AppTab.requests)
-            NavigationStack { if let availability { MoreView(me: me, availability: availability) } }
+            NavigationStack { if let availability { MoreView(me: me, availability: availability, showAvailability: $showingAvailability) } }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(AppTab.more)
         }
@@ -45,6 +48,10 @@ struct MainTabs: View {
             if shiftChanges == nil { shiftChanges = ShiftChangeStore(app: app) }
             if hours == nil { hours = HoursStore(app: app) }
             if availability == nil { availability = AvailabilityStore(app: app) }
+            if inbox == nil { inbox = InboxStore(app: app, owner: false) }
+        }
+        .sheet(isPresented: $showingInbox) {
+            if let inbox { InboxSheet(store: inbox, owner: false, go: go) }
         }
         .environment(\.pageTurn, turn)
         .onChange(of: tab) { old, new in
@@ -57,6 +64,21 @@ struct MainTabs: View {
             guard let hours, hours.currentWeekStart == nil else { return }
             try? await Task.sleep(for: .milliseconds(800))
             if hours.currentWeekStart == nil { await hours.start() }
+        }
+    }
+
+    /// Where an opened notice leads. The sheet has closed by now.
+    private func go(_ destination: InboxDestination) {
+        switch destination {
+        case .home: tab = .home
+        case .requests: tab = .requests
+        case .schedule(let week):
+            tab = .schedule
+            if let schedule { Task { await schedule.show(week) } }
+        case .availability:
+            tab = .more
+            showingAvailability = true
+        case .none: break
         }
     }
 

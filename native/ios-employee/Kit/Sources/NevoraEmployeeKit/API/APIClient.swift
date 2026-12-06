@@ -256,6 +256,20 @@ public actor APIClient {
         return try await command("api/mobile/v1/employee/availability/\(selection)", body: Body(basis: basis, windows: windows, confirmEmpty: confirmEmpty))
     }
 
+    // MARK: Inbox
+
+    /// The person's notifications, newest first (at most 25), with the unread count.
+    public func inbox(owner: Bool) async throws -> Inbox { try await get("api/mobile/v1/\(owner ? "owner" : "employee")/notifications") }
+
+    /// Opens one item: where it leads, or `gone` when it expired or its source is no longer visible. Owners' items turn
+    /// read here; Employees' turn read on the screen behind them, as on the web.
+    public func openNotification(_ id: String, owner: Bool) async throws -> InboxOpenOutcome {
+        struct Body: Encodable { let operation = "open"; let id: String }
+        let (data, status) = try await perform("api/mobile/v1/\(owner ? "owner" : "employee")/notifications", method: "POST", body: Body(id: id), authorized: true)
+        if status == 200 || status == 404, let outcome = (try? JSONDecoder.nevora.decode(InboxOpenReply.self, from: data))?.outcome { return outcome }
+        throw Self.error(status: status, data: data)
+    }
+
     // MARK: Account
 
     /// Asks for a recovery email. The server answers the same way whether or not the details match an account.

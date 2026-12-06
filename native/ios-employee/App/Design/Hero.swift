@@ -56,10 +56,13 @@ extension View {
 struct HeroTopBar: View {
     var initials: String? = nil
     var openProfile: (() -> Void)? = nil
+    /// The bell on Home: the unread count and the way into Notifications.
+    var bell: (unread: Int, open: () -> Void)? = nil
     var body: some View {
-        HStack {
+        HStack(spacing: 4) {
             Wordmark(color: .white, width: 104).accessibilityHidden(true) // The brand on every tab is noise to VoiceOver.
             Spacer()
+            if let bell { InboxBell(unread: bell.unread, open: bell.open) }
             if let initials {
                 Button { openProfile?() } label: {
                     Text(verbatim: initials).font(NV.Font.inter(13, .bold, relativeTo: .footnote)).foregroundStyle(.white)

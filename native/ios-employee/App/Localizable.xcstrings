@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ asked you to swap a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te pidió intercambiar un turno"
+          }
+        }
+      }
+    },
     "%@ can’t become Owner right now.": {
       "localizations": {
         "es": {
@@ -127,6 +137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ sigue funcionando. Después borras tu cuenta."
+          }
+        }
+      }
+    },
+    "%@ needs cover for a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ necesita que cubran un turno"
           }
         }
       }
@@ -411,6 +431,16 @@
         }
       }
     },
+    "%lld shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos"
+          }
+        }
+      }
+    },
     "%lld shifts · %@ h": {
       "localizations": {
         "en": {
@@ -581,6 +611,16 @@
         }
       }
     },
+    "1 shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno"
+          }
+        }
+      }
+    },
     "1 shift · %@ h": {
       "localizations": {
         "es": {
@@ -641,12 +681,62 @@
         }
       }
     },
+    "A pay statement changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió un comprobante de pago"
+          }
+        }
+      }
+    },
+    "A pay statement was shared with you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se compartió contigo un comprobante de pago"
+          }
+        }
+      }
+    },
     "A person needs an active account with their own password before they can become Owner. Add someone in Team, or close %@.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Para ser dueño, una persona necesita una cuenta activa con su propia contraseña. Añade a alguien en Equipo o cierra %@."
+          }
+        }
+      }
+    },
+    "A punch photo needs review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay una foto de ponche por revisar"
+          }
+        }
+      }
+    },
+    "A shift cover was approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aprobó cubrir un turno"
+          }
+        }
+      }
+    },
+    "A shift cover was declined": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se rechazó cubrir un turno"
           }
         }
       }
@@ -661,12 +751,62 @@
         }
       }
     },
+    "A shift request is closed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una solicitud de turno está cerrada"
+          }
+        }
+      }
+    },
+    "A shift request was updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una solicitud de turno se actualizó"
+          }
+        }
+      }
+    },
+    "A shift swap was approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aprobó un intercambio de turno"
+          }
+        }
+      }
+    },
+    "A shift swap was declined": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se rechazó un intercambio de turno"
+          }
+        }
+      }
+    },
     "A short reason": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Una razón corta"
+          }
+        }
+      }
+    },
+    "A team update was shared with you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se compartió contigo un aviso del equipo"
           }
         }
       }
@@ -727,6 +867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuenta configurada"
+          }
+        }
+      }
+    },
+    "Action needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere acción"
           }
         }
       }
@@ -837,6 +987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acepta los términos para continuar"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas"
           }
         }
       }
@@ -1051,6 +1211,16 @@
         }
       }
     },
+    "Availability changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió la disponibilidad"
+          }
+        }
+      }
+    },
     "Availability is turned off at your workplace.": {
       "localizations": {
         "es": {
@@ -1257,6 +1427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No puedo trabajar aprobado"
+          }
+        }
+      }
+    },
+    "Can’t-work request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud “No puedo trabajar”"
           }
         }
       }
@@ -1691,12 +1871,32 @@
         }
       }
     },
+    "Confirm the team update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma el aviso del equipo"
+          }
+        }
+      }
+    },
     "Confirm this week": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirmar esta semana"
+          }
+        }
+      }
+    },
+    "Confirm your schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma tu horario"
           }
         }
       }
@@ -2087,6 +2287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cada registro crea una sola compañía. Inicia sesión para abrirla."
+          }
+        }
+      }
+    },
+    "Earlier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes"
           }
         }
       }
@@ -3541,6 +3751,16 @@
         }
       }
     },
+    "New notice": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso nuevo"
+          }
+        }
+      }
+    },
     "New password": {
       "localizations": {
         "es": {
@@ -3671,6 +3891,16 @@
         }
       }
     },
+    "No notifications yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no tienes notificaciones."
+          }
+        }
+      }
+    },
     "No one else yet. Add the people who work for you, and they sign in here with their own Employee ID.": {
       "localizations": {
         "es": {
@@ -3697,6 +3927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hoy no hay turnos programados."
+          }
+        }
+      }
+    },
+    "No shifts for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin turnos para ti"
           }
         }
       }
@@ -3941,6 +4181,16 @@
         }
       }
     },
+    "Nothing unread right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes nada sin leer ahora."
+          }
+        }
+      }
+    },
     "Nothing waiting": {
       "localizations": {
         "es": {
@@ -3961,12 +4211,122 @@
         }
       }
     },
+    "Notification test": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba de notificación"
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones"
+          }
+        }
+      }
+    },
+    "Notifications didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones no se actualizaron."
+          }
+        }
+      }
+    },
+    "Notifications, %lld unread": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones, %lld sin leer"
+          }
+        }
+      }
+    },
     "Now": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ahora"
+          }
+        }
+      }
+    },
+    "Now approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora aprobada"
+          }
+        }
+      }
+    },
+    "Now cancelled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora cancelada"
+          }
+        }
+      }
+    },
+    "Now declined": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora rechazada"
+          }
+        }
+      }
+    },
+    "Now open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora abierta"
+          }
+        }
+      }
+    },
+    "Now waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora en espera"
+          }
+        }
+      }
+    },
+    "Now waiting on a coworker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora en espera de un compañero"
+          }
+        }
+      }
+    },
+    "Now waiting on a manager": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora en espera del gerente"
           }
         }
       }
@@ -4311,6 +4671,16 @@
         }
       }
     },
+    "Payroll preparation changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió la preparación de nómina"
+          }
+        }
+      }
+    },
     "People": {
       "localizations": {
         "es": {
@@ -4521,6 +4891,16 @@
         }
       }
     },
+    "Reminder about your availability": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorio sobre tu disponibilidad"
+          }
+        }
+      }
+    },
     "Remove this period": {
       "localizations": {
         "es": {
@@ -4627,6 +5007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Las solicitudes que envías quedan aquí hasta que tu gerente decida."
+          }
+        }
+      }
+    },
+    "Requests, missed clock-ins and team news show here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí verás solicitudes, ponches que faltan y noticias del equipo."
           }
         }
       }
@@ -4781,6 +5171,16 @@
         }
       }
     },
+    "Schedule, request and pay news shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí verás noticias de tu horario, tus solicitudes y tu pago."
+          }
+        }
+      }
+    },
     "Scheduled this week": {
       "localizations": {
         "es": {
@@ -4897,6 +5297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviar a tu gerente"
+          }
+        }
+      }
+    },
+    "Send your availability": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía tu disponibilidad"
           }
         }
       }
@@ -5071,6 +5481,16 @@
         }
       }
     },
+    "Shift request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud de turno"
+          }
+        }
+      }
+    },
     "Shift started %@ · %@": {
       "localizations": {
         "es": {
@@ -5127,6 +5547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turnos que puedes tomar"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar"
           }
         }
       }
@@ -5277,6 +5707,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algunos datos no se aceptaron."
+          }
+        }
+      }
+    },
+    "Some notices couldn’t be checked. Pull down to check again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos verificar algunos avisos. Desliza hacia abajo para verificar de nuevo."
+          }
+        }
+      }
+    },
+    "Someone hasn’t clocked in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien no ha ponchado entrada"
           }
         }
       }
@@ -5471,6 +5921,16 @@
         }
       }
     },
+    "Team update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso del equipo"
+          }
+        }
+      }
+    },
     "Teammate": {
       "localizations": {
         "es": {
@@ -5597,6 +6057,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ese no es el enlace para restablecer. Copia el enlace del correo e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "That notice didn’t open. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese aviso no abrió. Intenta de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "That notice is no longer available, so it left the list.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese aviso ya no está disponible, así que salió de la lista."
           }
         }
       }
@@ -5827,6 +6307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El tiempo registrado cambió. Ciérrala y revísala de nuevo."
+          }
+        }
+      }
+    },
+    "The schedule changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió el horario"
           }
         }
       }
@@ -6101,6 +6591,16 @@
         }
       }
     },
+    "Things to do are waiting for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes pendientes esperando"
+          }
+        }
+      }
+    },
     "This account is being deleted": {
       "localizations": {
         "es": {
@@ -6257,6 +6757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este enlace venció, ya se usó o no se puede verificar. Pide un correo nuevo."
+          }
+        }
+      }
+    },
+    "This one opens on NEVORA on the web for now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora, este se abre en NEVORA en la web."
           }
         }
       }
@@ -6541,6 +7051,16 @@
         }
       }
     },
+    "Time-off request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud de días libres"
+          }
+        }
+      }
+    },
     "Time-off requests are turned off at your workplace.": {
       "localizations": {
         "es": {
@@ -6797,6 +7317,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿No disponible toda la semana?"
+          }
+        }
+      }
+    },
+    "Unread": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin leer"
+          }
+        }
+      }
+    },
+    "Unread (%lld)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin leer (%lld)"
           }
         }
       }
@@ -7431,6 +7971,16 @@
         }
       }
     },
+    "Yesterday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayer"
+          }
+        }
+      }
+    },
     "You can change it until %@.": {
       "localizations": {
         "es": {
@@ -7447,6 +7997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Puedes salir de la app. La configuración sigue y continuarás aquí."
+          }
+        }
+      }
+    },
+    "You can respond to a shift request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes responder a una solicitud de turno"
           }
         }
       }
@@ -7571,12 +8131,62 @@
         }
       }
     },
+    "Your approved time off was cancelled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cancelaron tus días libres aprobados"
+          }
+        }
+      }
+    },
+    "Your availability was sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu disponibilidad fue enviada"
+          }
+        }
+      }
+    },
     "Your business": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu negocio"
+          }
+        }
+      }
+    },
+    "Your can’t-work request was answered": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu solicitud “No puedo trabajar” fue respondida"
+          }
+        }
+      }
+    },
+    "Your can’t-work request was approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu solicitud “No puedo trabajar” fue aprobada"
+          }
+        }
+      }
+    },
+    "Your can’t-work request was declined": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu solicitud “No puedo trabajar” fue rechazada"
           }
         }
       }
@@ -7751,6 +8361,16 @@
         }
       }
     },
+    "Your notifications didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus notificaciones no cargaron."
+          }
+        }
+      }
+    },
     "Your own account is deleted too.": {
       "localizations": {
         "es": {
@@ -7861,6 +8481,26 @@
         }
       }
     },
+    "Your schedule was published": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu horario se publicó"
+          }
+        }
+      }
+    },
+    "Your schedule was updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu horario se actualizó"
+          }
+        }
+      }
+    },
     "Your shifts didn’t load.": {
       "localizations": {
         "es": {
@@ -7927,6 +8567,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus correcciones"
+          }
+        }
+      }
+    },
+    "Your time off was approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres fueron aprobados"
+          }
+        }
+      }
+    },
+    "Your time off was declined": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres fueron rechazados"
+          }
+        }
+      }
+    },
+    "Your time-off request was answered": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu solicitud de días libres fue respondida"
           }
         }
       }
@@ -8001,6 +8671,16 @@
         }
       }
     },
+    "You’re all caught up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás al día."
+          }
+        }
+      }
+    },
     "You’re already signed in.": {
       "localizations": {
         "es": {
@@ -8037,6 +8717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Confirma cuando vuelvas a conectarte."
+          }
+        }
+      }
+    },
+    "You’re offline. Connect, then tap it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Conéctate y tócalo de nuevo."
           }
         }
       }

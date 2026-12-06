@@ -10,11 +10,13 @@ struct OwnerTabs: View {
     @State private var tab: OwnerTab = .home
     @State private var store: OwnerStore?
     @State private var team: TeamStore?
+    @State private var inbox: InboxStore?
+    @State private var showingInbox = false
     @State private var turn = PageTurn()
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let store, let team { OwnerHomeView(owner: owner, store: store, team: team, tab: $tab) } }
+            NavigationStack { if let store, let team, let inbox { OwnerHomeView(owner: owner, store: store, team: team, tab: $tab, inbox: inbox, openInbox: { showingInbox = true }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
             NavigationStack { if let store { OwnerRequestsView(store: store) } }
@@ -28,6 +30,18 @@ struct OwnerTabs: View {
         .onAppear {
             if store == nil { store = OwnerStore(app: app) }
             if team == nil { team = TeamStore(app: app) }
+            if inbox == nil { inbox = InboxStore(app: app, owner: true) }
+        }
+        .sheet(isPresented: $showingInbox) {
+            if let inbox {
+                InboxSheet(store: inbox, owner: true) { destination in
+                    switch destination {
+                    case .requests: tab = .requests
+                    case .home: tab = .home
+                    case .schedule, .availability, .none: break
+                    }
+                }
+            }
         }
         .environment(\.pageTurn, turn)
         .onChange(of: tab) { old, new in
@@ -48,6 +62,8 @@ struct OwnerHomeView: View {
     let store: OwnerStore
     let team: TeamStore
     @Binding var tab: OwnerTab
+    let inbox: InboxStore
+    let openInbox: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     /// Companies (by host and Owner) whose first-step card the Owner put away.
@@ -55,7 +71,7 @@ struct OwnerHomeView: View {
 
     var body: some View {
         HeroScreen(refresh: refresh) {
-            HeroTopBar(initials: initials) { tab = .more }
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox))
             HeroTitle(eyebrow: Text(verbatim: Format.longDay(Format.today(in: owner.profile.timeZone))),
                       title: Text("Hi, \(owner.employee.firstName)"), sub: Text(verbatim: owner.profile.workspace))
                 .padding(.top, 14).arrive(0)
@@ -82,8 +98,9 @@ struct OwnerHomeView: View {
         if initial && store.today.value != nil { return }
         async let t: Void = store.loadToday()
         async let r: Void = store.loadRequests()
+        async let n: Void = inbox.load()
         if !initial { await app.confirm() }
-        _ = await (t, r)
+        _ = await (t, r, n)
     }
 
     private var figures: [HeroFigure] {

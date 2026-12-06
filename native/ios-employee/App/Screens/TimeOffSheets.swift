@@ -307,12 +307,17 @@ struct DetailRow: View {
 struct SheetScaffold<Content: View>: View {
     let title: Text
     let close: () -> Void
+    /// For a one-word title ("Notificaciones", "Accesibilidad"): at the largest text it shrinks to fit one line
+    /// instead of breaking the word.
+    var oneLineTitle = false
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
-                    title.font(NV.Font.display).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
+                    title.font(NV.Font.display).foregroundStyle(NV.Color.ink)
+                        .lineLimit(oneLineTitle ? 1 : nil).minimumScaleFactor(oneLineTitle ? 0.5 : 1)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(action: close) {
                         Icon("close", size: 16).foregroundStyle(NV.Color.ink2)

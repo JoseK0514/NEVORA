@@ -18,7 +18,7 @@ approves the exact build before any main merge, production promotion or App Stor
 
 | | Owner | Employee |
 |---|---|---|
-| In the app | Signup and 30-day trial, Home (Today figures, missed clock-ins, trial), Team (add, invite, edit, deactivate, reactivate), request approvals (time off, shift changes, time fixes), paused company, Help, policies, delete account (including close the company or make someone else Owner, Phase 0B, waiting on deployment) | Sign-in and account setup, Home (next shift, Needs you), Schedule and confirm week, Time and fix requests, Availability, time off, swaps, cover, pickup, Requests, paused, Help, delete account |
+| In the app | Signup and 30-day trial, Home (Today figures, missed clock-ins, trial), Team (add, invite, edit, deactivate, reactivate), request approvals (time off, shift changes, time fixes), paused company, Help, policies, delete account (including close the company or make someone else Owner, Phase 0B, waiting on deployment), notifications inbox (Phase 0B, no push yet, waiting on deployment) | Sign-in and account setup, Home (next shift, Needs you), Schedule and confirm week, Time and fix requests, Availability, time off, swaps, cover, pickup, Requests, paused, Help, delete account, notifications inbox (Phase 0B, no push yet) |
 | Still on the web, on in the first release | Schedule (view, build, publish, copy week), find cover, notifications, timecards, fix someone's time, Clocker recovery, help someone sign in and Clocker PINs, decided history, team availability, time-off balances, hours export, own profile and password, Clocker setup, Lead/Manager roles, Settings, roster import | Notifications, edit own details, change password, calendar feed, role-specific Help, passkeys (if on), language switch |
 | Off on the web too (wait) | Pay and payroll, open shifts, cover offers, Updates, memos, AI manager, reports | Pay statements, open shifts, memos, device alerts |
 | Not yet built at all | Apple in-app subscription and day 31, App Store readiness | Notifications on the phone |
@@ -238,6 +238,49 @@ and not pushed. The contract is in `docs/native/company-closure-contract.md`.
   Claude checks the flow on development with fictional data and a Stripe test subscription. Promotion to main and
   production waits for Jose's approval. Until commerce is deployed, a paying company gets "We couldn't reach
   billing" and nothing changes; a trial company can close.
+
+#### 0B progress: Notifications, step 1 of 3, the inbox (December 5, 2026)
+
+The contract is in `docs/native/notifications-inbox-contract.md`. Step 1 is the inbox; it sends no push.
+
+- **Server.** `GET` and `POST /api/mobile/v1/{employee|owner}/notifications` read the same guarded lists as the web and
+  send facts (kind, event, action, dates, names, count, later status), never the web's English sentence or link.
+  Opening an item runs the web open link's checks and says which tab it leads to. An Owner's opened item turns read
+  (the web's mark-read, now shared as `openNotification`); an Employee's doesn't, because on the web too their read
+  state comes from the screen behind the item.
+- **App.** A bell with the unread count on both Homes opens Notifications: All or Unread, grouped Today, Yesterday and
+  Earlier in the workplace's time zone, each row written in English or Puerto Rico Spanish from the web's rules.
+  Tapping a row goes to Requests, Schedule (the right week), Availability or Home; a notice that only the web shows
+  says so; one that's gone leaves the list and says so.
+- **Not in step 1.** Team updates, pay statements and Clocker photos open on the web for now. An Employee's time-off
+  and hours outcomes need the web's "Mark read" in the app when those detail screens arrive.
+- **Fixed on the way.** At the largest text, the one-word sheet titles "Notificaciones" and "Accesibilidad" broke
+  mid-word; `SheetScaffold(oneLineTitle:)` shrinks them to one line. Inbox rows put the glyph and dot above the text
+  at accessibility sizes, as `CardRow` does, so "intercambiar" keeps its line.
+- **Checks run.** Unit 6 of 6 (`src/lib/native-api/notifications.test.ts`); Kit 86 of 86; Postgres integration
+  3 of 3 for the inbox plus the web's communication notifications, and company access 620 of 620 for the shared
+  mark-read. TypeScript and lint clean. Strings: 859 keys, no problems. UI tests on a local fictional stand-in
+  (`InboxUITests`), both passed with Apple's audit on every state and no password in any log: the Owner in English
+  (bell count, rows, the web-only note, a gone notice leaving, the Unread filter, a request leading to Requests, the
+  count going down) and the Employee in Puerto Rico Spanish at the largest size (rows, outcome wording, the web-only
+  note, a swap ask leading to Requests and staying unread, the week to confirm leading to Schedule). The audit's
+  flags: the bell's count is capped at a size on purpose (the bell's label carries it), and a contrast reading on a
+  row below the visible screen.
+- **Not covered.** No screen reader pass. The stand-in has no schedule data, so the Schedule tab after a tap shows
+  its load problem; the app did ask for the notice's week (December 7) and its neighbours. Not run against
+  development: the routes need deploying first.
+- **Step 2, push sign-up (next).** The web enrollment (`src/lib/native-push/`, protocol in
+  `docs/native/native-enrollment-protocol.md`) takes its session from the browser cookie for the challenge and
+  status calls; completion is already cookie-free. Step 2 adds bearer versions of challenge and status under
+  `/api/mobile/v1/{employee|owner}/notifications/device`, passing `withNativeEmployee`/`withNativeOwner`'s proof to
+  the same `createNativeRegistrationHandlers`, so the checks and storage stay the web's. In the app: a P-256 key in
+  the Secure Enclave, the APNs device token from `registerForRemoteNotifications`, the signed challenge sent to the
+  existing completion route, and the permission asked after the first schedule view with a sentence on what it's
+  for. Tested on the local stand-in and a disposable PostgreSQL; nothing is sent, and the simulator's token never
+  reaches development.
+- **Step 3, delivery.** Needs Jose and Codex: Push Notifications turned on for the app ID, the APNs key in Apple
+  Developer (`NATIVE_APNS_*` on development), a schedule for the native dispatch worker, and Jose's approval before a
+  first controlled send to his own iPhone.
 
 ## Phase 1: the Owner runs the week from the phone
 

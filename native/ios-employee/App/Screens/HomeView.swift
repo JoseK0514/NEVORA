@@ -8,12 +8,14 @@ struct HomeView: View {
     let store: HomeStore
     let schedule: ScheduleStore
     @Binding var tab: AppTab
+    let inbox: InboxStore
+    let openInbox: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: RequestsView.PickMode?
 
     var body: some View {
         HeroScreen(refresh: { await reload() }) {
-            HeroTopBar(initials: initials) { tab = .more }
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox))
             HeroTitle(eyebrow: Text(verbatim: eyebrow), title: Text("Hi, \(me.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
             HeroFigures(figures: figures).padding(.top, 16).arrive(1)
@@ -29,7 +31,8 @@ struct HomeView: View {
         .task {
             async let home: Void = store.home == .idle ? store.load() : ()
             async let week: Void = schedule.currentWeekStart == nil ? schedule.start() : ()
-            _ = await (home, week)
+            async let notices: Void = inbox.inbox == .idle ? inbox.load() : ()
+            _ = await (home, week, notices)
         }
         .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
     }
@@ -37,7 +40,8 @@ struct HomeView: View {
     private func reload() async {
         async let home: Void = store.load()
         async let week: Void = schedule.refresh()
-        _ = await (home, week)
+        async let notices: Void = inbox.load()
+        _ = await (home, week, notices)
     }
 
     // MARK: Hero

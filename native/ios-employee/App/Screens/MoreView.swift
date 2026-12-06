@@ -6,6 +6,8 @@ import NevoraEmployeeKit
 struct MoreView: View {
     let me: Me
     let availability: AvailabilityStore
+    /// Set when a notice leads to Availability.
+    @Binding var showAvailability: Bool
 
     var body: some View {
         HeroScreen(refresh: {}) {
@@ -23,6 +25,7 @@ struct MoreView: View {
             .accessibilityIdentifier("more.availability")
             AccountSections(employeeId: me.employee.id)
         }
+        .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
     }
 
     private var role: Text {
@@ -244,7 +247,7 @@ struct AccessibilityHelpView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        SheetScaffold(title: Text("Accessibility"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Accessibility"), close: { dismiss() }, oneLineTitle: true) {
             Text("NEVORA follows the accessibility settings on your iPhone.")
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 16) {
