@@ -73,7 +73,7 @@ struct PlanContent: View {
                        message: Text("Changes to it are made there too. Your team and records stay the same in the app."))
         case .quote:
             StatePanel(tone: .info, title: Text("Your team has \(value.activeEmployees) people"),
-                       message: Text("Plans in the app cover up to 30. Email \(AccountSections.supportEmail) and we’ll set up a plan that fits."),
+                       message: Text("Plans in the app cover up to 50. Email \(AccountSections.supportEmail) and we’ll set up a plan that fits."),
                        actionTitle: "Email support") { await mail() }
         case .unavailable:
             StatePanel(tone: .warning, title: Text("You can’t subscribe in the app right now"),

@@ -32,7 +32,10 @@ it('Claude paid-export receipt reconstructs exact CSV, paid/unpaid time and both
  await expect(verifyExportReply(fixtures.exports.generated,parseExportCommand(fixtures.exports.changedRetry))).rejects.toThrow();
 });
 it('Claude billing presentations use the existing authorized state contract without granting pending upgrades',()=>{
- for(const value of Object.values(fixtures.billing.companyStatus))expect(parseCommerceStatus(value)).toEqual(value);
+ // The Nov 16 fixture predates Jose's Dec 6, 2026 limits: its Small 15 is now 30 and its Team 30 is now 50. The dated
+ // handoff stays as written; the shape is what this checks.
+ const current=(value:any)=>({...value,employeeLimit:({15:30,30:50} as Record<number,number>)[value.employeeLimit]??value.employeeLimit});
+ for(const value of Object.values(fixtures.billing.companyStatus).map(current))expect(parseCommerceStatus(value)).toEqual(value);
  expect(fixtures.billing.companyStatus.pending_upgrade.plan).toBe('small');
  expect(fixtures.billing.companyStatus.pending_downgrade.plan).toBe('team');
  expect(fixtures.billing.downgrade.response.effective).toBe('period_end');

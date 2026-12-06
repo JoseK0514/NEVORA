@@ -31,7 +31,7 @@ const presentation = () => ({
   paidThrough: "2026-12-01T12:00:00.000Z",
   graceEndsAt: "2026-12-08T12:00:00.000Z",
   plan: "small",
-  employeeLimit: 15,
+  employeeLimit: 30,
   activeEmployees: 10,
   reason: "payment_failed",
   billing: true,

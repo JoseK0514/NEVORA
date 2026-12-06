@@ -197,8 +197,8 @@ Decided by Jose on December 5, 2026:
   left out.
 - **Minimum iOS.** Stays at iOS 17.
 - **Plan prices (Jose, Dec 6, 2026).** The app sells the web's plans through the App Store at the same prices: Small
-  $19 a month for up to 15 employees, Team $29 for up to 30, the Owner not counted. Teams over 30 get a quote. Any
-  Owner can buy. Details: `docs/native/pricing-and-subscription-contract.md`.
+  $19 a month for up to 30 active employees, Team $29 for up to 50, the Owner not counted and both with the same
+  features. The 30-day trial covers 50 and needs no card. Teams of 51 or more get a quote. Any Owner can buy. Details: `docs/native/pricing-and-subscription-contract.md`.
 
 #### 0B progress: Delete my account, complete (December 5, 2026)
 

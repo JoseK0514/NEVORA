@@ -43,9 +43,12 @@ describe("commerce access", () => {
     ).toBe(false);
   });
   it("enforces seat bands with server selected amounts", () => {
-    expect(planFor(15)).toEqual({ key: "small", employees: 15, amount: 1900 });
-    expect(planFor(16).amount).toBe(2900);
-    for (const count of [0, -1, 1.1, 31, NaN])
+    // Small covers 1 to 30 active employees, Team 31 to 50, and 51 or more get a quote (the Owner isn't counted).
+    expect(planFor(1)).toEqual({ key: "small", employees: 30, amount: 1900 });
+    expect(planFor(30)).toEqual({ key: "small", employees: 30, amount: 1900 });
+    expect(planFor(31)).toEqual({ key: "team", employees: 50, amount: 2900 });
+    expect(planFor(50)).toEqual({ key: "team", employees: 50, amount: 2900 });
+    for (const count of [0, -1, 1.1, 51, 100, NaN])
       expect(() => planFor(count)).toThrow();
   });
 });
@@ -77,6 +80,9 @@ describe("signup validation", () => {
       parseSignup({ ...input, businessName: "Bad\nName" }),
     ).toThrow();
     expect(() => parseSignup({ ...input, employeeCount: 99 })).toThrow();
+    // Signup takes the same 1 to 50 as the plans; 51 or more get a quote.
+    expect(parseSignup({ ...input, employeeCount: 50 }).employeeCount).toBe(50);
+    expect(() => parseSignup({ ...input, employeeCount: 51 })).toThrow("assisted_quote_required");
   });
   it('returns stable enrollment reasons rather than a generic password failure',()=>{
     for(const [password,reason] of [['short phrase','too_short'],['qwertyuiopasdfgh','breached'],['Example Shop2026!','company_name']] as const){

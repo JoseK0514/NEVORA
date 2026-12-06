@@ -1,26 +1,32 @@
 # Plans and the Apple subscription
 
-Decision recorded December 6, 2026: Jose kept the plans NEVORA already sells, "19/29", with the same prices on the web
-and in the iPhone app, sold through the App Store in the app. Teams over 30 keep getting a quote. This replaces the
-$17/$27/$45 tiers recorded on December 5, which never reached development.
+Decision recorded December 6, 2026: Jose kept the prices NEVORA already sells, $19 and $29, the same on the web and
+in the iPhone app, sold through the App Store in the app. Later the same day he raised the limits: Small covers up to
+30 active employees and Team up to 50, with the same features. Companies of 51 or more get a quote. This replaces the
+15/30 limits development runs today and the $17/$27/$45 tiers recorded on December 5, which never reached
+development.
 
 ## Plans
 
 | Plan key | Active employees (the Owner is not counted) | Monthly price |
 | --- | --- | --- |
-| `small` | 1 to 15 | $19.00 (1900 cents) |
-| `team` | 16 to 30 | $29.00 (2900 cents) |
+| `small` | 1 to 30 | $19.00 (1900 cents) |
+| `team` | 31 to 50 | $29.00 (2900 cents) |
 
 - Headcount means active people whose role isn't OWNER. Each company database already counts this way
   (`nevora_commerce_installation` trigger: `active AND role<>'OWNER'`, since migration 0054).
-- 31 or more stays `assisted_quote_required`. Nobody can buy it in the app or on the web; support quotes a plan.
+- Both plans include every feature. Only the headcount differs.
+- 51 or more stays `assisted_quote_required`. Nobody can buy it in the app or on the web; support quotes a plan.
 - Prices are monthly, in US dollars, and the same on the web (Stripe) and in the iPhone app (Apple). Apple keeps its
   commission from App Store sales; the list price doesn't change to cover it.
-- The free trial stays 30 days and covers up to 30 active employees.
+- The free trial lasts 30 days, needs no card and covers up to 50 active employees. On day 31 the company pauses
+  with `trial_ended`; nothing is charged on its own. The Owner chooses Small or Team on the paused screen (app) or
+  in billing (web), and the pause lifts when the store confirms the payment.
 - The plan table lives in one place, `services/commerce/model.ts` (`PLANS`). Every limit and amount check reads it.
   Its `sale` flag lets a plan stop being sold later without breaking the subscriptions already on it.
-- Plan limits, signup headcount (1 to 30), Stripe Prices and portal configurations are unchanged from before this
-  work. No existing subscriber moves.
+- Signup headcount runs 1 to 50, the same as the plans. Stripe Prices and portal configurations are unchanged: only
+  the limits moved. Each existing company moves up one plan's worth: a stored limit of 15 (Small) becomes 30 and a
+  stored 30 (Team or the trial) becomes 50. Nobody is charged more and nobody loses people.
 
 ## Who pays where
 
@@ -70,7 +76,7 @@ A transaction already tied to another company is refused (`apple_transaction_own
 
 - Paid through `expiresDate`. During Apple's billing grace period, paid through `gracePeriodExpiresDate`.
 - `revocationDate` (refund or revoke) ends access at once.
-- The plan is the product's plan. The server applies that plan's limit (15 or 30) to the company database.
+- The plan is the product's plan. The server applies that plan's limit (30 or 50) to the company database.
 
 ### Server notifications
 
@@ -82,9 +88,12 @@ the app's launch-time sync keeps access right if one is lost.
 ## Migrations
 
 1. Commerce catalog: `services/commerce/migrations/0006_apple_billing.sql` adds `billing_source`, the Apple fields
-   and `commerce.apple_notifications`. Plan keys and headcount checks stay as they are.
+   and `commerce.apple_notifications`, and widens `businesses.employee_count` to 1 to 50. Plan keys stay as they are.
 2. Each company database: `db/migrations/0102_closure_apple_billing.sql` lets a company billed by Apple close
-   (`workspace_closures.billing` accepts `apple`). Employee limits stay 15 and 30.
+   (`workspace_closures.billing` accepts `apple`).
+3. Each company database: `db/migrations/0103_plan_limits_30_50.sql` moves each stored limit up (15 to 30, 30 to 50),
+   sets the default to 50 (the trial) and makes `nevora_commerce_apply_capacity` accept only 30 and 50. Run it once,
+   with the app code, before the commerce service that sends 30 and 50 (see the deploy runbook).
 
 ## In the iPhone app
 
@@ -96,13 +105,14 @@ the app's launch-time sync keeps access right if one is lost.
 - Each plan row shows its name (Small, Team; Pequeño, Equipo in Spanish), who it covers and the App Store's own price.
   The screen marks the plan that fits today's team, disables a plan the team is larger than, and puts the
   subscription terms with the Terms of Use and Privacy Policy above Restore purchases (Guideline 3.1.2). Manage
-  subscription opens Apple's own sheet. A company billed on the web sees its plan and no purchase button. 31 or more
+  subscription opens Apple's own sheet. A company billed on the web sees its plan and no purchase button. 51 or more
   people get the support address. A server without Apple setup says subscribing isn't available and gives the
   support address.
 - A transaction is finished only after the server gives a definite answer; when NEVORA can't answer, StoreKit keeps it
   and the app sends it again at the next launch.
 - Closing a company billed through the App Store tells the Owner to cancel the subscription, with Manage subscription.
-- `Configuration/NEVORA.storekit` is a local App Store for Run in Xcode, with the two plans at $19 and $29. Its
+- `Configuration/NEVORA.storekit` is a local App Store for Run in Xcode, with the two plans at $19 and $29 and
+  descriptions for 30 and 50 employees. Its
   transactions are signed by Xcode, so the server answers `invalid`; it shows the purchase sheet, not the whole
   path. UI tests use the Debug-only `-nevora-test-store` stand-in against a fictional stub instead.
 
@@ -116,14 +126,21 @@ the app's launch-time sync keeps access right if one is lost.
 | `NEVORA_APPLE_ENVIRONMENTS` | commerce | Comma list. Development: `Sandbox`. Production: `Production,Sandbox` (App Review buys in the sandbox). |
 
 App Store Connect (Jose): the subscription group and two products above at the $19.00 and $29.00 price points
-(confirm each exact point exists for the US storefront), the App Store Server Notifications v2 URL for production
-and sandbox, the Paid Applications agreement, and tax and banking.
+(confirm each exact point exists for the US storefront), with display names and descriptions that match the limits:
+Small, "NEVORA for up to 30 employees. The Owner isn't counted." (Pequeño, "NEVORA para hasta 30 empleados. El dueño
+no cuenta.") and Team, "NEVORA for up to 50 employees. The Owner isn't counted." (Equipo, "NEVORA para hasta 50
+empleados. El dueño no cuenta."). Also the App Store Server Notifications v2 URL for production and sandbox, the Paid
+Applications agreement, and tax and banking.
+
+Stripe (Codex): the Prices stay. If the Product names or descriptions in the Stripe dashboard, or the portal
+configurations' headlines, mention 15 or 30 employees, change them to 30 and 50. No new Price is needed.
 
 ## Release sequence
 
 1. Claude builds and tests this locally with fictional data, a Stripe fixture, a generated test certificate chain and
    an Xcode StoreKit configuration.
-2. Codex applies commerce migration 0006 and app migration 0102 to development, sets the two Apple variables, and
-   deploys.
+2. Codex applies commerce migration 0006 and app migrations 0102 and 0103 to development, deploys the app code with
+   0103, then the commerce service, sets the two Apple variables, and runs one Stripe reconcile so paid companies
+   get their new limit at once.
 3. Claude verifies on development with an Apple sandbox purchase from TestFlight and the existing Stripe test Prices.
 4. Main and production wait for Jose's approval.

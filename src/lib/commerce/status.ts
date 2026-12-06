@@ -47,7 +47,7 @@ export function parseCommerceStatus(value: unknown): CommerceStatus {
     typeof v.operational !== "boolean" ||
     v.operational !== (v.state !== "restricted") ||
     !([null, "small", "team"] as unknown[]).includes(v.plan) ||
-    (v.employeeLimit !== 15 && v.employeeLimit !== 30) ||
+    (v.employeeLimit !== 30 && v.employeeLimit !== 50) ||
     (v.billingSource !== undefined && !([null, "stripe", "apple"] as unknown[]).includes(v.billingSource)) ||
     !Number.isSafeInteger(v.activeEmployees) ||
     Number(v.activeEmployees) < 0 ||

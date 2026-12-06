@@ -30,19 +30,19 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "NEVORA for up to 15 employees. The Owner isn't counted.",
+              "description": "NEVORA for up to 30 employees. The Owner isn't counted.",
               "displayName": "Small",
               "locale": "en_US"
             },
             {
-              "description": "NEVORA para hasta 15 empleados. El due\u00f1o no cuenta.",
+              "description": "NEVORA para hasta 30 empleados. El due\u00f1o no cuenta.",
               "displayName": "Peque\u00f1o",
               "locale": "es_419"
             }
           ],
           "productID": "com.velani.nevora.employee.development.plan.small",
           "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "Small (up to 15 employees)",
+          "referenceName": "Small (up to 30 employees)",
           "subscriptionGroupID": "21000001",
           "type": "RecurringSubscription",
           "winbackOffers": []
@@ -57,19 +57,19 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "NEVORA for up to 30 employees. The Owner isn't counted.",
+              "description": "NEVORA for up to 50 employees. The Owner isn't counted.",
               "displayName": "Team",
               "locale": "en_US"
             },
             {
-              "description": "NEVORA para hasta 30 empleados. El due\u00f1o no cuenta.",
+              "description": "NEVORA para hasta 50 empleados. El due\u00f1o no cuenta.",
               "displayName": "Equipo",
               "locale": "es_419"
             }
           ],
           "productID": "com.velani.nevora.employee.development.plan.team",
           "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "Team (up to 30 employees)",
+          "referenceName": "Team (up to 50 employees)",
           "subscriptionGroupID": "21000001",
           "type": "RecurringSubscription",
           "winbackOffers": []

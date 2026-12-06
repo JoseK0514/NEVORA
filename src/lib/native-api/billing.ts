@@ -18,7 +18,7 @@ export type NativeBilling = {
 };
 
 const SALE: readonly NativePlanKey[] = ['small', 'team'];
-const LIMITS: Record<NativePlanKey, number> = { small: 15, team: 30 };
+const LIMITS: Record<NativePlanKey, number> = { small: 30, team: 50 };
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const instant = (value: unknown) => {
   if (value === null) return null;
@@ -38,7 +38,7 @@ export function projectNativeBilling(value: unknown): NativeBilling {
     return { key, employees: LIMITS[key], amount: Number(row.amount), productId };
   });
   const active = value.activeEmployees, limit = value.employeeLimit;
-  if (!Number.isSafeInteger(active) || Number(active) < 0 || ![15, 30].includes(limit as number)) throw Error('invalid_plans');
+  if (!Number.isSafeInteger(active) || Number(active) < 0 || ![30, 50].includes(limit as number)) throw Error('invalid_plans');
   const current = value.plan;
   if (current !== null && !SALE.includes(current as NativePlanKey)) throw Error('invalid_plans');
   const source = value.billingSource;

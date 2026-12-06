@@ -1,8 +1,8 @@
 import Foundation
 
-// The Owner's plan screen (docs/native/pricing-and-subscription-contract.md; Jose, Dec 6, 2026): Small covers up to 15
-// employees for $19 a month, Team up to 30 for $29, the same as on the web. The Owner isn't counted. Larger teams get a
-// quote. Employees never see plans or prices.
+// The Owner's plan screen (docs/native/pricing-and-subscription-contract.md; Jose, Dec 6, 2026): Small covers up to 30
+// active employees for $19 a month, Team up to 50 for $29, the same as on the web, with the same features. The Owner
+// isn't counted. The 30-day trial covers 50. Larger teams get a quote. Employees never see plans or prices.
 
 public enum PlanKey: String, Codable, Sendable, CaseIterable {
     case small, team
@@ -32,7 +32,7 @@ public struct OwnerBilling: Decodable, Equatable, Sendable {
     }
 
     public let plans: [Plan]
-    /// The smallest plan that covers today's team; nil when the team is larger than 30.
+    /// The smallest plan that covers today's team; nil when the team is larger than 50.
     public let recommended: PlanKey?
     public let current: PlanKey?
     /// Who bills a live subscription: nil during the trial or after one lapsed.
@@ -74,7 +74,7 @@ public enum PlanOffer: Equatable, Sendable {
     case subscribed
     /// A subscription outside the App Store pays for NEVORA. The app shows it and sells nothing.
     case billedElsewhere
-    /// More than 30 people: support quotes a plan.
+    /// More than 50 people: support quotes a plan.
     case quote
     /// This server can't take App Store purchases.
     case unavailable

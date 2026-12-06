@@ -2,15 +2,15 @@ import Foundation
 import Testing
 @testable import NevoraEmployeeKit
 
-/// The Owner's plans and App Store purchases (Jose, Dec 6, 2026: Small $19 for up to 15, Team $29 for up to 30; docs/native/pricing-and-subscription-contract.md).
+/// The Owner's plans and App Store purchases (Jose, Dec 6, 2026: Small $19 for up to 30, Team $29 for up to 50, the trial up to 50; docs/native/pricing-and-subscription-contract.md).
 @MainActor
 struct BillingTests {
     static let path = "/api/mobile/v1/owner/billing"
     static let applePath = "/api/mobile/v1/owner/billing/apple"
     nonisolated static let token = UUID(uuidString: "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b")!
-    static func reply(active: Int = 12, source: String = "null", current: String = "null", opens: String = "null", apple: Bool = true, recommended: String = #""small""#) -> String {
+    static func reply(active: Int = 12, source: String = "null", current: String = "null", opens: String = "null", apple: Bool = true, recommended: String = #""small""#, trialEnds: String = #""2026-12-30T12:00:00.000Z""#, limit: Int = 50) -> String {
         let appleJSON = apple ? #"{"accountToken":"3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b","subscribeOpensAt":\#(opens)}"# : "null"
-        return #"{"apiVersion":1,"state":"ready","billing":{"plans":[{"key":"small","employees":15,"amount":1900,"productId":"com.nevora.plan.small"},{"key":"team","employees":30,"amount":2900,"productId":"com.nevora.plan.team"}],"recommended":\#(recommended),"current":\#(current),"source":\#(source),"paidThrough":null,"trialEndsAt":"2026-12-30T12:00:00.000Z","activeEmployees":\#(active),"employeeLimit":100,"apple":\#(appleJSON)}}"#
+        return #"{"apiVersion":1,"state":"ready","billing":{"plans":[{"key":"small","employees":30,"amount":1900,"productId":"com.nevora.plan.small"},{"key":"team","employees":50,"amount":2900,"productId":"com.nevora.plan.team"}],"recommended":\#(recommended),"current":\#(current),"source":\#(source),"paidThrough":null,"trialEndsAt":\#(trialEnds),"activeEmployees":\#(active),"employeeLimit":\#(limit),"apple":\#(appleJSON)}}"#
     }
 
     final class FakeStore: AppStoreClient, @unchecked Sendable {
@@ -70,13 +70,30 @@ struct BillingTests {
         #expect(try decode(Self.reply(opens: #""2026-12-09T12:00:00.000Z""#)).offer(now: now) == .open)
         #expect(try decode(Self.reply(source: #""apple""#, current: #""team""#)).offer(now: now) == .subscribed)
         #expect(try decode(Self.reply(source: #""stripe""#, current: #""team""#)).offer(now: now) == .billedElsewhere)
-        #expect(try decode(Self.reply(active: 31, recommended: "null")).offer(now: now) == .quote)
+        #expect(try decode(Self.reply(active: 51, recommended: "null")).offer(now: now) == .quote)
+        #expect(try decode(Self.reply(active: 50, recommended: #""team""#)).offer(now: now) == .open)
         #expect(try decode(Self.reply(apple: false)).offer(now: now) == .unavailable)
-        // A team of 16 can't pick Small; a team of 0 can pick either plan.
-        let big = try decode(Self.reply(active: 16, recommended: #""team""#))
-        #expect(big.plans.map(big.fits) == [false, true])
-        let empty = try decode(Self.reply(active: 0))
-        #expect(empty.plans.map(empty.fits) == [true, true])
+        // 30 fits Small; 31 and 50 need Team; a team of 0 can pick either plan. The Owner is never in the count.
+        for (active, fit) in [(0, [true, true]), (30, [true, true]), (31, [false, true]), (50, [false, true])] {
+            let value = try decode(Self.reply(active: active, recommended: active > 30 ? #""team""# : #""small""#))
+            #expect(value.plans.map(value.fits) == fit, "\(active) people")
+        }
+        #expect(try decode(Self.reply()).plans.map(\.employees) == [30, 50])
+    }
+
+    /// Day 31: the trial ended at noon, nothing was charged, and the server stops sending a date for Subscribe, so it is
+    /// open at once. The trial covered 50, so a team of 31 to 50 is told it needs Team.
+    @Test func onDay31SubscribeIsOpenAtOnce() throws {
+        struct R: Decodable { let billing: OwnerBilling }
+        let decode = { (json: String) throws -> OwnerBilling in try JSONDecoder.nevora.decode(R.self, from: Data(json.utf8)).billing }
+        let day30 = ISO8601DateFormatter().date(from: "2026-12-30T11:59:59Z")!, day31 = ISO8601DateFormatter().date(from: "2026-12-30T12:00:00Z")!
+        // The last week of the trial: the server sends when Subscribe opens.
+        #expect(try decode(Self.reply(opens: #""2026-12-23T12:00:00.000Z""#)).offer(now: day30) == .open)
+        let ended = try decode(Self.reply(active: 31, opens: "null", recommended: #""team""#))
+        #expect(ended.offer(now: day31) == .open)
+        #expect(ended.trialEndsAt == day31)
+        #expect(ended.plans.map(ended.fits) == [false, true])
+        #expect(ended.employeeLimit == 50)
     }
 
     @Test func aCompanyWithoutBillingHasNoPlanScreen() async {

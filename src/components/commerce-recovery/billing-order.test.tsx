@@ -20,6 +20,6 @@ it('puts the filled Refresh status above Open billing when the status could not 
  expect(refresh).not.toContain('disabled');expect(open).not.toBe(refresh);
 });
 it('keeps Open billing first, and Refresh status a text link below it, when the status is ready',()=>{
- const html=render({phase:'ready',status:{state:'paid',operational:true,trialEndsAt:null,paidThrough:'2026-12-20T00:00:00.000Z',graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:8,reason:null,billing:true,export:true}});
+ const html=render({phase:'ready',status:{state:'paid',operational:true,trialEndsAt:null,paidThrough:'2026-12-20T00:00:00.000Z',graceEndsAt:null,plan:'small',employeeLimit:30,activeEmployees:8,reason:null,billing:true,export:true}});
  expect(at(html,'Open billing in Velani')).toBeLessThan(at(html,'Refresh status'));
 });

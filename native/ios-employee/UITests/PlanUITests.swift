@@ -1,8 +1,8 @@
 import UIKit
 import XCTest
 
-/// The Owner's plan screen (Jose, Dec 6, 2026: Small $19 for up to 15 employees, Team $29 for up to 30, the Owner not
-/// counted; larger teams get a quote) against a local fictional stand-in and the Debug stand-in App Store (`-nevora-test-store`). Each test picks
+/// The Owner's plan screen (Jose, Dec 6, 2026: Small $19 for up to 30 employees, Team $29 for up to 50, the trial up to
+/// 50, the Owner not counted; larger teams get a quote) against a local fictional stand-in and the Debug stand-in App Store (`-nevora-test-store`). Each test picks
 /// the company's billing state with POST /__scenario and runs Apple's accessibility audit on every state; one runs in
 /// Puerto Rico Spanish at the largest accessibility text size.
 ///
@@ -149,8 +149,8 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(el(app, "plan.list").waitForExistence(timeout: 15), "Plans on the paused screen")
         XCTAssertTrue(text(app, containing: "2 active employees").exists, "Headcount without the Owner")
         XCTAssertTrue(el(app, "plan.small").isSelected, "Small is picked for a team of 2")
-        XCTAssertTrue(text(app, containing: "Up to 15 employees · $19.00 a month").exists)
-        XCTAssertTrue(text(app, containing: "Up to 30 employees · $29.00 a month").exists)
+        XCTAssertTrue(text(app, containing: "Up to 30 employees · $19.00 a month").exists)
+        XCTAssertTrue(text(app, containing: "Up to 50 employees · $29.00 a month").exists)
         try audit(app, "1-paused-plans", into: found)
         tap(app, "plan.team")
         XCTAssertTrue(el(app, "plan.team").isSelected)
@@ -179,24 +179,25 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(el(app, "plan.opens").waitForExistence(timeout: 15), "When Subscribe opens")
         XCTAssertFalse(el(app, "plan.subscribe").exists, "No Subscribe before the window")
         XCTAssertTrue(text(app, containing: "Free trial").exists)
+        XCTAssertTrue(text(app, containing: "Covers up to 50 employees").exists, "The trial covers 50")
         try audit(app, "1-trial-window", into: found)
         report(found, "plan-trial-en")
     }
 
-    /// A team of 20 can't pick Small; the paused screen says why.
+    /// A team of 31 can't pick Small (up to 30); the paused screen says why.
     func test3TeamLargerThanThePlan() throws {
         scenario("big")
         let app = launch(), found = Found()
         try signIn(app, landing: "paused")
         XCTAssertTrue(el(app, "plan.list").waitForExistence(timeout: 15))
         XCTAssertFalse(el(app, "plan.small").isEnabled, "Too small for the team")
-        XCTAssertTrue(text(app, containing: "Your team has 20 people").exists)
+        XCTAssertTrue(text(app, containing: "Your team has 31 people").exists)
         XCTAssertTrue(el(app, "plan.team").isSelected, "Team is picked")
         try audit(app, "1-too-big", into: found)
         report(found, "plan-big-en")
     }
 
-    /// Billed outside the App Store: shown, nothing sold. More than 30 people: support quotes a plan.
+    /// Billed outside the App Store: shown, nothing sold. 51 or more people: support quotes a plan.
     func test4WebBilledAndQuote() throws {
         scenario("web")
         let app = launch(), found = Found()
@@ -210,7 +211,8 @@ final class PlanUITests: XCTestCase {
         scenario("quote")
         app.navigationBars.buttons.firstMatch.tap()
         tap(app, "more.plan")
-        XCTAssertTrue(text(app, containing: "34 people").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, containing: "51 people").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, containing: "up to 50").exists, "The quote names the largest plan")
         XCTAssertFalse(el(app, "plan.subscribe").exists)
         try audit(app, "2-quote", into: found)
         report(found, "plan-web-quote-en")
@@ -236,6 +238,8 @@ final class PlanUITests: XCTestCase {
         let app = launch(spanishLargest: true), found = Found()
         try signIn(app, landing: "paused")
         XCTAssertTrue(el(app, "plan.list").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, containing: "Hasta 30 empleados").exists, "Pequeño cubre hasta 30")
+        XCTAssertTrue(text(app, containing: "Hasta 50 empleados").exists, "Equipo cubre hasta 50")
         try audit(app, "1-es-paused", into: found)
         tap(app, "plan.team")
         let subscribe = el(app, "plan.subscribe")

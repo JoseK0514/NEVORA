@@ -14,12 +14,12 @@ import styles from './recovery.module.css';
 import {CentralBilling} from './central';
 import {parseCentralStatus} from '@/lib/commerce/central-billing';
 const base={state:'paid',operational:true,trialEndsAt:'2026-12-09T00:06:15.800Z',paidThrough:'2026-12-09T00:29:58.000Z',
- graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:1,reason:null,billing:true,export:true,
+ graceEndsAt:null,plan:'small',employeeLimit:30,activeEmployees:1,reason:null,billing:true,export:true,
  businessName:'Fictional recovery',applicationUrl:'https://company.example.test',timeZone:'America/Puerto_Rico'};
 function render(action:unknown,lang:'en'|'es'='en',returning=false,status:Record<string,unknown>={}){
  fixture.snapshot={state:'ready',observedAt:'2026-11-13T23:52:28.000Z',validForMs:15000,
   status:parseCentralStatus({...base,...status,...(action===undefined?{}:{billingAction:action})}),
-  catalog:{currency:'usd',trialDays:30,plans:[{key:'small',employees:15,amount:1900},{key:'team',employees:30,amount:2900}]}};
+  catalog:{currency:'usd',trialDays:30,plans:[{key:'small',employees:30,amount:1900},{key:'team',employees:50,amount:2900}]}};
  return renderToStaticMarkup(<CentralBilling apiOrigin="http://127.0.0.1:39991" initialLanguage={lang} returning={returning}/>);
 }
 afterEach(()=>{fixture.snapshot=null;});
@@ -61,9 +61,9 @@ it.each(['en','es'] as const)('confirms a Stripe return in %s only from a curren
  expect(unpaid).not.toContain(lang==='en'?'You’re subscribed.':'Tu suscripción está activa.');expect(unpaid).toContain(lang==='en'?'We couldn’t charge your card.':'No pudimos cobrar a tu tarjeta.');
  expect(render('checkout',lang)).not.toContain(lang==='en'?'Confirming your payment':'Confirmando tu pago');
 });
-it('sends a team over 30 to a quote with the support address',()=>{
- const html=render('portal','en',false,{state:'restricted',operational:false,plan:'team',employeeLimit:30,activeEmployees:31,reason:'employee_limit_exceeded'});
- expect(html).toContain('Teams over 30 need a custom plan. Contact us for a quote.');expect(html).toContain('href="mailto:support@thevelani.com"');expect(html).toContain('Email support@thevelani.com');expect(html).toContain('31 / 30');
+it('sends a team over 50 to a quote with the support address',()=>{
+ const html=render('portal','en',false,{state:'restricted',operational:false,plan:'team',employeeLimit:50,activeEmployees:51,reason:'employee_limit_exceeded'});
+ expect(html).toContain('Teams over 50 need a custom plan. Contact us for a quote.');expect(html).toContain('href="mailto:support@thevelani.com"');expect(html).toContain('Email support@thevelani.com');expect(html).toContain('51 / 50');
 });
 it.each(['en','es'] as const)('explains an App Store subscription instead of offering web billing in %s',lang=>{
  const html=render(null,lang,false,{billingSource:'apple'});
@@ -95,8 +95,8 @@ it.each(['en','es'] as const)('draws one filled button per billing state in %s, 
  expect(done.filled).toEqual([lang==='en'?'Back to Fictional recovery':'Volver a Fictional recovery']);
  expect(done.outlined[0]).toBe(lang==='en'?'Manage billing in Stripe':'Administrar facturación en Stripe');
  expect(done.quiet).toEqual([]);
- // A team over 30: writing to us is the main action.
- const quote=kinds(render('portal',lang,false,{state:'restricted',operational:false,plan:'team',employeeLimit:30,activeEmployees:31,reason:'employee_limit_exceeded'}));
+ // A team over 50: writing to us is the main action.
+ const quote=kinds(render('portal',lang,false,{state:'restricted',operational:false,plan:'team',employeeLimit:50,activeEmployees:51,reason:'employee_limit_exceeded'}));
  expect(quote.filled).toEqual([lang==='en'?'Email support@thevelani.com':'Escribir a support@thevelani.com']);
  // No status at all: the only thing to do is go back, so that is the filled button.
  fixture.snapshot=null;

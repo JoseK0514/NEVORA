@@ -96,17 +96,22 @@ it('persists only explicitly selected qualifications and the Owner-selected init
  }finally{await f.close();}
 });
 
-it('enforces the provisioned 30-staff capacity atomically, excluding the Owner',async()=>{
+it('enforces the trial\'s 50-staff capacity atomically, excluding the Owner',async()=>{
  const f=await onboardingJourneyFixture({commerce:{key:Buffer.alloc(32,23).toString('base64url'),workerKey:Buffer.alloc(32,24).toString('base64url'),async enroll(){}}});try{
   const a=await f.activateCompany(await f.createCompany()),home=a.actor.employee.primaryLocationId;
-  const preview=await previewOnboardingRoster(a.actor,a.binding,{schemaVersion:1,format:'csv',text:'id,firstName,lastName,phone,email\nCOUNT-1,Fictional,Count,7875550102,count@example.invalid',defaults:{primaryLocationId:home}});expect(preview).toMatchObject({state:'ready',capacity:{activeEmployees:0,employeeLimit:30,remaining:30,importAdds:1}});
-  const tooMany=roster('1',home,31);expect(await saveOnboardingRoster(a.actor,a.binding,tooMany)).toMatchObject({state:'invalid',fieldErrors:[{field:'people',code:'EMPLOYEE_LIMIT'}]});
-  expect((await a.c.resource.db.pool.query('SELECT count(*)::int n FROM employees')).rows[0].n).toBe(1);
-  expect((await readOnboardingSetup(a.actor,a.binding)).snapshot.version).toBe('1');
-  expect((await saveOnboardingRoster(a.actor,a.binding,roster('1',home,30))).state).toBe('saved');
-  const extra=roster('2',home,1);extra.payload.people[0].employee.id='EXTRA';extra.payload.people[0].employee.email='extra@example.invalid';
-  expect((await saveOnboardingRoster(a.actor,a.binding,extra)).state).toBe('invalid');
+  const preview=await previewOnboardingRoster(a.actor,a.binding,{schemaVersion:1,format:'csv',text:'id,firstName,lastName,phone,email\nCOUNT-1,Fictional,Count,7875550102,count@example.invalid',defaults:{primaryLocationId:home}});expect(preview).toMatchObject({state:'ready',capacity:{activeEmployees:0,employeeLimit:50,remaining:50,importAdds:1}});
+  // A roster takes at most 50 rows, so the 51st person arrives in a second batch. 30 people, then 21 more is one
+  // too many and adds nobody; 20 more fills the trial's 50, the Owner not counted.
+  const batch=(version:string,from:number,count:number)=>({...roster(version,home,count),payload:{people:Array.from({length:count},(_,i)=>command(version,home,{id:`ROSTER-${from+i}`,email:`person${from+i}@example.invalid`}).payload)}});
+  expect((await saveOnboardingRoster(a.actor,a.binding,batch('1',1,30))).state).toBe('saved');
+  expect(await saveOnboardingRoster(a.actor,a.binding,batch('2',31,21))).toMatchObject({state:'invalid',fieldErrors:[{field:'people',code:'EMPLOYEE_LIMIT'}]});
   expect((await a.c.resource.db.pool.query('SELECT count(*)::int n FROM employees')).rows[0].n).toBe(31);
+  expect((await readOnboardingSetup(a.actor,a.binding)).snapshot.version).toBe('2');
+  expect((await saveOnboardingRoster(a.actor,a.binding,batch('2',31,20))).state).toBe('saved');
+  const extra=roster('3',home,1);extra.payload.people[0].employee.id='EXTRA';extra.payload.people[0].employee.email='extra@example.invalid';
+  expect(await saveOnboardingRoster(a.actor,a.binding,extra)).toMatchObject({state:'invalid',fieldErrors:[{field:'people',code:'EMPLOYEE_LIMIT'}]});
+  expect((await a.c.resource.db.pool.query('SELECT count(*)::int n FROM employees')).rows[0].n).toBe(51);
+  expect((await a.c.resource.db.pool.query("SELECT count(*)::int n FROM employees WHERE active AND role<>'OWNER'")).rows[0].n).toBe(50);
  }finally{await f.close();}
 });
 it('serves private same-origin roster preview/commit and rejects unauthenticated, cross-origin and oversized requests',async()=>{

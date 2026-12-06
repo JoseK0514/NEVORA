@@ -134,13 +134,14 @@ it('keeps billing identity and capacity immutable to APP/WORKER and binds curren
  const connection={installationId:a.row.workspace_id,secret:entry.instanceSecret};
  const prior={...process.env};Object.assign(process.env,{NEVORA_WORKSPACE_MODE:'isolated',NEVORA_COMMERCE_ENABLED:'true',NEVORA_COMMERCE_BINDING_KEY:Buffer.alloc(32,23).toString('base64url'),NEVORA_COMMERCE_API_ORIGIN:'https://billing.example.test'});
  try{
-  await expect(a.appPool.query('UPDATE nevora_commerce_installation SET employee_limit=15')).rejects.toMatchObject({code:'42501'});
+  await expect(a.appPool.query('UPDATE nevora_commerce_installation SET employee_limit=30')).rejects.toMatchObject({code:'42501'});
   await expect(a.appPool.query('UPDATE nevora_commerce_installation SET instance_secret_hash=$1',['f'.repeat(64)])).rejects.toMatchObject({code:'42501'});
   expect((await withWorkspaceBinding(aa.binding,()=>readBillingOwnerBinding(aa.actor,connection)))?.business_id).toBe(a.row.workspace_id);
   expect(await withWorkspaceBinding(bb.binding,()=>readBillingOwnerBinding(aa.actor,connection))).toBeNull();
-  const reply=await withWorkspaceBinding(aa.binding,()=>policy(new Request(a.origin+'/api/commerce/policy',{method:'POST',headers:{authorization:'Bearer '+entry.instanceSecret,'content-type':'application/json'},body:JSON.stringify({businessId:a.row.workspace_id,employeeLimit:15})})));
-  expect(reply.status).toBe(200);expect((await a.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(15);
-  expect((await b.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(30);
+  const reply=await withWorkspaceBinding(aa.binding,()=>policy(new Request(a.origin+'/api/commerce/policy',{method:'POST',headers:{authorization:'Bearer '+entry.instanceSecret,'content-type':'application/json'},body:JSON.stringify({businessId:a.row.workspace_id,employeeLimit:30})})));
+  expect(reply.status).toBe(200);expect((await a.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(30);
+  // The other company keeps the trial's 50.
+  expect((await b.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(50);
   await a.resource.db.pool.query('DELETE FROM employee_sessions WHERE token_hash=$1',[aa.actor.sessionTokenHash]);
   expect(await withWorkspaceBinding(aa.binding,()=>readBillingOwnerBinding(aa.actor,connection))).toBeNull();
  }finally{process.env=prior;}
@@ -194,8 +195,8 @@ it('connects the provisioned Owner to one Stripe checkout and signed lifecycle e
   expect((await catalog.pool.query('SELECT count(*)::int n FROM commerce.webhooks')).rows[0].n).toBe(1);
   const end=Math.ceil((initial.trialEnd!+30*86400000)/1000);provider.markPaid(subscribed.subscriptionId!,end);await billing.syncJob({subscriptionId:subscribed.subscriptionId!});now=initial.trialEnd!+1000;
   const access=await app(new Request('https://billing.example.test/internal/access',{headers:{authorization:'Bearer '+input.instanceSecret,'x-nevora-installation':input.workspaceId}}),'127.0.0.1');
-  expect(access.status).toBe(200);expect(await access.json()).toMatchObject({businessId:input.workspaceId,state:'paid',operational:true,employeeLimit:15});
-  expect((await c.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(15);
+  expect(access.status).toBe(200);expect(await access.json()).toMatchObject({businessId:input.workspaceId,state:'paid',operational:true,employeeLimit:30});
+  expect((await c.appPool.query('SELECT employee_limit FROM nevora_commerce_installation')).rows[0].employee_limit).toBe(30);
   now=Date.now();const portal=await request('/v1/portal',{},bearer,randomUUID());expect(portal.status).toBe(200);
   const checkoutForm=provider.requests.find(r=>r.method==='POST'&&r.path==='/v1/checkout/sessions')!.form,portalForm=provider.requests.find(r=>r.path==='/v1/billing_portal/sessions')!.form;
   const proofs=[checkoutForm.get('success_url'),portalForm.get('return_url')].map(u=>new URLSearchParams(new URL(u!).hash.slice(1)).get('handoff')!);

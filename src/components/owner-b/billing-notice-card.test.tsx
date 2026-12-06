@@ -7,7 +7,7 @@ import type { CommerceStatus } from "@/lib/commerce/status";
 import { BillingNoticeView } from "./billing-notice-card";
 
 // Backend contract (Nov 15, 2026): the Owner status read's `notice` (trial windows, failed renewal/grace, restricted).
-const status = (over: Partial<CommerceStatus>): CommerceStatus => ({ state: "trial", operational: true, trialEndsAt: null, paidThrough: null, graceEndsAt: null, plan: null, employeeLimit: 15, activeEmployees: 4, reason: null, billing: true, export: true, ...over });
+const status = (over: Partial<CommerceStatus>): CommerceStatus => ({ state: "trial", operational: true, trialEndsAt: null, paidThrough: null, graceEndsAt: null, plan: null, employeeLimit: 30, activeEmployees: 4, reason: null, billing: true, export: true, ...over });
 const snap = (s: CommerceStatus, notice: NonNullable<Extract<BillingSnapshot, { state: "ready" }>["notice"]> | null): BillingSnapshot => ({ state: "ready", observedAt: "2026-11-15T12:00:00.000Z", validForMs: 15000, status: s, notice });
 const html = (snapshot: BillingSnapshot | null, zone?: string) => renderToStaticMarkup(<BillingNoticeView snapshot={snapshot} timeZone={zone} />).replace(/ /g, " ");
 

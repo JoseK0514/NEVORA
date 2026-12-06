@@ -5201,12 +5201,12 @@
         }
       }
     },
-    "Plans in the app cover up to 30. Email %@ and we’ll set up a plan that fits.": {
+    "Plans in the app cover up to 50. Email %@ and we’ll set up a plan that fits.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los planes de la app cubren hasta 30. Escribe a %@ y preparamos un plan a tu medida."
+            "value": "Los planes de la app cubren hasta 50. Escribe a %@ y preparamos un plan a tu medida."
           }
         }
       }

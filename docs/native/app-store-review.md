@@ -43,8 +43,8 @@ diagnostics, crash data.
 > Demo Owner (company in its free trial): workplace `<demo workplace>`, employee ID `<id>`, password in the
 > credentials field. Demo Employee in the same company: employee ID `<id>`.
 >
-> Subscriptions: in More › Plan, the Owner picks a plan sized to the team: Small for up to 15 employees, Team for up
-> to 30, the Owner not counted. The demo company's team fits both plans.
+> Subscriptions: in More › Plan, the Owner picks a plan sized to the team: Small for up to 30 employees, Team for up
+> to 50, the Owner not counted. The demo company's team fits both plans.
 >
 > Notifications: the app asks after the Employee opens Schedule or on the Owner's Home. (Update this line once
 > delivery is on; today the app only registers the device.)

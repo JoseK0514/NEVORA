@@ -1,8 +1,8 @@
 import {afterEach,expect,it,rs} from '@rstest/core';
 import {billingRefusal,createCentralBillingClient,parseBillingCatalog,parseCentralStatus,publicBillingApiOrigin,stripeBillingDestination,takeBillingFragment} from './central-billing';
 const proof='a'.repeat(43),token='b'.repeat(43),operation='12121212-1212-4212-8212-121212121212',origin='http://127.0.0.1:39991';
-const catalog={currency:'usd',trialDays:30,plans:[{key:'small',employees:15,amount:1900},{key:'team',employees:30,amount:2900}]};
-const status={state:'paid',operational:true,trialEndsAt:null,paidThrough:'2026-12-01T00:00:00.000Z',graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:4,reason:null,billing:true,export:true,businessName:'Fictional business',applicationUrl:'https://fixture.example.invalid',timeZone:'America/Puerto_Rico'};
+const catalog={currency:'usd',trialDays:30,plans:[{key:'small',employees:30,amount:1900},{key:'team',employees:50,amount:2900}]};
+const status={state:'paid',operational:true,trialEndsAt:null,paidThrough:'2026-12-01T00:00:00.000Z',graceEndsAt:null,plan:'small',employeeLimit:30,activeEmployees:4,reason:null,billing:true,export:true,businessName:'Fictional business',applicationUrl:'https://fixture.example.invalid',timeZone:'America/Puerto_Rico'};
 const json=(value:unknown,status=200)=>Response.json(value,{status});
 function fixture(){let stamp=Date.parse('2026-11-13T00:00:00Z');const transport=rs.fn(async(url:string,_init:RequestInit):Promise<Response>=>url.endsWith('/exchange')?json({accessToken:token,expiresIn:28800}):url.endsWith('/status')?json(status):url.endsWith('/plans')?json(catalog):json({url:'https://checkout.stripe.com/c/pay/fictional'}));const key=rs.fn(()=>operation);const client=createCentralBillingClient(origin,transport,key,()=>stamp);return {client,transport,key,advance:(ms:number)=>{stamp+=ms;}};}
 afterEach(()=>{ rs.useRealTimers(); });
