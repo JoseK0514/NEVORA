@@ -1,7 +1,7 @@
 // Signed-in Spanish for Schedule: every English word has a Spanish entry with the same shape, and the date and time
 // forms follow docs/design/voice.md.
-import { expect, it } from '@rstest/core';
-import { SCHEDULE_WORDS, esDayLabel, longDay, shortDay, times, weekRange, zonedDay } from './schedule-copy';
+import { expect, it, rs } from '@rstest/core';
+import { SCHEDULE_WORDS, esDayLabel, longDay, scheduleWords, shortDay, times, weekRange, zonedDay } from './schedule-copy';
 
 /** Every key path, nested objects included; a function or a string is a leaf, an array is its length. */
 function shape(value: unknown, path = ''): string[] {
@@ -63,4 +63,20 @@ it('names the cross-location copy action in English and Spanish', () => {
 it('describes required shift-request approval without excluding Owners',()=>{
  expect(SCHEDULE_WORDS.en.rules.managerApproves).toBe('Approval required');
  expect(SCHEDULE_WORDS.es.rules.managerApproves).toBe('Requiere aprobación');
+});
+
+it('explains in-app publish notifications in both languages for the first release', () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  try {
+    const en = scheduleWords('en').publish;
+    const es = scheduleWords('es').publish;
+    for (const key of ['notified', 'notifiedWithChanges', 'eachNotified'] as const) {
+      expect(en[key]).toContain('in-app notification');
+      expect(es[key]).toContain('aviso en la aplicación');
+      expect(en[key]).not.toContain('quiet hours');
+      expect(es[key]).not.toContain('horas de silencio');
+    }
+  } finally {
+    rs.unstubAllEnvs();
+  }
 });

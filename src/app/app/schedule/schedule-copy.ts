@@ -4,6 +4,7 @@
  * receipt keeps its own table (src/components/copy-receipt-copy.ts). */
 import { dateRange } from "@/lib/duration-format";
 import { addDays } from "@/lib/date-utils";
+import { firstReleaseEnabled } from "@/lib/first-release";
 import { copy as publishCopy } from "./publish/page-copy";
 
 export type ScheduleLang = "en" | "es";
@@ -522,7 +523,24 @@ const es: typeof en = {
 
 export const SCHEDULE_WORDS: Record<ScheduleLang, typeof en> = { en, es };
 export type ScheduleWords = typeof en;
-export const scheduleWords = (lang: ScheduleLang = "en"): ScheduleWords => SCHEDULE_WORDS[lang];
+
+const FIRST_RELEASE_PUBLISH_WORDS = {
+  en: {
+    notified: "Your team can see the schedule after you publish. People with new shifts can see an in-app notification.",
+    notifiedWithChanges: "After you publish, people with new or changed shifts can see an in-app notification.",
+    eachNotified: "After you publish, each person with a change can see an in-app notification.",
+  },
+  es: {
+    notified: "Tu equipo puede ver el horario después de publicarlo. Las personas con turnos nuevos pueden ver un aviso en la aplicación.",
+    notifiedWithChanges: "Después de publicar, las personas con turnos nuevos o modificados pueden ver un aviso en la aplicación.",
+    eachNotified: "Después de publicar, cada persona con un cambio puede ver un aviso en la aplicación.",
+  },
+};
+
+export function scheduleWords(lang: ScheduleLang = "en"): ScheduleWords {
+  const words = SCHEDULE_WORDS[lang];
+  return firstReleaseEnabled() ? { ...words, publish: { ...words.publish, ...FIRST_RELEASE_PUBLISH_WORDS[lang] } } : words;
+}
 
 /* Dates and times (voice.md "Dates, times and numbers"). English keeps the forms the pages already drew; Spanish writes
  * "7–13 dic", "lun, 7 dic", "lunes, 7 de diciembre" and "6:00 a. m. – 2:00 p. m.". */
