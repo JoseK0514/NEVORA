@@ -2,7 +2,7 @@ import type Stripe from 'stripe';
 import {parseTriggerDelivery} from '@neon/functions/triggers';
 import {parseStripeWebhook,projectsStripeEvent} from '../../commerce/stripe-webhook';
 import {CommerceError} from '../../commerce/model';
-import {roleCapabilitiesAllowed,type FunctionRole} from './capabilities';
+import {configurationDiagnostics,roleCapabilitiesAllowed,type FunctionRole} from './capabilities';
 import {hostedSourceMatches} from './source';
 import {hostedRuntimeProfile} from './runtime-profile';
 export const UNUSABLE_DATABASE_URL = 'postgresql://disabled.invalid/disabled';
@@ -52,7 +52,9 @@ export function createWebhookHandler(env:Env,enqueue:(event:Stripe.Event)=>Promi
 export function createScheduledHandler(role:HostedRole,env:Env,run:()=>Promise<{state:string}>){
  // Report where a trusted provisioner tick stopped without exposing runtime values or errors.
  function logProvisionerFailure(event:string,reason:NonNullable<ReturnType<typeof hostedEnvironmentFailure>>|'execution_failed'){
-  if(role==='provisioner'&&env.NEVORA_NEON_DIAGNOSTICS==='true')console.info(JSON.stringify({event,role,state:'unavailable',reason}));
+  if(role!=='provisioner'||env.NEVORA_NEON_DIAGNOSTICS!=='true')return;
+  const capabilityDetails=reason==='role_capabilities_invalid'?configurationDiagnostics(role,env):undefined;
+  console.info(JSON.stringify({event,role,state:'unavailable',reason,capabilityDetails}));
  }
  return async(request:Request):Promise<Response>=>{
   if(request.method!=='POST'||new URL(request.url).pathname!=='/run')return fail('not_found',404);

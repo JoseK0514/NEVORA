@@ -57,7 +57,8 @@ export function roleCapabilitiesAllowed(role:FunctionRole,env:HostedEnvironment)
  * fields leave this function; cap count and name format before logging. */
 export function configurationDiagnostics(role:FunctionRole,env:HostedEnvironment){
  const unapprovedNames=unapprovedRuntimeNames(role,env).map(key=>/^[A-Z][A-Z0-9_]{0,79}$/.test(key)?key:'[nonstandard_name]').sort().slice(0,32);
- return {unapprovedNames,roleAllowed:roleCapabilitiesAllowed(role,env),branchMatches:env.NEVORA_NEON_BRANCH_ID===env.NEON_BRANCH_ID,branchValid:/^br-[a-z0-9-]+$/.test(env.NEVORA_NEON_BRANCH_ID??''),stagingBound:env.NEVORA_COMMERCE_ENVIRONMENT==='staging'&&env.NEVORA_ONBOARDING_ENVIRONMENT==='test'&&env.NEVORA_WORKSPACE_MODE==='isolated',defaultDatabaseDisabled:env.DATABASE_URL==='postgresql://disabled.invalid/disabled'&&env.DATABASE_URL_UNPOOLED==='postgresql://disabled.invalid/disabled',hostFlagValid:['true','false'].includes(env.NEVORA_NEON_HOST_ENABLED??'')};
+ const unexpectedOverrides=Object.entries(INERT_HOST_CAPABILITIES).filter(([key,value])=>env[key]!==value).map(([key])=>key);
+ return {unapprovedNames,unexpectedOverrides,roleAllowed:roleCapabilitiesAllowed(role,env),branchMatches:env.NEVORA_NEON_BRANCH_ID===env.NEON_BRANCH_ID,branchValid:/^br-[a-z0-9-]+$/.test(env.NEVORA_NEON_BRANCH_ID??''),stagingBound:env.NEVORA_COMMERCE_ENVIRONMENT==='staging'&&env.NEVORA_ONBOARDING_ENVIRONMENT==='test'&&env.NEVORA_WORKSPACE_MODE==='isolated',defaultDatabaseDisabled:env.DATABASE_URL==='postgresql://disabled.invalid/disabled'&&env.DATABASE_URL_UNPOOLED==='postgresql://disabled.invalid/disabled',hostFlagValid:['true','false'].includes(env.NEVORA_NEON_HOST_ENABLED??'')};
 }
 /** The hosted provisioner gets no usable application password. The existing
  * runtime compares identities against this passwordless, same-target URL, and

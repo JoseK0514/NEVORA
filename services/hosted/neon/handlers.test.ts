@@ -113,6 +113,22 @@ describe('explicit production signup provisioner profile',()=>{
    ]);
   }finally{log.mockRestore();}
  });
+ it('names unexpected capabilities and overrides without recording their values',async()=>{
+  const log=rs.spyOn(console,'info').mockImplementation(()=>{});
+  const run=rs.fn(async()=>({state:'idle'}));
+  try{
+   const handler=createScheduledHandler('provisioner',{
+    ...production,NEVORA_NEON_DIAGNOSTICS:'true',UNREVIEWED_ENV:'private fixture',PGUSER:'private fixture role',
+   },run);
+   const request=tick('provisioner',{trigger:{type:'schedule',id:'trigger-fixture',name:'nevora-production-provisioner'}});
+   expect((await handler(request)).status).toBe(503);
+   expect(run).not.toHaveBeenCalled();
+   expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+    reason:'role_capabilities_invalid',capabilityDetails:{unapprovedNames:['UNREVIEWED_ENV'],unexpectedOverrides:['PGUSER']},
+   });
+   expect(JSON.stringify(log.mock.calls)).not.toContain('private fixture');
+  }finally{log.mockRestore();}
+ });
 });
 describe('Neon scheduled worker boundary',()=>{
  it.each([
