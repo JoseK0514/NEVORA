@@ -57,7 +57,7 @@ struct LegalPage: View {
         switch slug {
         case .privacy: Text("Privacy Policy")
         case .terms: Text("Terms of Use")
-        case .support: Text("Help")
+        case .support: Text("Support") // The web page's own title; Help is now the how-to that links here.
         case .accountDeletion: Text("Account deletion")
         }
     }

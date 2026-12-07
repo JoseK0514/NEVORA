@@ -1,0 +1,153 @@
+import SwiftUI
+import NevoraEmployeeKit
+
+/// Help (Phase 2, Dec 7, 2026): how to do the common things in this app, for the person's own role, in the app's own
+/// words (each step names the button on screen). The answers to common questions and how to reach support stay on the
+/// published Support page, one row below. Steps are drawn from the Employee and Owner guides (docs/guides/web), cut
+/// down to what this app does; anything the app doesn't do says to use the web.
+struct HelpView: View {
+    enum Role: String, Identifiable { case employee, owner; var id: String { rawValue } }
+    let role: Role
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var open: String?
+    @State private var reading: LegalDocument.Slug?
+
+    struct Topic: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        let glyph: String
+        let steps: [LocalizedStringKey]
+    }
+
+    static let employee: [Topic] = [
+        Topic(id: "confirm", title: "Confirm your week", glyph: "calendar", steps: [
+            "Open Schedule and go to the week.",
+            "Read your shifts. New and changed shifts stay marked until you’ve seen them.",
+            "Choose Confirm this week. It tells your manager you saw this version.",
+        ]),
+        Topic(id: "timeOff", title: "Ask for time off", glyph: "timeOff", steps: [
+            "Open Requests and choose Request time off.",
+            "Choose the days, and add a note for your manager if you want.",
+            "Choose Send request. The answer shows in Requests. While it waits, you can withdraw it.",
+        ]),
+        Topic(id: "swap", title: "Swap or give away a shift", glyph: "swap", steps: [
+            "On Home, choose Swap shift. If you can’t make it at all, choose Can’t work.",
+            "Choose the shift and follow the steps.",
+            "The shift stays yours until your manager approves the change.",
+        ]),
+        Topic(id: "fixTime", title: "Fix my time", glyph: "fixTime", steps: [
+            "Open Time and find the day.",
+            "Choose Fix, then say what happened, for example that you forgot to clock out.",
+            "Choose Send for review. Your time stays as recorded until your manager approves the fix.",
+        ]),
+        Topic(id: "calendar", title: "Add shifts to your calendar", glyph: "calendar", steps: [
+            "Open More, then Add shifts to your calendar.",
+            "Choose Create calendar link, then Subscribe in Calendar. For Google or Outlook, copy the link instead.",
+            "Your calendar keeps your published shifts up to date. Keep the link to yourself.",
+        ]),
+        Topic(id: "password", title: "Change your password", glyph: "lock", steps: [
+            "Open More, then Change password.",
+            "Enter your current password and a new one, then choose Change password.",
+        ]),
+    ]
+
+    static let ownerTopics: [Topic] = [
+        Topic(id: "publish", title: "Review and publish a week", glyph: "calendar", steps: [
+            "Open Schedule and go to the week.",
+            "Add or change shifts. Your team doesn’t see them until you publish.",
+            "Choose Review and publish, check the changes, then choose Publish schedule.",
+        ]),
+        Topic(id: "requests", title: "Review team requests", glyph: "requests", steps: [
+            "Open Requests. Requests waiting for you come first.",
+            "Choose Approve or Decline. The person gets a notification with your answer.",
+        ]),
+        Topic(id: "team", title: "Add an employee", glyph: "profile", steps: [
+            "Open Team and choose Add person.", // The Owner's Team tab (Phase 1 merge, deda7a8b6).
+            "Enter their name and how to reach them, then choose Add person.",
+            "They get an invitation to sign in with their own Employee ID.",
+        ]),
+        Topic(id: "web", title: "Timecards and payroll", glyph: "clock", steps: [
+            "Timecards and payroll are on the web. Sign in to NEVORA on a computer to approve time and run payroll.",
+        ]),
+        Topic(id: "password", title: "Change your password", glyph: "lock", steps: [
+            "Open More, then Change password.",
+            "Enter your current password and a new one, then choose Change password.",
+        ]),
+    ]
+
+    var body: some View {
+        // The app's sheet frame (title and a Close button that grow with text), like Accessibility and Delete my account.
+        SheetScaffold(title: Text("Help"), close: { dismiss() }, oneLineTitle: true) {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeader(title: Text("How to"))
+                    let topics = role == .owner ? Self.ownerTopics : Self.employee
+                    ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
+                        if index > 0 { RowDivider(inset: textEdge) }
+                        topicRow(topic)
+                    }
+                }
+                .card(padding: 0)
+                Button { reading = .support } label: {
+                    CardRow(leading: { RowGlyph(name: "help") }, title: Text("Common questions and support"),
+                            detail: Text("Sign-in help, problems and how to reach us"), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .card(padding: 0)
+                .accessibilityIdentifier("help.support")
+            }
+        }
+        .sheet(item: $reading) { LegalSheet(slug: $0) }
+        .accessibilityIdentifier("help")
+    }
+
+    /// A topic opens in place to its numbered steps; one is open at a time.
+    /// Where a topic's title starts: beside the glyph, or under it at accessibility sizes. Steps and dividers line up there.
+    private var textEdge: CGFloat { typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 48 }
+
+    private func topicRow(_ topic: Topic) -> some View {
+        let isOpen = open == topic.id
+        let toggle = { withMotion(Motion.swap) { open = isOpen ? nil : topic.id } }
+        return VStack(alignment: .leading, spacing: 0) {
+            // CardRow's layout, with the glyph outside the button: the button is the title and the caret, so Apple's
+            // contrast audit reads the words, not the pale glyph circle beside a short title. Tapping the glyph opens
+            // the topic too.
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+                RowGlyph(name: topic.glyph).accessibilityHidden(true).onTapGesture(perform: toggle)
+                Button(action: toggle) {
+                    HStack(spacing: 12) {
+                        Text(topic.title).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        // The caret is the only sign a topic is open, so it takes grey (4.96:1), not the lighter chevron.
+                        Icon("caretDown", size: 14).foregroundStyle(NV.Color.grey).rotationEffect(.degrees(isOpen ? 180 : 0))
+                    }
+                    .frame(minHeight: NV.target)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+                .accessibilityIdentifier("help.\(topic.id)")
+            }
+            .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
+            .frame(minHeight: 64)
+            if isOpen {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(topic.steps.enumerated()), id: \.offset) { number, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(verbatim: "\(number + 1).").font(NV.Font.bodySmallStrong).monospacedDigit().foregroundStyle(NV.Color.teal)
+                                .accessibilityHidden(true)
+                            Text(step).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.leading, textEdge).padding(.trailing, NV.Space.inset).padding(.bottom, 16)
+                .transition(.opacity)
+                .accessibilityIdentifier("help.\(topic.id).steps")
+            }
+        }
+    }
+}

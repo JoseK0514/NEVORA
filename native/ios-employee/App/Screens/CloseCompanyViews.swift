@@ -75,7 +75,7 @@ private struct PasswordAgain: View {
                 Button { visible.toggle() } label: {
                     Icon(visible ? "eyeSlash" : "eye", size: 20).foregroundStyle(NV.Color.grey).frame(width: NV.target, height: NV.target)
                 }
-                .accessibilityLabel(Text("Show password")).accessibilityValue(Text(visible ? "On" : "Off"))
+                .accessibilityLabel(Text("Show password")).accessibilityValue(Text(visible ? "Shown" : "Hidden"))
             }
         }
     }

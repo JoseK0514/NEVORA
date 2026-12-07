@@ -1381,6 +1381,16 @@
         }
       }
     },
+    "Add an employee": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un empleado"
+          }
+        }
+      }
+    },
     "Add another period": {
       "localizations": {
         "es": {
@@ -1401,6 +1411,16 @@
         }
       }
     },
+    "Add or change shifts. Your team doesn’t see them until you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade o cambia turnos. Tu equipo no los ve hasta que publiques."
+          }
+        }
+      }
+    },
     "Add person": {
       "localizations": {
         "es": {
@@ -1417,6 +1437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añadir turno"
+          }
+        }
+      }
+    },
+    "Add shifts to your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir turnos a tu calendario"
           }
         }
       }
@@ -1601,6 +1631,16 @@
         }
       }
     },
+    "Anyone with it can see your shift times and locations.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera que lo tenga puede ver las horas y localidades de tus turnos."
+          }
+        }
+      }
+    },
     "Anything the person should know": {
       "localizations": {
         "es": {
@@ -1647,6 +1687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple está terminando tu compra"
+          }
+        }
+      }
+    },
+    "Apple, Google or Outlook": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple, Google u Outlook"
           }
         }
       }
@@ -1747,6 +1797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pedirle el cambio a %@"
+          }
+        }
+      }
+    },
+    "Ask for time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir días libres"
           }
         }
       }
@@ -1991,6 +2051,16 @@
         }
       }
     },
+    "Calendar settings could not be checked. Try again to see the current status.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos revisar los ajustes del calendario. Inténtalo de nuevo para ver el estado actual."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "es": {
@@ -2151,12 +2221,32 @@
         }
       }
     },
+    "Change the app’s language in Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia el idioma de la app en Configuración"
+          }
+        }
+      }
+    },
     "Change workplace": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar lugar de trabajo"
+          }
+        }
+      }
+    },
+    "Change your password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar tu contraseña"
           }
         }
       }
@@ -2371,6 +2461,76 @@
         }
       }
     },
+    "Choose Approve or Decline. The person gets a notification with your answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Aprobar o Rechazar. La persona recibe una notificación con tu respuesta."
+          }
+        }
+      }
+    },
+    "Choose Confirm this week. It tells your manager you saw this version.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Confirmar esta semana. Así tu gerente sabe que viste esta versión."
+          }
+        }
+      }
+    },
+    "Choose Create calendar link, then Subscribe in Calendar. For Google or Outlook, copy the link instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Crear enlace de calendario y luego Suscribirte en Calendario. Para Google u Outlook, copia el enlace."
+          }
+        }
+      }
+    },
+    "Choose Fix, then say what happened, for example that you forgot to clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Corregir y di lo que pasó, por ejemplo, que se te olvidó marcar la salida."
+          }
+        }
+      }
+    },
+    "Choose Review and publish, check the changes, then choose Publish schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Revisar y publicar, revisa los cambios y luego elige Publicar horario."
+          }
+        }
+      }
+    },
+    "Choose Send for review. Your time stays as recorded until your manager approves the fix.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Enviar para revisión. Tu tiempo se queda como está registrado hasta que tu gerente apruebe la corrección."
+          }
+        }
+      }
+    },
+    "Choose Send request. The answer shows in Requests. While it waits, you can withdraw it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Enviar solicitud. La respuesta aparece en Solicitudes. Mientras espera, puedes retirarla."
+          }
+        }
+      }
+    },
     "Choose a day": {
       "localizations": {
         "es": {
@@ -2531,12 +2691,32 @@
         }
       }
     },
+    "Choose the days, and add a note for your manager if you want.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige los días y, si quieres, añade una nota para tu gerente."
+          }
+        }
+      }
+    },
     "Choose the new day or person. The times stay the same unless you change them.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elige el nuevo día o la nueva persona. Las horas se mantienen a menos que las cambies."
+          }
+        }
+      }
+    },
+    "Choose the shift and follow the steps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el turno y sigue los pasos."
           }
         }
       }
@@ -2701,6 +2881,26 @@
         }
       }
     },
+    "Collapsed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrado"
+          }
+        }
+      }
+    },
+    "Common questions and support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntas frecuentes y soporte"
+          }
+        }
+      }
+    },
     "Company closed": {
       "localizations": {
         "es": {
@@ -2767,6 +2967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirma tu horario"
+          }
+        }
+      }
+    },
+    "Confirm your week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar tu semana"
           }
         }
       }
@@ -2951,6 +3161,16 @@
         }
       }
     },
+    "Copy calendar link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar enlace de calendario"
+          }
+        }
+      }
+    },
     "Copy last week": {
       "localizations": {
         "es": {
@@ -3047,6 +3267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus compañeros no se actualizaron."
+          }
+        }
+      }
+    },
+    "Create calendar link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear enlace de calendario"
           }
         }
       }
@@ -3791,6 +4021,16 @@
         }
       }
     },
+    "Enter their name and how to reach them, then choose Add person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe su nombre y cómo comunicarte con la persona, y luego elige Añadir persona."
+          }
+        }
+      }
+    },
     "Enter your Employee ID": {
       "localizations": {
         "es": {
@@ -3827,6 +4067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe el nombre de tu negocio"
+          }
+        }
+      }
+    },
+    "Enter your current password and a new one, then choose Change password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe tu contraseña actual y una nueva, y luego elige Cambiar contraseña."
           }
         }
       }
@@ -3957,6 +4207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todo funciona hasta esa fecha. Después, todas las personas salen de su sesión y tu cuenta se borra. Referencia %@"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abierto"
           }
         }
       }
@@ -4121,6 +4381,26 @@
         }
       }
     },
+    "For your privacy the link is hidden now. Get a new link if you didn’t copy it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por tu privacidad, ya ocultamos el enlace. Obtén un enlace nuevo si no lo copiaste."
+          }
+        }
+      }
+    },
+    "For your privacy the link is shown only once. Get a new link if you need to copy it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por tu privacidad, el enlace se muestra una sola vez. Obtén uno nuevo si necesitas copiarlo otra vez."
+          }
+        }
+      }
+    },
     "Forgot password?": {
       "localizations": {
         "es": {
@@ -4147,6 +4427,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desde"
+          }
+        }
+      }
+    },
+    "Get a new calendar link?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Obtener un enlace de calendario nuevo?"
+          }
+        }
+      }
+    },
+    "Get a new link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener un enlace nuevo"
           }
         }
       }
@@ -4231,6 +4531,16 @@
         }
       }
     },
+    "Hidden": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta"
+          }
+        }
+      }
+    },
     "Hide password": {
       "localizations": {
         "es": {
@@ -4287,6 +4597,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicio no se actualizó."
+          }
+        }
+      }
+    },
+    "How to": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo hacerlo"
+          }
+        }
+      }
+    },
+    "How-to, answers and support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo hacerlo, respuestas y soporte"
           }
         }
       }
@@ -4357,6 +4687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si aún no has configurado tu cuenta, usa el correo de invitación del dueño con Configura tu cuenta. Tu ID aparece cuando terminas."
+          }
+        }
+      }
+    },
+    "If you lost it, shared it or started at another location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo perdiste, lo compartiste o empezaste en otra localidad"
           }
         }
       }
@@ -4621,6 +4961,16 @@
         }
       }
     },
+    "Keep current link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener el enlace actual"
+          }
+        }
+      }
+    },
     "Keep it": {
       "localizations": {
         "es": {
@@ -4661,6 +5011,16 @@
         }
       }
     },
+    "Keep the link to yourself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No compartas el enlace"
+          }
+        }
+      }
+    },
     "Keep the note to 250 characters.": {
       "localizations": {
         "es": {
@@ -4691,6 +5051,16 @@
         }
       }
     },
+    "Keep your shifts in the calendar you already use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten tus turnos en el calendario que ya usas"
+          }
+        }
+      }
+    },
     "Know when your schedule changes": {
       "localizations": {
         "es": {
@@ -4707,6 +5077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entérate cuando tu equipo te necesite"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
           }
         }
       }
@@ -4811,6 +5191,16 @@
         }
       }
     },
+    "Link copied.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copió el enlace."
+          }
+        }
+      }
+    },
     "Link from the email": {
       "localizations": {
         "es": {
@@ -4827,6 +5217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enlace enviado a %@."
+          }
+        }
+      }
+    },
+    "Link turned off. Calendar apps can’t get your shifts through it anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se desactivó el enlace. Las aplicaciones de calendario ya no pueden recibir tus turnos por ese enlace."
           }
         }
       }
@@ -5427,6 +5827,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no hay decisiones"
+          }
+        }
+      }
+    },
+    "No eligible work location is currently available. Ask your manager to review your access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo no hay una localidad de trabajo elegible. Pídele a tu gerente que revise tu acceso."
           }
         }
       }
@@ -6161,16 +6571,6 @@
         }
       }
     },
-    "Off": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libre"
-          }
-        }
-      }
-    },
     "Off for this iPhone": {
       "localizations": {
         "es": {
@@ -6201,16 +6601,6 @@
         }
       }
     },
-    "On": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trabajas"
-          }
-        }
-      }
-    },
     "On %@": {
       "localizations": {
         "es": {
@@ -6227,6 +6617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El %1$@, todas las personas salen de su sesión y no pueden volver a entrar. Puedes mantener %2$@ abierta hasta entonces."
+          }
+        }
+      }
+    },
+    "On Home, choose Swap shift. If you can’t make it at all, choose Can’t work.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Inicio, elige Cambiar turno. Si no puedes ir, elige No puedo trabajar."
           }
         }
       }
@@ -6321,6 +6721,26 @@
         }
       }
     },
+    "Open More, then Add shifts to your calendar.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Más y luego Añadir turnos a tu calendario."
+          }
+        }
+      }
+    },
+    "Open More, then Change password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Más y luego Cambiar contraseña."
+          }
+        }
+      }
+    },
     "Open NEVORA on the web": {
       "localizations": {
         "es": {
@@ -6331,12 +6751,62 @@
         }
       }
     },
+    "Open Requests and choose Request time off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Solicitudes y elige Pedir días libres."
+          }
+        }
+      }
+    },
+    "Open Requests. Requests waiting for you come first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Solicitudes. Las que te esperan aparecen primero."
+          }
+        }
+      }
+    },
+    "Open Schedule and go to the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Horario y ve a la semana."
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Abrir Configuración"
+          }
+        }
+      }
+    },
+    "Open Team and choose Add person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Equipo y elige Añadir persona."
+          }
+        }
+      }
+    },
+    "Open Time and find the day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Tiempo y busca el día."
           }
         }
       }
@@ -6387,6 +6857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Corregir este tiempo"
+          }
+        }
+      }
+    },
+    "Opens Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Configuración"
           }
         }
       }
@@ -6851,6 +7331,16 @@
         }
       }
     },
+    "Private link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace privado"
+          }
+        }
+      }
+    },
     "Profile and settings": {
       "localizations": {
         "es": {
@@ -6967,6 +7457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no puedes reactivar a un gerente desde la app."
+          }
+        }
+      }
+    },
+    "Read your shifts. New and changed shifts stay marked until you’ve seen them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee tus turnos. Los turnos nuevos y los que cambiaron siguen marcados hasta que los veas."
           }
         }
       }
@@ -7231,6 +7731,16 @@
         }
       }
     },
+    "Retry original request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar la solicitud original"
+          }
+        }
+      }
+    },
     "Review": {
       "localizations": {
         "es": {
@@ -7247,6 +7757,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisar y publicar"
+          }
+        }
+      }
+    },
+    "Review and publish a week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar y publicar una semana"
+          }
+        }
+      }
+    },
+    "Review team requests": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar solicitudes del equipo"
           }
         }
       }
@@ -7891,6 +8421,26 @@
         }
       }
     },
+    "Shown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visible"
+          }
+        }
+      }
+    },
+    "Shown once. Copy it now. If you lose it, get a new link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestra una sola vez. Cópialo ahora. Si lo pierdes, obtén un enlace nuevo."
+          }
+        }
+      }
+    },
     "Sign in": {
       "localizations": {
         "es": {
@@ -7977,6 +8527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los cambios del correo para iniciar sesión no están disponibles ahora. Intenta de nuevo más tarde."
+          }
+        }
+      }
+    },
+    "Sign-in help, problems and how to reach us": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda para entrar, problemas y cómo comunicarte con nosotros"
           }
         }
       }
@@ -8281,6 +8841,26 @@
         }
       }
     },
+    "Subscribe in Calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suscribirte en Calendario"
+          }
+        }
+      }
+    },
+    "Support": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soporte"
+          }
+        }
+      }
+    },
     "Swap": {
       "localizations": {
         "es": {
@@ -8297,6 +8877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar un turno"
+          }
+        }
+      }
+    },
+    "Swap or give away a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar o ceder un turno"
           }
         }
       }
@@ -8771,6 +9361,16 @@
         }
       }
     },
+    "The link or your access changed. Review the current status before continuing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace o tu acceso cambió. Verifica el estado antes de continuar."
+          }
+        }
+      }
+    },
     "The link works for 15 minutes. Check your spam folder too.": {
       "localizations": {
         "es": {
@@ -8831,6 +9431,16 @@
         }
       }
     },
+    "The old link stops working right away. Copy the new link and add it to your calendar app again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace anterior deja de funcionar enseguida. Copia el nuevo y añádelo otra vez a tu app de calendario."
+          }
+        }
+      }
+    },
     "The person isn’t active": {
       "localizations": {
         "es": {
@@ -8881,6 +9491,16 @@
         }
       }
     },
+    "The result is unknown. Retry the original request to finish checking it. No new request will be created.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el resultado. Reintenta la solicitud original para verificarla. No se creará una solicitud nueva."
+          }
+        }
+      }
+    },
     "The review didn’t load.": {
       "localizations": {
         "es": {
@@ -8917,6 +9537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El horario no cargó."
+          }
+        }
+      }
+    },
+    "The shift stays yours until your manager approves the change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El turno sigue siendo tuyo hasta que tu gerente apruebe el cambio."
           }
         }
       }
@@ -9127,6 +9757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estas no cargaron."
+          }
+        }
+      }
+    },
+    "They get an invitation to sign in with their own Employee ID.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La persona recibe una invitación para entrar con su propio ID de empleado."
           }
         }
       }
@@ -9851,6 +10491,26 @@
         }
       }
     },
+    "Timecards and payroll": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarjetas de tiempo y nómina"
+          }
+        }
+      }
+    },
+    "Timecards and payroll are on the web. Sign in to NEVORA on a computer to approve time and run payroll.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tarjetas de tiempo y la nómina están en la web. Entra a NEVORA en una computadora para aprobar el tiempo y procesar la nómina."
+          }
+        }
+      }
+    },
     "To": {
       "localizations": {
         "es": {
@@ -10131,12 +10791,52 @@
         }
       }
     },
+    "Turn off link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar enlace"
+          }
+        }
+      }
+    },
+    "Turn off your calendar link?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desactivar tu enlace de calendario?"
+          }
+        }
+      }
+    },
     "Turn on notifications": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Activar notificaciones"
+          }
+        }
+      }
+    },
+    "Turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado"
+          }
+        }
+      }
+    },
+    "Turned on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activado"
           }
         }
       }
@@ -11271,6 +11971,46 @@
         }
       }
     },
+    "Your calendar app may take time to show changes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios pueden tardar en aparecer en tu app de calendario."
+          }
+        }
+      }
+    },
+    "Your calendar app will no longer receive shifts through this link. Events already copied may remain in the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu app de calendario ya no recibirá turnos por este enlace. Los eventos ya copiados pueden quedarse en la app."
+          }
+        }
+      }
+    },
+    "Your calendar keeps your published shifts up to date. Keep the link to yourself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu calendario mantiene al día tus turnos publicados. No compartas el enlace."
+          }
+        }
+      }
+    },
+    "Your calendar link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu enlace de calendario"
+          }
+        }
+      }
+    },
     "Your can’t-work request was answered": {
       "localizations": {
         "es": {
@@ -11387,6 +12127,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus datos"
+          }
+        }
+      }
+    },
+    "Your earlier request may not have arrived. Retry it when you’re back online; no new request will be created.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que tu solicitud anterior no haya llegado. Reinténtala cuando tengas conexión; no se creará una solicitud nueva."
+          }
+        }
+      }
+    },
+    "Your earlier request went through, but the private link can’t be shown again. Get a new link if you still need to copy it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se completó tu solicitud anterior, pero el enlace privado solo se muestra una vez. Genera otro enlace si necesitas copiarlo."
           }
         }
       }
