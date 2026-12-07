@@ -18,6 +18,8 @@ struct TimeRow: View {
     var dateOnly = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var withDay = false
+    /// When the Earlier or Later press began, while it's held (repeats speed up after a second).
+    @State private var pressedSince: Date?
 
     private var isOpen: Bool { open == id }
     private var value: String {
@@ -34,7 +36,7 @@ struct TimeRow: View {
                 .accessibilityValue(Text(verbatim: value))
                 .accessibilityHint(isOpen ? (dateOnly ? Text("Closes the date picker") : Text("Closes the time picker"))
                                           : (dateOnly ? Text("Opens the date picker") : Text("Opens the time picker")))
-                // VoiceOver: swipe up or down on the row to move the time 15 minutes (a day for a date), open or not.
+                // VoiceOver: swipe up or down on the row to move the time a minute (a day for a date), open or not.
                 .accessibilityAdjustableAction { direction in
                     switch direction {
                     case .increment: step(1)
@@ -69,7 +71,9 @@ struct TimeRow: View {
     }
 
     /// At accessibility text sizes the system wheel's numbers don't grow, so the open area is a stepper instead: Earlier
-    /// and Later in 15-minute steps (a day at a time for a date). The row above already shows the time in scaled text,
+    /// and Later, a minute a tap (a day for a date), so any minute is reachable as on the wheel. Holding repeats, and
+    /// after about a second each step is 5 minutes (`TimeStep`). Each step gives a selection tap; with Reduce Motion the
+    /// repeat still works and the time changes without animating. The row above already shows the time in scaled text,
     /// so the stepper doesn't repeat it. Stepping past midnight moves the day, so Change day isn't needed here.
     private var stepper: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -77,12 +81,13 @@ struct TimeRow: View {
             stepButton(1)
         }
         .padding(.bottom, 8)
+        .sensoryFeedback(.selection, trigger: date)
     }
 
     private func stepButton(_ direction: Int) -> some View {
         let earlier = direction < 0
-        let next = moved(direction)
-        return Button { step(direction) } label: {
+        let next = TimeStep.next(date, direction: direction, in: range, dateOnly: dateOnly)
+        return Button { step(direction, heldFor: pressedSince.map { Date.now.timeIntervalSince($0) } ?? 0) } label: {
             HStack(spacing: 8) {
                 Icon(earlier ? "caretLeft" : "caretRight", size: 16)
                 Text(earlier ? "Earlier" : "Later").fixedSize(horizontal: false, vertical: true)
@@ -91,21 +96,17 @@ struct TimeRow: View {
             .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(HoldStyle(pressedSince: $pressedSince))
+        .buttonRepeatBehavior(.enabled)
         .disabled(next == nil)
         .accessibilityLabel(dateOnly ? (earlier ? Text("1 day earlier") : Text("1 day later"))
-                                     : (earlier ? Text("15 minutes earlier") : Text("15 minutes later")))
+                                     : (earlier ? Text("1 minute earlier") : Text("1 minute later")))
+        .accessibilityHint(dateOnly ? Text(verbatim: "") : Text("Hold to move faster"))
         .accessibilityIdentifier("\(id).\(earlier ? "earlier" : "later")")
     }
 
-    /// The time one step away, or nil past the allowed range.
-    private func moved(_ direction: Int) -> Date? {
-        let next = date.addingTimeInterval(Double(direction) * (dateOnly ? 86_400 : 900))
-        return range.contains(next) ? next : nil
-    }
-
-    private func step(_ direction: Int) {
-        guard let next = moved(direction) else { return }
+    private func step(_ direction: Int, heldFor: TimeInterval = 0) {
+        guard let next = TimeStep.next(date, direction: direction, in: range, dateOnly: dateOnly, heldFor: heldFor) else { return }
         withMotion(Motion.settle) { date = next }
     }
 
@@ -127,5 +128,14 @@ struct TimeRow: View {
         .padding(.vertical, 10)
         .frame(minHeight: NV.target)
         .contentShape(Rectangle())
+    }
+}
+
+/// PressableStyle's look, and it reports when a press starts and ends, so a held Earlier or Later can speed up.
+private struct HoldStyle: ButtonStyle {
+    @Binding var pressedSince: Date?
+    func makeBody(configuration: Configuration) -> some View {
+        PressableStyle().makeBody(configuration: configuration)
+            .onChange(of: configuration.isPressed) { _, pressed in pressedSince = pressed ? .now : nil }
     }
 }

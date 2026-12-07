@@ -372,13 +372,24 @@ final class TimeUITests: XCTestCase {
         for _ in 0..<4 where !earlier.isHittable { app.swipeUp() }
         XCTAssertGreaterThanOrEqual(later.frame.height, 44, "Después is at least 44 pt: \(later.frame)")
         XCTAssertGreaterThanOrEqual(earlier.frame.height, 44, "Antes is at least 44 pt: \(earlier.frame)")
-        let was = value.value as? String ?? value.label
+        func shown() -> String { value.value as? String ?? value.label }
+        let was = shown()
+        XCTAssertTrue(was.contains("4:30"), "Terminó starts at the recorded 4:30: \(was)")
         later.tap(); sleep(1)
-        XCTAssertNotEqual(value.value as? String ?? value.label, was, "Después moves the time 15 minutes")
+        XCTAssertTrue(shown().contains("4:31"), "Después moves one minute: \(shown())")
+        earlier.tap(); sleep(1)
+        XCTAssertEqual(shown(), was, "Antes moves it back")
+        // Any minute is reachable, as on the wheel: someone who left at 4:47 can say so.
+        for _ in 0..<17 { later.tap() }
+        XCTAssertTrue(until(value, "value CONTAINS '4:47'", 5), "17 taps on Después reach 4:47: \(shown())")
         snapshot("time-xxxl-es-stepper")
         try audit(app, "ES XXXL stepper", into: found)
-        earlier.tap(); sleep(1)
-        XCTAssertEqual(value.value as? String ?? value.label, was, "Antes moves it back")
+        // Holding repeats and speeds up to 5 minutes after about a second.
+        let before = minutes(shown())
+        later.press(forDuration: 3); sleep(1)
+        let gained = minutes(shown()) - before
+        print("STEPPER-HOLD gained \(gained) min in a 3 s hold (\(shown()))")
+        XCTAssertGreaterThanOrEqual(gained, 20, "A 3 s hold speeds up past 1-minute steps: \(gained) min")
         for _ in 0..<4 where !endRow.isHittable { app.swipeDown() }
         endRow.tap()
         fillReason(app)
@@ -386,4 +397,12 @@ final class TimeUITests: XCTestCase {
         try audit(app, "ES XXXL request sheet", into: found)
         report(found, "time-es-xxxl-audit")
     }
+
+    /// Minutes since midnight of the first "h:mm" in a shown time, p. m. or PM counted.
+    private func minutes(_ shown: String) -> Int {
+        guard let match = shown.firstMatch(of: /(\d{1,2}):(\d{2})/), let hour = Int(match.1), let minute = Int(match.2) else { return -1 }
+        let pm = shown.lowercased().contains("p")
+        return (hour % 12 + (pm ? 12 : 0)) * 60 + minute
+    }
+
 }
