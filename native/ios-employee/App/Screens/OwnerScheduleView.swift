@@ -346,9 +346,13 @@ struct OwnerScheduleView: View {
 
     private func addButton(_ value: OwnerWeek) -> some View {
         Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
-            HStack(spacing: 6) { Icon("plus", size: 16); Text("Add shift") }
+            // Teal words with a plus, no white pill (Jose, Dec 7): the toolbar's one way to add, 44 pt tall.
+            HStack(spacing: 6) { Icon("plus", size: 16); Text("Add shift").fixedSize(horizontal: false, vertical: true) }
+                .font(NV.Font.bodySmallStrong).foregroundStyle(store.writing == nil ? NV.Color.teal : NV.Color.grey)
+                .padding(.horizontal, 4).frame(minHeight: NV.target)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+        .buttonStyle(PressableStyle())
         .disabled(store.writing != nil)
         .accessibilityIdentifier("owner.schedule.add")
     }

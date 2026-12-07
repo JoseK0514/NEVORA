@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Fix this time or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
+/// Ask to change these times, or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
 /// final weeks, a shift still running). Times are picked in the company's zone, whatever zone the phone is in.
 struct CorrectionSheet: View {
     let target: CorrectionTarget
@@ -16,7 +16,8 @@ struct CorrectionSheet: View {
     @State private var sent = false
     @State private var lastDraft: CorrectionDraft?
     @State private var ready = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Which time row has its wheel open: one at a time.
+    @State private var openTime: String?
 
     private var timeZoneId: String { store.corrections.value?.timeZone ?? store.now.value?.timeZone ?? "UTC" }
     private var timeZone: TimeZone { TimeZone(identifier: timeZoneId) ?? .current }
@@ -24,7 +25,7 @@ struct CorrectionSheet: View {
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
             if sent {
-                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your time fixes.") { dismiss() }
+                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
             } else {
                 if case .entry(let entry) = target { recorded(entry) }
                 form
@@ -62,7 +63,7 @@ struct CorrectionSheet: View {
     }
 
     private var title: Text {
-        if case .entry = target { return Text("Fix this time") }
+        if case .entry = target { return Text("Ask to change these times") }
         return Text("Add missed time")
     }
 
@@ -89,8 +90,13 @@ struct CorrectionSheet: View {
                     .accessibilityIdentifier("fix.location")
                 }
             }
-            when("Started", $start, in: Date.distantPast...latestStart, id: "fix.start")
-            when("Ended", $end, in: start...Date.distantFuture, id: "fix.end")
+            VStack(spacing: 0) {
+                TimeRow(label: "Started", date: $start, range: Date.distantPast...latestStart, day: day, timeZone: timeZoneId,
+                        id: "fix.start", open: $openTime)
+                RowDivider()
+                TimeRow(label: "Ended", date: $end, range: start...Date.distantFuture, day: day, timeZone: timeZoneId,
+                        id: "fix.end", open: $openTime)
+            }
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText())
@@ -121,27 +127,15 @@ struct CorrectionSheet: View {
 
     private var isEntry: Bool { if case .entry = target { true } else { false } }
 
-    /// 09:00 on a business date in the company's zone.
-    /// At accessibility sizes the picker sets its own label beside the date and time pills and squeezes it to a letter
-    /// a line, so the label goes above it there. The picker keeps the label for VoiceOver either way.
-    @ViewBuilder
-    private func when(_ label: LocalizedStringKey, _ date: Binding<Date>, in range: ClosedRange<Date>, id: String) -> some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHidden(true)
-                DatePicker(selection: date, in: range) { Text(label) }
-                    .labelsHidden()
-                    .accessibilityLabel(Text(label))
-                    .accessibilityIdentifier(id)
-            }
-        } else {
-            DatePicker(selection: date, in: range) { Text(label).font(NV.Font.bodySmallStrong) }
-                .accessibilityIdentifier(id)
+    /// The business day the request is about, so a time on that day shows without its date.
+    private var day: String {
+        switch target {
+        case .entry(let entry): Format.instantISODay(entry.startAt, timeZone: timeZoneId)
+        case .missing(let day): day
         }
     }
 
+    /// 09:00 on a business date in the company's zone.
     private func at(_ day: String, hour: Int) -> Date {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = timeZone
@@ -156,7 +150,7 @@ struct CorrectionSheet: View {
             case .missing: CorrectionDraft(kind: .missing, locationId: locationId, start: start, end: end, reason: reason, operationId: id)
             }
         }
-        // Resending the same fix reuses its operation ID, so a retry after a lost reply can't file it twice.
+        // Resending the same request reuses its operation ID, so a retry after a lost reply can't file it twice.
         if let last = lastDraft, let id = UUID(uuidString: last.operationId), make(id) == last { return last }
         return make(UUID())
     }
@@ -184,10 +178,10 @@ struct CorrectionSheet: View {
             sent = true
             return
         case .success(.changed(let reason)) where reason == "conflict":
-            problem = "A fix for this time is already waiting. You’ll see the decision under Your time fixes."
-        case .success(.changed): problem = "Your hours changed while you were fixing them. Check them and send again."; lastDraft = nil
+            problem = "A change to these times is already waiting. You’ll see the decision under Your change requests."
+        case .success(.changed): problem = "Your hours changed while you were editing them. Check them and send again."; lastDraft = nil
         case .success(.refused(let reason)): problem = Self.refusal(reason)
-        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your time fixes before sending again."
+        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your change requests before sending again."
         case .failure(.offline): problem = "You’re offline. Nothing was sent."
         case .failure: problem = "That didn’t go through. Try again."
         }
@@ -199,11 +193,11 @@ struct CorrectionSheet: View {
     static func refusal(_ reason: String) -> LocalizedStringKey {
         switch reason {
         case "overlap": "That time overlaps other recorded time."
-        case "live_state": "That shift is still running. Fix it after you clock out."
+        case "live_state": "That shift is still running. You can ask to change it after you clock out."
         case "invalid_interval": "Check the start and end times."
         case "finalized_period": "That week is final, so it can’t change here. Ask your manager."
-        case "self_review": "This fix needs a different reviewer. Ask your manager."
-        default: "You can’t send this fix. Ask your manager."
+        case "self_review": "This request needs a different reviewer. Ask your manager."
+        default: "You can’t send this request. Ask your manager."
         }
     }
 }

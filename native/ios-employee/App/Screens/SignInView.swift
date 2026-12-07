@@ -14,6 +14,9 @@ struct SignInView: View {
     @State private var employeeId = ""
     @State private var password = ""
     @State private var showPassword = false
+    /// Remember me: on by default; off keeps nothing on this device (shared phones and iPads).
+    @State private var remember = true
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var working = false
     @State private var message: Message?
     @State private var fieldError: Field?
@@ -55,7 +58,9 @@ struct SignInView: View {
                         .padding(.horizontal, NV.Space.gutter)
                         .offset(y: -40)
                         .padding(.bottom, -24)
-                    links
+                    // Room under the card: its soft shadow reaches about 26 pt below it (radius 14, 12 down), and the
+                    // first link's 44 pt target starts past it, so the shadow never sits behind the words.
+                    links.padding(.top, 18)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -102,10 +107,13 @@ struct SignInView: View {
     /// The chosen workplace, and after a signup whose sign-in didn't finish, the new Owner's ID.
     private func pickUpSignup() {
         workplace = app.client.workplace
+        remember = app.remembersSignIn
         if signup.progress.step == .signIn, let id = signup.progress.ownerId {
             employeeId = id
             focus = .password
             message = Message(text: "Your company is ready", detail: "Sign in with your new password.", tone: .done)
+        } else if employeeId.isEmpty, !needsWorkplace, let kept = app.rememberedId(for: workplace) {
+            employeeId = kept
         }
     }
 
@@ -198,6 +206,8 @@ struct SignInView: View {
                     .accessibilityLabel(showPassword ? Text("Hide password") : Text("Show password"))
                 }
             }
+            RememberSwitch(isOn: $remember)
+                .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
                 ZStack {
                     Text("Sign in").opacity(working ? 0 : 1)
@@ -215,34 +225,40 @@ struct SignInView: View {
     /// readable before signing in.
     private var links: some View {
         VStack(spacing: 4) {
-            Button("Forgot password?") { forgot = true }
-                .font(NV.Font.bodySmallStrong)
-                .frame(minHeight: NV.target)
-                .accessibilityIdentifier("signIn.forgot")
-            Button("Need your Employee ID?") { idHelp = true }
-                .font(NV.Font.bodySmallStrong)
-                .frame(minHeight: NV.target)
-                .accessibilityIdentifier("signIn.idHelp")
-            Button("Got an invitation? Set up your account") { settingUp = true }
-                .font(NV.Font.bodySmallStrong)
-                .frame(minHeight: NV.target)
-                .accessibilityIdentifier("signIn.setUp")
+            wayIn("Forgot password?", id: "signIn.forgot") { forgot = true }
+            wayIn("Need your Employee ID?", id: "signIn.idHelp") { idHelp = true }
+            wayIn("Got an invitation? Set up your account", id: "signIn.setUp") { settingUp = true }
             if app.client.usesWorkplaces {
-                Button(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial") { trial = true }
-                    .font(NV.Font.bodySmallStrong)
-                    .frame(minHeight: NV.target)
+                wayIn(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial",
+                      id: "signIn.trial") { trial = true }
                     .padding(.top, 8)
-                    .accessibilityIdentifier("signIn.trial")
             }
             footer.padding(.top, 12)
         }
         .padding(.horizontal, 24).padding(.bottom, 32)
     }
 
-    private var footer: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 2) { footerLinks(separated: true) }
-            VStack(spacing: 0) { footerLinks(separated: false) }
+    /// A text link whose touch area is the full 44 pt row, not just its words; the words wrap at large text.
+    private func wayIn(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: NV.target).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    /// One line with dots while it fits; stacked at accessibility sizes, so each link keeps whole words.
+    @ViewBuilder private var footer: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 0) { footerLinks(separated: false) }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 2) { footerLinks(separated: true) }
+                    VStack(spacing: 0) { footerLinks(separated: false) }
+                }
+            }
         }
         .sheet(item: $reading) { LegalSheet(slug: $0) }
     }
@@ -260,6 +276,7 @@ struct SignInView: View {
     private func footerLink(_ title: LocalizedStringKey, slug: LegalDocument.Slug, id: String) -> some View {
         Button { reading = slug } label: {
             Text(title).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6).frame(minHeight: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -366,6 +383,25 @@ struct MessageBanner: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Remember me, the same two-line teal switch as the Owner's Lead switch: the words, then what it keeps. The ID is kept
+/// in the Keychain; the password never is. The whole row is the switch's target, at least 44 pt tall.
+struct RememberSwitch: View {
+    @Binding var isOn: Bool
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Remember me").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                Text("Keeps your ID on this device").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            // On the words, so the switch itself (what VoiceOver and touch measure) is at least 44 pt tall.
+            .frame(minHeight: NV.target, alignment: .leading)
+        }
+        .tint(NV.Color.teal)
+        .accessibilityIdentifier("signIn.remember")
     }
 }
 

@@ -7,7 +7,8 @@ name: iPhone (ios-nevora)
 
 on:
   push:
-    branches: [ios-nevora, "ios-nevora/**"]
+    # Phase branches are named ios-nevora-<phase>: Git can't hold ios-nevora/<phase> next to ios-nevora.
+    branches: [ios-nevora, "ios-nevora-*"]
   pull_request:
     branches: [ios-nevora]
   workflow_dispatch:
@@ -43,7 +44,12 @@ jobs:
           set -euo pipefail
           head=$(git rev-parse HEAD)
           if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
-            range="$head~1..$head"
+            # A new branch (ios-nevora-<phase>) has no "before" commit: scan everything it adds on top of ios-nevora.
+            if git rev-parse -q --verify origin/ios-nevora >/dev/null; then
+              range="$(git merge-base origin/ios-nevora "$head")..$head"
+            else
+              range="$head~1..$head"
+            fi
           else
             range="$BASE..$head"
           fi
@@ -153,7 +159,12 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run typecheck
       - name: Unit tests
-        run: npm test -- --maxWorkers=1 --exclude src/test/manual-publication.test.ts
+        # A command-line --exclude replaces the unit config's list, so its entries (the defaults plus native/**) are
+        # repeated here before the one known failure. Expect 1588 test files.
+        run: >-
+          npm test -- --maxWorkers=1
+          --exclude '**/node_modules/**' --exclude '**/dist/**' --exclude '**/.{idea,git,cache,output,temp}/**'
+          --exclude 'native/**' --exclude src/test/manual-publication.test.ts
       # Known failure that predates the iPhone work (it fails at Phase 0B, 4f8b8a222): the checked-in web manuals no
       # longer match the application's content hash. Web manuals are Codex's area. Shown as a warning, not hidden.
       - name: Web manuals check (known failure, owned by the web manuals)

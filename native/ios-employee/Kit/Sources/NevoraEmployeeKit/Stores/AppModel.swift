@@ -36,7 +36,13 @@ public final class AppModel {
     /// The last request couldn't confirm the company's billing; screens keep what they have and say so.
     public private(set) var billingUnavailable = false
 
-    public init(client: APIClient) { self.client = client }
+    /// Remember me on sign-in: the ID this device keeps, if the person lets it.
+    public let signInMemory: SignInMemory
+
+    public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory()) {
+        self.client = client
+        self.signInMemory = signInMemory
+    }
 
     public var me: Me? { if case .signedIn(let me) = phase { return me } else { return nil } }
     public var owner: OwnerMe? { if case .signedInOwner(let owner) = phase { return owner } else { return nil } }
@@ -89,7 +95,10 @@ public final class AppModel {
     public func signIn(employeeId: String, password: String) async -> SignInOutcome? {
         do {
             let outcome = try await client.signIn(employeeId: employeeId, password: password)
-            if case .signedIn = outcome { await confirm() }
+            if case .signedIn = outcome {
+                rememberSignIn(employeeId)
+                await confirm()
+            }
             return outcome
         } catch {
             return nil
@@ -98,8 +107,41 @@ public final class AppModel {
 
     public func signOut() async {
         await client.signOut()
+        forgetSignInUnlessRemembered()
         lastConfirmed = nil; access = nil; billingUnavailable = false
         phase = .signedOut(.signedOut)
+    }
+
+    // MARK: Remember me
+
+    /// Whether this device keeps the ID. On unless the person turned it off here.
+    public var remembersSignIn: Bool { signInMemory.read().remembers }
+
+    /// The kept ID for the company sign-in is about to use, if it is the one the ID was kept for.
+    public func rememberedId(for workplace: BackendOrigin?) -> String? {
+        let kept = signInMemory.read()
+        guard kept.remembers, let id = kept.employeeId, !id.isEmpty, kept.origin == workplace?.url else { return nil }
+        return id
+    }
+
+    /// The Remember me switch. Turning it off drops a kept ID at once, so a shared device keeps nothing.
+    public func setRemembersSignIn(_ on: Bool) {
+        signInMemory.save(on ? RememberedSignIn(remembers: true, employeeId: signInMemory.read().employeeId, origin: signInMemory.read().origin)
+                             : RememberedSignIn(remembers: false))
+    }
+
+    private func rememberSignIn(_ employeeId: String) {
+        let id = employeeId.trimmingCharacters(in: .whitespaces)
+        if remembersSignIn, !id.isEmpty {
+            signInMemory.save(RememberedSignIn(remembers: true, employeeId: id, origin: client.workplace?.url))
+        } else {
+            signInMemory.save(RememberedSignIn(remembers: false))
+        }
+    }
+
+    /// With Remember me off nothing is kept past the session.
+    private func forgetSignInUnlessRemembered() {
+        if !remembersSignIn { signInMemory.save(RememberedSignIn(remembers: false)) }
     }
 
     /// Delete my account. A request the server accepted has already ended every session, so a lost reply can't be
@@ -139,6 +181,8 @@ public final class AppModel {
                 let outcome = try await client.closeWorkspace(mode, password: password, operationId: operationId)
                 if case .unknown = outcome { continue }
                 if case .closed(let reference, let deletion) = outcome {
+                    // The company is gone, and with it the account the ID signed in to.
+                    signInMemory.clear()
                     lastConfirmed = nil; access = nil; billingUnavailable = false
                     phase = .signedOut(.companyClosed(reference: reference, deletion: deletion))
                 }
@@ -162,6 +206,7 @@ public final class AppModel {
         do {
             let outcome = try await client.changePassword(current: current, new: new, confirmation: confirmation)
             if outcome == .changed {
+                forgetSignInUnlessRemembered()
                 lastConfirmed = nil; access = nil; billingUnavailable = false
                 phase = .signedOut(.passwordChanged)
             }
@@ -176,6 +221,7 @@ public final class AppModel {
 
     private func finishDeletion(_ request: DeletionRequest) async {
         await client.forgetSession()
+        signInMemory.clear()
         lastConfirmed = nil; access = nil; billingUnavailable = false
         phase = .signedOut(.accountDeletion(request))
     }
@@ -184,6 +230,7 @@ public final class AppModel {
     public func handle(_ error: APIError) {
         switch error {
         case .sessionEnded:
+            forgetSignInUnlessRemembered()
             lastConfirmed = nil; access = nil; billingUnavailable = false
             phase = .signedOut(.sessionEnded)
         case .roleUnsupported:

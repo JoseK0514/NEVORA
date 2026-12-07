@@ -36,10 +36,10 @@ struct HelpView: View {
             "Choose the shift and follow the steps.",
             "The shift stays yours until your manager approves the change.",
         ]),
-        Topic(id: "fixTime", title: "Fix my time", glyph: "fixTime", steps: [
-            "Open Time and find the day.",
-            "Choose Fix, then say what happened, for example that you forgot to clock out.",
-            "Choose Send for review. Your time stays as recorded until your manager approves the fix.",
+        Topic(id: "fixTime", title: "Change my hours", glyph: "fixTime", steps: [
+            "Open Time and choose the punch.",
+            "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.",
+            "Choose Send for review. Your time stays as recorded until your manager approves the change.",
         ]),
         Topic(id: "calendar", title: "Add shifts to your calendar", glyph: "calendar", steps: [
             "Open More, then Add shifts to your calendar.",
