@@ -154,7 +154,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTWaiter.wait(for: [expectation(for: NSPredicate(format: format), evaluatedWith: element)], timeout: timeout) == .completed
     }
 
-    // MARK: Audit (OwnerScheduleUITests's helper: disabled-control exemption and the contrast-only recheck)
+    // MARK: Audit (OwnerScheduleUITests's helper: disabled-control exemption and the contrast-only recheck, plus a text-size-only recheck)
 
     final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0; var notAudited = 0 }
 
@@ -212,6 +212,13 @@ final class Phase2OwnerUITests: XCTestCase {
                 held.readings.append((element.label, element.frame, "\(name): \(issue.compactDescription) · \(element.identifier) \(element.label) · type \(element.elementType.rawValue) at \(NSCoder.string(for: element.frame))"))
                 return true
             }
+            // A text-size reading: hold it for the text-size-only recheck below. A screen still moving
+            // (a sheet sliding away, the app coming back from the background) reads as every line not scaling. One with no
+            // element is held too; it counts if the recheck also gives one with no element.
+            if issue.auditType == .dynamicType {
+                held.sizes.append((element?.identifier ?? "", element?.label ?? "", "\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")"))
+                return true
+            }
             found.issues += 1
             found.lines.append("COUNTED \(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
@@ -237,12 +244,16 @@ final class Phase2OwnerUITests: XCTestCase {
     }
 
     /// Contrast readings held until a contrast-only audit of the same screen says whether they come back.
-    final class Held: @unchecked Sendable { var readings: [(label: String, frame: CGRect, line: String)] = []; var again: [(String, CGRect)] = [] }
+    final class Held: @unchecked Sendable {
+        var readings: [(label: String, frame: CGRect, line: String)] = []; var again: [(String, CGRect)] = []
+        var sizes: [(id: String, label: String, line: String)] = []; var sizesAgain: [(String, String)] = []
+    }
 
     /// Runs the contrast audit alone on the same, unchanged screen. A held reading that comes back there (same text,
     /// within 8 pt) is counted. One that doesn't came only from the full audit, whose text-size pass relays the screen
     /// while it captures; it's listed apart as open, never as passed.
     private func settle(_ app: XCUIApplication, _ held: Held, _ name: String, into found: Found) throws {
+        try settleSizes(app, held, name, into: found)
         guard !held.readings.isEmpty else { return }
         sleep(2)
         try app.performAccessibilityAudit(for: .contrast) { issue in
@@ -255,6 +266,32 @@ final class Phase2OwnerUITests: XCTestCase {
                 found.lines.append("COUNTED \(reading.line) (also on the contrast-only recheck)")
             } else {
                 found.lines.append("\(name) (contrast from the full audit only, not on the recheck; open): \(reading.line)")
+            }
+        }
+    }
+
+    /// Runs the text-size audit alone on the same screen once it has stood still. A held reading that comes back there
+    /// (same identifier and text, or again with no element; the pass itself moves frames) is counted. One that doesn't came from a screen still
+    /// moving; it's listed apart as open, never as passed. If the recheck times out, the held readings are NOT AUDITED.
+    private func settleSizes(_ app: XCUIApplication, _ held: Held, _ name: String, into found: Found) throws {
+        guard !held.sizes.isEmpty else { return }
+        sleep(2)
+        do {
+            try app.performAccessibilityAudit(for: .dynamicType) { issue in
+                held.sizesAgain.append((issue.element?.identifier ?? "", issue.element?.label ?? ""))
+                return true
+            }
+        } catch let error as NSError where error.code == -56 {
+            for reading in held.sizes { found.lines.append("\(name) (text size, recheck timed out; NOT AUDITED, open): \(reading.line)") }
+            found.notAudited += 1
+            return
+        }
+        for reading in held.sizes {
+            if held.sizesAgain.contains(where: { $0.0 == reading.id && $0.1 == reading.label }) {
+                found.issues += 1
+                found.lines.append("COUNTED \(reading.line) (also on the text-size-only recheck)")
+            } else {
+                found.lines.append("\(name) (text size from the full audit only, not on the recheck; open): \(reading.line)")
             }
         }
     }
@@ -543,9 +580,18 @@ final class Phase2OwnerUITests: XCTestCase {
         if !shared { print("SHARE-TREE-BEGIN\n\(app.debugDescription)\nSHARE-TREE-END") }
         XCTAssertTrue(shared, "The share sheet with the file")
         snapshot("p2-17-export-share")
+        // Close it: its Close button if it shows one, else drag it down from its top edge, else tap the dimmed area above.
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cerrar'}")).firstMatch
-        close.exists ? close.tap() : app.swipeDown(velocity: .fast)
-        XCTAssertTrue(until(file, "exists == false", 10), "The share sheet closed")
+        if close.exists { close.tap() }
+        for attempt in 0..<3 where !until(file, "exists == false", 4) {
+            if attempt < 2 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            }
+        }
+        XCTAssertTrue(until(file, "exists == false", 6), "The share sheet closed")
         XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 5), "Back on Export hours")
 
         openPerson(app, "2", "person.balance")
@@ -568,6 +614,10 @@ final class Phase2OwnerUITests: XCTestCase {
         let added = el(app, "balance.saved")
         XCTAssertTrue(added.waitForExistence(timeout: 15), "Added")
         XCTAssertTrue(added.label.contains("8"), "Added 8 h")
+        // The note appears while the sheet is still sliding away; an audit then reads every line as not scaling.
+        XCTAssertTrue(until(hours, "exists == false", 10), "The adjust sheet closed")
+        XCTAssertTrue(until(added, "isHittable == true", 10), "The note is on screen")
+        sleep(1)
         snapshot("p2-19-balance-added")
         try audit(app, "Time off balance, added", into: found)
         report(found, "p2-availability-export-timeoff-audit")
