@@ -324,6 +324,14 @@ public actor APIClient {
         try await command("api/mobile/v1/owner/team/\(Self.pathSegment(draft.employeeId))/time-off/adjust", body: draft)
     }
 
+    /// The web's Reports CSV for the period, as bytes for a file. Failures come back as JSON and throw.
+    public func hoursExport(_ request: HoursExportRequest) async throws -> Data {
+        let path = "api/mobile/v1/owner/hours-export/\(Self.pathSegment(request.startDate))/\(Self.pathSegment(request.endDate))/\(request.language.rawValue)"
+        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true)
+        guard status == 200 else { throw Self.error(status: status, data: data) }
+        return data
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }
