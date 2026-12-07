@@ -444,7 +444,7 @@ final class AccountExtrasUITests: XCTestCase {
 
         el(app, "calendar.create").tap()
         waitFor(el(app, "calendar.subscribe"), "Subscribe in Calendar")
-        XCTAssertTrue(text(app, containing: "Active").exists, "The link is active")
+        XCTAssertTrue(text(app, containing: "Turned on").exists, "The link is active")
         snapshot("extras-en-02-calendar-shown")
         try audit(app, "EN calendar, link shown", into: found)
         // The test runner may not read what the app copied, so the link is read from the screen.
@@ -511,7 +511,7 @@ final class AccountExtrasUITests: XCTestCase {
         app.buttons["Retry original request"].firstMatch.tap()
         waitFor(text(app, containing: "earlier request went through"), "The retried request went through earlier")
         XCTAssertFalse(el(app, "calendar.subscribe").exists, "A link that went through earlier isn't shown")
-        XCTAssertTrue(text(app, containing: "Active").exists, "One link, active")
+        XCTAssertTrue(text(app, containing: "Turned on").exists, "One link, active")
         snapshot("extras-en-12-calendar-earlier")
         try audit(app, "EN calendar, went through earlier", into: found)
 
@@ -530,7 +530,7 @@ final class AccountExtrasUITests: XCTestCase {
         reveal(app, "calendar.revoke").tap()
         confirm(app, ["Turn off link"])
         waitFor(text(app, containing: "The link or your access changed"), "The change made elsewhere")
-        XCTAssertTrue(text(app, containing: "Active").exists, "The link is still on")
+        XCTAssertTrue(text(app, containing: "Turned on").exists, "The link is still on")
         snapshot("extras-en-14-calendar-changed")
         try audit(app, "EN calendar, changed elsewhere", into: found)
 

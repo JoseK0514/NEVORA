@@ -1121,16 +1121,6 @@
         }
       }
     },
-    "Active": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activo"
-          }
-        }
-      }
-    },
     "Add a few words about what happened.": {
       "localizations": {
         "es": {
@@ -2756,7 +2746,17 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmar tu horario"
+            "value": "Confirma tu horario"
+          }
+        }
+      }
+    },
+    "Confirm your week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar tu semana"
           }
         }
       }
@@ -4307,6 +4307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hola, %@"
+          }
+        }
+      }
+    },
+    "Hidden": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta"
           }
         }
       }
@@ -6301,16 +6311,6 @@
         }
       }
     },
-    "Off": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apagado"
-          }
-        }
-      }
-    },
     "Off for this iPhone": {
       "localizations": {
         "es": {
@@ -6337,16 +6337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin conexión · Actualizado %@"
-          }
-        }
-      }
-    },
-    "On": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trabajas"
           }
         }
       }
@@ -8177,6 +8167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar contraseñas"
+          }
+        }
+      }
+    },
+    "Shown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visible"
           }
         }
       }
@@ -10567,6 +10567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desactivado"
+          }
+        }
+      }
+    },
+    "Turned on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activado"
           }
         }
       }

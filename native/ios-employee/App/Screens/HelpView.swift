@@ -21,7 +21,7 @@ struct HelpView: View {
     }
 
     static let employee: [Topic] = [
-        Topic(id: "confirm", title: "Confirm your schedule", glyph: "calendar", steps: [
+        Topic(id: "confirm", title: "Confirm your week", glyph: "calendar", steps: [
             "Open Schedule and go to the week.",
             "Read your shifts. New and changed shifts stay marked until you’ve seen them.",
             "Choose Confirm this week. It tells your manager you saw this version.",

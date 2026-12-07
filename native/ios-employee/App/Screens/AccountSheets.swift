@@ -341,7 +341,7 @@ struct DeleteAccountView: View {
                     Button { showPassword.toggle() } label: {
                         Icon(showPassword ? "eyeSlash" : "eye", size: 20).foregroundStyle(NV.Color.grey).frame(width: NV.target, height: NV.target)
                     }
-                    .accessibilityLabel(Text("Show password")).accessibilityValue(Text(showPassword ? "On" : "Off"))
+                    .accessibilityLabel(Text("Show password")).accessibilityValue(Text(showPassword ? "Shown" : "Hidden"))
                 }
             }
             Button { focused = false; problem = nil; confirming = true } label: {

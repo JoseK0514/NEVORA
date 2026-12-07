@@ -81,10 +81,11 @@ struct CalendarLinkView: View {
 
     @ViewBuilder
     private func linkChip(_ link: CalendarLinkStatus.Link) -> some View {
+        // Never had a link: no chip, because "Create calendar link" below already says there's none.
         switch link {
-        case .on: StatusChip(text: "Active", tone: .done)
+        case .on: StatusChip(text: "Turned on", tone: .done)
         case .off: StatusChip(text: "Turned off", tone: .stop)
-        case .none: StatusChip(text: "Off", tone: .info)
+        case .none: EmptyView()
         }
     }
 
