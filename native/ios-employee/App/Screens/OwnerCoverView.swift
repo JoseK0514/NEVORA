@@ -57,7 +57,7 @@ struct OwnerCoverView: View {
             if let shift = cover.shift {
                 VStack(alignment: .leading, spacing: 6) {
                     if let name = cover.calledOut?.name {
-                        Text("\(name) can’t work").font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey)
+                        Text("\(name) can’t work").font(NV.Font.metaStrong).foregroundStyle(NV.Color.ink2)
                     }
                     ShiftSummaryCard(date: shift.date, start: shift.startTime, end: shift.endTime,
                                      detail: Dotted.join([shift.positionName, shift.locationName]))

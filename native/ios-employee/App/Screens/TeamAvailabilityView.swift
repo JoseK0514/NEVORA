@@ -114,10 +114,10 @@ struct TeamAvailabilityView: View {
 
     private func missing(_ week: OwnerAvailabilityWeek) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Still owe availability")) { CountPill(count: week.missing.count) }
+            CardHeader(title: Text("Still owe availability"), stacksTrailing: true) { CountPill(count: week.missing.count) }
             ForEach(Array(week.missing.enumerated()), id: \.element.id) { index, person in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
-                CardRow(leading: { initials(person.name) }, title: Text(verbatim: person.name), trailing: {
+                CardRow(leading: { initials(person.name) }, title: Text(verbatim: person.name), stacksTrailing: true, trailing: {
                     StatusChip(text: person.state == .locked ? "Locked" : "Not sent", tone: person.state == .locked ? .stop : .wait)
                 })
                 .accessibilityElement(children: .combine)
@@ -212,8 +212,9 @@ struct DeadlineSheet: View {
         SheetScaffold(title: Text("Deadline"), close: { dismiss() }) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Week of \(Format.weekRange(week.weekStart))").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink2)
+                // The sheet's title already says Deadline; VoiceOver still reads the picker's label.
                 DatePicker(selection: $date) { Text("Deadline").font(NV.Font.bodySmallStrong) }
-                    .datePickerStyle(.graphical)
+                    .labelsHidden()
                     .tint(NV.Color.teal)
                     .environment(\.timeZone, zone)
                     .accessibilityIdentifier("deadline.picker")

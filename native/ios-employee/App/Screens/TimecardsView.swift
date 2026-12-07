@@ -449,15 +449,17 @@ struct TimecardEntryRow: View {
     let timeZone: String
     let canFix: Bool
     let fix: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        // At accessibility sizes the date tile sits above the times, as in CardRow, so they keep the row's width.
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
             DateKey(iso: Format.instantISODay(entry.startAt, timeZone: timeZone))
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
                 Text(verbatim: Dotted.join([entry.positionName, entry.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 ForEach(entry.breaks) { b in
-                    Text(verbatim: Dotted.join([b.name, "\(Format.clock(b.startAt, timeZone: timeZone))\(Format.rangeDash)\(b.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "no end"))"]))
+                    Text(verbatim: Dotted.join([b.name, "\(Self.unbroken(Format.clock(b.startAt, timeZone: timeZone)))\(Format.rangeDash)\(b.endAt.map { Self.unbroken(Format.clock($0, timeZone: timeZone)) } ?? String(localized: "no end"))"]))
                         .font(NV.Font.meta).foregroundStyle(b.endAt == nil ? NV.Color.amber : NV.Color.ink2).monospacedDigit()
                 }
                 if entry.adjusted { Text("Changed by an approved fix").font(NV.Font.meta).foregroundStyle(NV.Color.ink2) }
@@ -478,9 +480,14 @@ struct TimecardEntryRow: View {
     }
 
     private var range: String {
-        let start = Format.clock(entry.startAt, timeZone: timeZone)
+        let start = Self.unbroken(Format.clock(entry.startAt, timeZone: timeZone))
         guard let end = entry.endAt else { return String(localized: "\(start), not clocked out") }
-        return "\(start)\(Format.rangeDash)\(Format.clock(end, timeZone: timeZone))"
+        return "\(start)\(Format.rangeDash)\(Self.unbroken(Format.clock(end, timeZone: timeZone)))"
+    }
+
+    /// One time never splits across lines ("12:00 p. m." stays whole); the range can still break at the dash.
+    static func unbroken(_ time: String) -> String {
+        time.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
     }
 }
 
@@ -741,7 +748,7 @@ struct ClockerReviewSheet: View {
                     Spacer().frame(height: 6)
                 }
                 .card(padding: 0).accessibilityIdentifier("review.recorded")
-                Text("It’s already on their timecard. Nothing else to do.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                Text("It’s already on their timecard. Nothing else to do.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill)
             case .failed(let error, _):
                 LoadProblem(error: error, failed: Text("This didn’t load.")) { await load() }
             default:

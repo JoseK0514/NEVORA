@@ -59,12 +59,9 @@ struct ResetCodeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                NoteMark(tone: .info, glyph: "lock.duo")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Reset code").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
-                    Text("For when \(name) can’t sign in. They choose a new password with it.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
-                }
+            HelpHeader {
+                Text("Reset code").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
+                Text("For when \(name) can’t sign in. They choose a new password with it.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 if let code = store.currentResetCode(now: context.date) {
@@ -105,7 +102,9 @@ struct ResetCodeCard: View {
         .buttonStyle(PrimaryButtonStyle(busy: store.working))
         .disabled(store.working || !(10...500).contains(text.count))
         .accessibilityIdentifier("signInHelp.issue")
-        Text("Nothing is emailed or texted. A new code stops the last one working.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+        // Clear of the enabled button's glow (radius 10, 6 pt down), which otherwise tints the line's background.
+        Text("Nothing is emailed or texted. A new code stops the last one working.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill)
+            .padding(.top, 6)
     }
 
     @ViewBuilder private func issued(_ code: ResetCode, now: Date) -> some View {
@@ -209,12 +208,9 @@ struct ClockerPinCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                NoteMark(tone: .info, glyph: "lock.duo")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Clocker PIN").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
-                    status
-                }
+            HelpHeader {
+                Text("Clocker PIN").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
+                status
             }
             if let shown {
                 saved(shown).stepIn()
@@ -349,4 +345,18 @@ struct ClockerPinCard: View {
 
     /// Drops the drawn code with the reset code itself.
     static func forget() { last = nil }
+}
+
+/// A help card's lock mark, title and line. At accessibility sizes the mark sits above the text, as in CardRow, so the
+/// text keeps the card's whole width.
+private struct HelpHeader<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+            NoteMark(tone: .info, glyph: "lock.duo")
+            VStack(alignment: .leading, spacing: 2) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 }

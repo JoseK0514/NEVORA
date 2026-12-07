@@ -112,7 +112,7 @@ struct HistoryRow: View {
     let opens: Bool
 
     var body: some View {
-        CardRow(leading: { DateKey(iso: item.shift?.date ?? item.startDate) }, title: Text(verbatim: title), detail: Text(verbatim: detail), trailing: {
+        CardRow(leading: { DateKey(iso: item.shift?.date ?? item.startDate) }, title: Text(verbatim: title), detail: Text(verbatim: detail), stacksTrailing: true, trailing: {
             HStack(spacing: 8) {
                 StatusChip(text: HistoryText.outcome(item.outcome), tone: HistoryText.tone(item.outcome))
                 if opens { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
@@ -187,11 +187,15 @@ enum HistoryText {
 struct HistorySearchField: View {
     @Binding var query: String
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         HStack(spacing: 8) {
             Icon("search", size: 16).foregroundStyle(NV.Color.grey)
-            TextField(text: $query) { Text("Search by name").foregroundStyle(NV.Color.grey) }
+            // The short hint at accessibility sizes, as on the Team tab, so it fits the field.
+            TextField(text: $query) { (typeSize.isAccessibilitySize ? Text("Search") : Text("Search by name")).foregroundStyle(NV.Color.grey) }
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)
+                // Room above and below, so the largest text sizes don't touch the outline.
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: NV.target)
                 .textInputAutocapitalization(.words).autocorrectionDisabled()
                 .submitLabel(.search)

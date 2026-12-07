@@ -7,6 +7,7 @@ struct TimeOffBalanceView: View {
     let employeeId: String
     let name: String
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var store: TimeOffBalanceStore?
     @State private var adjusting: OwnerTimeOffBalance.Balance?
     @State private var saved: String?
@@ -69,14 +70,15 @@ struct TimeOffBalanceView: View {
             CardHeader(title: Text(verbatim: name))
             ForEach(Array(list.enumerated()), id: \.element.id) { index, balance in
                 if index > 0 { RowDivider() }
-                HStack(alignment: .center, spacing: 12) {
+                // At accessibility sizes Adjust moves under the balance, so the policy name keeps whole words.
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: balance.label).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                         Text(verbatim: BalanceText.amount(balance.balanceMinutes, fullDay: balance.fullDayMinutes))
                             .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
                             .contentTransition(.numericText())
                     }
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     if balance.canAdjust {
                         Button { saved = nil; adjusting = balance } label: { Text("Adjust") }
                             .buttonStyle(SecondaryButtonStyle()).fixedSize()
@@ -151,6 +153,7 @@ enum BalanceText {
 
 /// Adds time to a balance or removes it, with a note and the date it counts from (today or earlier).
 struct AdjustTimeOffSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: TimeOffBalanceStore
     let balance: OwnerTimeOffBalance.Balance
     let name: String
@@ -188,10 +191,21 @@ struct AdjustTimeOffSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                         .accessibilityIdentifier("adjust.hours")
                 }
-                DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from").font(NV.Font.bodySmallStrong) }
-                    .environment(\.timeZone, Self.utc)
-                    .tint(NV.Color.teal)
-                    .accessibilityIdentifier("adjust.date")
+                // At accessibility sizes the label sits above the picker, so it keeps whole words (as in Fix time).
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Counts from").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).accessibilityHidden(true)
+                            DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from") }
+                                .labelsHidden().accessibilityLabel(Text("Counts from")).accessibilityIdentifier("adjust.date")
+                        }
+                    } else {
+                        DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from").font(NV.Font.bodySmallStrong) }
+                            .accessibilityIdentifier("adjust.date")
+                    }
+                }
+                .environment(\.timeZone, Self.utc)
+                .tint(NV.Color.teal)
                 VStack(alignment: .leading, spacing: 6) {
                     FieldHeader(title: Text("Note"), tag: Text("Required"), count: note.count, limit: 500)
                     TextField(text: $note, axis: .vertical) { Text("For example, an agreed day off") }

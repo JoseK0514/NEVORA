@@ -15,6 +15,7 @@ struct HoursExportView: View {
     @State private var file: SharedFile?
     @State private var problem: Problem?
     @State private var ready = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var zone: TimeZone { TimeZone(identifier: timeZone) ?? .current }
 
@@ -32,7 +33,7 @@ struct HoursExportView: View {
                 .accessibilityIdentifier("export.run")
                 StillWorking(busy: store?.exporting == true)
                 Text("Recorded hours from timecards, as on the web’s Reports page. Payroll is on the web.")
-                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey).arrive(2)
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill).arrive(2)
             }
             .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
         }
@@ -63,16 +64,20 @@ struct HoursExportView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
-            DatePicker(selection: $start, in: ...Date.now, displayedComponents: .date) { Text("From").font(NV.Font.bodySmallStrong) }
-                .accessibilityIdentifier("export.from")
-            DatePicker(selection: $end, in: start...Date.now, displayedComponents: .date) { Text("To").font(NV.Font.bodySmallStrong) }
-                .accessibilityIdentifier("export.to")
+            labeled(Text("From")) {
+                DatePicker(selection: $start, in: ...Date.now, displayedComponents: .date) { Text("From").font(NV.Font.bodySmallStrong) }
+            }
+            .accessibilityIdentifier("export.from")
+            labeled(Text("To")) {
+                DatePicker(selection: $end, in: start...Date.now, displayedComponents: .date) { Text("To").font(NV.Font.bodySmallStrong) }
+            }
+            .accessibilityIdentifier("export.to")
             Text(request.problem == "period" ? "Choose up to 31 days." : "Up to 31 days.")
                 .font(NV.Font.meta).foregroundStyle(request.problem == nil ? NV.Color.grey : NV.Color.amber)
             RowDivider(inset: 0)
-            HStack {
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())) {
                 Text("File language").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Picker(selection: $language) {
                     Text(verbatim: "English").tag(HoursExportRequest.Language.en)
                     Text(verbatim: "Español").tag(HoursExportRequest.Language.es)
@@ -85,6 +90,18 @@ struct HoursExportView: View {
         .tint(NV.Color.teal)
         .environment(\.timeZone, zone)
         .card(padding: 18)
+    }
+
+    /// A date picker with its label beside it, or above it at accessibility sizes so the label keeps whole words.
+    @ViewBuilder private func labeled<Picker: View>(_ label: Text, @ViewBuilder picker: () -> Picker) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                label.font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).accessibilityHidden(true)
+                picker().labelsHidden().accessibilityLabel(label)
+            }
+        } else {
+            picker()
+        }
     }
 
     private var request: HoursExportRequest { HoursExportRequest(startDate: day(start), endDate: day(end), language: language) }
