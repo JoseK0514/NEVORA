@@ -20,6 +20,8 @@ enum OwnerItem: Identifiable, Equatable {
 /// request again on each decision; a kind it couldn't read says so instead of looking empty.
 struct OwnerRequestsView: View {
     let store: OwnerStore
+    /// Read for the shifts a time-off request lands on, shown before Approve.
+    let schedule: OwnerScheduleStore
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var opened: Opened?
@@ -60,7 +62,8 @@ struct OwnerRequestsView: View {
         .motion(Motion.arrive, value: store.requests.value)
         .motion(Motion.arrive, value: decided)
         .sheet(item: $opened) { open in
-            OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, initialDecision: open.intent) { outcome in
+            OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, schedule: schedule,
+                               initialDecision: open.intent) { outcome in
                 decided = outcome
                 Task { try? await Task.sleep(for: .seconds(4)); withMotion(Motion.arrive) { decided = nil } }
             }
@@ -192,6 +195,8 @@ struct OwnerDecisionSheet: View {
     let item: OwnerItem
     let timeZone: String
     let store: OwnerStore
+    /// Where a time-off request's conflicts are read from.
+    var schedule: OwnerScheduleStore? = nil
     /// Opened by a swipe: go straight to Approve (true) or Decline (false).
     var initialDecision: Bool? = nil
     let decided: (LocalizedStringKey) -> Void
@@ -204,12 +209,19 @@ struct OwnerDecisionSheet: View {
     /// The decision in flight: true for Approve, false for Decline.
     @State private var sending: Bool?
     @State private var operation = UUID()
+    @State private var conflicts: Conflicts = .checking
     @FocusState private var noteFocused: Bool
+
+    /// The person's shifts during a time-off request, read from the schedule before the Owner approves.
+    enum Conflicts: Equatable {
+        case checking, none, shifts([OwnerShift], places: [String: String]), unclear, unavailable
+    }
 
     var body: some View {
         SheetScaffold(title: Text(verbatim: item.employeeName), close: { dismiss() }) {
             HStack { StatusChip(text: chip, tone: .wait); Spacer() }
             details
+            if case .timeOff = item { conflictNote }
             if let notice = blockedNotice {
                 InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: notice)).card(padding: 0)
             }
@@ -224,9 +236,12 @@ struct OwnerDecisionSheet: View {
         .feedback(.done, trigger: finished) { _, now in now != nil }
         .problemFeedback(problem)
         .task {
+            // Time off: read the person's shifts first, so a swipe to Approve asks only once the warning is known.
+            async let settle: Void = { try? await Task.sleep(for: .milliseconds(650)) }()
+            await checkConflicts()
+            await settle
             // A swipe opened this sheet on a decision: let the sheet settle, then ask.
             guard let approve = initialDecision else { return }
-            try? await Task.sleep(for: .milliseconds(650))
             if approve, canApprove { confirming = true } else if !approve, canDecline { startDecline() }
         }
         .feedback(.threshold, trigger: confirming) { _, now in now != nil }
@@ -239,9 +254,66 @@ struct OwnerDecisionSheet: View {
         } message: {
             if confirming == true, let other = swapPartner {
                 Text("\(item.employeeName) and \(other) get a notification.")
+            } else if confirming == true, case .shifts(let list, _) = conflicts {
+                conflictTitle(list.count) + Text(verbatim: " ") + Text("\(item.employeeName) gets a notification.")
             } else {
                 Text("\(item.employeeName) gets a notification.")
             }
+        }
+    }
+
+    // MARK: Conflicts
+
+    private func checkConflicts() async {
+        let found = await readConflicts()
+        withMotion(Motion.arrive) { conflicts = found }
+    }
+
+    private func readConflicts() async -> Conflicts {
+        guard case .timeOff(let request) = item, let schedule else { return .none }
+        let mondays = TimeOffConflicts.weeks(for: request)
+        for monday in mondays { await schedule.load(monday) }
+        let weeks = mondays.compactMap { schedule.week($0).value }
+        guard weeks.count == mondays.count, mondays.allSatisfy({ schedule.week($0).error == nil }) else { return .unavailable }
+        guard let shifts = TimeOffConflicts.shifts(for: request, in: weeks) else { return .unclear }
+        var places: [String: String] = [:]
+        for week in weeks { for location in week.locations { places[location.id] = location.name } }
+        return shifts.isEmpty ? .none : .shifts(shifts, places: places)
+    }
+
+    private func conflictTitle(_ count: Int) -> Text {
+        count == 1 ? Text("\(item.employeeName) has 1 shift during this time off.") : Text("\(item.employeeName) has \(count) shifts during this time off.")
+    }
+
+    /// A warning, not a rule: the server decides the request. Each shift on its own line: day, time and place.
+    @ViewBuilder private var conflictNote: some View {
+        switch conflicts {
+        case .checking:
+            HStack(spacing: 10) {
+                ProgressView().tint(NV.Color.grey)
+                Text("Checking their shifts for these days").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+            }
+            .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
+            .padding(.horizontal, 14)
+            .card(padding: 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("owner.decision.conflicts.checking")
+        case .none:
+            InsetNote(icon: "checkCircle", tone: .success, title: Text("No shifts during this time off."))
+                .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.none")
+        case .shifts(let list, let places):
+            InsetNote(icon: "warning", tone: .warning, title: conflictTitle(list.count),
+                      detail: Text(verbatim: list.map { Dotted.join([Format.longDay($0.date), Format.timeRange($0.startTime, $0.endTime), places[$0.locationId]]) }
+                                                    .joined(separator: "\n")))
+                .card(padding: 0)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("owner.decision.conflicts")
+        case .unclear:
+            InsetNote(icon: "warning", tone: .warning, title: Text("More than one person is named \(item.employeeName), so their shifts aren’t shown here."))
+                .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.unclear")
+        case .unavailable:
+            InsetNote(icon: "warning", tone: .warning, title: Text("The schedule didn’t load, so their shifts for these days aren’t shown."))
+                .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.unavailable")
         }
     }
 
@@ -370,7 +442,7 @@ struct OwnerDecisionSheet: View {
                     CommandLabel(phase: finished == true ? .done : sending == true ? .busy : .idle) { Text("Approve") }
                 }
                 .buttonStyle(PrimaryButtonStyle(busy: sending == true || finished == true))
-                .disabled(busy || finished != nil)
+                .disabled(busy || finished != nil || conflicts == .checking)
                 .accessibilityIdentifier("owner.decision.approve")
             }
             if canDecline {

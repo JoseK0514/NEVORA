@@ -34,7 +34,7 @@ struct OwnerTabs: View {
             NavigationStack { if let schedule { OwnerScheduleView(owner: owner, store: schedule, tab: $tab, openWeek: $openWeek) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(OwnerTab.schedule)
-            NavigationStack { if let store { OwnerRequestsView(store: store) } }
+            NavigationStack { if let store, let schedule { OwnerRequestsView(store: store, schedule: schedule) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .badge(store?.requests.value?.waitingCount ?? 0)
                 .tag(OwnerTab.requests)

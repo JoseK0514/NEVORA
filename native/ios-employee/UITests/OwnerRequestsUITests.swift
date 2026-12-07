@@ -7,7 +7,8 @@ import XCTest
 /// again in Puerto Rico Spanish at the largest accessibility text size. Nothing is decided, so the fixture stays as it
 /// was.
 ///
-/// Expected fixture: two time-off requests waiting, `to-1` (a full day) and `to-2` (a partial day).
+/// Expected fixture: two time-off requests waiting, `to-1` (a full day) and `to-2` (a partial day), and the week of
+/// Dec 14 where Luis works on the 15th (inside his request) and the 17th (outside it). test3 expects that week to fail.
 final class OwnerRequestsUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -165,6 +166,10 @@ final class OwnerRequestsUITests: XCTestCase {
         let question = app.staticTexts.matching(NSPredicate(format: "label IN {'Approve this request?', '¿Aprobar esta solicitud?'}")).firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 5), "The confirmation asks before approving")
         XCTAssertTrue(app.alerts.firstMatch.exists, "The confirmation is an alert VoiceOver can reach")
+        // The shift Luis would miss is in the question itself, so it's read before Approve completes.
+        let warning = app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@",
+            "Luis Ortiz has 1 shift during this time off.", "Luis Ortiz tiene 1 turno durante estos días libres.")).firstMatch
+        XCTAssertTrue(warning.exists, "The confirmation names the shift during the time off")
         sleep(1)
         snapshot("\(tag)-06-approve-confirm")
         try audit(app, "\(tag) approve confirmation", into: found)
@@ -183,6 +188,12 @@ final class OwnerRequestsUITests: XCTestCase {
         cancel.tap()
         sleep(1)
         snapshot("\(tag)-07-sheet-after-cancel")
+        // The sheet lists that shift: the 15th only. The 17th is outside the request.
+        let conflicts = el(app, "owner.decision.conflicts")
+        XCTAssertTrue(conflicts.waitForExistence(timeout: 5), "The sheet shows the shift during the time off")
+        XCTAssertTrue(conflicts.label.contains("15"), conflicts.label)
+        XCTAssertFalse(conflicts.label.contains("17"), conflicts.label)
+        XCTAssertTrue(conflicts.label.contains("Calle Loíza"), conflicts.label)
         try audit(app, "\(tag) decision sheet", into: found)
         el(app, "sheet.close").tap()
         sleep(1)
@@ -196,6 +207,29 @@ final class OwnerRequestsUITests: XCTestCase {
         app.launch()
         try walk(app, tag: "en", found: found)
         report(found, "owner-requests-audit-en")
+    }
+
+    /// The week didn't load: the sheet says the shifts aren't shown, and Approve still works (the server decides).
+    func test3ScheduleDidNotLoad() throws {
+        let found = Found()
+        let app = XCUIApplication()
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        try signInAsOwner(app)
+        app.tabBars.buttons.element(boundBy: 2).tap()
+        let full = el(app, "owner.request.t-to-1")
+        XCTAssertTrue(full.waitForExistence(timeout: 20), "Requests list")
+        full.tap()
+        let note = el(app, "owner.decision.conflicts.unavailable")
+        XCTAssertTrue(note.waitForExistence(timeout: 15), "The sheet says the schedule didn't load")
+        let approve = el(app, "owner.decision.approve")
+        XCTAssertTrue(approve.isEnabled, "Approve still works when the schedule didn't load")
+        XCTAssertLessThan(note.frame.minY, approve.frame.minY, "The note sits above Approve")
+        sleep(1)
+        snapshot("en-08-schedule-did-not-load")
+        try audit(app, "en schedule didn't load", into: found)
+        el(app, "sheet.close").tap()
+        report(found, "owner-requests-audit-unavailable")
     }
 
     func test2LargestTextSpanish() throws {

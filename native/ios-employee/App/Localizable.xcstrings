@@ -81,6 +81,26 @@
         }
       }
     },
+    "%@ has %lld shifts during this time off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene %lld turnos durante estos días libres."
+          }
+        }
+      }
+    },
+    "%@ has 1 shift during this time off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene 1 turno durante estos días libres."
+          }
+        }
+      }
+    },
     "%@ has another Owner now, so you can delete your own account.": {
       "localizations": {
         "es": {
@@ -2207,6 +2227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisando el horario"
+          }
+        }
+      }
+    },
+    "Checking their shifts for these days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando sus turnos para estos días"
           }
         }
       }
@@ -4721,6 +4751,16 @@
         }
       }
     },
+    "More than one person is named %@, so their shifts aren’t shown here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay más de una persona llamada %@, así que sus turnos no se muestran aquí."
+          }
+        }
+      }
+    },
     "Move": {
       "localizations": {
         "es": {
@@ -5187,6 +5227,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin turnos"
+          }
+        }
+      }
+    },
+    "No shifts during this time off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay turnos durante estos días libres."
           }
         }
       }
@@ -8337,6 +8387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambió el horario"
+          }
+        }
+      }
+    },
+    "The schedule didn’t load, so their shifts for these days aren’t shown.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario no cargó, así que no se muestran sus turnos para estos días."
           }
         }
       }
