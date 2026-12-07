@@ -1721,6 +1721,16 @@
         }
       }
     },
+    "Add or remove time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade o quita tiempo"
+          }
+        }
+      }
+    },
     "Add person": {
       "localizations": {
         "es": {
