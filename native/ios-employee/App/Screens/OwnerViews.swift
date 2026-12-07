@@ -8,6 +8,7 @@ enum OwnerTab: Hashable, CaseIterable { case home, schedule, requests, team, mor
 struct OwnerTabs: View {
     let owner: OwnerMe
     @Environment(AppModel.self) private var app
+    @Environment(LinkInbox.self) private var links
     @State private var tab: OwnerTab = .home
     @State private var store: OwnerStore?
     @State private var team: TeamStore?
@@ -44,6 +45,15 @@ struct OwnerTabs: View {
             NavigationStack { OwnerMoreView(owner: owner) }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
+        }
+        .modifier(OwnerGlanceWriter(ownerId: owner.employee.id, store: store))
+        .onChange(of: links.pending, initial: true) {
+            switch links.take() {
+            case .requests?: tab = .requests
+            case .schedule(let day)?: openWeek = day.flatMap(CalendarMath.weekStart(of:)); tab = .schedule
+            case .home?, .time?, .timeOff?: tab = .home
+            case nil: break
+            }
         }
         .onAppear {
             if store == nil { store = OwnerStore(app: app) }

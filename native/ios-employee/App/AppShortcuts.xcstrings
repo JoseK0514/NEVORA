@@ -1,0 +1,86 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Approve a request in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar una solicitud en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Approve requests in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar solicitudes en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Ask for time off in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir días libres en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Next shift in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Show requests in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver solicitudes en ${applicationName}"
+          }
+        }
+      }
+    },
+    "When do I work next in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo trabajo en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Who is clocked in in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién ponchó entrada en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Who’s on now in ${applicationName}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién está en turno en ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

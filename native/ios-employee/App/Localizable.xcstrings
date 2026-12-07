@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
     "%@ (%lld days)": {
       "localizations": {
         "es": {
@@ -237,6 +247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reactivaste a %@. Ya puede iniciar sesión otra vez."
+          }
+        }
+      }
+    },
+    "%@ is clocked in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está en turno."
           }
         }
       }
@@ -731,6 +751,26 @@
         }
       }
     },
+    "%lld people are clocked in, including %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas están en turno, entre ellas %@."
+          }
+        }
+      }
+    },
+    "%lld people are clocked in: %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas están en turno: %@."
+          }
+        }
+      }
+    },
     "%lld people over their weekly target": {
       "localizations": {
         "es": {
@@ -1211,6 +1251,16 @@
         }
       }
     },
+    "1 request to review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 solicitud para revisar"
+          }
+        }
+      }
+    },
     "1 shift": {
       "localizations": {
         "es": {
@@ -1557,6 +1607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hay una corrección pendiente. Decídela primero en Solicitudes."
+          }
+        }
+      }
+    },
+    "A timer from clock-in to clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un contador desde que ponchas la entrada hasta la salida."
           }
         }
       }
@@ -1921,6 +1981,16 @@
         }
       }
     },
+    "After 2 minutes away. Your password still works.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de 2 minutos fuera. Tu contraseña sigue funcionando."
+          }
+        }
+      }
+    },
     "After the deadline, people can’t change this week.": {
       "localizations": {
         "es": {
@@ -2131,6 +2201,26 @@
         }
       }
     },
+    "Approve ${request}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar ${request}"
+          }
+        }
+      }
+    },
+    "Approve %@ for %@, %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar %@ para %@, %@?"
+          }
+        }
+      }
+    },
     "Approve %@’s week?": {
       "localizations": {
         "es": {
@@ -2167,6 +2257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprobar todas las limpias"
+          }
+        }
+      }
+    },
+    "Approve request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar solicitud"
           }
         }
       }
@@ -2287,6 +2387,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprobado: no puede trabajar"
+          }
+        }
+      }
+    },
+    "Approves a request after you confirm it. Requests with a warning open in NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprueba una solicitud después de que la confirmes. Las solicitudes con una advertencia se abren en NEVORA."
+          }
+        }
+      }
+    },
+    "As of %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado %@."
           }
         }
       }
@@ -5201,6 +5321,46 @@
         }
       }
     },
+    "Face ID changed on this iPhone, so this turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID cambió en este iPhone, así que esto se desactivó."
+          }
+        }
+      }
+    },
+    "Face ID changed on this iPhone. Sign in with your password to open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID cambió en este iPhone. Inicia sesión con tu contraseña para abrir NEVORA."
+          }
+        }
+      }
+    },
+    "Face ID didn’t match, so it’s still off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no coincidió, así que sigue desactivado."
+          }
+        }
+      }
+    },
+    "Face ID isn’t available. Use your password to open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no está disponible. Usa tu contraseña para abrir NEVORA."
+          }
+        }
+      }
+    },
     "Family emergency": {
       "localizations": {
         "es": {
@@ -6471,6 +6631,16 @@
         }
       }
     },
+    "Live Activities are off for NEVORA in iPhone Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las Actividades en vivo de NEVORA están desactivadas en Configuración del iPhone."
+          }
+        }
+      }
+    },
     "Load latest": {
       "localizations": {
         "es": {
@@ -6821,6 +6991,16 @@
         }
       }
     },
+    "NEVORA couldn’t approve this request. Open NEVORA to see why.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo aprobar esta solicitud. Abre NEVORA para ver por qué."
+          }
+        }
+      }
+    },
     "NEVORA couldn’t do this right now. %@ Try again in a moment.": {
       "localizations": {
         "es": {
@@ -6847,6 +7027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA todavía no confirmó que se guardó. Desliza hacia abajo para actualizar antes de guardar de nuevo."
+          }
+        }
+      }
+    },
+    "NEVORA didn’t open. Try again, or use your password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no se abrió. Inténtalo de nuevo o usa tu contraseña."
           }
         }
       }
@@ -7071,6 +7261,16 @@
         }
       }
     },
+    "Next shift is for employees. Ask who’s on now instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno es para empleados. Pregunta quién está en turno."
+          }
+        }
+      }
+    },
     "Next starts at %@": {
       "localizations": {
         "es": {
@@ -7277,6 +7477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo nadie está en turno"
+          }
+        }
+      }
+    },
+    "No one is clocked in right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo nadie está en turno."
           }
         }
       }
@@ -8251,6 +8461,26 @@
         }
       }
     },
+    "Open NEVORA on this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir NEVORA en este iPhone."
+          }
+        }
+      }
+    },
+    "Open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA."
+          }
+        }
+      }
+    },
     "Open Requests and choose Request time off.": {
       "localizations": {
         "es": {
@@ -8351,6 +8581,36 @@
         }
       }
     },
+    "Open with Face ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Face ID"
+          }
+        }
+      }
+    },
+    "Open with Optic ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Optic ID"
+          }
+        }
+      }
+    },
+    "Open with Touch ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Touch ID"
+          }
+        }
+      }
+    },
     "Opening balance": {
       "localizations": {
         "es": {
@@ -8401,6 +8661,16 @@
         }
       }
     },
+    "Opens a time-off request in NEVORA. You check it and send it there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una solicitud de días libres en NEVORA. La revisas y la envías allí."
+          }
+        }
+      }
+    },
     "Opens in Safari": {
       "localizations": {
         "es": {
@@ -8417,6 +8687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre el selector de fecha"
+          }
+        }
+      }
+    },
+    "Opens the requests waiting for you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre las solicitudes que esperan por ti."
           }
         }
       }
@@ -9331,6 +9611,16 @@
         }
       }
     },
+    "Requests didn’t load. Nothing was approved. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos cargar las solicitudes. No se aprobó nada. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Requests didn’t refresh.": {
       "localizations": {
         "es": {
@@ -9667,6 +9957,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Di cómo confirmaste que es esa persona, en 10 a 500 caracteres."
+          }
+        }
+      }
+    },
+    "Says when and where you work next.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dice cuándo y dónde es tu próximo turno."
+          }
+        }
+      }
+    },
+    "Says who is clocked in at your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dice quién está en turno en tu empresa."
           }
         }
       }
@@ -10101,6 +10411,16 @@
         }
       }
     },
+    "Set up Face ID in iPhone Settings first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero configura Face ID en Configuración del iPhone."
+          }
+        }
+      }
+    },
     "Set up the Clocker": {
       "localizations": {
         "es": {
@@ -10177,6 +10497,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turno en %@"
+          }
+        }
+      }
+    },
+    "Shift change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio de turno"
+          }
+        }
+      }
+    },
+    "Shift change approved for %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio de turno aprobado para %@."
           }
         }
       }
@@ -10391,6 +10731,16 @@
         }
       }
     },
+    "Show my shift on the Lock Screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver mi turno en la pantalla bloqueada"
+          }
+        }
+      }
+    },
     "Show older": {
       "localizations": {
         "es": {
@@ -10417,6 +10767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar contraseñas"
+          }
+        }
+      }
+    },
+    "Show requests": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver solicitudes"
           }
         }
       }
@@ -10477,6 +10837,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicia sesión como %1$@ para abrir %2$@."
+          }
+        }
+      }
+    },
+    "Sign in to NEVORA as the Owner first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero inicia sesión en NEVORA como dueño."
+          }
+        }
+      }
+    },
+    "Sign in to NEVORA first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero inicia sesión en NEVORA."
           }
         }
       }
@@ -12511,6 +12891,16 @@
         }
       }
     },
+    "This request changed. Open NEVORA to review it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud cambió. Abre NEVORA para revisarla."
+          }
+        }
+      }
+    },
     "This request didn’t load.": {
       "localizations": {
         "es": {
@@ -12547,6 +12937,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta solicitud necesita otra persona que la revise. Pregúntale a tu gerente."
+          }
+        }
+      }
+    },
+    "This request needs a look in NEVORA before you approve it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa esta solicitud en NEVORA antes de aprobarla."
+          }
+        }
+      }
+    },
+    "This request was already decided or withdrawn.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud ya se decidió o se retiró."
           }
         }
       }
@@ -12821,6 +13231,16 @@
         }
       }
     },
+    "Time fix approved for %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección de tiempo aprobada para %@."
+          }
+        }
+      }
+    },
     "Time fix waiting": {
       "localizations": {
         "es": {
@@ -12857,6 +13277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Días libres"
+          }
+        }
+      }
+    },
+    "Time off approved for %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres aprobados para %@."
           }
         }
       }
@@ -13027,6 +13457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hoy no cargó."
+          }
+        }
+      }
+    },
+    "Today didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos cargar Hoy. Inténtalo de nuevo."
           }
         }
       }
@@ -13301,6 +13741,16 @@
         }
       }
     },
+    "Turn on Face ID for NEVORA on this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar Face ID para NEVORA en este iPhone."
+          }
+        }
+      }
+    },
     "Turn on notifications": {
       "localizations": {
         "es": {
@@ -13487,6 +13937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa un máximo de 1,024 caracteres."
+          }
+        }
+      }
+    },
+    "Use password instead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar contraseña"
           }
         }
       }
@@ -13717,6 +14177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar ese paso."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the approval. Try again: it won’t be sent twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar la aprobación. Inténtalo de nuevo: no se enviará dos veces."
           }
         }
       }
@@ -14231,6 +14701,26 @@
         }
       }
     },
+    "Who’s on now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién está en turno"
+          }
+        }
+      }
+    },
+    "Who’s on now is for Owners.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién está en turno es para dueños."
+          }
+        }
+      }
+    },
     "Why can’t you work?": {
       "localizations": {
         "es": {
@@ -14527,6 +15017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recibes tu ID de empleado al configurar tu cuenta. Si no lo tienes, pídeselo a tu gerente o al dueño."
+          }
+        }
+      }
+    },
+    "You have no shifts scheduled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes turnos programados."
           }
         }
       }
@@ -14957,6 +15457,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu próximo turno no cargó."
+          }
+        }
+      }
+    },
+    "Your next shift didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos cargar tu próximo turno. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Your next shift is %@, %@ to %@ at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu próximo turno es el %@, de %@ a %@ en %@."
           }
         }
       }
@@ -15607,6 +16127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Tu solicitud no se envió."
+          }
+        }
+      }
+    },
+    "You’re on shift until %@ at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás en turno hasta %@ en %@."
           }
         }
       }
