@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Fix this time or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
+/// Ask to change these times, or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
 /// final weeks, a shift still running). Times are picked in the company's zone, whatever zone the phone is in.
 struct CorrectionSheet: View {
     let target: CorrectionTarget
@@ -24,7 +24,7 @@ struct CorrectionSheet: View {
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
             if sent {
-                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your time fixes.") { dismiss() }
+                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
             } else {
                 if case .entry(let entry) = target { recorded(entry) }
                 form
@@ -62,7 +62,7 @@ struct CorrectionSheet: View {
     }
 
     private var title: Text {
-        if case .entry = target { return Text("Fix this time") }
+        if case .entry = target { return Text("Ask to change these times") }
         return Text("Add missed time")
     }
 
@@ -156,7 +156,7 @@ struct CorrectionSheet: View {
             case .missing: CorrectionDraft(kind: .missing, locationId: locationId, start: start, end: end, reason: reason, operationId: id)
             }
         }
-        // Resending the same fix reuses its operation ID, so a retry after a lost reply can't file it twice.
+        // Resending the same request reuses its operation ID, so a retry after a lost reply can't file it twice.
         if let last = lastDraft, let id = UUID(uuidString: last.operationId), make(id) == last { return last }
         return make(UUID())
     }
@@ -184,10 +184,10 @@ struct CorrectionSheet: View {
             sent = true
             return
         case .success(.changed(let reason)) where reason == "conflict":
-            problem = "A fix for this time is already waiting. You’ll see the decision under Your time fixes."
-        case .success(.changed): problem = "Your hours changed while you were fixing them. Check them and send again."; lastDraft = nil
+            problem = "A change to these times is already waiting. You’ll see the decision under Your change requests."
+        case .success(.changed): problem = "Your hours changed while you were editing them. Check them and send again."; lastDraft = nil
         case .success(.refused(let reason)): problem = Self.refusal(reason)
-        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your time fixes before sending again."
+        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your change requests before sending again."
         case .failure(.offline): problem = "You’re offline. Nothing was sent."
         case .failure: problem = "That didn’t go through. Try again."
         }
@@ -199,11 +199,11 @@ struct CorrectionSheet: View {
     static func refusal(_ reason: String) -> LocalizedStringKey {
         switch reason {
         case "overlap": "That time overlaps other recorded time."
-        case "live_state": "That shift is still running. Fix it after you clock out."
+        case "live_state": "That shift is still running. You can ask to change it after you clock out."
         case "invalid_interval": "Check the start and end times."
         case "finalized_period": "That week is final, so it can’t change here. Ask your manager."
-        case "self_review": "This fix needs a different reviewer. Ask your manager."
-        default: "You can’t send this fix. Ask your manager."
+        case "self_review": "This request needs a different reviewer. Ask your manager."
+        default: "You can’t send this request. Ask your manager."
         }
     }
 }

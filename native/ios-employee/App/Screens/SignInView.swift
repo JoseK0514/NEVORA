@@ -14,6 +14,8 @@ struct SignInView: View {
     @State private var employeeId = ""
     @State private var password = ""
     @State private var showPassword = false
+    /// Remember me: on by default; off keeps nothing on this device (shared phones and iPads).
+    @State private var remember = true
     @State private var working = false
     @State private var message: Message?
     @State private var fieldError: Field?
@@ -102,10 +104,13 @@ struct SignInView: View {
     /// The chosen workplace, and after a signup whose sign-in didn't finish, the new Owner's ID.
     private func pickUpSignup() {
         workplace = app.client.workplace
+        remember = app.remembersSignIn
         if signup.progress.step == .signIn, let id = signup.progress.ownerId {
             employeeId = id
             focus = .password
             message = Message(text: "Your company is ready", detail: "Sign in with your new password.", tone: .done)
+        } else if employeeId.isEmpty, !needsWorkplace, let kept = app.rememberedId(for: workplace) {
+            employeeId = kept
         }
     }
 
@@ -198,6 +203,8 @@ struct SignInView: View {
                     .accessibilityLabel(showPassword ? Text("Hide password") : Text("Show password"))
                 }
             }
+            RememberSwitch(isOn: $remember)
+                .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
                 ZStack {
                     Text("Sign in").opacity(working ? 0 : 1)
@@ -366,6 +373,24 @@ struct MessageBanner: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Remember me, the same two-line teal switch as the Owner's Lead switch: the words, then what it keeps. The ID is kept
+/// in the Keychain; the password never is. The whole row is the switch's target, at least 44 pt tall.
+struct RememberSwitch: View {
+    @Binding var isOn: Bool
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Remember me").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+                Text("Keeps your ID on this device").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(NV.Color.teal)
+        .frame(minHeight: NV.target)
+        .accessibilityIdentifier("signIn.remember")
     }
 }
 

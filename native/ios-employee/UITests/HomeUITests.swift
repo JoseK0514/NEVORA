@@ -225,6 +225,13 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(alert.label.contains("Loíza y Plaza"), "The alert names both places: \(alert.label)")
         snapshot("home-es-xxxl-3-alert")
         try audit(app, "es-xxxl-alert", into: found)
+
+        // The fourth quick action asks to change hours (Jose, Dec 7, 2026), stacked as a row at this size.
+        let change = reveal(app, el(app, "home.quick.3"), "Cambiar mis horas")
+        XCTAssertEqual(change.label, "Cambiar mis horas", "The quick action's words")
+        checkTarget(change, "Cambiar mis horas")
+        snapshot("home-es-xxxl-4-quick-actions")
+        try audit(app, "es-xxxl-quick-actions", into: found)
         report(found, "home-es-xxxl-audit")
     }
 
@@ -241,6 +248,10 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "Working with you").exists, "The coworkers heading")
         snapshot("home-en-0-top")
         try audit(app, "en-top", into: found)
+        let change = reveal(app, el(app, "home.quick.3"), "Change my hours")
+        XCTAssertEqual(change.label, "Change my hours", "The fourth quick action (Jose, Dec 7, 2026)")
+        checkTarget(change, "Change my hours")
+        snapshot("home-en-0b-quick-actions")
 
         let review = reveal(app, el(app, "home.reviewWeek"), "The schedule alert's Review")
         checkTarget(review, "Review")

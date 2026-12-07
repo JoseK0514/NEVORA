@@ -56,10 +56,18 @@ final class FirstFlowUITests: XCTestCase {
         let id = app.textFields["signIn.employeeId"]
         XCTAssertTrue(id.waitForExistence(timeout: 20))
         snapshot("01-sign-in")
-        id.tap(); id.typeText(employee ?? env["NEVORA_EMPLOYEE_ID"]!)
+        replaceText(id, with: employee ?? env["NEVORA_EMPLOYEE_ID"]!)
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
         app.buttons["signIn.submit"].tap()
+    }
+
+    /// Remember me fills the ID after a sign-out, so a sign-in as someone else clears the field first.
+    private func replaceText(_ field: XCUIElement, with text: String) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let current = (field.value as? String) ?? ""
+        if !current.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2)) }
+        field.typeText(text)
     }
 
     /// Sign in, load Home and the published Schedule, turn a page, then background and reopen.
@@ -364,7 +372,7 @@ final class FirstFlowUITests: XCTestCase {
 
         let signInId = app.textFields["signIn.employeeId"]
         XCTAssertTrue(signInId.waitForExistence(timeout: 10))
-        signInId.tap(); signInId.typeText(person)
+        replaceText(signInId, with: person)
         app.secureTextFields["signIn.password"].tap(); app.secureTextFields["signIn.password"].typeText(newPassword)
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 30), "Signed in with the new password")
@@ -388,8 +396,9 @@ final class FirstFlowUITests: XCTestCase {
         let received = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'DEL-'")).firstMatch
         XCTAssertTrue(received.waitForExistence(timeout: 20), "Sign-in shows the deletion reference")
         snapshot("13c-deletion-received")
+        XCTAssertEqual(signInId.value as? String ?? "", "", "A deleted account's ID isn't kept")
 
-        signInId.tap(); signInId.typeText(person)
+        replaceText(signInId, with: person)
         app.secureTextFields["signIn.password"].tap(); app.secureTextFields["signIn.password"].typeText(newPassword)
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'being deleted'")).firstMatch.waitForExistence(timeout: 20), "The deleted account can't sign in")
@@ -554,14 +563,13 @@ final class FirstFlowUITests: XCTestCase {
         signOut(app)
     }
 
-    /// Time and Availability: the week pager turns both ways, a finished punch gets a fix sent for review and listed under
-    /// Your time fixes, and next week's availability saves. Needs recorded time for the employee (seed-extra).
+    /// Time and Availability: the week pager turns both ways, a finished punch gets a change request sent for review from
+    /// its punch sheet and listed under Your change requests, and next week's availability saves. Needs recorded time for the employee (seed-extra).
     func test8TimeAndAvailability() {
         let app = launch(reset: false)
         ensureSignedIn(app)
         app.tabBars.buttons["Time"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["time.now"].waitForExistence(timeout: 30), "Right now card")
-        // The first punch that can still be fixed (one with a fix waiting isn't a button).
         let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time.entry.'")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 20), "This week's punches")
         snapshot("14a-time-week")
@@ -571,10 +579,21 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["time.thisWeek"].tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "Back on this week")
 
-        entry.tap()
+        // The first punch whose sheet offers Ask to change these times (one with a change waiting doesn't).
+        let ask = app.buttons["punch.ask"]
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time.entry.'"))
+        for index in 0..<rows.count {
+            rows.element(boundBy: index).tap()
+            XCTAssertTrue(app.descendants(matching: .any)["punch.total"].waitForExistence(timeout: 10), "Punch \(index) opened")
+            if ask.waitForExistence(timeout: 2) { break }
+            app.buttons["sheet.close"].tap(); sleep(1)
+        }
+        XCTAssertTrue(ask.exists, "A punch that can be asked about")
+        snapshot("14b2-punch-sheet")
+        ask.tap()
         let reason = app.textFields["fix.reason"]
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Fix this time opened")
-        snapshot("14c-fix-this-time")
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Ask to change these times opened")
+        snapshot("14c-ask-to-change")
         reason.tap(); reason.typeText("I left at 4:45, the tablet was busy")
         app.buttons["fix.send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'These are already the recorded times.'")).firstMatch.waitForExistence(timeout: 5),
@@ -591,10 +610,10 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Sent for review")
         snapshot("14d-fix-sent")
         app.buttons["sent.done"].tap()
-        waitForSheetToClose(app, "The fix sheet closes")
+        waitForSheetToClose(app, "The request sheet and the punch sheet close")
         let fixes = app.buttons["time.fix.0"]
         app.swipeUp()
-        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your time fixes lists it")
+        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your change requests lists it")
         snapshot("14e-time-fixes")
 
         app.tabBars.buttons["More"].tap()

@@ -12,6 +12,7 @@ struct TimeView: View {
     @State private var pageTurns = 0
     @State private var fixing: CorrectionTarget?
     @State private var openedFix: Correction?
+    @State private var openedPunch: OpenedPunch?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -29,7 +30,8 @@ struct TimeView: View {
                     LazyHStack(spacing: 0) {
                         ForEach(store.pages, id: \.self) { start in
                             TimeWeekPage(weekStart: start, store: store, schedule: schedule, visible: start == visible, turn: turn,
-                                         fix: { fixing = $0 }, open: { openedFix = $0 })
+                                         fix: { fixing = $0 }, open: { openedFix = $0 },
+                                         openPunch: { openedPunch = OpenedPunch(entry: $0, timeZone: $1) })
                                 .containerRelativeFrame(.horizontal)
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                     content
@@ -53,6 +55,7 @@ struct TimeView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $fixing) { target in CorrectionSheet(target: target, store: store) }
         .sheet(item: $openedFix) { fix in CorrectionDetailSheet(fix: fix, timeZone: store.corrections.value?.timeZone ?? "UTC") }
+        .sheet(item: $openedPunch) { punch in PunchDetailSheet(entry: punch.entry, timeZone: punch.timeZone, store: store) }
         .task {
             if store.currentWeekStart == nil { await store.start() }
             if visible == nil { visible = store.selectedWeek ?? store.currentWeekStart }
@@ -88,7 +91,14 @@ struct WeekCardPlaceholder: View {
     }
 }
 
-/// What a fix is for: a recorded punch, or time that was never recorded.
+/// A punch opened from its row, with its week's zone.
+struct OpenedPunch: Identifiable {
+    let entry: HoursEntry
+    let timeZone: String
+    var id: String { entry.id }
+}
+
+/// What a change request is for: a recorded punch, or time that was never recorded.
 enum CorrectionTarget: Identifiable, Hashable {
     case entry(HoursEntry)
     case missing(day: String)
@@ -108,6 +118,7 @@ struct TimeWeekPage: View {
     let turn: (String) -> Void
     let fix: (CorrectionTarget) -> Void
     let open: (Correction) -> Void
+    let openPunch: (HoursEntry, String) -> Void
 
     private var isThisWeek: Bool { weekStart == store.currentWeekStart }
 
@@ -128,7 +139,8 @@ struct TimeWeekPage: View {
                 if let error = state.error, error != .offline {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
-                WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible, fix: fix).arrive(1)
+                WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible,
+                          open: { openPunch($0, week.timeZone) }, ask: { fix(.entry($0)) }).arrive(1)
                 fixCard(week).arrive(2)
             } else if let error = state.error {
                 ScheduleProblem(error: error) { await store.show(weekStart) }
@@ -243,14 +255,17 @@ struct NowCard: View {
     }
 }
 
-/// The week's punches, one row each, newest day last. A finished recorded punch can be fixed.
+/// The week's punches, one row each, newest day last. Each row opens its punch; a finished recorded punch with no
+/// change waiting also offers Ask to change these times from a long press and to VoiceOver. No swipe: on Time a
+/// sideways swipe turns the week.
 struct WeekHours: View {
     let week: HoursWeek
-    /// Waiting fixes: a punch that already has one shows it and can't be fixed again until it's decided.
+    /// Waiting requests: a punch that already has one shows it, and can't be asked about again until it's decided.
     let waiting: [Correction]
     /// Only the page on screen carries row identifiers, so UI tests find exactly one.
     let visible: Bool
-    let fix: (CorrectionTarget) -> Void
+    let open: (HoursEntry) -> Void
+    let ask: (HoursEntry) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Your hours")) { statusChip }
@@ -260,23 +275,24 @@ struct WeekHours: View {
             } else {
                 ForEach(Array(week.entries.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { RowDivider() }
-                    let waitingFix = hasWaitingFix(entry)
-                    EntryRow(entry: entry, timeZone: week.timeZone, showsLocation: week.showsLocation(at: index), waitingFix: waitingFix,
-                             fix: entry.canFix && !waitingFix ? { fix(.entry(entry)) } : nil,
-                             id: visible ? "time.entry.\(index)" : "")
+                    let waitingChange = PunchChange.isWaiting(entry, in: waiting)
+                    let askable = PunchChange.canAsk(entry, waiting: waitingChange)
+                    let row = EntryRow(entry: entry, timeZone: week.timeZone, showsLocation: week.showsLocation(at: index), waitingChange: waitingChange)
+                    Button { open(entry) } label: { row }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityLabel(Text(verbatim: row.spoken))
+                        .accessibilityHint(Text("Shows the times for this punch"))
+                        .accessibilityIdentifier(visible ? "time.entry.\(index)" : "")
+                        .modifier(AskToChange(enabled: askable) { ask(entry) })
                 }
                 if week.pendingCorrections > 0 {
                     InsetNote(icon: "hourglass", tone: .warning, title: week.pendingCorrections == 1
-                              ? Text("1 fix is waiting for review.") : Text("\(week.pendingCorrections) fixes are waiting for review."))
+                              ? Text("1 change is waiting for review.") : Text("\(week.pendingCorrections) changes are waiting for review."))
                         .padding(.horizontal, 12).padding(.bottom, 12)
                 }
             }
         }
         .card(padding: 0)
-    }
-
-    private func hasWaitingFix(_ entry: HoursEntry) -> Bool {
-        waiting.contains { $0.kind == .entry && $0.originalStartAt == entry.startAt && $0.originalEndAt == entry.endAt }
     }
 
     @ViewBuilder private var statusChip: some View {
@@ -290,22 +306,34 @@ struct WeekHours: View {
     }
 }
 
+/// The long-press menu and VoiceOver action for a punch that can be asked about; nothing for one that can't.
+private struct AskToChange: ViewModifier {
+    let enabled: Bool
+    let run: () -> Void
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .contextMenu {
+                    Button(action: run) { Label { Text("Ask to change these times") } icon: { Image("Icons/fixTime") } }
+                }
+                .accessibilityAction(named: Text("Ask to change these times"), run)
+        } else {
+            content
+        }
+    }
+}
+
 /// One punch: the day, the times, then its length and the place (named only when it differs from the row above), its
-/// breaks, and a Fix button, 44 pt tall, when it can be fixed.
+/// breaks and where it stands, and a chevron: the whole row opens the punch.
 struct EntryRow: View {
     let entry: HoursEntry
     let timeZone: String
     var showsLocation = true
-    var waitingFix = false
-    var fix: (() -> Void)?
-    var id = ""
-    @Environment(\.dynamicTypeSize) private var typeSize
+    var waitingChange = false
 
     var body: some View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        layout {
+        HStack(alignment: .center, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 0) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
@@ -314,20 +342,11 @@ struct EntryRow: View {
                 .frame(minWidth: 36)
                 details.frame(maxWidth: .infinity, alignment: .leading)
             }
-            // One VoiceOver stop for the punch, the place always included.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken(day)))
-            .accessibilityIdentifier(id)
-            if let fix {
-                Button(action: fix) { Text("Fix").fixedSize() }
-                    .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
-                    .accessibilityLabel(Text("Fix the time on \(Format.longDay(day))"))
-                    .accessibilityHint(Text("Opens Fix this time"))
-                    .accessibilityIdentifier(id.isEmpty ? "" : "\(id).fix")
-                    .padding(.leading, stacked ? 48 : 0)
-            }
+            Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+        .frame(minHeight: 64)
+        .contentShape(Rectangle())
     }
 
     private var details: some View {
@@ -342,7 +361,7 @@ struct EntryRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if entry.corrected { StatusChip(text: "Corrected", tone: .info).padding(.top, 2) }
-            if waitingFix { StatusChip(text: "Fix waiting", tone: .wait).padding(.top, 2) }
+            if waitingChange { StatusChip(text: "Change requested", tone: .wait).padding(.top, 2) }
         }
     }
 
@@ -356,11 +375,13 @@ struct EntryRow: View {
         "\(b.name ?? String(localized: "Break")) \(Format.clock(b.startAt, timeZone: timeZone))\(Format.rangeDash)\(b.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))"
     }
 
-    private func spoken(_ day: String) -> String {
+    /// One VoiceOver stop for the punch, the place always included.
+    var spoken: String {
+        let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         var parts = [Format.longDay(day), range, entry.locationName]
         parts += entry.breaks.map(breakLine)
         if entry.corrected { parts.append(String(localized: "Corrected")) }
-        if waitingFix { parts.append(String(localized: "Fix waiting")) }
+        if waitingChange { parts.append(String(localized: "Change requested")) }
         parts.append(Format.duration(seconds: entry.seconds))
         return parts.joined(separator: ", ")
     }
@@ -374,7 +395,7 @@ struct FixesCard: View {
         if let list = store.corrections.value, !(list.waiting.isEmpty && list.decided.isEmpty) {
             let rows = list.waiting + list.decided.prefix(5)
             VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("Your time fixes")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
+                CardHeader(title: Text("Your change requests")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, fix in
                     if index > 0 { RowDivider() }
                     Button { open(fix) } label: {
@@ -407,7 +428,7 @@ struct CorrectionDetailSheet: View {
     let timeZone: String
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        SheetScaffold(title: Text("Time fix"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Change request"), close: { dismiss() }) {
             HStack { CorrectionChip(status: fix.status); Spacer() }
             VStack(alignment: .leading, spacing: 0) {
                 if let a = fix.originalStartAt, let b = fix.originalEndAt {
