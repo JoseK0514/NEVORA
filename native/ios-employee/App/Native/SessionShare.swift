@@ -27,7 +27,8 @@ enum SessionShare {
 
 #if DEBUG
 /// UI tests and Simulator checks (`-nevora-test-banner <notificationId>`): the app builds the banner the notification
-/// service would, from the same preview route, and shows it a few seconds later. Apple is never contacted.
+/// service would, from the same preview route, and shows it 10 seconds later, once the test has left the app (NEVORA
+/// keeps its own banners quiet while it is open). Apple is never contacted.
 enum TestBanner {
     static var notificationId: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -37,12 +38,13 @@ enum TestBanner {
 
     static func schedule(_ client: APIClient) async {
         guard let id = notificationId else { return }
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         let content = UNMutableNotificationContent()
         content.title = "NEVORA"
         content.body = String(localized: "Open NEVORA.")
         content.userInfo = ["nevora": ["version": 1, "notificationId": id]]
         if let preview = await client.requestPreview(notificationId: id) { OwnerBannerContent.apply(preview, to: content) }
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "nevora.test-banner.\(id)", content: content, trigger: trigger))
     }
 }

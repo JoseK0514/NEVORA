@@ -13,40 +13,40 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            switch app.phase {
-            case .launching:
-                LaunchView()
-            case .signedOut(let reason):
-                SignInView(reason: reason)
-                    .transition(.opacity)
-            case .signedIn(let me):
-                if let access = app.access, access.isPaused {
-                    PausedView(access: access, workspace: me.profile.workspace, employeeId: me.employee.id, owner: false)
+            // Behind the Face ID cover nothing can be reached, VoiceOver included.
+            Group {
+                switch app.phase {
+                case .launching:
+                    LaunchView()
+                case .signedOut(let reason):
+                    SignInView(reason: reason)
                         .transition(.opacity)
-                } else {
-                    MainTabs(me: me)
-                        .id(me.employee.id)
-                        .transition(.opacity)
+                case .signedIn(let me):
+                    if let access = app.access, access.isPaused {
+                        PausedView(access: access, workspace: me.profile.workspace, employeeId: me.employee.id, owner: false)
+                            .transition(.opacity)
+                    } else {
+                        MainTabs(me: me)
+                            .id(me.employee.id)
+                            .transition(.opacity)
+                    }
+                case .signedInOwner(let owner):
+                    if let access = app.access, access.isPaused {
+                        PausedView(access: access, workspace: owner.profile.workspace, employeeId: owner.employee.id, owner: true)
+                            .transition(.opacity)
+                    } else {
+                        OwnerTabs(owner: owner)
+                            .id(owner.employee.id)
+                            .transition(.opacity)
+                    }
+                case .unreachable:
+                    UnreachableView()
                 }
-            case .signedInOwner(let owner):
-                if let access = app.access, access.isPaused {
-                    PausedView(access: access, workspace: owner.profile.workspace, employeeId: owner.employee.id, owner: true)
-                        .transition(.opacity)
-                } else {
-                    OwnerTabs(owner: owner)
-                        .id(owner.employee.id)
-                        .transition(.opacity)
-                }
-            case .unreachable:
-                UnreachableView()
             }
-            if app.billingUnavailable, app.access?.isPaused != true, app.signedInId != nil {
+            .accessibilityHidden(covered)
+            if app.billingUnavailable, app.access?.isPaused != true, app.signedInId != nil, !covered {
                 VStack { Spacer(); BillingUnavailableNote().padding(.horizontal, 16).padding(.bottom, 96) }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            // Face ID is on and NEVORA was away: the cover sits over everything until Face ID or the password.
-            if lock.locked, app.signedInId != nil {
-                LockCover().transition(.opacity)
             }
             // App-switcher privacy: schedule and request details are covered while the app is not active.
             if scenePhase != .active, app.signedInId != nil {
@@ -61,6 +61,8 @@ struct RootView: View {
         // Phase 3: the Face ID cover, the widgets' snapshot, the On shift Live Activity and the banner's shared session
         // follow who is signed in; sign-out and every session end clear them.
         .onChange(of: sessionKey, initial: true) { sessionChanged() }
+        // Face ID is on and NEVORA was away: the cover sits over everything, sheets included, until Face ID or the password.
+        .onChange(of: covered, initial: true) { _, on in if on { LockWindow.shared.show(lock: lock, app: app) } else { LockWindow.shared.hide() } }
         .onChange(of: scenePhase) { _, now in
             switch now {
             case .background: lock.didEnterBackground()
@@ -69,7 +71,6 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in if let link = GlanceLink(url: url) { links.pending = link } }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: lock.locked)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
@@ -77,6 +78,8 @@ struct RootView: View {
         // A purchase or a plan change reopens a paused company: the same light tap as NEVORA opens.
         .feedback(.done, trigger: phaseKey) { old, new in old.hasSuffix("-paused") && new.hasPrefix("in-") && !new.hasSuffix("-paused") }
     }
+
+    private var covered: Bool { lock.locked && app.signedInId != nil }
 
     private var sessionKey: String {
         switch app.phase {

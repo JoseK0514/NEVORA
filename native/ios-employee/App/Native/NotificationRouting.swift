@@ -35,17 +35,31 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         notification.request.content.categoryIdentifier == OwnerBanner.resultCategory ? [.banner, .list] : []
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// The completion-handler form, finished on the main thread: UIKit snapshots the app when it's called, and asserts it
+    /// is on the main thread (the async form finished on a background thread and crashed after a banner approval).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let request = (info[OwnerBanner.requestKey] as? [AnyHashable: Any]).flatMap(WaitingRequest.init(userInfo:))
-        switch response.actionIdentifier {
-        case OwnerBanner.approve:
-            guard let request, request.approvable else { return }
-            await OwnerBannerActions.approve(request)
-        case OwnerBanner.review, UNNotificationDefaultActionIdentifier:
-            if request != nil { await MainActor.run { LinkInbox.shared.pending = .requests } }
-        default:
-            break
+        let action = response.actionIdentifier
+        let done = MainCompletion(completionHandler)
+        Task { @MainActor in
+            switch action {
+            case OwnerBanner.approve:
+                if let request, request.approvable { await OwnerBannerActions.approve(request) }
+            case OwnerBanner.review, UNNotificationDefaultActionIdentifier:
+                if request != nil { LinkInbox.shared.pending = .requests }
+            default:
+                break
+            }
+            done.call()
         }
     }
+}
+
+/// Carries UserNotifications' completion handler to the main actor, where it's called once.
+private final class MainCompletion: @unchecked Sendable {
+    private let handler: () -> Void
+    init(_ handler: @escaping () -> Void) { self.handler = handler }
+    @MainActor func call() { handler() }
 }

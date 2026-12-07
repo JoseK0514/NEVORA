@@ -58,10 +58,39 @@ extension BiometricKind {
 
 /// The cover over NEVORA while Face ID is on and the app has been away. Canvas, the wordmark, one button for Face ID and
 /// one for the password. Face ID asks on its own when the cover appears.
+/// The Face ID cover in its own window above NEVORA, so it also covers an open sheet or alert, takes every touch, and
+/// keeps VoiceOver inside it. RootView shows it while the lock is on and hides it when it's off.
+@MainActor
+final class LockWindow {
+    static let shared = LockWindow()
+    private var window: UIWindow?
+
+    func show(lock: AppLock, app: AppModel) {
+        guard window == nil else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
+        let host = UIHostingController(rootView: LockCover().environment(lock).environment(app).tint(NV.Color.teal))
+        host.view.accessibilityViewIsModal = true
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        self.window = window
+    }
+
+    func hide() {
+        guard let window else { return }
+        self.window = nil
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2, animations: { window.alpha = 0 }) { _ in
+            window.isHidden = true
+            window.windowScene?.windows.first { $0 !== window && !$0.isHidden && $0.windowLevel == .normal }?.makeKey()
+        }
+    }
+}
+
 struct LockCover: View {
     @Environment(AppLock.self) private var lock
     @Environment(AppModel.self) private var app
-    @Environment(\.scenePhase) private var scenePhase
     @State private var problem: Text?
     @State private var signingOut = false
     @State private var asked = false
@@ -115,12 +144,16 @@ struct LockCover: View {
         .onAppear {
             if lock.enrollmentChanged { problem = Text("Face ID changed on this iPhone. Sign in with your password to open NEVORA.") }
         }
-        // Face ID asks once when the cover is up and the app is in front; a cancel leaves the button.
-        .task(id: scenePhase) {
-            guard scenePhase == .active, !asked, !lock.enrollmentChanged else { return }
-            asked = true
-            await open()
-        }
+        // Face ID asks once when the cover is up and the app is in front; a cancel leaves the button. The cover lives in its
+        // own window, so it follows the app's state rather than a scene phase.
+        .task { if UIApplication.shared.applicationState == .active { await askOnce() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in Task { await askOnce() } }
+    }
+
+    private func askOnce() async {
+        guard !asked, !lock.enrollmentChanged else { return }
+        asked = true
+        await open()
     }
 
     private func open() async {
@@ -151,13 +184,7 @@ struct FaceIDRow: View {
         if let kind = lock.kind {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle(isOn: Binding(get: { lock.enabled }, set: { on in Task { await set(on) } })) {
-                    HStack(spacing: 12) {
-                        RowGlyph(name: "lock")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(kind.openTitle).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                            Text("After 2 minutes away. Your password still works.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                        }
-                    }
+                    SwitchRowLabel(glyph: "lock", title: Text(kind.openTitle), detail: Text("After 2 minutes away. Your password still works."))
                 }
                 .tint(NV.Color.teal)
                 .disabled(lock.working)
@@ -186,6 +213,26 @@ struct FaceIDRow: View {
     }
 }
 
+/// A switch row's label: the glyph beside the words, or above them at accessibility sizes so the words keep the width
+/// (as Change password's row does).
+struct SwitchRowLabel: View {
+    let glyph: String
+    let title: Text
+    let detail: Text
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            RowGlyph(name: glyph)
+            VStack(alignment: .leading, spacing: 2) {
+                title.font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
+                detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 /// More › "Show my shift on the Lock Screen" (Employee).
 struct LockScreenShiftRow: View {
     @Environment(LiveActivityCenter.self) private var shifts
@@ -194,13 +241,7 @@ struct LockScreenShiftRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: Binding(get: { shifts.enabled }, set: { on in Task { await shifts.setEnabled(on) } })) {
-                HStack(spacing: 12) {
-                    RowGlyph(name: "timer")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Show my shift on the Lock Screen").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                        Text("A timer from clock-in to clock-out.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                    }
-                }
+                SwitchRowLabel(glyph: "timer", title: Text("Show my shift on the Lock Screen"), detail: Text("A timer from clock-in to clock-out."))
             }
             .tint(NV.Color.teal)
             .accessibilityIdentifier("more.liveActivity")
@@ -220,3 +261,24 @@ struct LockScreenShiftRow: View {
         .onAppear { shifts.refreshAuthorization() }
     }
 }
+
+#if DEBUG
+/// UI tests (`-nevora-test-faceid match|nomatch|none`, and `-nevora-test-faceid-state N` for a changed enrollment):
+/// a stand-in for Face ID. The real prompt is checked by hand on the Simulator and on Jose's iPhone.
+struct TestBiometricGate: BiometricGate {
+    static func value(_ flag: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+    static var enabled: Bool { value("-nevora-test-faceid") != nil }
+    private var mode: String { Self.value("-nevora-test-faceid") ?? "none" }
+
+    func kind() -> BiometricKind? { mode == "none" ? nil : .faceID }
+    func enrolledState() -> Data? { mode == "none" ? nil : Data((Self.value("-nevora-test-faceid-state") ?? "1").utf8) }
+    func authenticate(reason: String) async -> BiometricResult {
+        try? await Task.sleep(for: .milliseconds(400))
+        return mode == "match" ? .success : .failed
+    }
+}
+#endif

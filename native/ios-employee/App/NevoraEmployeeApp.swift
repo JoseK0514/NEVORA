@@ -8,7 +8,7 @@ struct NevoraEmployeeApp: App {
     @State private var billing: BillingStore?
     @State private var push: PushStore?
     @State private var shifts: LiveActivityCenter?
-    @State private var lock = AppLock(gate: LocalBiometricGate(), memory: DefaultsLockMemory())
+    @State private var lock = AppLock(gate: NevoraEmployeeApp.biometrics(), memory: DefaultsLockMemory())
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var configurationProblem = false
     @Environment(\.scenePhase) private var scenePhase
@@ -26,7 +26,8 @@ struct NevoraEmployeeApp: App {
             if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") {
                 tokens.clear(); vault.clear(); workplaces.save(nil)
                 for key in UserDefaults.standard.dictionaryRepresentation().keys
-                where key.hasPrefix("nevora.push.") || key.hasPrefix("nevora.schedule.seen.") { UserDefaults.standard.removeObject(forKey: key) }
+                where key.hasPrefix("nevora.push.") || key.hasPrefix("nevora.schedule.seen.") || key.hasPrefix("nevora.lock.")
+                    || key.hasPrefix("nevora.liveActivity.") || key == "nevora.intent.link" { UserDefaults.standard.removeObject(forKey: key) }
             }
             #else
             let development = false
@@ -71,6 +72,14 @@ struct NevoraEmployeeApp: App {
         if TestAppStore.enabled { return TestAppStore() }
         #endif
         return StoreKitClient()
+    }
+
+    /// Face ID, or in Debug UI tests (`-nevora-test-faceid`) a stand-in that never shows iOS's prompt.
+    static func biometrics() -> BiometricGate {
+        #if DEBUG
+        if TestBiometricGate.enabled { return TestBiometricGate() }
+        #endif
+        return LocalBiometricGate()
     }
 
     /// iOS notifications, or in Debug UI tests (`-nevora-test-push`) a stand-in that never contacts Apple.
