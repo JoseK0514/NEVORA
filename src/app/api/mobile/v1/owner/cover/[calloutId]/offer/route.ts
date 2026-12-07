@@ -10,7 +10,8 @@ type Params = { params: Promise<{ calloutId: string }> };
 
 /**
  * POST /owner/cover/{calloutId}/offer {operationId, employeeIds}: send "Coverage available" to the chosen people who can
- * still take the shift. Replies: done 200 {offered, skipped}, refused 422 (not_open, taken, closed, not_eligible),
+ * still take the shift and weren't asked in the last 15 minutes. Replies: done 200 {offered, skipped: [{employeeId,
+ * reason}]}, refused 422 (not_open, taken, closed, not_eligible, recently_offered),
  * changed 409 (the cover changed; reload), unknown 202 (retry with the same operationId).
  */
 export const POST = (request: Request, { params }: Params) => withNativeOwner(request, true, async proof => {
