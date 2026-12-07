@@ -7,7 +7,8 @@ name: iPhone (ios-nevora)
 
 on:
   push:
-    branches: [ios-nevora, "ios-nevora/**"]
+    # Phase branches are named ios-nevora-<phase>: Git can't hold ios-nevora/<phase> next to ios-nevora.
+    branches: [ios-nevora, "ios-nevora-*"]
   pull_request:
     branches: [ios-nevora]
   workflow_dispatch:
@@ -43,7 +44,7 @@ jobs:
           set -euo pipefail
           head=$(git rev-parse HEAD)
           if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
-            # A new branch has no "before" commit: scan everything it adds on top of ios-nevora, not just its last commit.
+            # A new branch (ios-nevora-<phase>) has no "before" commit: scan everything it adds on top of ios-nevora.
             if git rev-parse -q --verify origin/ios-nevora >/dev/null; then
               range="$(git merge-base origin/ios-nevora "$head")..$head"
             else
