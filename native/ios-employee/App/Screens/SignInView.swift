@@ -58,8 +58,9 @@ struct SignInView: View {
                         .padding(.horizontal, NV.Space.gutter)
                         .offset(y: -40)
                         .padding(.bottom, -24)
-                    // A little room under the card, so the first link's 44 pt target stays clear of the card's shadow.
-                    links.padding(.top, 6)
+                    // Room under the card: its soft shadow reaches about 26 pt below it (radius 14, 12 down), and the
+                    // first link's 44 pt target starts past it, so the shadow never sits behind the words.
+                    links.padding(.top, 18)
                 }
             }
             .ignoresSafeArea(edges: .top)

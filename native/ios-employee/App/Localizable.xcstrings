@@ -1061,6 +1061,26 @@
         }
       }
     },
+    "1 day earlier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 día antes"
+          }
+        }
+      }
+    },
+    "1 day later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 día después"
+          }
+        }
+      }
+    },
     "1 draft shift": {
       "localizations": {
         "es": {
@@ -1247,6 +1267,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 espera una decisión"
+          }
+        }
+      }
+    },
+    "15 minutes earlier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 minutos antes"
+          }
+        }
+      }
+    },
+    "15 minutes later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 minutos después"
           }
         }
       }
@@ -6307,6 +6347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los turnos de la semana pasada ya están en esta semana."
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después"
           }
         }
       }

@@ -172,7 +172,16 @@ final class TimeUITests: XCTestCase {
             if !label.isEmpty, before[label] == nil { before[label] = text.frame }
         }
         let held = before
+        // Apple's time wheel doesn't scale its numbers. It only shows at standard text sizes (a stepper replaces it at
+        // accessibility sizes), so with a wheel open that one finding is listed apart; any other Dynamic Type finding
+        // counts. The audit returns this finding without an element, so it's matched by "a wheel is open" instead.
+        let wheelOpen = app.datePickers.matching(NSPredicate(format: "identifier ENDSWITH '.wheel'")).firstMatch.exists
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .dynamicType, wheelOpen,
+               issue.element == nil || (issue.element?.elementType == .datePicker && issue.element?.identifier.hasSuffix(".wheel") == true) {
+                found.lines.append("\(name) (system time wheel, open (stepper replaces it at accessibility sizes)): \(issue.compactDescription)")
+                return true
+            }
             if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
                abs(was.minY - element.frame.minY) > 8 {
                 found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
@@ -353,6 +362,25 @@ final class TimeUITests: XCTestCase {
         app.buttons["punch.ask"].tap()
         XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Pedir cambio de horas opened")
         checkTimeRows(app, started: "Empezó", ended: "Terminó")
+        // At this size the open row is a stepper, not the wheel: the time in large text, Antes and Después.
+        let endRow = app.buttons["fix.end"]
+        for _ in 0..<4 where !endRow.isHittable { app.swipeUp() }
+        endRow.tap()
+        let value = el(app, "fix.end.value"), later = app.buttons["fix.end.later"], earlier = app.buttons["fix.end.earlier"]
+        XCTAssertTrue(value.waitForExistence(timeout: 5), "Terminó opens a stepper")
+        XCTAssertFalse(el(app, "fix.end.wheel").exists, "No wheel at accessibility sizes")
+        for _ in 0..<4 where !earlier.isHittable { app.swipeUp() }
+        XCTAssertGreaterThanOrEqual(later.frame.height, 44, "Después is at least 44 pt: \(later.frame)")
+        XCTAssertGreaterThanOrEqual(earlier.frame.height, 44, "Antes is at least 44 pt: \(earlier.frame)")
+        let was = value.value as? String ?? value.label
+        later.tap(); sleep(1)
+        XCTAssertNotEqual(value.value as? String ?? value.label, was, "Después moves the time 15 minutes")
+        snapshot("time-xxxl-es-stepper")
+        try audit(app, "ES XXXL stepper", into: found)
+        earlier.tap(); sleep(1)
+        XCTAssertEqual(value.value as? String ?? value.label, was, "Antes moves it back")
+        for _ in 0..<4 where !endRow.isHittable { app.swipeDown() }
+        endRow.tap()
         fillReason(app)
         snapshot("time-xxxl-es-request-sheet")
         try audit(app, "ES XXXL request sheet", into: found)

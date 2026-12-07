@@ -35,7 +35,9 @@ struct TimeRow: View {
                 .accessibilityHint(isOpen ? (dateOnly ? Text("Closes the date picker") : Text("Closes the time picker"))
                                           : (dateOnly ? Text("Opens the date picker") : Text("Opens the time picker")))
                 .accessibilityIdentifier(id)
-            if isOpen {
+            if isOpen && typeSize.isAccessibilitySize {
+                stepper.transition(.opacity)
+            } else if isOpen {
                 VStack(alignment: .trailing, spacing: 0) {
                     DatePicker(selection: $date, in: range, displayedComponents: dateOnly ? [.date] : withDay ? [.date, .hourAndMinute] : [.hourAndMinute]) { Text(label) }
                         .datePickerStyle(.wheel)
@@ -56,6 +58,60 @@ struct TimeRow: View {
             }
         }
         .onChange(of: isOpen) { _, now in if !now { withDay = false } }
+    }
+
+    /// At accessibility text sizes the system wheel's numbers don't grow, so the open area is a stepper instead: the
+    /// time in scaled text, then Earlier and Later in 15-minute steps (a day at a time for a date). VoiceOver can also
+    /// swipe up or down on the time. Stepping past midnight moves the day, so Change day isn't needed here.
+    private var stepper: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: value).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+                .accessibilityLabel(Text(label))
+                .accessibilityValue(Text(verbatim: value))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: step(1)
+                    case .decrement: step(-1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityIdentifier("\(id).value")
+            stepButton(-1)
+            stepButton(1)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func stepButton(_ direction: Int) -> some View {
+        let earlier = direction < 0
+        let next = moved(direction)
+        return Button { step(direction) } label: {
+            HStack(spacing: 8) {
+                Icon(earlier ? "caretLeft" : "caretRight", size: 16)
+                Text(earlier ? "Earlier" : "Later").fixedSize(horizontal: false, vertical: true)
+            }
+            .font(NV.Font.bodySmallStrong).foregroundStyle(next == nil ? NV.Color.grey : NV.Color.teal)
+            .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(next == nil)
+        .accessibilityLabel(dateOnly ? (earlier ? Text("1 day earlier") : Text("1 day later"))
+                                     : (earlier ? Text("15 minutes earlier") : Text("15 minutes later")))
+        .accessibilityIdentifier("\(id).\(earlier ? "earlier" : "later")")
+    }
+
+    /// The time one step away, or nil past the allowed range.
+    private func moved(_ direction: Int) -> Date? {
+        let next = date.addingTimeInterval(Double(direction) * (dateOnly ? 86_400 : 900))
+        return range.contains(next) ? next : nil
+    }
+
+    private func step(_ direction: Int) {
+        guard let next = moved(direction) else { return }
+        withMotion(Motion.settle) { date = next }
     }
 
     private var row: some View {
