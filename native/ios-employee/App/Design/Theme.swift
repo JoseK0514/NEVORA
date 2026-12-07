@@ -81,10 +81,14 @@ struct CardSurface: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous))
+            // The elevation sits on the surface alone: a shadow on the whole card would also draw a soft halo around
+            // every word in it, which blurs the text and lowers its contrast.
+            .background {
+                RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous).fill(NV.Color.card)
+                    .shadow(color: NV.Color.shadow.opacity(0.06), radius: 1, y: 1)
+                    .shadow(color: NV.Color.shadow.opacity(0.10), radius: 14, y: 12)
+            }
             .overlay(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.05), lineWidth: 1))
-            .shadow(color: NV.Color.shadow.opacity(0.06), radius: 1, y: 1)
-            .shadow(color: NV.Color.shadow.opacity(0.10), radius: 14, y: 12)
     }
 }
 
@@ -115,10 +119,10 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill))
+            .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill)
+                .shadow(color: NV.Color.teal.opacity(enabled && !configuration.isPressed ? 0.28 : 0), radius: 10, y: 6)) // The glow is the capsule's, not the words'.
             // A light top edge and the teal glow (DESIGN.MD 1A). Full width, so it darkens on press and never scales.
             .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(enabled ? 0.28 : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-            .shadow(color: NV.Color.teal.opacity(enabled && !configuration.isPressed ? 0.28 : 0), radius: 10, y: 6)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -136,9 +140,9 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))
+            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
+                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the capsule, not the words.
             .overlay(Capsule().strokeBorder(edge, lineWidth: 1))
-            .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)
     }
 }
 
@@ -153,9 +157,9 @@ struct SurfaceButtonStyle: ButtonStyle {
             .foregroundStyle(tint)
             .padding(.horizontal, 18)
             .frame(minHeight: NV.target)
-            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0))))
+            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
+                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the capsule, not the words.
             .overlay(Capsule().strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
-            .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }

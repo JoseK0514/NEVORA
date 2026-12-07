@@ -13,7 +13,9 @@ import type {AttentionRef} from '../employee-attention/types';
 export type SourceState='complete'|'partial'|'unavailable'|'not_applicable';
 export type SourceObservation={state:SourceState;observedAt:string;version:string|null;reason:string|null;validUntil?:string};
 export type HomeSource='schedule'|'acknowledgements'|'exchanges'|'timeOff'|'ownTime'|'communications';
-export type AttentionItem={ref:AttentionRef;label:string;href:string;required:boolean;actionable:boolean;deadlineAt:string|null;changedAt:string};
+/** locations: for a schedule alert, the short names of the places whose shifts changed for the person that week
+ * (all of the week's places when nothing changed), so the iPhone app can say which week and where. */
+export type AttentionItem={ref:AttentionRef;label:string;href:string;required:boolean;actionable:boolean;deadlineAt:string|null;changedAt:string;locations?:string[]};
 export type HomeSnapshot={observedAt:string;authority:string;timeZone:string;validForMs:number;
  sources:Record<HomeSource,SourceObservation>;publicationState:'complete'|'partial'|'unavailable';
  nextShift:PublishedAssignment|null;currentShift:PublishedAssignment|null;attention:AttentionItem[];

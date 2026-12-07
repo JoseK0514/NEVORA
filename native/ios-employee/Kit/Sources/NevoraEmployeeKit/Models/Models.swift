@@ -94,12 +94,29 @@ public struct Shift: Codable, Equatable, Hashable, Sendable, Identifiable {
     public let positionName: String?
     public let designatedLead: Bool
     public let calloutApproved: Bool?
+    /// The exact start and end, on Home's current and next shift only (the schedule gives dates and wall times).
+    public let startAt: Date?
+    public let endAt: Date?
 
     public init(id: String, date: String, startTime: String, endTime: String, locationId: String, locationName: String,
-                locationAddress: String? = nil, positionName: String? = nil, designatedLead: Bool = false, calloutApproved: Bool? = nil) {
+                locationAddress: String? = nil, positionName: String? = nil, designatedLead: Bool = false, calloutApproved: Bool? = nil,
+                startAt: Date? = nil, endAt: Date? = nil) {
         self.id = id; self.date = date; self.startTime = startTime; self.endTime = endTime; self.locationId = locationId
         self.locationName = locationName; self.locationAddress = locationAddress; self.positionName = positionName
-        self.designatedLead = designatedLead; self.calloutApproved = calloutApproved
+        self.designatedLead = designatedLead; self.calloutApproved = calloutApproved; self.startAt = startAt; self.endAt = endAt
+    }
+
+    /// When the shift starts and ends: the server's instants when it sent them, otherwise the date and wall times read in
+    /// the company's time zone. An end at or before the start is the next day.
+    public func interval(timeZone: String) -> DateInterval? {
+        if let startAt, let endAt, endAt > startAt { return DateInterval(start: startAt, end: endAt) }
+        var calendar = Calendar(identifier: .gregorian)
+        guard let zone = TimeZone(identifier: timeZone) else { return nil }
+        calendar.timeZone = zone
+        let day = date.split(separator: "-").compactMap { Int($0) }
+        guard day.count == 3, let midnight = calendar.date(from: DateComponents(year: day[0], month: day[1], day: day[2])),
+              let start = calendar.date(byAdding: .minute, value: Self.minutes(startTime), to: midnight) else { return nil }
+        return DateInterval(start: start, duration: TimeInterval(minutes * 60))
     }
 
     /// Paid length in minutes; an end at or before the start crosses midnight.
@@ -122,6 +139,42 @@ public struct AttentionItem: Codable, Equatable, Sendable, Identifiable {
     public let actionable: Bool
     public let deadlineAt: Date?
     public let changedAt: Date
+    /// For a schedule alert: the places whose shifts changed for the person that week, so two alerts never read the same.
+    public let locations: [String]?
+
+    public init(kind: String, id: String, label: String, required: Bool, actionable: Bool, deadlineAt: Date?, changedAt: Date, locations: [String]? = nil) {
+        self.kind = kind; self.id = id; self.label = label; self.required = required; self.actionable = actionable
+        self.deadlineAt = deadlineAt; self.changedAt = changedAt; self.locations = locations
+    }
+}
+
+/// Someone else working at the same place during one of the person's shifts, named in the swap list's short form.
+public struct Coworker: Codable, Equatable, Hashable, Sendable {
+    public let name: String
+    public let startTime: String
+    public let endTime: String
+    public let positionName: String?
+    public init(name: String, startTime: String, endTime: String, positionName: String?) {
+        self.name = name; self.startTime = startTime; self.endTime = endTime; self.positionName = positionName
+    }
+}
+
+public struct ShiftCoworkers: Codable, Equatable, Sendable {
+    public let coworkers: [Coworker]
+    /// More people work then than the server listed.
+    public let more: Bool
+    public init(coworkers: [Coworker], more: Bool) { self.coworkers = coworkers; self.more = more }
+}
+
+/// "Starts in 2 h 15 min": how far off a start is, in whole hours and minutes, rounded up to the next minute. Nil once
+/// it has started, and a day or more ahead, where the day says enough.
+public enum Countdown {
+    public static func until(_ start: Date, from now: Date) -> (hours: Int, minutes: Int)? {
+        let seconds = start.timeIntervalSince(now)
+        guard seconds > 0, seconds < 24 * 3600 else { return nil }
+        let total = Int((seconds / 60).rounded(.up))
+        return (total / 60, total % 60)
+    }
 }
 
 public struct Home: Codable, Equatable, Sendable {
@@ -152,11 +205,44 @@ public struct ScheduleWeek: Codable, Equatable, Sendable {
     public let changedShiftCount: Int
     /// The published revision shown; Confirm names it back so a newer revision can't be confirmed unseen.
     public let revision: String?
+    /// The person's shifts this revision added or changed, and the ones it took away. Absent from older servers.
+    public let changes: [ShiftChange]?
+    public let removed: [ShiftSlot]?
 
     public var isPublished: Bool { state == "published" }
     /// Shifts that count toward the week: an approved can't-work shift stays listed but is not worked (audit F-04).
     public var workedShifts: [Shift] { shifts.filter { $0.calloutApproved != true } }
     public var totalMinutes: Int { workedShifts.reduce(0) { $0 + $1.minutes } }
+}
+
+/// A shift as it was: enough to say "Was 9:00 AM – 5:00 PM at Plaza" or what was taken away.
+public struct ShiftSlot: Codable, Equatable, Hashable, Sendable {
+    public let date: String
+    public let startTime: String
+    public let endTime: String
+    public let locationName: String
+    public let positionName: String?
+    public init(date: String, startTime: String, endTime: String, locationName: String, positionName: String?) {
+        self.date = date; self.startTime = startTime; self.endTime = endTime; self.locationName = locationName; self.positionName = positionName
+    }
+}
+
+public struct ShiftChange: Codable, Equatable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case added, changed }
+    public let shiftId: String
+    public let kind: Kind
+    /// What a changed shift was before; nil for an added one.
+    public let before: ShiftSlot?
+    public init(shiftId: String, kind: Kind, before: ShiftSlot?) { self.shiftId = shiftId; self.kind = kind; self.before = before }
+}
+
+/// What Schedule marks on a week: changed shifts by ID, and the shifts taken away. Empty once the person has looked at
+/// this revision and nothing waits to be confirmed.
+public struct WeekMarks: Equatable, Sendable {
+    public let changed: [String: ShiftChange]
+    public let removed: [ShiftSlot]
+    public static let none = WeekMarks(changed: [:], removed: [])
+    public var isEmpty: Bool { changed.isEmpty && removed.isEmpty }
 }
 
 public enum SignInOutcome: Equatable, Sendable {

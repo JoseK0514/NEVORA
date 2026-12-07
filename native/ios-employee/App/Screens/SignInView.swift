@@ -68,6 +68,11 @@ struct SignInView: View {
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
             if reason == .sessionEnded { message = Message(text: "You’re signed out", detail: "Sign in again to continue.", tone: .wait); messageFocused = true }
+            if reason == .passwordChanged {
+                // The same words as the end of Forgot password, so a changed password always reads one way.
+                message = Message(text: "Password changed", detail: "You’re signed out on every device. Sign in with your new password.", tone: .done)
+                messageFocused = true
+            }
             if case .accountDeletion(let request) = reason {
                 message = Message(text: "Account deletion requested", detail: "You’re signed out on every device. Reference \(request.reference)", tone: .done)
                 messageFocused = true
@@ -368,8 +373,11 @@ struct MessageBanner: View {
 struct FieldBox<Content: View>: View {
     let label: LocalizedStringKey
     var error: LocalizedStringKey?
+    /// An error already in the person's language (from a String(localized:) the screen chose).
+    var errorText: String? = nil
     @ViewBuilder var content: Content
     @FocusState private var focused: Bool
+    private var invalid: Bool { error != nil || errorText != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -381,9 +389,11 @@ struct FieldBox<Content: View>: View {
                 .frame(minHeight: NV.touch)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
-                    .strokeBorder(error != nil ? NV.Color.red : NV.Color.fieldEdge, lineWidth: error != nil ? 2 : 1))
+                    .strokeBorder(invalid ? NV.Color.red : NV.Color.fieldEdge, lineWidth: invalid ? 2 : 1))
             if let error {
                 Text(error).font(NV.Font.meta).foregroundStyle(NV.Color.red)
+            } else if let errorText {
+                Text(verbatim: errorText).font(NV.Font.meta).foregroundStyle(NV.Color.red).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -51,7 +51,7 @@ const ATTENTION_KINDS = { SCHEDULE: 'schedule', EXCHANGE: 'shift_change', TIME_O
 export type NativeHome =
   | { state: 'ready' | 'partial'; observedAt: string; timeZone: string; publicationState: 'complete' | 'partial' | 'unavailable';
       unpublishedLocations: string[]; currentShift: NativeAssignment | null; nextShift: NativeAssignment | null; allSet: boolean;
-      attention: { kind: (typeof ATTENTION_KINDS)[keyof typeof ATTENTION_KINDS]; id: string; label: string; required: boolean; actionable: boolean; deadlineAt: string | null; changedAt: string }[] }
+      attention: { kind: (typeof ATTENTION_KINDS)[keyof typeof ATTENTION_KINDS]; id: string; label: string; required: boolean; actionable: boolean; deadlineAt: string | null; changedAt: string; locations?: string[] }[] }
   | { state: 'unavailable' };
 
 /** Company Updates are deferred in the first iPhone release, so communication items are not projected. */
@@ -64,7 +64,8 @@ export function projectHome(read: EmployeeHomeRead): NativeHome {
     currentShift: projectAssignment(s.currentShift, s.timeZone), nextShift: projectAssignment(s.nextShift, s.timeZone), allSet: read.allSet,
     attention: s.attention.flatMap(item => {
       const kind = ATTENTION_KINDS[item.ref.kind as keyof typeof ATTENTION_KINDS];
-      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: isoInstant(item.deadlineAt), changedAt: isoInstant(item.changedAt) }] : [];
+      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: isoInstant(item.deadlineAt), changedAt: isoInstant(item.changedAt),
+        ...(kind === 'schedule' && item.locations?.length ? { locations: item.locations } : {}) }] : [];
     }),
   };
 }
@@ -75,7 +76,35 @@ export type NativeSchedule = {
   acknowledgement: { acknowledged: boolean; needed: boolean }; changedShiftCount: number;
   /** The published revision shown, named back by POST confirm. A version label, not an authority. */
   revision: string | null;
+  /** The person's own shifts this revision added or changed, with what a changed one was before (Phase 1, Dec 6, 2026).
+   * Measured from the revision they confirmed while the week needs confirming, otherwise from the previous publication. */
+  changes: NativeShiftChange[];
+  /** The person's own shifts this revision took away. */
+  removed: NativeShiftSlot[];
 };
+
+export type NativeShiftSlot = { date: string; startTime: string; endTime: string; locationName: string; positionName: string | null };
+export type NativeShiftChange = { shiftId: string; kind: 'added' | 'changed'; before: NativeShiftSlot | null };
+
+type Snapshot = { sourceShiftId?: string; locationId: string; date: string; startTime: string; endTime: string; positionName?: string | null };
+
+/** Which shown shifts changed and which went away, from the review's own publication diff. Nothing else leaves it: no
+ * note, coworker or other person's row. */
+export function projectChanges(changes: readonly { type: string; before?: Snapshot; after?: Snapshot }[], shown: ReadonlySet<string>, names: ReadonlyMap<string, string>) {
+  const slot = (s: Snapshot): NativeShiftSlot => ({ date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), locationName: names.get(s.locationId) ?? '', positionName: s.positionName ?? null });
+  const byShift = new Map<string, NativeShiftChange>(), removed: NativeShiftSlot[] = [];
+  for (const change of changes) {
+    const id = change.after?.sourceShiftId;
+    if (id && shown.has(id)) {
+      const added = change.type === 'ADDED' && !byShift.has(id);
+      byShift.set(id, { shiftId: id, kind: added ? 'added' : 'changed', before: !added && change.before ? slot(change.before) : byShift.get(id)?.before ?? null });
+    } else if (change.type === 'REMOVED' && change.before) {
+      removed.push(slot(change.before));
+    }
+  }
+  removed.sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  return { changes: [...byShift.values()], removed };
+}
 
 /** An approved can't-work shift stays listed (calloutApproved) but the app leaves it out of week totals (audit F-04). */
 export function projectSchedule(review: EmployeeWeeklyReview, weekStart: string, currentWeekStart: string, timeZone: string): NativeSchedule {
@@ -93,6 +122,7 @@ export function projectSchedule(review: EmployeeWeeklyReview, weekStart: string,
     acknowledgement: { acknowledged: review.acknowledgement.acknowledged, needed: review.acknowledgement.needsAcknowledgement },
     changedShiftCount: review.publicationChanges.length,
     revision: review.displayedRevisionId,
+    ...projectChanges(review.publicationChanges as never, new Set(review.shifts.map(s => s.id)), new Map(review.locations.map(l => [l.id, l.shortName]))),
   };
 }
 

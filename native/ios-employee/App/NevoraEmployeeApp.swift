@@ -21,7 +21,8 @@ struct NevoraEmployeeApp: App {
             let development = true
             if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") {
                 tokens.clear(); vault.clear(); workplaces.save(nil)
-                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("nevora.push.") { UserDefaults.standard.removeObject(forKey: key) }
+                for key in UserDefaults.standard.dictionaryRepresentation().keys
+                where key.hasPrefix("nevora.push.") || key.hasPrefix("nevora.schedule.seen.") { UserDefaults.standard.removeObject(forKey: key) }
             }
             #else
             let development = false

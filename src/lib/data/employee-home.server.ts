@@ -31,6 +31,12 @@ function timeOffPeriod(detail:Record<string,unknown>):string{
  if(!isValidIsoDate(start)||!isValidIsoDate(end)||end<start)throw Error('Invalid request period');
  return dateRange(start,end,{year:'end'});
 }
+/** The places a schedule alert is about: where the person's shifts changed, else where they work that week. */
+function scheduleLocations(review:{locations:{id:string;shortName:string}[];shifts:{locationId:string}[];publicationChanges:{before?:{locationId:string};after?:{locationId:string}}[]}):string[]{
+ const ids=review.publicationChanges.length?review.publicationChanges.map(c=>(c.after??c.before)?.locationId):review.shifts.map(s=>s.locationId);
+ const names=new Map(review.locations.map(l=>[l.id,l.shortName]));
+ return [...new Set(ids.flatMap(id=>id&&names.get(id)?[names.get(id)!]:[]))].sort();
+}
 type IndexRow={id:string;changedAt:string;version?:string;detail?:Record<string,unknown>;read?:boolean};
 type Section={observation:SourceObservation;items:AttentionItem[]};
 type Authority={observedAt:string;expiresAt:string;locations:string[]};
@@ -122,11 +128,11 @@ export async function readEmployeeHome(proof:SessionMutationProof,executor:SqlEx
        // Prior own relevance can include a removal. Preserve this exact week's
        // current confirmation intent, and keep missing authority visibly partial.
        // Resolved/equivalent empty states follow canonical acknowledgement.
-       if(required){const ref={kind:'SCHEDULE' as const,id:row.id,version:row.version!};const actionable=!!review.intent;if(!actionable){partial=true;reviewUnavailable=true;}items.push({ref,label:actionable?'Schedule removed — review required':'Schedule removed — review unavailable',href:homeDestination(ref)!,required:true,actionable,deadlineAt:null,changedAt:row.changedAt});}
+       if(required){const ref={kind:'SCHEDULE' as const,id:row.id,version:row.version!};const actionable=!!review.intent;if(!actionable){partial=true;reviewUnavailable=true;}items.push({ref,label:actionable?'Schedule removed — review required':'Schedule removed — review unavailable',href:homeDestination(ref)!,required:true,actionable,deadlineAt:null,changedAt:row.changedAt,locations:scheduleLocations(review)});}
        continue;
       }
       // Weekly confirmation is canonical; receipts cannot resolve it.
-      if(required){const ref={kind:'SCHEDULE' as const,id:row.id,version:row.version!};items.push({ref,label:required?(review.publicationChanges.length?'Schedule updated — review required':'Review schedule'):'Schedule updated',href:homeDestination(ref)!,required,actionable:required,deadlineAt:null,changedAt:row.changedAt});}
+      if(required){const ref={kind:'SCHEDULE' as const,id:row.id,version:row.version!};items.push({ref,label:required?(review.publicationChanges.length?'Schedule updated — review required':'Review schedule'):'Schedule updated',href:homeDestination(ref)!,required,actionable:required,deadlineAt:null,changedAt:row.changedAt,locations:scheduleLocations(review)});}
      }else if(source==='exchanges'){
       const exchange=await getExchange(row.id,protectedExecutor);if(!exchange||String(exchange.requestRevision)!==row.version)throw Error('Exchange changed');
       const participant=[exchange.requestedByEmployeeId,exchange.targetEmployeeId].includes(proof.employee.id);

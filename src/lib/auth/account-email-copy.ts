@@ -50,6 +50,30 @@ export function contactEmailConfirmEmail(link:string,context?:AccountEmailContex
   `Pediste usar esta dirección como tu correo de contacto en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, tu correo de contacto sigue igual. Los correos para restablecer tu contraseña siguen llegando al correo con el que se creó tu cuenta.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
  ],['Confirm email','Confirmar correo'],context);
 }
+/** Owner sign-in email change (Jose, Dec 6, 2026, option A): sent to the NEW address after the Owner entered their
+ * current password. The sign-in and recovery email changes only when the link is opened. */
+export function ownerEmailConfirmEmail(link:string,context?:AccountEmailContext):AccountEmail{
+ const company=context?textValue(context.companyName,200):'NEVORA';
+ return build(link,['Confirm your new sign-in email for NEVORA','Confirma tu nuevo correo para iniciar sesión en NEVORA'],[
+  `You asked to sign in to your ${company} account with this address. Open the link and confirm to finish. Until you do, you keep signing in with your current email, and password reset emails still go there. This link works once.${deadline(context,'en')}\n\n${link}\n\nIf you didn't ask for this, ignore this email. Nothing changes.`,
+  `Pediste usar esta dirección para iniciar sesión en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, sigues iniciando sesión con tu correo actual y los correos para restablecer tu contraseña siguen llegando ahí. Este enlace funciona una sola vez.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
+ ],['Confirm email','Confirmar correo'],context);
+}
+/** "a•••@example.com": enough for the old address's reader to recognise the new one without spelling it out. */
+export function maskedEmail(email:string):string{
+ const at=email.lastIndexOf('@');
+ if(at<1)return '•••';
+ return `${Array.from(email.slice(0,at))[0]}•••${email.slice(at)}`;
+}
+/** Owner sign-in email change: the notice to the OLD address once the new one is confirmed (Jose approved it with
+ * option A). The new address is masked. */
+export function signInEmailChangedEmail(origin:string,context:AccountEmailContext&{newEmail:string}):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200),masked=maskedEmail(textValue(context.newEmail,254));
+ return build(link,['Your NEVORA sign-in email changed','Cambió tu correo para iniciar sesión en NEVORA'],[
+  `The email you use to sign in to your ${company} account changed to ${masked}. Password reset emails now go there, not to this address.\n\nIf you did this, there's nothing else to do. If you didn't, contact NEVORA support right away.\n\n${link}`,
+  `El correo que usas para iniciar sesión en tu cuenta de ${company} cambió a ${masked}. Los correos para restablecer tu contraseña ahora llegan ahí, no a esta dirección.\n\nSi fuiste tú, no tienes que hacer nada más. Si no fuiste tú, comunícate de inmediato con la ayuda de NEVORA.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}
 /** Company closure (Jose, Dec 5, 2026; docs/native/company-closure-contract.md): one notice to each employee after
  * their workplace closed its NEVORA account. Every session already ended; the link is NEVORA's support page. */
 export function workspaceClosedEmail(origin:string,context:AccountEmailContext&{supportEmail:string}):AccountEmail{
