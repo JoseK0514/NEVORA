@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it } from '@rstest/core';
 import { createPunchFixture } from './clocker-punch-fixture';
-import { approveOwnerTimecard, readOwnerTimecards } from '../../lib/native-api/owner-timecards.server';
+import { ClockerPunchService } from '../../lib/clocker/punches.server';
+import { requestClockerReview } from '../../lib/clocker/review-requests.server';
+import { listOwnerClockerRecovery, readOwnerClockerRecovery } from '../../lib/native-api/owner-clocker-recovery.server';
+import { approveOwnerTimecard, fixOwnerTime, readOwnerTimecards } from '../../lib/native-api/owner-timecards.server';
 import type { OwnerTimecardPerson } from '../../lib/native-api/owner-timecards';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 
@@ -76,4 +79,43 @@ it('approves through the web\'s command: once per operation, bound to what the O
   expect((await approve(owner, person(after, 'c34-owner'))).body).toEqual({ state: 'refused', reason: 'self_review' });
   expect((await approve(employee, person(after, 'c34-b'))).status).toBe(503);
   expect(person(await read(), 'c34-b').state).toBe('draft');
+});
+
+it('files "Fix time" for someone else through the web\'s delegated correction; it waits for review and holds approval', async () => {
+  const op = randomUUID();
+  const fix = (who: SessionMutationProof, employeeId: string, operationId = randomUUID()) => fixOwnerTime(who, { employeeId, command: {
+    operationId, kind: 'ENTRY_BOUNDARY', timeEntryId: employeeId === 'c34-a' ? 'TC-A1' : 'TC-B1',
+    proposedStartAt: '2026-09-22T12:00:00Z', proposedEndAt: '2026-09-22T19:30:00Z', reason: 'Left at 3:30, forgot to clock out.' } }, f.db.executor);
+  const first = await fix(owner, 'c34-a', op);
+  expect(first.body).toMatchObject({ state: 'done', waitsForReview: true, revision: 1, requestId: expect.any(String) });
+  // A resend of the same operation finds the same request.
+  expect((await fix(owner, 'c34-a', op)).body).toEqual(first.body);
+  expect(await f.q("SELECT count(*)::int AS n FROM time_correction_requests WHERE employee_id='c34-a'")).toEqual([{ n: 1 }]);
+  // The punch itself is unchanged until someone else reviews the fix; the card waits on it.
+  expect(await f.q("SELECT clock_out_at::text AS out FROM time_entries WHERE id='TC-A1'")).toEqual([{ out: expect.stringContaining('20:00:00') }]);
+  const avery = person(await read(), 'c34-a');
+  expect(avery).toMatchObject({ pendingCorrections: 1, blockedBy: 'issues', recordedMinutes: 480 });
+  expect(avery.issues).toContain('pending_correction');
+  expect((await fix(owner, 'c34-owner')).body).toEqual({ state: 'refused', reason: 'self_review' });
+  expect((await fix(employee, 'c34-b')).status).toBe(503);
+});
+
+it('shows the Owner what a Clocker recorded when someone there asked for a check, and changes nothing', async () => {
+  const service = new ClockerPunchService(f.key, f.db.executor), a = await f.identity();
+  const commandId = randomUUID();
+  await service.execute(a.proof, { commandId, action: 'CLOCK_IN', verificationId: (await service.read(a.proof)).verificationId,
+    expected: { revision: 0, timeEntryId: null, timeEntryVersion: null, breakEntryId: null, breakEntryVersion: null } });
+  const requestId = randomUUID();
+  expect(await requestClockerReview((await f.identity()).proof, { requestId, commandId }, f.db.executor)).toMatchObject({ state: 'saved' });
+  const before = await f.q('SELECT (SELECT count(*) FROM time_entries)::int AS entries,(SELECT count(*) FROM clocker_command_ledger)::int AS ledger');
+  const list = await listOwnerClockerRecovery(owner, null, f.db.executor);
+  expect(list).toMatchObject({ status: 200, body: { state: 'ready', requests: [{ requestId, commandId, requesterId: 'c34-a' }], nextCursor: null } });
+  const review = await readOwnerClockerRecovery(owner, commandId, f.db.executor);
+  expect(review).toMatchObject({ status: 200, body: { state: 'ready', commandId, receipts: [{ employeeId: 'c34-a', action: 'CLOCK_IN' }] } });
+  // A command the ledger never saw reads as nothing recorded.
+  expect((await readOwnerClockerRecovery(owner, randomUUID(), f.db.executor)).body).toMatchObject({ state: 'ready', receipts: [] });
+  expect(await f.q('SELECT (SELECT count(*) FROM time_entries)::int AS entries,(SELECT count(*) FROM clocker_command_ledger)::int AS ledger')).toEqual(before);
+  expect((await listOwnerClockerRecovery(employee, null, f.db.executor)).status).toBe(403);
+  expect((await readOwnerClockerRecovery(owner, 'not-a-command', f.db.executor)).status).toBe(400);
+  expect((await listOwnerClockerRecovery(owner, '!!', f.db.executor)).status).toBe(400);
 });

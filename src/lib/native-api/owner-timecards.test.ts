@@ -1,6 +1,6 @@
 import { expect, it } from '@rstest/core';
 import type { TimecardItem } from '@/lib/timecards/read-model';
-import { parseTimecardApproval, parseWeekStart, projectOwnerTimecard, timecardFlags, weekOf } from './owner-timecards';
+import { parseTimeFix, parseTimecardApproval, parseWeekStart, projectOwnerTimecard, timecardFlags, weekOf } from './owner-timecards';
 
 const entry = (id: string, startAt: string, endAt: string | null) => ({
   id, locationId: 'loc-1', locationName: 'Calle Loíza', positionId: null, positionName: null, sourceKind: 'RECORDED' as const,
@@ -53,4 +53,16 @@ it('reads one approval bound to a revision and source hash, and nothing extra', 
   expect(parseTimecardApproval({ ...ok, expectedSourceHash: 'B'.repeat(32) })).toBeNull();
   expect(parseTimecardApproval({ ...ok, employeeId: '../x' })).toBeNull();
   expect(parseTimecardApproval([ok])).toBeNull();
+});
+
+it('reads a "Fix time" for one person in the web\'s correction shape, leaving shift-linked fixes to the web', () => {
+  const command = { operationId: '0f1e2d3c-4b5a-4987-8abc-def012345678', kind: 'ENTRY_BOUNDARY', timeEntryId: 'TC-A1',
+    proposedStartAt: '2026-09-22T12:00:00Z', proposedEndAt: '2026-09-22T19:30:00Z', reason: 'Forgot to clock out.' };
+  expect(parseTimeFix({ employeeId: 'c34-a', ...command })).toEqual({ employeeId: 'c34-a', command });
+  const missing = { operationId: command.operationId, kind: 'MISSING_ENTRY', locationId: 'loc-1', proposedStartAt: command.proposedStartAt, proposedEndAt: command.proposedEndAt, reason: 'Clocker was down.' };
+  expect(parseTimeFix({ employeeId: 'c34-a', ...missing })?.command.kind).toBe('MISSING_ENTRY');
+  expect(parseTimeFix({ employeeId: 'c34-a', ...missing, assignmentId: 'shift-1' })).toBeNull();
+  expect(parseTimeFix({ ...command })).toBeNull();
+  expect(parseTimeFix({ employeeId: 'c34-a', ...command, proposedEndAt: '2026-09-22T11:00:00Z' })).toBeNull();
+  expect(parseTimeFix({ employeeId: 'c34-a', ...command, reason: '' })).toBeNull();
 });

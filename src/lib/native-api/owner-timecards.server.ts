@@ -6,8 +6,9 @@ import { getWorkspace } from '@/lib/data/workspaces';
 import { weekStartFor } from '@/lib/date-utils';
 import type { SqlExecutor } from '@/lib/notifications/types';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
+import { submitDelegatedTimeCorrection } from '@/lib/time-corrections/service';
 import { mutateTimecard, readTimecards } from '@/lib/timecards/service';
-import { projectOwnerTimecard, weekOf, type OwnerTimecardApproval } from './owner-timecards';
+import { projectOwnerTimecard, weekOf, type OwnerTimecardApproval, type OwnerTimeFix } from './owner-timecards';
 import type { Reply } from './owner-schedule.server';
 
 const reply = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
@@ -61,6 +62,24 @@ export async function approveOwnerTimecard(proof: SessionMutationProof, approval
     case 'blocked': return reply(422, { state: 'refused', reason: result.reason });
     case 'conflict': return reply(409, { state: 'changed', reason: 'conflict' });
     // The database may have committed: the app resends the same operationId, which replays the same receipt.
+    case 'outcome-unknown': return reply(202, { state: 'unknown' });
+    default: return unavailable();
+  }
+}
+
+/**
+ * POST /owner/timecards/fix: the web's delegated correction ("Fix time"), filed by the Owner for someone else. It waits
+ * for review like any fix: someone other than the person and the Owner who filed it decides, on the web or in Requests.
+ * Nothing about the recorded punches changes until then.
+ */
+export async function fixOwnerTime(proof: SessionMutationProof, fix: OwnerTimeFix, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
+  // The web never lets anyone file a fix on their own time this way.
+  if (fix.employeeId === proof.employee.id) return reply(422, { state: 'refused', reason: 'self_review' });
+  const result = await submitDelegatedTimeCorrection(proof, fix.employeeId, fix.command, ex).catch(() => ({ status: 'unavailable' as const }));
+  switch (result.status) {
+    case 'pending': return reply(200, { state: 'done', requestId: result.requestId, revision: result.revision, waitsForReview: true });
+    case 'blocked': return reply(422, { state: 'refused', reason: result.reason });
+    case 'conflict': return reply(409, { state: 'changed', reason: 'conflict' });
     case 'outcome-unknown': return reply(202, { state: 'unknown' });
     default: return unavailable();
   }

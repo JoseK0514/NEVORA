@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { OPEN_ENTRY_REVIEW_LIMIT_HOURS } from '@/lib/attendance/project';
 import { addDays, weekStartFor } from '@/lib/date-utils';
+import { parseCorrectionRequestCommand, type CorrectionRequestCommand } from '@/lib/time-corrections/validation';
 import type { TimecardIssue } from '@/lib/timecards/project';
 import type { TimecardItem } from '@/lib/timecards/read-model';
 import { batchExclusion } from '@/lib/timecards/reviewed-batch';
@@ -43,8 +44,9 @@ export type OwnerTimecardPerson = {
   blockedBy: TimecardBlock | null;
   pendingCorrections: number;
   entries: {
-    id: string; startAt: string; endAt: string | null; locationName: string; positionName: string | null;
-    adjusted: boolean; breaks: { name: string; startAt: string; endAt: string | null }[];
+    id: string; startAt: string; endAt: string | null; locationId: string; locationName: string; positionName: string | null;
+    /** Already changed by an approved fix: only the web changes it again. A recorded entry can get "Fix time". */
+    adjusted: boolean; breaks: { id: string; name: string; startAt: string; endAt: string | null }[];
   }[];
 };
 
@@ -59,8 +61,8 @@ export function projectOwnerTimecard(item: TimecardItem, actorId: string, maximu
     blockedBy: batchExclusion(item, actorId, 'APPROVE'),
     pendingCorrections: card.pendingCorrections,
     entries: card.entries.map(e => ({
-      id: e.id, startAt: e.startAt, endAt: e.endAt, locationName: e.locationName, positionName: e.positionName,
-      adjusted: e.sourceKind === 'ADJUSTMENT', breaks: e.breaks.map(b => ({ name: b.name, startAt: b.startAt, endAt: b.endAt })),
+      id: e.id, startAt: e.startAt, endAt: e.endAt, locationId: e.locationId, locationName: e.locationName, positionName: e.positionName,
+      adjusted: e.sourceKind === 'ADJUSTMENT', breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: b.startAt, endAt: b.endAt })),
     })),
   };
 }
@@ -92,4 +94,19 @@ export function parseTimecardApproval(body: unknown): OwnerTimecardApproval | nu
   if (typeof v.expectedSourceHash !== 'string' || !/^[a-f0-9]{32}$/.test(v.expectedSourceHash)) return null;
   return { operationId: v.operationId.toLowerCase(), employeeId: v.employeeId, weekStart: v.weekStart,
     expectedRevision: Number(v.expectedRevision), expectedSourceHash: v.expectedSourceHash };
+}
+
+export type OwnerTimeFix = { employeeId: string; command: CorrectionRequestCommand };
+
+/**
+ * POST /owner/timecards/fix: "Fix time" for someone else, the web's delegated correction. Three kinds, as on the web: a
+ * clock-in/out (ENTRY_BOUNDARY), a break (BREAK_BOUNDARY), or a missing entry at a location (MISSING_ENTRY). Fixes tied
+ * to a published shift or replacing an earlier fix stay on the web.
+ */
+export function parseTimeFix(body: unknown): OwnerTimeFix | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const { employeeId, ...rest } = body as Record<string, unknown>;
+  if (typeof employeeId !== 'string' || !ID.test(employeeId)) return null;
+  if ('assignmentId' in rest || 'targetAdjustmentId' in rest || 'expectedBaseRevision' in rest) return null;
+  try { return { employeeId, command: parseCorrectionRequestCommand(rest) }; } catch { return null; }
 }
