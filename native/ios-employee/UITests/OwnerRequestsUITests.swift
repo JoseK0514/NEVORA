@@ -29,7 +29,7 @@ final class OwnerRequestsUITests: XCTestCase {
     }
 
     private func signInAsOwner(_ app: XCUIApplication) throws {
-        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.team")
+        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.company")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists }, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
         id.tap(); id.typeText("ANA")
@@ -92,7 +92,7 @@ final class OwnerRequestsUITests: XCTestCase {
     /// Every state, audited and photographed. `tag` names the screenshots.
     private func walk(_ app: XCUIApplication, tag: String, found: Found) throws {
         try signInAsOwner(app)
-        app.tabBars.buttons.element(boundBy: 1).tap()
+        app.tabBars.buttons.element(boundBy: 2).tap() // Home, Schedule, Requests, Team, More
         let partial = el(app, "owner.request.t-to-2"), full = el(app, "owner.request.t-to-1")
         XCTAssertTrue(partial.waitForExistence(timeout: 20), "Requests list")
         sleep(1)

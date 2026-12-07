@@ -143,7 +143,7 @@ struct WeekPage: View {
     private func summary(_ week: ScheduleWeek) -> Text {
         let count = week.workedShifts.count
         let hours = Format.hours(minutes: week.totalMinutes)
-        return count == 1 ? Text("1 shift · \(hours) h") : Text("\(count) shifts · \(hours) h")
+        return count == 1 ? Text("1 shift · \(hours)\u{00A0}h") : Text("\(count) shifts · \(hours)\u{00A0}h")
     }
 
     private func weekCard(_ week: ScheduleWeek?) -> some View {

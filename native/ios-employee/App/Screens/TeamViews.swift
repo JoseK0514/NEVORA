@@ -3,91 +3,126 @@ import NevoraEmployeeKit
 
 /// Where the Owner goes inside Team.
 enum TeamRoute: Hashable {
-    /// The roster; `adding` opens the add form as the screen appears (the first-step card).
-    case roster(adding: Bool)
     case person(String)
 }
 
-/// The Owner's Team: everyone at the company, then the people no longer active, and Add person. Each person opens to
-/// their details and sign-in invitation.
+/// Which people the roster shows.
+enum TeamFilter: Hashable, CaseIterable { case all, active, inactive }
+
+/// The Owner's Team tab. The band carries the controls: Add person beside the wordmark, then one row with the search (by
+/// name, Employee ID or location) and the status filter, so the people start right under the band (Jose chose this on
+/// Dec 6, 2026). Each person opens to their details and sign-in invitation.
 struct TeamView: View {
     let store: TeamStore
-    var startAdding = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Raised by Home's first-step card: the add form opens once the roster is here.
+    var addRequests = 0
     @State private var adding = false
-    @State private var opened = false
+    @State private var handledAdds = 0
     @State private var newPerson: String?
+    @State private var query = ""
+    @State private var filter: TeamFilter = .all
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                if let team = store.team.value {
-                    if let error = store.team.error {
-                        StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
-                    }
-                    addButton(team).arrive(0)
-                    roster(team)
-                } else if let error = store.team.error {
-                    LoadProblem(error: error, failed: Text("Team didn’t load.")) { await store.load() }
-                } else {
-                    RowsSkeleton(rows: 4)
-                }
+        HeroScreen(refresh: { await store.load() }) {
+            HStack(spacing: 4) {
+                Wordmark(color: .white, width: 104).accessibilityHidden(true)
+                Spacer(minLength: 12)
+                if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
             }
-            .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+            .frame(minHeight: 48)
+            HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary").padding(.top, 10)
+            if let team = store.team.value, team.people.count > 1 {
+                TeamFinder(query: $query, filter: $filter).padding(.top, 16).arrive(1)
+            }
+        } content: {
+            if let team = store.team.value {
+                if let error = store.team.error {
+                    StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
+                }
+                if team.locations.isEmpty {
+                    Notice(tone: .warning, text: Text("Your company has no active location, so no one can be added yet."))
+                }
+                roster(team)
+            } else if let error = store.team.error {
+                LoadProblem(error: error, failed: Text("Team didn’t load.")) { await store.load() }
+            } else {
+                RowsSkeleton(rows: 4)
+            }
         }
-        .background(NV.Color.canvas.ignoresSafeArea())
-        .navigationTitle(Text("Team"))
-        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
-        .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
-        .task {
+        .task(id: addRequests) {
             if store.team.value == nil { await store.load() }
-            if startAdding && !opened, store.team.value?.locations.isEmpty == false { opened = true; adding = true }
+            if addRequests > handledAdds, store.team.value?.locations.isEmpty == false { handledAdds = addRequests; adding = true }
         }
         .sheet(isPresented: $adding, onDismiss: { store.discardDraft() }) {
             if let team = store.team.value { AddPersonSheet(store: store, team: team) { newPerson = $0 } }
         }
         .navigationDestination(item: $newPerson) { PersonView(store: store, id: $0) }
-    }
-
-    @ViewBuilder private func addButton(_ team: Team) -> some View {
-        if team.locations.isEmpty {
-            Notice(tone: .warning, text: Text("Your company has no active location, so no one can be added yet."))
-        } else {
-            Button { adding = true } label: {
-                HStack(spacing: 8) { Icon("plus", size: 18); Text("Add person") }
+        .navigationDestination(for: TeamRoute.self) { route in
+            switch route {
+            case .person(let id): PersonView(store: store, id: id)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("team.add")
         }
     }
 
+    /// "8 active · 2 no longer active": the counts once, here; the cards below don't repeat them.
+    private var subtitle: Text {
+        guard let people = store.team.value?.people else { return Text(verbatim: " ") }
+        let active = people.filter(\.active).count, former = people.count - active
+        return Text(verbatim: Dotted.join([
+            active == 1 ? String(localized: "1 active") : String(localized: "\(active) active"),
+            former == 0 ? nil : former == 1 ? String(localized: "1 no longer active") : String(localized: "\(former) no longer active"),
+        ]))
+    }
+
     @ViewBuilder private func roster(_ team: Team) -> some View {
-        let active = team.people.filter(\.active), former = team.people.filter { !$0.active }
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("People")) { CountPill(count: active.count) }
-            if active.count <= 1 {
+        let shown = TeamSearch.matches(team.people, query: query)
+        let active = filter == .inactive ? [] : shown.filter(\.active)
+        let former = filter == .active ? [] : shown.filter { !$0.active }
+        if team.people.filter(\.active).count <= 1 && query.isEmpty && filter != .inactive {
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeader(title: Text("People"))
                 Text("No one else yet. Add the people who work for you, and they sign in here with their own Employee ID.")
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, active.isEmpty ? 16 : 6)
                     .accessibilityIdentifier("team.empty")
-            }
-            rows(active)
-        }
-        .card(padding: 0)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("team.people")
-        .arrive(1)
-        if !former.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("No longer active")) { CountPill(count: former.count) }
-                rows(former)
+                rows(active)
             }
             .card(padding: 0)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("team.former")
+            .accessibilityIdentifier("team.people")
             .arrive(2)
+        } else if active.isEmpty && former.isEmpty {
+            StatePanel(tone: .info, title: noMatch)
+                .arrive(2)
+                .accessibilityIdentifier("team.noMatch")
+        } else {
+            if !active.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeader(title: Text("People"))
+                    rows(active)
+                }
+                .card(padding: 0)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("team.people")
+                .arrive(2)
+            }
+            if !former.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeader(title: Text("No longer active"))
+                    rows(former)
+                }
+                .card(padding: 0)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("team.former")
+                .arrive(3)
+            }
         }
+    }
+
+    private var noMatch: Text {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { return Text("No one matches “\(trimmed)”.") }
+        return filter == .inactive ? Text("Everyone is active.") : Text("No one is active.")
     }
 
     private func rows(_ people: [TeamMember]) -> some View {
@@ -101,6 +136,125 @@ struct TeamView: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("team.person.\(member.id)")
+        }
+    }
+}
+
+/// Search by name, Employee ID or location, on a white field that sits with the cards.
+struct TeamAddButton: View {
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        Button(action: action) {
+            // A glass capsule with its words; at accessibility sizes the plus alone, in a 44 pt circle, so the wordmark keeps its room.
+            if typeSize.isAccessibilitySize {
+                Icon("plus", size: 18).foregroundStyle(.white)
+                    .frame(width: NV.target, height: NV.target).heroGlass(Circle())
+            } else {
+                HStack(spacing: 6) {
+                    Icon("plus", size: 15)
+                    Text("Add person").font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .padding(.leading, 12).padding(.trailing, 14)
+                .frame(minHeight: 36)
+                .heroGlass(Capsule())
+                .frame(minHeight: NV.target).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(Text("Add person"))
+        .accessibilityIdentifier("team.add")
+    }
+}
+
+/// Search and the status filter on one glass row of the band. The filter is a 44 pt button, so the search keeps the row.
+struct TeamFinder: View {
+    @Binding var query: String
+    @Binding var filter: TeamFilter
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            TeamSearchField(query: $query)
+            TeamFilterMenu(filter: $filter)
+        }
+    }
+}
+
+struct TeamSearchField: View {
+    @Binding var query: String
+    @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        HStack(spacing: 8) {
+            Icon("search", size: 16).foregroundStyle(.white)
+            // Vertical, so the hint wraps at large text sizes instead of being cut off. Return still searches: it
+            // ends editing rather than adding a line.
+            // The full hint while it fits; one word at accessibility sizes, where it would be cut. VoiceOver always hears
+            // the full hint. One line that fills the 44 pt row, so the whole row takes the touch.
+            TextField(text: $query) {
+                (typeSize.isAccessibilitySize ? Text("Search") : Text("Search by name, ID or location")).foregroundStyle(Color.white)
+            }
+                .font(NV.Font.inter(15, .regular, relativeTo: .body)).foregroundStyle(.white).tint(.white)
+                .frame(maxWidth: .infinity, minHeight: NV.target)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+                .accessibilityLabel(Text("Search by name, ID or location"))
+                .accessibilityIdentifier("team.search")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Icon("close", size: 13).foregroundStyle(.white)
+                        .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+                }
+                .buttonStyle(BareButtonStyle())
+                .accessibilityLabel(Text("Clear search"))
+                .accessibilityIdentifier("team.search.clear")
+            }
+        }
+        .padding(.leading, 12).padding(.trailing, query.isEmpty ? 12 : 0)
+        .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
+        // An inset well, darker than the glass buttons beside it: it reads as a place to type, and keeps the hint
+        // above 4.5:1. Drawn behind and around the field, never over it, so touches reach the text field itself.
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.2)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.white.opacity(focused ? 0.55 : 0.16), lineWidth: focused ? 1.5 : 1).allowsHitTesting(false))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+    }
+}
+
+/// All, Active or No longer active, from a menu. A funnel on glass; filled white while the roster is filtered, and the
+/// card titles below name the group shown.
+struct TeamFilterMenu: View {
+    @Binding var filter: TeamFilter
+    var body: some View {
+        let on = filter != .all
+        Menu {
+            Picker(selection: Binding(get: { filter }, set: { value in withMotion(Motion.swap) { filter = value } })) {
+                Text("All").tag(TeamFilter.all)
+                Text("Active").tag(TeamFilter.active)
+                Text("No longer active").tag(TeamFilter.inactive)
+            } label: { Text("Show") }
+            .pickerStyle(.inline)
+        } label: {
+            Icon(on ? "filter.fill" : "filter", size: 18)
+                .foregroundStyle(on ? NV.Color.tealPress : .white)
+                .frame(width: NV.target, height: NV.target)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(on ? 1 : 0)))
+                .heroGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel(Text("Show"))
+        .accessibilityValue(title)
+        .accessibilityIdentifier("team.filter")
+    }
+
+    private var title: Text {
+        switch filter {
+        case .all: Text("All")
+        case .active: Text("Active")
+        case .inactive: Text("No longer active")
         }
     }
 }
@@ -123,7 +277,8 @@ struct Initials: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(4)
-            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
+            // The darker teal keeps small letters well clear of 4.5:1 on the tinted circle.
+            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.tealPress)
             .frame(width: diameter, height: diameter)
             .background(Circle().fill(muted ? NV.Color.quiet : NV.Color.teal.opacity(0.1)))
             .accessibilityHidden(true)
@@ -462,9 +617,11 @@ struct PersonView: View {
                         .accessibilityIdentifier("person.invite")
                     }
                     if status.canCancel {
-                        Button("Cancel invitation", role: .destructive) { confirmCancel = true }
-                            .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
-                            .frame(maxWidth: .infinity, minHeight: NV.target)
+                        // The frame sits inside the label so the whole 44 pt row takes the tap, not only the words.
+                        Button(role: .destructive) { confirmCancel = true } label: {
+                            Text("Cancel invitation").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
+                                .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+                        }
                             .disabled(busy)
                             .accessibilityIdentifier("person.cancelInvite")
                             .confirmation("Cancel the invitation?", isPresented: $confirmCancel) {

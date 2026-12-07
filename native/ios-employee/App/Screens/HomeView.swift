@@ -110,7 +110,7 @@ struct NextShiftCard: View {
                             .font(NV.Font.inter(26, .bold, relativeTo: .title)).tracking(-0.5).monospacedDigit()
                             .foregroundStyle(NV.Color.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes)) h")
+                        Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
                             .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
                         Text(verbatim: Dotted.join([shift.positionName, shift.locationName]))
                             .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)

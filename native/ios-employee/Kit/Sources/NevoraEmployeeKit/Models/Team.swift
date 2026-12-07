@@ -489,3 +489,20 @@ extension APIClient {
         value.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.~"))) ?? value
     }
 }
+
+/// The Team tab's search: every word must appear in the person's name, Employee ID or location, ignoring case and
+/// accents ("andres" finds Andrés). An empty search keeps everyone.
+public enum TeamSearch {
+    public static func matches(_ people: [TeamMember], query: String) -> [TeamMember] {
+        let words = query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
+        guard !words.isEmpty else { return people }
+        return people.filter { person in
+            let haystack = fold([person.fullName, person.id, person.locationName ?? ""].joined(separator: " "))
+            return words.allSatisfy(haystack.contains)
+        }
+    }
+
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+}

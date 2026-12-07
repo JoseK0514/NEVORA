@@ -1,9 +1,10 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-enum OwnerTab: Hashable, CaseIterable { case home, schedule, requests, more }
+enum OwnerTab: Hashable, CaseIterable { case home, schedule, requests, team, more }
 
-/// Owner tabs: Home (Today and Team), Schedule (build and publish the week), Requests and More.
+/// Owner tabs: Home (Today), Schedule (build and publish the week), Requests, Team and More. Jose chose the Team tab on
+/// Dec 6, 2026 ("Add a Team tab").
 struct OwnerTabs: View {
     let owner: OwnerMe
     @Environment(AppModel.self) private var app
@@ -16,10 +17,13 @@ struct OwnerTabs: View {
     @State private var openWeek: String?
     @State private var showingInbox = false
     @State private var turn = PageTurn()
+    /// Raised by Home's first-step card to open Add person on the Team tab.
+    @State private var teamAdds = 0
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let store, let team, let inbox { OwnerHomeView(owner: owner, store: store, team: team, tab: $tab, inbox: inbox, openInbox: { showingInbox = true }) } }
+            NavigationStack { if let store, let team, let inbox { OwnerHomeView(owner: owner, store: store, tab: $tab, inbox: inbox, openInbox: { showingInbox = true },
+                                                                                addPerson: { teamAdds += 1; tab = .team }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
             NavigationStack { if let schedule { OwnerScheduleView(owner: owner, store: schedule, tab: $tab, openWeek: $openWeek) } }
@@ -29,6 +33,9 @@ struct OwnerTabs: View {
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .badge(store?.requests.value?.waitingCount ?? 0)
                 .tag(OwnerTab.requests)
+            NavigationStack { if let team { TeamView(store: team, addRequests: teamAdds) } }
+                .tabItem { tabLabel("Team", icon: "team", selected: tab == .team) }
+                .tag(OwnerTab.team)
             NavigationStack { OwnerMoreView(owner: owner) }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
@@ -63,15 +70,16 @@ struct OwnerTabs: View {
     }
 }
 
-/// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company and its
-/// Team. The schedule has its own tab. Today is read-only; punches stay on the Clocker.
+/// Owner Home: Today at a glance (who is working, who missed a clock-in, what waits on you), then the company. The
+/// schedule and the Team have their own tabs. Today is read-only; punches stay on the Clocker.
 struct OwnerHomeView: View {
     let owner: OwnerMe
     let store: OwnerStore
-    let team: TeamStore
     @Binding var tab: OwnerTab
     let inbox: InboxStore
     let openInbox: () -> Void
+    /// Opens Add person on the Team tab.
+    let addPerson: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     /// Companies (by host and Owner) whose first-step card the Owner put away.
@@ -93,12 +101,6 @@ struct OwnerHomeView: View {
             company.arrive(2)
         }
         .task { await refresh(initial: true) }
-        .navigationDestination(for: TeamRoute.self) { route in
-            switch route {
-            case .roster(let adding): TeamView(store: team, startAdding: adding)
-            case .person(let id): PersonView(store: team, id: id)
-            }
-        }
     }
 
     private func refresh() async { await refresh(initial: false) }
@@ -192,14 +194,6 @@ struct OwnerHomeView: View {
                 CardRow(leading: { RowGlyph(name: "location") }, title: Text("Locations"),
                         detail: Text(verbatim: ListFormatter.localizedString(byJoining: owner.profile.locations)), trailing: { EmptyView() })
             }
-            RowDivider(inset: NV.Space.inset + 48)
-            NavigationLink(value: TeamRoute.roster(adding: false)) {
-                CardRow(leading: { RowGlyph(name: "profile") }, title: Text("Team"), detail: Text("People and sign-in invitations"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
-            }
-            .buttonStyle(RowPressStyle())
-            .accessibilityIdentifier("owner.team")
             if let access = app.access ?? owner.access, access.state != .unknown {
                 RowDivider(inset: NV.Space.inset + 48)
                 NavigationLink { PlanView() } label: {
@@ -243,7 +237,7 @@ struct OwnerHomeView: View {
                 }
             }
             VStack(spacing: 4) {
-                NavigationLink(value: TeamRoute.roster(adding: true)) {
+                Button(action: addPerson) {
                     HStack(spacing: 8) { Icon("plus", size: 18); Text("Add your first person") }
                 }
                 .buttonStyle(PrimaryButtonStyle())

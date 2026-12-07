@@ -149,8 +149,8 @@ enum Format {
     /// "8 h 2 min", "45 min" or "0 min": recorded time as the web shows it.
     static func duration(seconds: Int) -> String {
         let minutes = max(0, seconds) / 60, h = minutes / 60, m = minutes % 60
-        if h == 0 { return String(localized: "\(m) min") }
-        return m == 0 ? String(localized: "\(h) h") : String(localized: "\(h) h \(m) min")
+        if h == 0 { return String(localized: "\(m)\u{00A0}min") }
+        return m == 0 ? String(localized: "\(h)\u{00A0}h") : String(localized: "\(h)\u{00A0}h \(m)\u{00A0}min")
     }
 
     /// "Monday" for the server's day number (0 = Sunday), in the person's language.

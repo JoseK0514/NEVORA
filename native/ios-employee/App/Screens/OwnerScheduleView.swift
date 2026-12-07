@@ -137,7 +137,7 @@ struct OwnerScheduleView: View {
     private func summary(_ value: OwnerWeek) -> Text {
         let shifts = visibleShifts(value)
         let hours = Format.hours(minutes: shifts.reduce(0) { $0 + $1.minutes })
-        return shifts.count == 1 ? Text("1 shift · \(hours) h") : Text("\(shifts.count) shifts · \(hours) h")
+        return shifts.count == 1 ? Text("1 shift · \(hours)\u{00A0}h") : Text("\(shifts.count) shifts · \(hours)\u{00A0}h")
     }
 
     // MARK: Hero
@@ -370,7 +370,7 @@ struct OwnerScheduleView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(verbatim: person.name).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                         Spacer(minLength: 8)
-                        Text("\(Format.hours(minutes: theirs.reduce(0) { $0 + $1.minutes })) h")
+                        Text("\(Format.hours(minutes: theirs.reduce(0) { $0 + $1.minutes }))\u{00A0}h")
                             .font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey).monospacedDigit()
                     }
                     .accessibilityElement(children: .combine)

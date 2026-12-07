@@ -13,7 +13,7 @@ const out = join(here, '../App/Assets.xcassets/Icons');
 
 export const ICONS = {
   // Tabs (bold when idle, fill when selected — DESIGN.MD U1)
-  house: ['House', true], calendar: ['CalendarBlank', true], clock: ['Clock', true], requests: ['ClipboardText', true], more: ['DotsThreeCircle', true],
+  house: ['House', true], calendar: ['CalendarBlank', true], clock: ['Clock', true], requests: ['ClipboardText', true], team: ['UsersThree', true], more: ['DotsThreeCircle', true],
   // Home shortcuts and request kinds
   timeOff: ['CalendarMinus'], cantWork: ['UserMinus'], swap: ['ArrowsLeftRight'], fixTime: ['PencilSimple'], pickUp: ['HandGrabbing'],
   availability: ['UserCheck'], notifications: ['Bell'], profile: ['UserCircle'], help: ['Question'], language: ['Globe'],
@@ -22,7 +22,7 @@ export const ICONS = {
   checkCircle: ['CheckCircle'], warning: ['WarningCircle'], info: ['Info'], refresh: ['ArrowClockwise'], offline: ['WifiSlash'],
   location: ['MapPin'], position: ['Briefcase'], lead: ['Medal'], hourglass: ['Hourglass'], signOut: ['SignOut'], trash: ['Trash'],
   external: ['ArrowSquareOut'], lock: ['LockSimple'], eye: ['Eye'], eyeSlash: ['EyeSlash'], timer: ['Timer'], prohibit: ['Prohibit'],
-  briefcase: ['Briefcase'], mail: ['Envelope'],
+  briefcase: ['Briefcase'], mail: ['Envelope'], search: ['MagnifyingGlass'], filter: ['FunnelSimple', true],
 };
 
 // A notice's mark sits in a tinted circle, so it is Phosphor's duotone cut (DESIGN.MD premium pass, "Icons in

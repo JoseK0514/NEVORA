@@ -19,7 +19,7 @@ struct TimeOffDetail: View {
                 DetailRow(label: "When", value: Text(verbatim: TimeOffText.span(request)))
                 if let pto = request.paidTimeOff {
                     RowDivider(inset: NV.Space.inset)
-                    DetailRow(label: "Paid time off", value: Text(verbatim: Dotted.join([pto.label, String(localized: "\(Format.hours(minutes: pto.minutes)) h")])))
+                    DetailRow(label: "Paid time off", value: Text(verbatim: Dotted.join([pto.label, String(localized: "\(Format.hours(minutes: pto.minutes))\u{00A0}h")])))
                 }
                 if let note = request.note, !note.isEmpty {
                     RowDivider(inset: NV.Space.inset)

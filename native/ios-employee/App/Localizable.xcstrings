@@ -81,26 +81,6 @@
         }
       }
     },
-    "%@ h": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ h"
-          }
-        }
-      }
-    },
-    "%@ h · ends the next day": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ h · termina al día siguiente"
-          }
-        }
-      }
-    },
     "%@ has another Owner now, so you can delete your own account.": {
       "localizations": {
         "es": {
@@ -201,22 +181,22 @@
         }
       }
     },
-    "%@ · %@ h": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ h"
-          }
-        }
-      }
-    },
     "%@ · %@ of breaks": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · %2$@ de descansos"
+          }
+        }
+      }
+    },
+    "%@ · %@ h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ h"
           }
         }
       }
@@ -261,12 +241,42 @@
         }
       }
     },
+    "%@ h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ h"
+          }
+        }
+      }
+    },
+    "%@ h · ends the next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ h · termina al día siguiente"
+          }
+        }
+      }
+    },
     "%lld": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld activas"
           }
         }
       }
@@ -371,36 +381,6 @@
         }
       }
     },
-    "%lld h": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld h"
-          }
-        }
-      }
-    },
-    "%lld h %lld min": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld h %2$lld min"
-          }
-        }
-      }
-    },
-    "%lld min": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld min"
-          }
-        }
-      }
-    },
     "%lld more people are clocked in without a shift today.": {
       "localizations": {
         "en": {
@@ -481,6 +461,16 @@
         }
       }
     },
+    "%lld no longer active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ya no están activas"
+          }
+        }
+      }
+    },
     "%lld of %lld characters": {
       "localizations": {
         "es": {
@@ -551,12 +541,12 @@
         }
       }
     },
-    "%lld shifts · %@ h": {
+    "%lld shifts · %@ h": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@shifts@ · %2$@ h"
+            "value": "%#@shifts@ · %2$@ h"
           },
           "substitutions": {
             "shifts": {
@@ -584,7 +574,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@shifts@ · %2$@ h"
+            "value": "%#@shifts@ · %2$@ h"
           },
           "substitutions": {
             "shifts": {
@@ -711,6 +701,46 @@
         }
       }
     },
+    "%lld h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld h"
+          }
+        }
+      }
+    },
+    "%lld h %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        }
+      }
+    },
+    "1 active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 activa"
+          }
+        }
+      }
+    },
     "1 active employee. You aren’t counted.": {
       "localizations": {
         "es": {
@@ -757,6 +787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 espera tu respuesta"
+          }
+        }
+      }
+    },
+    "1 no longer active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ya no está activa"
           }
         }
       }
@@ -821,12 +861,12 @@
         }
       }
     },
-    "1 shift · %@ h": {
+    "1 shift · %@ h": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 turno · %@ h"
+            "value": "1 turno · %@ h"
           }
         }
       }
@@ -1117,6 +1157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Requiere acción"
+          }
+        }
+      }
+    },
+    "Active": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activas"
           }
         }
       }
@@ -2207,6 +2257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige tu contraseña"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar la búsqueda"
           }
         }
       }
@@ -3397,6 +3457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todas las personas de %@ salen de su sesión y no pueden volver a entrar."
+          }
+        }
+      }
+    },
+    "Everyone is active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas están activas."
           }
         }
       }
@@ -4876,7 +4946,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ya no están activos"
+            "value": "Ya no están activas"
           }
         }
       }
@@ -4911,12 +4981,32 @@
         }
       }
     },
+    "No one is active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay personas activas."
+          }
+        }
+      }
+    },
     "No one is clocked in right now.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo nadie está en turno."
+          }
+        }
+      }
+    },
+    "No one matches “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie coincide con “%@”."
           }
         }
       }
@@ -6031,16 +6121,6 @@
         }
       }
     },
-    "People and sign-in invitations": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personas e invitaciones para entrar"
-          }
-        }
-      }
-    },
     "People don’t see draft shifts until you publish.": {
       "localizations": {
         "es": {
@@ -6767,6 +6847,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conflicto con la escuela"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar"
+          }
+        }
+      }
+    },
+    "Search by name, ID or location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busca por nombre, ID o localidad"
           }
         }
       }

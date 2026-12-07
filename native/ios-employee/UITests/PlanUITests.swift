@@ -62,7 +62,7 @@ final class PlanUITests: XCTestCase {
 
     /// Signs in as Ana and waits for `landing` (the paused screen or Owner Home).
     private func signIn(_ app: XCUIApplication, landing: String) throws {
-        let id = app.textFields["signIn.employeeId"], signedIn = el(app, "more.signOut"), home = el(app, "owner.team")
+        let id = app.textFields["signIn.employeeId"], signedIn = el(app, "more.signOut"), home = el(app, "owner.company")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists || signedIn.exists }, evaluatedWith: nil)], timeout: 30)
         if !id.exists { signOut(app) }
         XCTAssertTrue(id.waitForExistence(timeout: 20), "Sign-in")
@@ -158,7 +158,7 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(el(app, "plan.termsText").exists && el(app, "plan.terms").exists && el(app, "plan.privacy").exists, "Terms beside Subscribe")
         try audit(app, "2-picked-team", into: found)
         tap(app, "plan.subscribe")
-        XCTAssertTrue(el(app, "owner.team").waitForExistence(timeout: 20), "NEVORA opens once the server records the purchase")
+        XCTAssertTrue(el(app, "owner.company").waitForExistence(timeout: 20), "NEVORA opens once the server records the purchase")
         try audit(app, "3-open-after-subscribe", into: found)
         tap(app, "owner.plan")
         XCTAssertTrue(el(app, "plan.current").waitForExistence(timeout: 15))
@@ -174,7 +174,7 @@ final class PlanUITests: XCTestCase {
     func test2TrialBeforeTheWindow() throws {
         scenario("trial")
         let app = launch(), found = Found()
-        try signIn(app, landing: "owner.team")
+        try signIn(app, landing: "owner.company")
         tap(app, "owner.trial")
         XCTAssertTrue(el(app, "plan.opens").waitForExistence(timeout: 15), "When Subscribe opens")
         XCTAssertFalse(el(app, "plan.subscribe").exists, "No Subscribe before the window")
@@ -201,7 +201,7 @@ final class PlanUITests: XCTestCase {
     func test4WebBilledAndQuote() throws {
         scenario("web")
         let app = launch(), found = Found()
-        try signIn(app, landing: "owner.team")
+        try signIn(app, landing: "owner.company")
         app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
         tap(app, "more.plan")
         XCTAssertTrue(text(app, containing: "billed outside the App Store").waitForExistence(timeout: 15))
@@ -222,7 +222,7 @@ final class PlanUITests: XCTestCase {
     func test5ClosingWithAnAppStoreSubscription() throws {
         scenario("apple")
         let app = launch(), found = Found()
-        try signIn(app, landing: "owner.team")
+        try signIn(app, landing: "owner.company")
         app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
         tap(app, "more.deleteAccount")
         tap(app, "exit.close")
@@ -247,7 +247,7 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(subscribe.label.contains("29"), subscribe.label)
         try audit(app, "2-es-picked", into: found)
         tap(app, "plan.subscribe")
-        XCTAssertTrue(el(app, "owner.team").waitForExistence(timeout: 20), "Abierto")
+        XCTAssertTrue(el(app, "owner.company").waitForExistence(timeout: 20), "Abierto")
         report(found, "plan-es-xxxl")
     }
 }

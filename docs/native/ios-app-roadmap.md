@@ -307,7 +307,7 @@ Goal: Schedule leaves Safari. The Owner app becomes the product, not a companion
 
 ### Owner
 
-- **Tabs:** Home · Schedule · Requests · Team · More (pending Jose's decision; test Spanish widths).
+- **Tabs:** Home · Schedule · Requests · Team · More (Jose, Dec 6: "Add a Team tab"; Spanish: Inicio · Horario · Solicitudes · Equipo · Más).
 - **Schedule tab:** week strip with day selection; Day, Week and People views; location filter; draft shifts drawn
   differently from published ones (dashed edge and "Draft" chip, not colour alone).
   - **Shift editor** in one sheet: person, position, location, date, start and end, break, note. Conflicts appear inline
@@ -528,7 +528,7 @@ Checked on every phase by the strings lint and by review.
 | Who can buy | Any Owner; show whose Apple ID pays | Phase 0 |
 | Deletion and retention | Offer transfer, close now, or close at period end; keep legally required time records | Phase 0 |
 | Minimum iOS | Raise to 18 | Phase 0 |
-| Owner tabs | Home · Schedule · Requests · Team · More | Phase 1 |
+| Owner tabs | Decided Dec 6, in Jose's words: "Add a Team tab". Home · Schedule · Requests · Team · More; the roster moves off Home into Team, with search and status filters | Done |
 | Lead role from the app | Allow Lead; keep Manager on the web | Phase 2 |
 | Live Activity scope | Employee "On shift" first | Phase 3 |
 | Liquid Glass tab bar | Use the system look; keep teal in content | Phase 3 |

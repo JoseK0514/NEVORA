@@ -36,7 +36,7 @@ final class TeamAccessibilityUITests: XCTestCase {
     }
 
     private func signInAsOwner(_ app: XCUIApplication) throws {
-        let id = app.textFields["signIn.employeeId"], team = el(app, "owner.team")
+        let id = app.textFields["signIn.employeeId"], team = el(app, "owner.company")
         let appeared = NSPredicate { _, _ in id.exists || team.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
@@ -53,8 +53,9 @@ final class TeamAccessibilityUITests: XCTestCase {
         XCTAssertTrue(team.waitForExistence(timeout: 30), "Owner Home")
     }
 
+    /// Team is the Owner's fourth tab (Home · Schedule · Requests · Team · More).
     private func openTeam(_ app: XCUIApplication) {
-        let team = el(app, "owner.team")
+        let team = app.tabBars.firstMatch.buttons.element(boundBy: 3)
         XCTAssertTrue(team.waitForExistence(timeout: 20))
         team.tap()
         XCTAssertTrue(el(app, "team.add").waitForExistence(timeout: 20))
@@ -76,7 +77,29 @@ final class TeamAccessibilityUITests: XCTestCase {
         sleep(1)
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
-        try app.performAccessibilityAudit { @Sendable issue in
+        do { try run(app, name, bar: bar, screen: screen, into: found) } catch let error as NSError where error.code == -56 {
+            // "Audit failed to complete in time": seen on Set up your account (the system Paste control) in three runs.
+            // Try once more; if it times out again, say so in the report and go on to the other screens.
+            sleep(2)
+            do { try run(app, name, bar: bar, screen: screen, into: found) } catch let again as NSError where again.code == -56 {
+                // The Paste control shows in every state of this step, so there is no state without it to audit.
+                // Audit everything but the text-size pass, which lays the screen out again at other sizes, and say so.
+                sleep(2)
+                do {
+                    try run(app, name, types: XCUIAccessibilityAuditType.all.subtracting(.dynamicType), bar: bar, screen: screen, into: found)
+                    found.lines.append("\(name): NOT AUDITED for text size (full audit timed out twice; open). Other audit types: audited")
+                } catch let third as NSError where third.code == -56 {
+                    found.lines.append("\(name): NOT AUDITED (timed out three times; open)")
+                }
+                return
+            }
+        }
+        found.lines.append("\(name): audited")
+    }
+
+    private func run(_ app: XCUIApplication, _ name: String, types: XCUIAccessibilityAuditType = .all, bar: CGFloat, screen: CGRect,
+                     into found: Found) throws {
+        try app.performAccessibilityAudit(for: types) { @Sendable issue in
             // Rows scrolled under the tab bar's material are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > bar || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
@@ -85,7 +108,6 @@ final class TeamAccessibilityUITests: XCTestCase {
             found.lines.append("\(name): \(issue.auditType) · \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
             return true
         }
-        found.lines.append("\(name): audited")
     }
 
     private func report(_ found: Found, _ name: String) {
@@ -133,8 +155,21 @@ final class TeamAccessibilityUITests: XCTestCase {
     /// The same screens at the largest accessibility text size, in Puerto Rico Spanish (the longer copy). Screenshots
     /// are the evidence; the test fails only if a screen doesn't load.
     func test2LargestTextSpanish() throws {
-        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+        // Set up your account, by eye: the audit's text-size pass can time out on this screen (see test1), so these
+        // screenshots are the manual check, not the audit.
+        var app = launch(["-nevora-reset-session", "-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
                           "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let setUp = el(app, "signIn.setUp")
+        for _ in 0..<6 where !setUp.isHittable { app.swipeUp() }
+        setUp.tap()
+        XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10))
+        sleep(1)
+        snapshot("xxxl-es-00-setup")
+        for step in 1...4 { app.swipeUp(); sleep(1); snapshot("xxxl-es-00-setup-scrolled-\(step)") }
+        app.terminate()
+
+        app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+                      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         try signInAsOwner(app)
         openTeam(app)
         snapshot("xxxl-es-01-team")

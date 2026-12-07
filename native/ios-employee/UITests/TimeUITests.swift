@@ -121,7 +121,20 @@ final class TimeUITests: XCTestCase {
         // The Fix sheet's system date pickers: their time chips show dark text on light grey, yet the audit has read one
         // of the four as failing. Readings inside them are listed apart (open), not hidden.
         let pickers = ["fix.start", "fix.end"].map { el(app, $0) }.filter { $0.exists }.map { $0.frame }
+        // Where each text sits before the audit. The audit's larger-text pass can scroll a sheet, then measure a text at
+        // its new place in a capture taken before it moved; such readings are listed apart (open), with both places.
+        var before: [String: CGRect] = [:]
+        for text in app.staticTexts.allElementsBoundByIndex where text.exists {
+            let label = text.label
+            if !label.isEmpty, before[label] == nil { before[label] = text.frame }
+        }
+        let held = before
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
+               abs(was.minY - element.frame.minY) > 8 {
+                found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
+                return true
+            }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                pickers.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }) {
                 found.lines.append("\(name) (system date picker, open): \(issue.compactDescription) · \(issue.element?.label ?? "")")

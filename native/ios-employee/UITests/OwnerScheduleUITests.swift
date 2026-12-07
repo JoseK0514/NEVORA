@@ -257,7 +257,7 @@ final class OwnerScheduleUITests: XCTestCase {
         el(app, "owner.schedule.copy").tap()
         let figures = el(app, "owner.schedule.copy.figures")
         XCTAssertTrue(figures.waitForExistence(timeout: 15))
-        XCTAssertEqual(figures.label, "12 shifts · 96 h · 7 people")
+        XCTAssertEqual(figures.label, "12 shifts · 96\u{00A0}h · 7 people")
         XCTAssertTrue(el(app, "owner.schedule.copy.skipped").exists, "The time-off skip is listed")
         snapshot("schedule-10-copy-preview")
         try audit(app, "Copy last week preview", into: found)

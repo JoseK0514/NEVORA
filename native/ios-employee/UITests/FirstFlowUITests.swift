@@ -400,15 +400,15 @@ final class FirstFlowUITests: XCTestCase {
         password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner home")
-        for _ in 0..<4 where !app.buttons["owner.web.team"].isHittable { app.swipeUp() }
-        XCTAssertTrue(app.buttons["owner.web.schedule"].exists && app.buttons["owner.web.team"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Schedule"].exists, "No Employee tabs for an Owner")
+        // Owner tabs (Jose, Dec 6, 2026: "Add a Team tab"): Home · Schedule · Requests · Team · More, and no Time tab.
+        XCTAssertEqual(app.tabBars.buttons.count, 5, "Five Owner tabs")
+        XCTAssertTrue(app.tabBars.buttons["Team"].exists && !app.tabBars.buttons["Time"].exists, "Owner tabs, not Employee tabs")
         snapshot("14b-owner-home")
 
         app.terminate()
         let relaunched = launch(reset: false)
         XCTAssertTrue(relaunched.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner session survives a relaunch")
-        relaunched.tabBars.buttons.element(boundBy: 2).tap()
+        relaunched.tabBars.buttons.element(boundBy: relaunched.tabBars.buttons.count - 1).tap()
         XCTAssertTrue(relaunched.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
         snapshot("14c-owner-more")
         let terms = relaunched.buttons["more.terms"]
@@ -498,7 +498,7 @@ final class FirstFlowUITests: XCTestCase {
             snapshot("15b-owner-today-missed")
         }
 
-        app.tabBars.buttons.element(boundBy: 1).tap()
+        app.tabBars.buttons.element(boundBy: 2).tap() // Home, Schedule, Requests, Team, More
         let card = app.descendants(matching: .any)["owner.requests.timeOff"]
         XCTAssertTrue(card.waitForExistence(timeout: 20), "Time off waits on the Owner")
         snapshot("15c-owner-requests")

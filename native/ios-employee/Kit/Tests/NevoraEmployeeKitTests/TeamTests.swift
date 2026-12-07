@@ -282,4 +282,16 @@ extension TeamTests {
         let last = json(transport.calls.last { $0.method == "POST" }!)
         #expect(last["locationId"] as? String == "loc-1")
     }
+    @Test func searchFindsNameIdAndPlaceWithoutAccents() throws {
+        let json = #"[{"id":"ANA","firstName":"Ana","lastName":"Costa","role":"OWNER","active":true,"locationName":"Calle Loíza","hasEmail":true},{"id":"9","firstName":"Andrés","lastName":"Vélez","role":"EMPLOYEE","active":true,"locationName":"Plaza Las Américas","hasEmail":false},{"id":"4","firstName":"Marta","lastName":"Rivera","role":"EMPLOYEE","active":false,"locationName":null,"hasEmail":true}]"#
+        let people = try JSONDecoder.nevora.decode([TeamMember].self, from: Data(json.utf8))
+        let ids = { (q: String) in TeamSearch.matches(people, query: q).map(\.id) }
+        #expect(ids("") == ["ANA", "9", "4"])
+        #expect(ids("  ") == ["ANA", "9", "4"])
+        #expect(ids("andres") == ["9"])
+        #expect(ids("VÉLEZ plaza") == ["9"])
+        #expect(ids("loiza") == ["ANA"])
+        #expect(ids("4") == ["4"])
+        #expect(ids("rivera loiza").isEmpty)
+    }
 }

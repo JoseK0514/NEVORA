@@ -259,7 +259,7 @@ struct OwnerDecisionSheet: View {
                 DetailRow(label: "When", value: Text(verbatim: Dotted.join([Format.dateRange(t.startDate, t.endDate), OwnerText.span(t)])))
                 if let label = t.ptoPolicyLabel {
                     RowDivider(inset: NV.Space.inset)
-                    DetailRow(label: "Paid time off", value: Text(verbatim: Dotted.join([label, t.ptoMinutes.map { String(localized: "\(Format.hours(minutes: $0)) h") }])))
+                    DetailRow(label: "Paid time off", value: Text(verbatim: Dotted.join([label, t.ptoMinutes.map { String(localized: "\(Format.hours(minutes: $0))\u{00A0}h") }])))
                 }
                 if let reason = t.reason, !reason.isEmpty {
                     RowDivider(inset: NV.Space.inset)

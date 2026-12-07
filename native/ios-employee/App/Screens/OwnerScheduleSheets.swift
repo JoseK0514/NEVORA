@@ -196,9 +196,9 @@ struct ShiftEditorSheet: View {
             let hours = Format.hours(minutes: draft.minutes)
             Group {
                 if ShiftDraft.minutes(draft.startTime, draft.endTime) > 0 && draft.endTime < draft.startTime {
-                    Text("\(hours) h · ends the next day")
+                    Text("\(hours)\u{00A0}h · ends the next day")
                 } else {
-                    Text("\(hours) h")
+                    Text("\(hours)\u{00A0}h")
                 }
             }
             .font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
@@ -405,7 +405,7 @@ struct CopyWeekSheet: View {
             } else {
                 let shifts = summary.shifts == 1 ? String(localized: "1 shift") : String(localized: "\(summary.shifts) shifts")
                 let people = summary.people == 1 ? String(localized: "1 person") : String(localized: "\(summary.people) people")
-                Text(verbatim: Dotted.join([shifts, String(localized: "\(Format.hours(minutes: summary.minutes)) h"), people]))
+                Text(verbatim: Dotted.join([shifts, String(localized: "\(Format.hours(minutes: summary.minutes))\u{00A0}h"), people]))
                     .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("owner.schedule.copy.figures")
