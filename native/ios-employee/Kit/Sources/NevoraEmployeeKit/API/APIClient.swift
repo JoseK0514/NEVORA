@@ -211,6 +211,27 @@ public actor APIClient {
         try await command("api/mobile/v1/owner/requests", body: decision)
     }
 
+    /// Find cover for an approved can't-work: where the cover stands and who can take it.
+    public func ownerCover(calloutId: String) async throws -> OwnerCover {
+        try await get("api/mobile/v1/owner/cover/\(Self.pathSegment(calloutId))")
+    }
+
+    /// Sends "Coverage available" to the chosen people. One operation ID per tap; a retry reuses it and sends nothing twice.
+    public func offerCover(calloutId: String, employeeIds: [String], operationId: UUID) async throws -> CoverOfferOutcome {
+        struct Body: Encodable { let operationId: String; let employeeIds: [String] }
+        struct Reply: Decodable { let state: String; let offered: [String]?; let skipped: [String]?; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/cover/\(Self.pathSegment(calloutId))/offer", method: "POST",
+                                               body: Body(operationId: operationId.uuidString.lowercased(), employeeIds: employeeIds), authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"): return .offered(offered: reply?.offered ?? [], skipped: reply?.skipped ?? [])
+        case (409, "changed"): return .changed
+        case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        case (202, "unknown"): return .unknown
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }

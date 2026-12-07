@@ -31,6 +31,8 @@ const changed = () => reply(409, { state: 'changed', reason: 'conflict' });
 const refused = (reason: string) => reply(422, { state: 'refused', reason });
 const unknown = () => reply(202, { state: 'unknown' });
 const unavailable = () => reply(503, { state: 'unavailable' });
+/** Dates leave as ISO 8601 with milliseconds and Z, the form the app's decoder reads. */
+const iso = (value: string | null | undefined) => { const t = value ? Date.parse(value) : NaN; return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 
 async function admitted(proof: SessionMutationProof, ex: SqlExecutor) {
   try { await assertOperationalAccess(proof, { kind: 'COMPANY' }, ex); return true; }
@@ -67,7 +69,7 @@ async function invitations(requestId: string, ex: SqlExecutor) {
       WHERE type='COVERAGE_INVITATION' AND source_kind='EXCHANGE' AND source_id=$1 GROUP BY employee_id`,
     values: [requestId],
   });
-  return new Map(rows.map(r => [r.employeeId, r.at]));
+  return new Map(rows.map(r => [r.employeeId, iso(r.at)!]));
 }
 
 function eligible(cover: Ready) {
@@ -123,7 +125,7 @@ export async function readOwnerCover(proof: SessionMutationProof, calloutId: str
       revision: cover.snapshot.lifecycle.revision, status: cover.status, shift: shift(cover),
       calledOut: nameOf(cover, row.requested_by_employee_id),
       takenBy: cover.status === 'waiting' || cover.status === 'covered' ? nameOf(cover, row.target_employee_id) : null,
-      deadline: cover.effective.completionDeadline ?? null,
+      deadline: iso(cover.effective.completionDeadline),
       // Unknown rules can't prove an empty list: the app says so instead of "no one".
       eligibilityUnverified: cover.snapshot.lifecycle.eligibilityUnverified === true,
       people: cover.status === 'open' ? people(cover, invited) : [],

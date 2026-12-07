@@ -69,7 +69,7 @@ it('offers to the chosen people who can still take it, once per operation, and s
   expect((await q("SELECT title,action_href,push_state FROM notifications WHERE source_id=$1 AND type='COVERAGE_INVITATION'", [requestId]))[0])
     .toMatchObject({ title: 'Coverage available', push_state: 'pending' });
   const after = await read(id);
-  expect(after.people.find(p => p.employeeId === 'e2')?.invitedAt).toBeTruthy();
+  expect(after.people.find(p => p.employeeId === 'e2')?.invitedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   expect(after.people.find(p => p.employeeId === 'e3')?.invitedAt).toBeNull();
   // A second offer is a new operation: it sends again.
   expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e2', 'e3'], db.executor, now)).body).toMatchObject({ offered: ['e2', 'e3'] });
