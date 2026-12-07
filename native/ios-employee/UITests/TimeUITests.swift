@@ -362,12 +362,12 @@ final class TimeUITests: XCTestCase {
         app.buttons["punch.ask"].tap()
         XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Pedir cambio de horas opened")
         checkTimeRows(app, started: "Empezó", ended: "Terminó")
-        // At this size the open row is a stepper, not the wheel: the time in large text, Antes and Después.
+        // At this size the open row is a stepper, not the wheel: Antes and Después under the row, which shows the time.
         let endRow = app.buttons["fix.end"]
         for _ in 0..<4 where !endRow.isHittable { app.swipeUp() }
         endRow.tap()
-        let value = el(app, "fix.end.value"), later = app.buttons["fix.end.later"], earlier = app.buttons["fix.end.earlier"]
-        XCTAssertTrue(value.waitForExistence(timeout: 5), "Terminó opens a stepper")
+        let value = endRow, later = app.buttons["fix.end.later"], earlier = app.buttons["fix.end.earlier"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5), "Terminó opens a stepper")
         XCTAssertFalse(el(app, "fix.end.wheel").exists, "No wheel at accessibility sizes")
         for _ in 0..<4 where !earlier.isHittable { app.swipeUp() }
         XCTAssertGreaterThanOrEqual(later.frame.height, 44, "Después is at least 44 pt: \(later.frame)")

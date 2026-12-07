@@ -34,6 +34,14 @@ struct TimeRow: View {
                 .accessibilityValue(Text(verbatim: value))
                 .accessibilityHint(isOpen ? (dateOnly ? Text("Closes the date picker") : Text("Closes the time picker"))
                                           : (dateOnly ? Text("Opens the date picker") : Text("Opens the time picker")))
+                // VoiceOver: swipe up or down on the row to move the time 15 minutes (a day for a date), open or not.
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: step(1)
+                    case .decrement: step(-1)
+                    @unknown default: break
+                    }
+                }
                 .accessibilityIdentifier(id)
             if isOpen && typeSize.isAccessibilitySize {
                 stepper.transition(.opacity)
@@ -60,24 +68,11 @@ struct TimeRow: View {
         .onChange(of: isOpen) { _, now in if !now { withDay = false } }
     }
 
-    /// At accessibility text sizes the system wheel's numbers don't grow, so the open area is a stepper instead: the
-    /// time in scaled text, then Earlier and Later in 15-minute steps (a day at a time for a date). VoiceOver can also
-    /// swipe up or down on the time. Stepping past midnight moves the day, so Change day isn't needed here.
+    /// At accessibility text sizes the system wheel's numbers don't grow, so the open area is a stepper instead: Earlier
+    /// and Later in 15-minute steps (a day at a time for a date). The row above already shows the time in scaled text,
+    /// so the stepper doesn't repeat it. Stepping past midnight moves the day, so Change day isn't needed here.
     private var stepper: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: value).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.numericText())
-                .accessibilityLabel(Text(label))
-                .accessibilityValue(Text(verbatim: value))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: step(1)
-                    case .decrement: step(-1)
-                    @unknown default: break
-                    }
-                }
-                .accessibilityIdentifier("\(id).value")
+        VStack(alignment: .leading, spacing: 0) {
             stepButton(-1)
             stepButton(1)
         }
