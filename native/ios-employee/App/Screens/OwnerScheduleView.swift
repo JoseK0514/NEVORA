@@ -25,6 +25,15 @@ struct OwnerScheduleView: View {
     @State private var deleteAfterEditor: OwnerShift?
     @State private var outcome: Outcome?
     @State private var turns = 0
+    /// Day grid drops waiting on the server, at their new times.
+    @State private var placing: [String: ShiftSpan] = [:]
+    /// Counts the drops and undos the server saved, for the success haptic.
+    @State private var landed = 0
+    /// What went wrong with the last drop or undo, for the warning haptic.
+    @State private var gridProblem: Problem?
+    /// The problem Undo ran into, so its panel offers Undo again.
+    @State private var undoProblem: Problem?
+    @State private var undoing = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -48,6 +57,7 @@ struct OwnerScheduleView: View {
                     Group {
                         switch mode {
                         case .week: weekList(value)
+                        case .day where !typeSize.isAccessibilitySize: dayGrid(value, day: selectedDay(value))
                         case .day: dayCard(value, day: selectedDay(value))
                         case .people: peopleCard(value)
                         }
@@ -67,6 +77,9 @@ struct OwnerScheduleView: View {
         .motion(Motion.arrive, value: outcome)
         .feedback(.selection, trigger: turns)
         .feedback(.selection, trigger: mode)
+        .feedback(.done, trigger: landed)
+        .problemFeedback(gridProblem)
+        .onDisappear { store.forgetUndo() }
         .task { await start() }
         .onChange(of: openWeek, initial: true) { _, target in
             guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
@@ -119,6 +132,7 @@ struct OwnerScheduleView: View {
     private func go(to target: String?) {
         guard let target else { return }
         withMotion(Motion.page) { week = target; outcome = nil; day = nil }
+        store.forgetUndo()
         turns += 1
         UIAccessibility.post(notification: .pageScrolled, argument: Format.weekRange(target))
     }
@@ -249,9 +263,38 @@ struct OwnerScheduleView: View {
 
     @ViewBuilder private func outcomeView(_ outcome: Outcome) -> some View {
         switch outcome {
+        case .done(let text) where store.undo != nil:
+            // The last edit can be taken back (docs/native/phase-4-plan.md, decisions 7 and 8).
+            VStack(alignment: .leading, spacing: 12) {
+                Note(tone: .success, title: Text(verbatim: text))
+                undoButton
+            }
+            .card(padding: 16)
+            .onAppear { UIAccessibility.post(notification: .announcement, argument: text) }
         case .done(let text): StatePanel(tone: .success, title: Text(verbatim: text))
+        case .problem(let problem) where problem == undoProblem && store.undo != nil:
+            VStack(alignment: .leading, spacing: 12) {
+                Note(tone: problem.tone, glyph: problem.icon, title: Text(verbatim: problem.text))
+                undoButton
+            }
+            .card(padding: 16)
+            .onAppear { UIAccessibility.post(notification: .announcement, argument: problem.text) }
         case .problem(let problem): ProblemNote(problem: problem)
         }
+    }
+
+    private var undoButton: some View {
+        Button { Task { await undoLast() } } label: {
+            HStack(spacing: 6) {
+                if undoing { ProgressView().controlSize(.small).tint(NV.Color.teal) } else { Icon("undo", size: 16) }
+                Text("Undo")
+            }
+        }
+        .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+        .disabled(store.writing != nil)
+        .padding(.leading, 48)
+        .accessibilityLabel(undoing ? Text("Undoing") : Text("Undo"))
+        .accessibilityIdentifier("owner.schedule.undo")
     }
 
     // MARK: Controls
@@ -354,6 +397,51 @@ struct OwnerScheduleView: View {
         .accessibilityIdentifier("owner.schedule.day")
     }
 
+    /// Day view as a time grid (docs/native/phase-4-plan.md, decision 1). At accessibility text sizes Day view keeps
+    /// the list, because the grid's blocks can't hold large text; the editor changes the times there.
+    private func dayGrid(_ value: OwnerWeek, day: String) -> some View {
+        let shifts = visibleShifts(value).filter { $0.date == day }
+        let gone = value.removed.filter { $0.date == day && (locationId == nil || $0.locationId == locationId) }
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text(verbatim: Format.longDay(day))) { CountPill(count: shifts.count) }
+            if shifts.isEmpty {
+                if gone.isEmpty {
+                    Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
+                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 6)
+                }
+            } else {
+                Text("Hold a shift, then drag it to move it. Drag its top or bottom edge to change its times.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, NV.Space.inset).padding(.bottom, 14)
+                    .accessibilityHidden(true)
+                OwnerDayGrid(
+                    shifts: shifts,
+                    location: { value.locations.count > 1 ? value.location($0.locationId)?.shortName : nil },
+                    placing: placing,
+                    locked: store.writing != nil || !placing.isEmpty,
+                    canUndo: store.undo != nil && store.writing == nil,
+                    open: { editor = EditorRequest(.edit($0)) },
+                    duplicate: { editor = EditorRequest(.duplicate($0)) },
+                    move: { editor = EditorRequest(.move($0)) },
+                    delete: { deleting = $0; confirmingDelete = true },
+                    undo: { Task { await undoLast() } },
+                    drop: { shift, span in Task { await drop(shift, to: span) } }
+                )
+                .padding(.leading, 4).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 14)
+            }
+            if !gone.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
+                }
+                .padding(.horizontal, 12).padding(.bottom, 14)
+            }
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.schedule.day")
+    }
+
     private func peopleCard(_ value: OwnerWeek) -> some View {
         let shifts = visibleShifts(value)
         let people = value.people.filter { person in locationId.map { person.locationIds.contains($0) } ?? true || shifts.contains { $0.employeeId == person.id } }
@@ -412,6 +500,78 @@ struct OwnerScheduleView: View {
         .accessibilityAction(named: Text("Delete")) { deleting = shift; confirmingDelete = true }
         .accessibilityHint(Text("Opens the shift to edit it"))
         .accessibilityIdentifier("owner.schedule.shift.\(shift.id)")
+    }
+
+    // MARK: Drag and undo
+
+    /// A shift dropped at new times: the editor's checks first, then the same save against the version on screen.
+    private func drop(_ shift: OwnerShift, to span: ShiftSpan) async {
+        guard let monday = week ?? store.currentWeek, store.writing == nil, placing.isEmpty else { return }
+        var draft = shift.draft
+        draft.startTime = span.startTime
+        draft.endTime = span.endTime
+        gridProblem = nil
+        withMotion(Motion.swap) { placing[shift.id] = span; outcome = nil }
+        if case .success(let issues) = await store.check(draft, week: monday, editing: shift.id),
+           let blocking = issues.first(where: \.blocking) {
+            settle(shift.id, .refused(String(localized: "\(ShiftWords.reason(blocking.code)). The shift wasn’t changed.")))
+            return
+        }
+        // If the checks couldn't run, the save still goes: the server runs them again before writing.
+        switch await store.save(draft, week: monday, editing: shift) {
+        case .success(.saved(_, let warnings)):
+            withMotion(Motion.swap) { placing[shift.id] = nil }
+            landed += 1
+            let range = Format.timeRange(span.startTime, span.endTime)
+            var text = shift.state == .draft ? String(localized: "Shift changed to \(range).")
+                                             : String(localized: "Shift changed to \(range). People see it after you publish.")
+            if let warning = warnings.first { text += " " + String(localized: "Check: \(ShiftWords.reason(warning)).") }
+            withMotion { outcome = .done(text) }
+        case .success(.changed):
+            settle(shift.id, .refused(String(localized: "Someone changed this shift after it loaded. Nothing was changed. The schedule now shows their change.")))
+        case .success(.refused(let reason)):
+            settle(shift.id, .refused(String(localized: "\(ShiftWords.reason(reason)). The shift wasn’t changed.")))
+        case .success(.unknown):
+            settle(shift.id, .unconfirmed(String(localized: "We couldn’t confirm the change. Pull to refresh to see the shift’s times.")))
+        case .failure(let error):
+            settle(shift.id, ShiftWords.writeProblem(error, nothing: String(localized: "Nothing was changed.")))
+        }
+    }
+
+    /// The drop didn't save: the shift goes back to its times and the screen says why.
+    private func settle(_ id: String, _ problem: Problem) {
+        withMotion(Motion.leave) { placing[id] = nil }
+        gridProblem = problem
+        withMotion { outcome = .problem(problem) }
+    }
+
+    private func undoLast() async {
+        guard let before = store.undo?.before, !undoing else { return }
+        undoing = true
+        defer { undoing = false }
+        gridProblem = nil
+        let result = await store.undoLast()
+        undoProblem = nil
+        let problem: Problem
+        switch result {
+        case .success(.saved):
+            landed += 1
+            withMotion { outcome = .done(String(localized: "Change undone. The shift is back to \(Format.timeRange(before.startTime, before.endTime)).")) }
+            return
+        case .success(.changed):
+            problem = .refused(String(localized: "Someone changed this shift after your change, so it wasn’t undone. The schedule shows their version."))
+        case .success(.refused(let reason)):
+            problem = .refused(String(localized: "\(ShiftWords.reason(reason)). The change wasn’t undone."))
+        case .success(.unknown):
+            problem = .unconfirmed(String(localized: "We couldn’t confirm the undo. Pull to refresh to check the shift."))
+        case .failure(.invalid):
+            return
+        case .failure(let error):
+            problem = ShiftWords.writeProblem(error, nothing: String(localized: "Nothing was undone."))
+        }
+        undoProblem = problem
+        gridProblem = problem
+        withMotion { outcome = .problem(problem) }
     }
 
     private func delete(_ shift: OwnerShift) async {

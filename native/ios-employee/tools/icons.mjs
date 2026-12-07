@@ -23,6 +23,8 @@ export const ICONS = {
   location: ['MapPin'], position: ['Briefcase'], lead: ['Medal'], hourglass: ['Hourglass'], signOut: ['SignOut'], trash: ['Trash'],
   external: ['ArrowSquareOut'], lock: ['LockSimple'], eye: ['Eye'], eyeSlash: ['EyeSlash'], timer: ['Timer'], prohibit: ['Prohibit'],
   briefcase: ['Briefcase'], mail: ['Envelope'], search: ['MagnifyingGlass'], filter: ['FunnelSimple', true],
+  // Phase 4: Undo in the Day grid, the QR invite sheet
+  undo: ['ArrowCounterClockwise'], qrCode: ['QrCode'], copy: ['Copy'], share: ['Export'],
 };
 
 // A notice's mark sits in a tinted circle, so it is Phosphor's duotone cut (DESIGN.MD premium pass, "Icons in

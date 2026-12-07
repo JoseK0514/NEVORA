@@ -371,6 +371,16 @@
         }
       }
     },
+    "%@ · %@ h · next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ h · termina al otro día"
+          }
+        }
+      }
+    },
     "%@ · Your plan": {
       "localizations": {
         "es": {
@@ -397,6 +407,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, sin ponchar salida"
+          }
+        }
+      }
+    },
+    "%@. The change wasn’t undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. No se deshizo el cambio."
+          }
+        }
+      }
+    },
+    "%@. The shift wasn’t changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. El turno no cambió."
           }
         }
       }
@@ -2761,6 +2791,16 @@
         }
       }
     },
+    "Change undone. The shift is back to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio deshecho. El turno vuelve a %@."
+          }
+        }
+      }
+    },
     "Change workplace": {
       "localizations": {
         "es": {
@@ -2987,6 +3027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si no está, revisa la carpeta de correo no deseado."
+          }
+        }
+      }
+    },
+    "Check: %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa: %@."
           }
         }
       }
@@ -5591,6 +5641,16 @@
         }
       }
     },
+    "Hold a shift, then drag it to move it. Drag its top or bottom edge to change its times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén presionado un turno y arrástralo para moverlo. Arrastra su borde de arriba o de abajo para cambiar sus horas."
+          }
+        }
+      }
+    },
     "Home": {
       "localizations": {
         "es": {
@@ -6527,6 +6587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Podría generar horas extra"
+          }
+        }
+      }
+    },
+    "Midnight": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medianoche"
           }
         }
       }
@@ -7681,6 +7751,16 @@
         }
       }
     },
+    "Nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se cambió nada."
+          }
+        }
+      }
+    },
     "Nothing was copied.": {
       "localizations": {
         "es": {
@@ -7717,6 +7797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se guardó nada."
+          }
+        }
+      }
+    },
+    "Nothing was undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se deshizo nada."
           }
         }
       }
@@ -10031,6 +10121,26 @@
         }
       }
     },
+    "Shift changed to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno cambiado a %@."
+          }
+        }
+      }
+    },
+    "Shift changed to %@. People see it after you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno cambiado a %@. Las personas lo ven cuando publiques."
+          }
+        }
+      }
+    },
     "Shift changes": {
       "localizations": {
         "es": {
@@ -10501,12 +10611,32 @@
         }
       }
     },
+    "Someone changed this shift after it loaded. Nothing was changed. The schedule now shows their change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno después de que cargó. No se cambió nada. El horario ya muestra su cambio."
+          }
+        }
+      }
+    },
     "Someone changed this shift after it loaded. Nothing was deleted. The schedule now shows their change.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Alguien cambió este turno después de que cargó. No se borró nada. El horario ya muestra su cambio."
+          }
+        }
+      }
+    },
+    "Someone changed this shift after your change, so it wasn’t undone. The schedule shows their version.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno después de tu cambio, así que no se deshizo. El horario muestra su versión."
           }
         }
       }
@@ -13181,6 +13311,26 @@
         }
       }
     },
+    "Undo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer"
+          }
+        }
+      }
+    },
+    "Undoing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshaciendo"
+          }
+        }
+      }
+    },
     "Unread": {
       "localizations": {
         "es": {
@@ -13541,6 +13691,16 @@
         }
       }
     },
+    "We couldn’t confirm the change. Pull to refresh to see the shift’s times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Desliza hacia abajo para actualizar y ver las horas del turno."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the change. Try again.": {
       "localizations": {
         "es": {
@@ -13627,6 +13787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar que se guardó. Puedes guardar otra vez sin problema: nunca añade el turno dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the undo. Pull to refresh to check the shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se deshizo. Desliza hacia abajo para actualizar y revisar el turno."
           }
         }
       }

@@ -158,6 +158,8 @@ struct HeroScreen<Hero: View, Content: View>: View {
     @ViewBuilder var hero: Hero
     @ViewBuilder var content: Content
     @State private var heroHeight: CGFloat = 0
+    /// A drag inside the content (the Owner's Day grid) holds the page still while it runs.
+    @State private var scrollLocked = false
 
     var body: some View {
         GeometryReader { outer in
@@ -179,12 +181,22 @@ struct HeroScreen<Hero: View, Content: View>: View {
             // SwiftUI can cancel a pull's task while the screen redraws. A cancelled request reads as offline, so the
             // screen kept what it had (a schedule's older revision) without saying so; the reload runs on its own instead.
             .refreshable { await Task { await refresh() }.value }
+            .scrollDisabled(scrollLocked)
+            .onPreferenceChange(ScrollLockKey.self) { [lock = $scrollLocked] locked in
+                MainActor.assumeIsolated { lock.wrappedValue = locked }
+            }
             .ignoresSafeArea(edges: .top)
             .heroStatusBand(heroHeight: heroHeight, top: top)
         }
         .background(NV.Color.canvas)
         .toolbar(.hidden, for: .navigationBar)
     }
+}
+
+/// Set by content whose drag would fight the page's scroll.
+struct ScrollLockKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 // MARK: Cards

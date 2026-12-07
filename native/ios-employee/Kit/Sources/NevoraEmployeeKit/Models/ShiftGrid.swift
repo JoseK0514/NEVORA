@@ -87,7 +87,11 @@ public enum DayGrid {
 
     /// Columns for shifts that overlap: each shift takes the first column free at its start. `columns` is how many
     /// columns its group of overlapping shifts needs, so they share the width evenly.
-    public struct Place: Equatable, Sendable { public let column: Int; public let columns: Int }
+    public struct Place: Equatable, Sendable {
+        public let column: Int
+        public let columns: Int
+        public init(column: Int, columns: Int) { self.column = column; self.columns = columns }
+    }
 
     public static func places(_ spans: [(id: String, span: ShiftSpan)]) -> [String: Place] {
         let ordered = spans.sorted { ($0.span.start, -$0.span.length, $0.id) < ($1.span.start, -$1.span.length, $1.id) }
