@@ -299,6 +299,11 @@ public actor APIClient {
         try await get("api/mobile/v1/owner/clocker-recovery/\(Self.pathSegment(commandId))")
     }
 
+    /// Decided time off and shift changes, newest first. Read only.
+    public func ownerHistory() async throws -> OwnerHistory {
+        try await get("api/mobile/v1/owner/history")
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }
