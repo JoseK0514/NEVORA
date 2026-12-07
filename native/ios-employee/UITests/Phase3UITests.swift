@@ -384,7 +384,11 @@ final class Phase3UITests: XCTestCase {
     private func signIn(_ app: XCUIApplication, as person: String, file: String) throws {
         let id = app.textFields["signIn.employeeId"]
         XCTAssertTrue(id.waitForExistence(timeout: 30), "Sign-in")
-        id.tap()
+        // A tap during the screen's entrance can land before the field takes focus: tap again until the keyboard shows.
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            id.tap()
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        }
         id.typeText(person)
         try pastePassword(app, into: app.secureTextFields["signIn.password"], file: file)
         el(app, "signIn.submit").tap()

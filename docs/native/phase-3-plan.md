@@ -342,8 +342,20 @@ Later the same day, after builds were cleared (commits `9045290fc`, `ffbb28b8f`,
   audit on every state with 0 counted issues; leak scan 0 on every run. The runs found and fixed three bugs: a crash
   after Approve on a banner, the cover not covering sheets or VoiceOver, and an orphaned period at the largest size.
 
-Still open: widget rendering evidence on the Home Screen, the real Face ID prompt (the tests use a Debug stand-in),
-push-to-start on a device (needs Jose's push setup), the Liquid Glass before/after screenshots, and a Reduce Motion run.
+Second Simulator hour, later on December 7 (iPhone 17 Simulator, local fictional stand-in):
+
+- The four UI tests pass again with the entitlements in; widget rendering on the Home Screen passes; the chrome tour
+  passes before and after; the Reduce Motion run is recorded in the handover. Leak scan 0 on every run.
+- Widgets, redesigned three times after Jose's review: a quiet label with a status pill, one figure, a track (On now
+  draws one segment per scheduled person, amber for not clocked in), a hairline, then a row with who is on or the next
+  shift. `GlanceWriter` reloads every timeline when the signed-in role changes.
+- Liquid Glass: iOS 27 ignores `UIDesignRequiresCompatibility`, so the before and after screenshots are identical. A
+  classic comparison needs an iOS 26 Simulator runtime; on iOS 27 the system look is the only look.
+- TestFlight prep: both extensions carry a privacy manifest; version keys match (1.0.0, build 1). The first archive
+  needs `aps-environment` = `production` and a Release `NEVORA_BACKEND_ORIGIN`.
+
+Still open: the real Face ID prompt (the tests use a Debug stand-in), push-to-start on a device (needs Jose's push
+setup), and tinted and clear Home Screen modes on a device.
 
 ## Order of work
 
@@ -384,7 +396,8 @@ push-to-start on a device (needs Jose's push setup), the Liquid Glass before/aft
    ID, then `NEVORASharedKeychainGroup` in Info.plist) so the notification service can fetch the banner preview. The
    code is in and dormant until then; Employees never share theirs, and sign-out removes the copy. Without it, the
    banner stays generic and Owners approve from inside the app.
-3. **Liquid Glass:** system chrome only (decided); ship or not, from the before/after screenshots.
+3. **Liquid Glass:** system chrome only (decided). On iOS 27 the opt-out key no longer applies, so the system look
+   ships; an iOS 26 comparison needs that Simulator runtime installed.
 4. **Minimum iOS 18:** decided December 7; done.
 5. **Spanish phrases for Siri:** Jose approved all 8 in `App/AppShortcuts.xcstrings` as written (December 7); final for
    the first release, kept exactly as they are.
