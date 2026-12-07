@@ -95,6 +95,24 @@ describe('explicit production signup provisioner profile',()=>{
    expect(lines.join('')).not.toContain('fictional-private-payload');
   }finally{log.mockRestore();}
  });
+ it('distinguishes failed provisioning readiness from execution without logging private values',async()=>{
+  const log=rs.spyOn(console,'info').mockImplementation(()=>{});
+  const run=rs.fn(async()=>{throw Error('private fixture credential');});
+  const diagnostics={...production,NEVORA_NEON_DIAGNOSTICS:'true'};
+  const request=()=>tick('provisioner',{trigger:{type:'schedule',id:'trigger-fixture',name:'nevora-production-provisioner'}});
+  try{
+   const wrongBranch=createScheduledHandler('provisioner',{...diagnostics,NEON_BRANCH_ID:'br-private-fixture'},run);
+   expect((await wrongBranch(request())).status).toBe(503);
+   expect(run).not.toHaveBeenCalled();
+   const ready=createScheduledHandler('provisioner',diagnostics,run);
+   expect((await ready(request())).status).toBe(503);
+   expect(run).toHaveBeenCalledTimes(1);
+   expect(log.mock.calls.map(([line])=>JSON.parse(line))).toEqual([
+    {event:'nevora_production_task',role:'provisioner',state:'unavailable',reason:'branch_mismatch'},
+    {event:'nevora_production_task',role:'provisioner',state:'unavailable',reason:'execution_failed'},
+   ]);
+  }finally{log.mockRestore();}
+ });
 });
 describe('Neon scheduled worker boundary',()=>{
  it.each([

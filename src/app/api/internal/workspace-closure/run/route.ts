@@ -1,6 +1,6 @@
 import { withWorkerWorkspace } from '@/lib/workspace-routing/worker.server';
 import { workspaceMode } from '@/lib/workspace-routing/config.server';
-import { workspaceRequestOrigin } from '@/lib/workspace-routing/runtime-config.server';
+import { workspaceRequestOrigin, workspaceRuntimeEnvironment } from '@/lib/workspace-routing/runtime-config.server';
 import { readNotificationConfig } from '@/lib/notifications/config';
 import { authorizeWorker } from '@/lib/notifications/worker-auth';
 import { finalizeDueClosures } from '@/lib/workspace-closure/service.server';
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   try {
     return Response.json(await withWorkerWorkspace(workspaceMode() === 'isolated' ? workspaceRequestOrigin(request) ?? undefined : undefined, async () => {
       const closed = await finalizeDueClosures();
-      const notices = await sendClosureNotices(closureNoticeSender(process.env, request.headers));
+      const notices = await sendClosureNotices(closureNoticeSender(await workspaceRuntimeEnvironment(), request.headers));
       return { closed, ...notices };
     }), { headers });
   } catch { return Response.json({ error: 'worker_unavailable' }, { status: 503, headers }); }
