@@ -20,7 +20,9 @@ function safeItem(row:AttentionItem):AttentionItem{
  const tab=typeof row?.href==='string'?new URL(row.href,'https://home.invalid').searchParams.get('tab')??undefined:undefined;
  if(!row?.ref||homeDestination(row.ref,tab)!==row.href||!text(row.label)||typeof row.required!=='boolean'||typeof row.actionable!=='boolean'||!instant(row.changedAt)||
   row.deadlineAt!==null&&!instant(row.deadlineAt))throw Error('Invalid source item');
- return {ref:{kind:row.ref.kind,id:row.ref.id,version:row.ref.version},label:row.label,href:row.href,required:row.required,actionable:row.actionable,deadlineAt:row.deadlineAt,changedAt:row.changedAt};
+ // A schedule alert's places (Phase 1, Dec 6, 2026) pass through only as a list of non-empty names.
+ const locations=row.ref.kind==='SCHEDULE'&&Array.isArray(row.locations)&&row.locations.every(l=>typeof l==='string'&&l.trim().length>0)?[...row.locations]:undefined;
+ return {ref:{kind:row.ref.kind,id:row.ref.id,version:row.ref.version},label:row.label,href:row.href,required:row.required,actionable:row.actionable,deadlineAt:row.deadlineAt,changedAt:row.changedAt,...(locations?{locations}:{})};
 }
 function safeAssignment(row:PublishedAssignment|null):PublishedAssignment|null{
  if(row===null)return null;
