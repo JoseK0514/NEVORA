@@ -58,7 +58,8 @@ struct SignInView: View {
                         .padding(.horizontal, NV.Space.gutter)
                         .offset(y: -40)
                         .padding(.bottom, -24)
-                    links
+                    // A little room under the card, so the first link's 44 pt target stays clear of the card's shadow.
+                    links.padding(.top, 6)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -239,7 +240,7 @@ struct SignInView: View {
     /// A text link whose touch area is the full 44 pt row, not just its words; the words wrap at large text.
     private func wayIn(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(NV.Font.bodySmallStrong)
+            Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: NV.target).contentShape(Rectangle())
         }
