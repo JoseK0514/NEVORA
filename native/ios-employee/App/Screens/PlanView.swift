@@ -31,6 +31,29 @@ struct PlanContent: View {
     @State private var reading: LegalDocument.Slug?
 
     var body: some View {
+        content
+            .task { await billing.load() } // Every visit reads the server again: a plan may have changed elsewhere.
+            .motion(Motion.arrive, value: billing.notice)
+            .feedback(.done, trigger: billing.notice, condition: Self.succeeded)
+            .feedback(.refused, trigger: billing.notice, condition: Self.refused)
+            .manageSubscriptionsSheet(isPresented: $managing)
+            .sheet(item: $reading) { LegalSheet(slug: $0) }
+    }
+
+    // Split out of `body` so the compiler type-checks each part on its own (CI's runner timed out on the whole chain).
+    private static func succeeded(_ old: BillingNotice?, _ now: BillingNotice?) -> Bool {
+        now == .subscribed || now == .restored
+    }
+
+    private static let refusals: [BillingNotice] = [.owned, .web, .held, .invalid, .unconfirmed, .storeUnavailable]
+
+    private static func refused(_ old: BillingNotice?, _ now: BillingNotice?) -> Bool {
+        guard let now else { return false }
+        return refusals.contains(now)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         Group {
             if let notice = billing.notice { noticePanel(notice).dropIn() }
             switch billing.billing {
@@ -47,12 +70,6 @@ struct PlanContent: View {
                 }
             }
         }
-        .task { await billing.load() } // Every visit reads the server again: a plan may have changed elsewhere.
-        .motion(Motion.arrive, value: billing.notice)
-        .feedback(.done, trigger: billing.notice) { _, now in now == .subscribed || now == .restored }
-        .feedback(.refused, trigger: billing.notice) { _, now in [.owned, .web, .held, .invalid, .unconfirmed, .storeUnavailable].contains(now) }
-        .manageSubscriptionsSheet(isPresented: $managing)
-        .sheet(item: $reading) { LegalSheet(slug: $0) }
     }
 
     @ViewBuilder
