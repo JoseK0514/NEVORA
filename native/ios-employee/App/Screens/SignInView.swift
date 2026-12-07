@@ -387,9 +387,10 @@ struct RememberSwitch: View {
                 Text("Keeps your ID on this device").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
             .fixedSize(horizontal: false, vertical: true)
+            // On the words, so the switch itself (what VoiceOver and touch measure) is at least 44 pt tall.
+            .frame(minHeight: NV.target, alignment: .leading)
         }
         .tint(NV.Color.teal)
-        .frame(minHeight: NV.target)
         .accessibilityIdentifier("signIn.remember")
     }
 }

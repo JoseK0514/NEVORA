@@ -34,7 +34,8 @@ struct PunchDetailSheet: View {
             if !canAsk { reason }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if canAsk { askButton } }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.75), .large])
+        // Full height, like the request sheet it opens: at three quarters Apple's audit reads every line as clipped.
+        .presentationDetents([.large])
         // The request flow stacks on top; once it's sent, both close and the row on Time shows the change requested.
         .sheet(isPresented: $asking, onDismiss: { if waiting { dismiss() } }) {
             CorrectionSheet(target: .entry(entry), store: store)
