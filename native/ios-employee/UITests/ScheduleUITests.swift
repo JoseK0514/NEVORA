@@ -161,6 +161,16 @@ final class ScheduleUITests: XCTestCase {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
+            // "Check the days below, then confirm." (grey #6A7176 on the white card) sits where the hero band ends under
+            // the card, at y 381. Rechecked on the audit's own screenshot (Dec 7, 2026): the pixels behind the line are
+            // white (252, 253, 253), 4.79:1, which passes AA; the audit reads the band hidden under the card. Listed apart
+            // for that one line at that spot only; anywhere else it counts.
+            if issue.auditType == .contrast, let element = issue.element,
+               element.label.trimmingCharacters(in: .whitespaces) == "Check the days below, then confirm.",
+               element.frame.minY < 400 {
+                found.lines.append("\(name) (on the hero band's edge under the card; 4.79:1 on screen, rechecked): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
             if issue.element == nil, issue.auditType == .contrast {
                 found.lines.append("\(name) (contrast, no element given; open): \(issue.compactDescription)")
                 return true
