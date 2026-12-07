@@ -4,10 +4,10 @@ name: CI
 
 on:
   push:
-    branches: [development, main, claude-codex-collab-nevora, nevora-release-ready, ios-nevora]
+    branches: [development, main, claude-codex-collab-nevora, nevora-release-ready]
     tags: ["candidate/backend-completion/**"]
   pull_request:
-    branches: [development, main, "phase-c/**", "release/**", "codex/verify-preview-33", ios-nevora]
+    branches: [development, main, "phase-c/**", "release/**", "codex/verify-preview-33"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}

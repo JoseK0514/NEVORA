@@ -27,7 +27,8 @@ charges were used. All tests ran locally on fictional data.
 | `17c2de270` | Merge of Owner Phase 2 (`f5166c5cd`) |
 | this commit | This handoff |
 
-Test the release at `17c2de270` (this handoff adds only this file).
+The release is the tip of `ios-nevora`: `17c2de270` plus this handoff, the CI workflow, a split of one SwiftUI
+expression the CI compiler timed out on (`PlanView.swift`, no behaviour change) and three corrected test fixtures.
 
 ## Database
 
@@ -82,10 +83,16 @@ Two tests failed once and passed when rerun alone, both while the Mac was overlo
   passed with Reduce Motion off and on rerun.
 
 Server and database (Owner Phase 2 on a trial merge whose server files match `17c2de270`; the two later commits
-change only Swift): tsc clean; unit tests pass; PostgreSQL availability 2, cover 4, history 3, hours export 2,
+change only Swift): tsc clean; the native unit tests pass; PostgreSQL availability 2, cover 4, history 3, hours export 2,
 sign-in 2, timecards 5, calendar 3. Earlier: Phase 1 PostgreSQL suites pass; release1-migrations 25/25; Phase E 239
 pass (one Home timing test failed once and passed on rerun; the Phase E launcher's process watch reports
 ANCESTRY_UNAVAILABLE locally).
+
+Correction after the first full CI run on `ios-nevora`: the whole web unit suite was not part of the local runs above.
+On CI it found three Employee Home server tests whose review fixtures lacked the `locations` field that Phase 1's
+schedule-alert label reads; the fixtures are fixed on `ios-nevora` (the server code was right). One more unit test,
+`src/test/manual-publication.test.ts`, fails because the checked-in web manuals no longer match the app's content hash.
+It fails the same way at `4f8b8a222`, before any iPhone work, so it is left to whoever owns the web manuals.
 
 ## Not run
 
@@ -96,6 +103,6 @@ against local stand-ins, not the real backend).
 
 ## Next
 
-1. Codex deploys `17c2de270` (with migration 0104) to Development.
+1. Codex deploys the tip of `ios-nevora` (with migration 0104) to Development once its CI is green.
 2. Claude runs the combined app against Development.
 3. Jose approves before anything goes to main or production.
