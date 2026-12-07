@@ -94,6 +94,36 @@ project = add('PBXProject',
 proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=app, remoteInfo='NEVORA')
 objects[ui]['dependencies'] = [add('PBXTargetDependency', target=app, targetProxy=proxy)]
 
+# Phase 3 (docs/native/phase-3-plan.md): the widget extension and the folder it shares with the app. Added after the
+# original objects so their IDs stay the same. Shared/ holds what both processes compile or load: the Live Activity
+# attributes, the widget tokens and the Inter font. App Group, push and keychain entitlements are not wired yet: Xcode's
+# automatic signing would register them on the Apple account at the next device build, and that is Jose's call.
+shared_folder = add('PBXFileSystemSynchronizedRootGroup', path='Shared', sourceTree='<group>', exceptions=[])
+widgets_folder = add('PBXFileSystemSynchronizedRootGroup', path='Widgets', sourceTree='<group>', exceptions=[])
+widgets_kit = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
+widgets_product = add('PBXFileReference', explicitFileType='wrapper.app-extension', includeInIndex=0, path='NevoraWidgets.appex', sourceTree='BUILT_PRODUCTS_DIR')
+objects[products]['children'].append(widgets_product)
+objects[main_group]['children'][2:2] = [shared_folder, widgets_folder]
+widgets_settings = dict(
+    common, PRODUCT_NAME='NevoraWidgets', PRODUCT_MODULE_NAME='NevoraWidgets', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.widgets',
+    GENERATE_INFOPLIST_FILE='NO', INFOPLIST_FILE='Configuration/Widgets-Info.plist', SKIP_INSTALL='YES',
+    APPLICATION_EXTENSION_API_ONLY='YES', ENABLE_PREVIEWS='YES',
+    LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
+)
+widgets = add('PBXNativeTarget', name='NevoraWidgets', productName='NevoraWidgets', productReference=widgets_product,
+              productType='com.apple.product-type.app-extension', buildConfigurationList=configurations(widgets_settings),
+              buildPhases=phases([widgets_kit]), buildRules=[], dependencies=[],
+              fileSystemSynchronizedGroups=[widgets_folder, shared_folder], packageProductDependencies=[widgets_kit])
+embed = add('PBXCopyFilesBuildPhase', buildActionMask=2147483647, dstPath='', dstSubfolderSpec=13,
+            files=[add('PBXBuildFile', fileRef=widgets_product, settings={'ATTRIBUTES': ['RemoveHeadersOnCopy']})],
+            name='Embed Foundation Extensions', runOnlyForDeploymentPostprocessing=0)
+objects[app]['buildPhases'].append(embed)
+objects[app]['fileSystemSynchronizedGroups'].append(shared_folder)
+widgets_proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=widgets, remoteInfo='NevoraWidgets')
+objects[app]['dependencies'].append(add('PBXTargetDependency', target=widgets, targetProxy=widgets_proxy))
+objects[project]['targets'].append(widgets)
+objects[project]['attributes']['TargetAttributes'][widgets] = {'CreatedOnToolsVersion': '27.0'}
+
 
 def encode(value, level=0):
     if isinstance(value, dict):
@@ -159,4 +189,13 @@ for name in ['Debug', 'Release']:
         info['NSLocalNetworkUsageDescription'] = 'Connects to the NEVORA test server on this network during development.'
     (configuration / f'{name}-Info.plist').write_bytes(plistlib.dumps(info, sort_keys=True))
 (configuration / 'NevoraEmployee.entitlements').write_bytes(plistlib.dumps({}, sort_keys=True))
-print('Generated NevoraEmployee.xcodeproj, scheme, Info.plists and entitlements')
+widgets_info = {
+    'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es'], 'CFBundleAllowMixedLocalizations': True,
+    'CFBundleExecutable': '$(EXECUTABLE_NAME)', 'CFBundleIdentifier': '$(PRODUCT_BUNDLE_IDENTIFIER)',
+    'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': '$(PRODUCT_NAME)', 'CFBundleDisplayName': 'NEVORA',
+    'CFBundlePackageType': '$(PRODUCT_BUNDLE_PACKAGE_TYPE)', 'CFBundleShortVersionString': '$(MARKETING_VERSION)',
+    'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)', 'UIAppFonts': ['Inter.ttf'],
+    'NSExtension': {'NSExtensionPointIdentifier': 'com.apple.widgetkit-extension'},
+}
+(configuration / 'Widgets-Info.plist').write_bytes(plistlib.dumps(widgets_info, sort_keys=True))
+print('Generated NevoraEmployee.xcodeproj (app, widgets, UI tests), scheme, Info.plists and entitlements')
