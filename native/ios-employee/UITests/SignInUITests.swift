@@ -96,9 +96,10 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), "More")
         for _ in 0..<8 where !button.isHittable { app.swipeUp() }
         button.tap()
-        let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Sign out is confirmed")
-        confirm.tap()
+        // The confirmation is an action sheet on some iPhones and an alert on others (iPhone 17, iOS 27).
+        let alert = app.alerts.buttons["Sign out"], sheet = app.sheets.buttons["Sign out"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5) || sheet.exists, "Sign out is confirmed")
+        (alert.exists ? alert : sheet).tap()
     }
 
     /// VoiceOver measures a SwiftUI switch by its words (37 pt at the default size); the touch target is the system

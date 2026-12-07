@@ -9,7 +9,6 @@ struct PunchDetailSheet: View {
     let timeZone: String
     let store: HoursStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking = false
 
     private var day: String { Format.instantISODay(entry.startAt, timeZone: timeZone) }
