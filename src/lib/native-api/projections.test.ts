@@ -1,5 +1,5 @@
 import {expect, it} from '@rstest/core';
-import {isoInstant, projectHome, projectProfile, projectSchedule, wallTime} from './projections';
+import {isoInstant, projectChanges, projectHome, projectProfile, projectSchedule, wallTime} from './projections';
 
 const assignment = {shiftId: 's1', assignmentEpisodeId: 'ep', termsRevision: 3, weekStart: '2026-12-07', date: '2026-12-08',
   startAt: '2026-12-08T13:00:00.000Z', endAt: '2026-12-08T21:30:00.000Z', locationId: 'loc-1', locationLabel: 'Main Office',
@@ -55,8 +55,29 @@ it('projects the published week in time order and keeps approved can\'t-work shi
     unpublishedLocationIds: ['loc-1'], displayedRevisionId: 'rev', acknowledgement: {acknowledged: false, needsAcknowledgement: true}, intent: {secret: 1} as never, readIntent: null, read: false, publicationChanges: [{}, {}] as never},
     '2026-12-07', '2026-12-07', 'America/Puerto_Rico');
   expect(week.shifts.map(s => [s.id, s.startTime, s.calloutApproved])).toEqual([['a', '09:00', false], ['b', '08:00', true]]);
-  expect(week).toMatchObject({unpublishedLocations: ['Main'], acknowledgement: {acknowledged: false, needed: true}, changedShiftCount: 2, revision: 'rev'});
+  expect(week).toMatchObject({unpublishedLocations: ['Main'], acknowledgement: {acknowledged: false, needed: true}, changedShiftCount: 2, revision: 'rev', changes: [], removed: []});
   expect(JSON.stringify(week)).not.toContain('secret');
+});
+
+it('marks the shown shifts that were added or changed, and lists the ones taken away', () => {
+  const snap = (id: string | undefined, date: string, start: string, location = 'loc-1') => ({sourceShiftId: id, locationId: location, employeeId: 'E', date, startTime: start + ':00', endTime: '17:00:00', positionName: 'Barista', notes: 'private note'});
+  const names = new Map([['loc-1', 'Loíza'], ['loc-2', 'Plaza']]);
+  const result = projectChanges([
+    {type: 'TIME_CHANGED', before: snap('a', '2026-12-08', '08:00'), after: snap('a', '2026-12-08', '09:00')},
+    {type: 'LOCATION_CHANGED', before: snap('a', '2026-12-08', '08:00', 'loc-2'), after: snap('a', '2026-12-08', '09:00')},
+    {type: 'ADDED', after: snap('b', '2026-12-10', '12:00')},
+    {type: 'REMOVED', before: snap('gone', '2026-12-11', '10:00', 'loc-2')},
+    {type: 'ADDED', after: snap('not-shown', '2026-12-12', '10:00')},
+    {type: 'TIME_CHANGED'},
+  ], new Set(['a', 'b']), names);
+  expect(result).toEqual({
+    changes: [
+      {shiftId: 'a', kind: 'changed', before: {date: '2026-12-08', startTime: '08:00', endTime: '17:00', locationName: 'Plaza', positionName: 'Barista'}},
+      {shiftId: 'b', kind: 'added', before: null},
+    ],
+    removed: [{date: '2026-12-11', startTime: '10:00', endTime: '17:00', locationName: 'Plaza', positionName: 'Barista'}],
+  });
+  expect(JSON.stringify(result)).not.toMatch(/private note|employeeId/);
 });
 
 it('projects the profile only from a ready profile view', () => {

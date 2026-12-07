@@ -54,15 +54,24 @@ struct ScheduleView: View {
             if store.currentWeekStart == nil { await store.start() }
             if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }
         }
+        // Leaving Schedule (another tab) counts as a look at the week on screen.
+        .onDisappear { if let visible { lookedAt(visible) } }
         .onChange(of: store.currentWeekStart) { _, current in if visible == nil { visible = current } }
         // Home's Review opens the week it names.
         .onChange(of: store.selectedWeek) { _, week in if let week, week != visible { visible = week } }
-        .onChange(of: visible) { _, week in
+        .onChange(of: visible) { old, week in
+            // Marks stay while a week is on screen; once the person turns to another week, its revision counts as seen.
+            // Only a real turn counts: the position can blink to nil while a page's height changes (new marks arriving).
+            if let old, let week, old != week { lookedAt(old) }
             guard let week, week != store.selectedWeek else { return }
             Task { await store.show(week) }
             pageTurns += 1
             UIAccessibility.post(notification: .pageScrolled, argument: Format.weekRange(week))
         }
+    }
+
+    private func lookedAt(_ start: String) {
+        if let week = store.week(start).value { store.looked(at: week) }
     }
 
     private func turn(to week: String) {
@@ -127,10 +136,11 @@ struct WeekPage: View {
                 if let error = state.error, error != .offline {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
-                notes(week).arrive(0)
+                let marks = store.marks(week)
+                notes(week, removed: marks.removed).arrive(0)
                 // After the first week loads, not at launch: the card says what notifications are for before iOS asks.
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
-                DayList(week: week, title: title(week), open: open).arrive(1)
+                DayList(week: week, title: title(week), open: open, changes: marks.changed).arrive(1)
             } else if let error = state.error {
                 ScheduleProblem(error: error) { await store.show(weekStart) }
             } else {
@@ -192,9 +202,9 @@ struct WeekPage: View {
 
     /// What changed for you comes before what might still change. A changed week leads with "Confirm this week": the
     /// server confirms the exact revision on screen, and only its answer changes the row.
-    @ViewBuilder private func notes(_ week: ScheduleWeek) -> some View {
+    @ViewBuilder private func notes(_ week: ScheduleWeek, removed: [ShiftSlot]) -> some View {
         let changed = week.acknowledgement.needed && !week.acknowledgement.acknowledged && week.revision != nil
-        if changed || confirmed || !week.unpublishedLocations.isEmpty {
+        if changed || confirmed || !week.unpublishedLocations.isEmpty || !removed.isEmpty {
             VStack(spacing: 0) {
                 if changed {
                     let busy = store.confirming.contains(weekStart)
@@ -215,7 +225,9 @@ struct WeekPage: View {
                         .accessibilityIdentifier(visible ? "schedule.confirmed" : "")
                         .transition(.opacity)
                 }
-                if (changed || confirmed) && !week.unpublishedLocations.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
+                if (changed || confirmed) && !removed.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
+                if !removed.isEmpty { RemovedShifts(slots: removed) }
+                if (changed || confirmed || !removed.isEmpty) && !week.unpublishedLocations.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
                 if !week.unpublishedLocations.isEmpty {
                     CardRow(leading: { RowGlyph(name: "info") },
                             title: Text("Not published yet at \(ListFormatter.localizedString(byJoining: week.unpublishedLocations))"),
@@ -262,6 +274,8 @@ struct DayList: View {
     let week: ScheduleWeek
     let title: Text
     var open: ((Shift) -> Void)? = nil
+    /// Shifts added or changed since the person last looked, by shift ID.
+    var changes: [String: ShiftChange] = [:]
 
     var body: some View {
         let today = Format.today(in: week.timeZone)
@@ -280,7 +294,8 @@ struct DayList: View {
                     .accessibilityElement(children: .combine)
                 } else {
                     ForEach(Array(shifts.enumerated()), id: \.element.id) { i, shift in
-                        let row = ShiftRow(day: day, shift: shift, first: i == 0, today: day == today, timeZone: week.timeZone, openable: open != nil && day >= today && shift.calloutApproved != true)
+                        let row = ShiftRow(day: day, shift: shift, first: i == 0, today: day == today, timeZone: week.timeZone, openable: open != nil && day >= today && shift.calloutApproved != true,
+                                           change: changes[shift.id])
                         if let open, row.openable {
                             Button { open(shift) } label: { row }
                                 .buttonStyle(RowPressStyle())
@@ -325,6 +340,8 @@ struct ShiftRow: View {
     let today: Bool
     let timeZone: String
     var openable = false
+    /// Added or changed since the person last looked at the week.
+    var change: ShiftChange? = nil
 
     var body: some View {
         let callout = shift.calloutApproved == true
@@ -340,6 +357,7 @@ struct ShiftRow: View {
                 }
                 Text(verbatim: Dotted.join([shift.positionName, shift.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 if callout { StatusChip(text: "Can’t work approved", tone: .done).padding(.top, 4) }
+                if let change { ChangeLine(change: change, shift: shift).padding(.top, 4) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if openable { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
@@ -365,6 +383,52 @@ struct ShiftRow: View {
     private func chip(_ text: LocalizedStringKey, ink: Color, fill: Color) -> some View {
         Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(ink)
             .frame(minHeight: 22)
+    }
+}
+
+/// "Changed · was 9:00 AM – 5:00 PM": an amber dot and words in ink2 (DESIGN.MD status rule), wrapping at any size.
+struct ChangeLine: View {
+    let change: ShiftChange
+    let shift: Shift
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(NV.Color.amber).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                .accessibilityHidden(true)
+            text.font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("schedule.change.\(shift.id)")
+    }
+
+    private var text: Text {
+        guard change.kind == .changed else { return Text("New shift") }
+        guard let before = change.before else { return Text("Changed") }
+        if before.date != shift.date || before.startTime != shift.startTime || before.endTime != shift.endTime {
+            let when = before.date == shift.date ? Format.timeRange(before.startTime, before.endTime)
+                : "\(Format.longDay(before.date)) · \(Format.timeRange(before.startTime, before.endTime))"
+            return Text("Changed · was \(when)")
+        }
+        if !before.locationName.isEmpty, before.locationName != shift.locationName { return Text("Changed · was at \(before.locationName)") }
+        return Text("Changed")
+    }
+}
+
+/// The person's shifts this revision took away, listed under one heading: they no longer work them.
+struct RemovedShifts: View {
+    let slots: [ShiftSlot]
+
+    var body: some View {
+        CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Removed from your schedule"), detail: detail, trailing: { EmptyView() })
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("schedule.removed")
+    }
+
+    private var detail: Text {
+        let lines = slots.map { slot in
+            Dotted.join([Format.longDay(slot.date), Format.timeRange(slot.startTime, slot.endTime), slot.locationName])
+        }
+        return Text(verbatim: lines.joined(separator: "\n"))
     }
 }
 

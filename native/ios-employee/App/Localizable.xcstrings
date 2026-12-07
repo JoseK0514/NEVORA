@@ -1971,6 +1971,26 @@
         }
       }
     },
+    "Changed · was %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado · antes %@"
+          }
+        }
+      }
+    },
+    "Changed · was at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado · antes en %@"
+          }
+        }
+      }
+    },
     "Changes to it are made there too. Your team and records stay the same in the app.": {
       "localizations": {
         "es": {
@@ -5071,6 +5091,16 @@
         }
       }
     },
+    "New shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno nuevo"
+          }
+        }
+      }
+    },
     "New shifts show up here once they’re published.": {
       "localizations": {
         "es": {
@@ -6777,6 +6807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitado"
+          }
+        }
+      }
+    },
+    "Removed from your schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitaron de tu horario"
           }
         }
       }

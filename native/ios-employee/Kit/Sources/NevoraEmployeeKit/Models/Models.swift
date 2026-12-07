@@ -205,11 +205,44 @@ public struct ScheduleWeek: Codable, Equatable, Sendable {
     public let changedShiftCount: Int
     /// The published revision shown; Confirm names it back so a newer revision can't be confirmed unseen.
     public let revision: String?
+    /// The person's shifts this revision added or changed, and the ones it took away. Absent from older servers.
+    public let changes: [ShiftChange]?
+    public let removed: [ShiftSlot]?
 
     public var isPublished: Bool { state == "published" }
     /// Shifts that count toward the week: an approved can't-work shift stays listed but is not worked (audit F-04).
     public var workedShifts: [Shift] { shifts.filter { $0.calloutApproved != true } }
     public var totalMinutes: Int { workedShifts.reduce(0) { $0 + $1.minutes } }
+}
+
+/// A shift as it was: enough to say "Was 9:00 AM – 5:00 PM at Plaza" or what was taken away.
+public struct ShiftSlot: Codable, Equatable, Hashable, Sendable {
+    public let date: String
+    public let startTime: String
+    public let endTime: String
+    public let locationName: String
+    public let positionName: String?
+    public init(date: String, startTime: String, endTime: String, locationName: String, positionName: String?) {
+        self.date = date; self.startTime = startTime; self.endTime = endTime; self.locationName = locationName; self.positionName = positionName
+    }
+}
+
+public struct ShiftChange: Codable, Equatable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case added, changed }
+    public let shiftId: String
+    public let kind: Kind
+    /// What a changed shift was before; nil for an added one.
+    public let before: ShiftSlot?
+    public init(shiftId: String, kind: Kind, before: ShiftSlot?) { self.shiftId = shiftId; self.kind = kind; self.before = before }
+}
+
+/// What Schedule marks on a week: changed shifts by ID, and the shifts taken away. Empty once the person has looked at
+/// this revision and nothing waits to be confirmed.
+public struct WeekMarks: Equatable, Sendable {
+    public let changed: [String: ShiftChange]
+    public let removed: [ShiftSlot]
+    public static let none = WeekMarks(changed: [:], removed: [])
+    public var isEmpty: Bool { changed.isEmpty && removed.isEmpty }
 }
 
 public enum SignInOutcome: Equatable, Sendable {

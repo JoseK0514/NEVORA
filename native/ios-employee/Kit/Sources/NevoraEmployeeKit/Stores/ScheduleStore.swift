@@ -11,8 +11,30 @@ public final class ScheduleStore {
     /// The latest failure, including the first load before the current week is known.
     public private(set) var lastError: APIError?
     let app: AppModel
+    let seen: SeenWeeks
+    /// This session's looks, person and week → revision. `seen` lives in UserDefaults, which views don't observe, and a
+    /// week that reloads unchanged sends no update either; reading this in `marks` redraws the page once a look is recorded.
+    private var looks: [String: String] = [:]
 
-    public init(app: AppModel) { self.app = app }
+    public init(app: AppModel, seen: SeenWeeks = SeenWeeks()) { self.app = app; self.seen = seen }
+
+    /// The changes to mark on a week: while it waits to be confirmed, or until the person has looked at this revision.
+    public func marks(_ week: ScheduleWeek) -> WeekMarks {
+        let changes = week.changes ?? [], removed = week.removed ?? []
+        guard !changes.isEmpty || !removed.isEmpty else { return .none }
+        let waiting = week.acknowledgement.needed && !week.acknowledgement.acknowledged
+        if !waiting, let person = app.me?.employee.id, let revision = week.revision,
+           (looks["\(person) \(week.weekStart)"] ?? seen.revision(person: person, week: week.weekStart)) == revision { return .none }
+        return WeekMarks(changed: Dictionary(changes.map { ($0.shiftId, $0) }, uniquingKeysWith: { first, _ in first }), removed: removed)
+    }
+
+    /// The person has looked at this week's revision; its marks go once nothing waits to be confirmed.
+    public func looked(at week: ScheduleWeek) {
+        guard let person = app.me?.employee.id, let revision = week.revision else { return }
+        seen.record(person: person, week: week.weekStart, revision: revision)
+        let key = "\(person) \(week.weekStart)"
+        if looks[key] != revision { looks[key] = revision }
+    }
 
     public func week(_ start: String) -> Loadable<ScheduleWeek> { weeks[start] ?? .idle }
 

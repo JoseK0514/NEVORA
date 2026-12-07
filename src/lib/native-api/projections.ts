@@ -76,7 +76,35 @@ export type NativeSchedule = {
   acknowledgement: { acknowledged: boolean; needed: boolean }; changedShiftCount: number;
   /** The published revision shown, named back by POST confirm. A version label, not an authority. */
   revision: string | null;
+  /** The person's own shifts this revision added or changed, with what a changed one was before (Phase 1, Dec 6, 2026).
+   * Measured from the revision they confirmed while the week needs confirming, otherwise from the previous publication. */
+  changes: NativeShiftChange[];
+  /** The person's own shifts this revision took away. */
+  removed: NativeShiftSlot[];
 };
+
+export type NativeShiftSlot = { date: string; startTime: string; endTime: string; locationName: string; positionName: string | null };
+export type NativeShiftChange = { shiftId: string; kind: 'added' | 'changed'; before: NativeShiftSlot | null };
+
+type Snapshot = { sourceShiftId?: string; locationId: string; date: string; startTime: string; endTime: string; positionName?: string | null };
+
+/** Which shown shifts changed and which went away, from the review's own publication diff. Nothing else leaves it: no
+ * note, coworker or other person's row. */
+export function projectChanges(changes: readonly { type: string; before?: Snapshot; after?: Snapshot }[], shown: ReadonlySet<string>, names: ReadonlyMap<string, string>) {
+  const slot = (s: Snapshot): NativeShiftSlot => ({ date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), locationName: names.get(s.locationId) ?? '', positionName: s.positionName ?? null });
+  const byShift = new Map<string, NativeShiftChange>(), removed: NativeShiftSlot[] = [];
+  for (const change of changes) {
+    const id = change.after?.sourceShiftId;
+    if (id && shown.has(id)) {
+      const added = change.type === 'ADDED' && !byShift.has(id);
+      byShift.set(id, { shiftId: id, kind: added ? 'added' : 'changed', before: !added && change.before ? slot(change.before) : byShift.get(id)?.before ?? null });
+    } else if (change.type === 'REMOVED' && change.before) {
+      removed.push(slot(change.before));
+    }
+  }
+  removed.sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  return { changes: [...byShift.values()], removed };
+}
 
 /** An approved can't-work shift stays listed (calloutApproved) but the app leaves it out of week totals (audit F-04). */
 export function projectSchedule(review: EmployeeWeeklyReview, weekStart: string, currentWeekStart: string, timeZone: string): NativeSchedule {
@@ -94,6 +122,7 @@ export function projectSchedule(review: EmployeeWeeklyReview, weekStart: string,
     acknowledgement: { acknowledged: review.acknowledgement.acknowledged, needed: review.acknowledgement.needsAcknowledgement },
     changedShiftCount: review.publicationChanges.length,
     revision: review.displayedRevisionId,
+    ...projectChanges(review.publicationChanges as never, new Set(review.shifts.map(s => s.id)), new Map(review.locations.map(l => [l.id, l.shortName]))),
   };
 }
 
