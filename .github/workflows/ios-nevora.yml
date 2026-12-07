@@ -74,6 +74,7 @@ jobs:
           - native-owner-cover
           - native-owner-history
           - native-owner-hours-export
+          - native-owner-qr-invitation
           - native-owner-schedule
           - native-owner-sign-in
           - native-owner-timecards

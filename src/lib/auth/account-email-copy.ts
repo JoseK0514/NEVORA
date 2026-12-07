@@ -83,3 +83,13 @@ export function workspaceClosedEmail(origin:string,context:AccountEmailContext&{
   `${company} dejó de usar NEVORA, así que ya no puedes iniciar sesión. Habla con ${company} sobre tu horario, tus horas y tu pago.\n\nTus registros se guardan por el tiempo que exige la ley y luego se eliminan. Si tienes preguntas sobre tu información, escribe a ${mail}.\n\n${link}`,
  ],['NEVORA support','Ayuda de NEVORA'],context);
 }
+/** Invite by QR code (Jose, Dec 7, 2026, "A, 15-minute QR"): a notice to the person's registered email once their
+ * account was set up from a QR code at their workplace, so a setup they didn't do is visible to them. No link
+ * besides NEVORA's support page. */
+export function qrActivationNoticeEmail(origin:string,context:AccountEmailContext):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200);
+ return build(link,['Your NEVORA account was set up','Se configuró tu cuenta de NEVORA'],[
+  `Your ${company} account in NEVORA was set up from a QR code shown at your workplace, and a password was chosen for it.\n\nIf you did this, there's nothing else to do. If you didn't, tell ${company} and contact NEVORA support right away.\n\n${link}`,
+  `Tu cuenta de ${company} en NEVORA se configuró con un código QR que se mostró en tu trabajo, y se escogió una contraseña para ella.\n\nSi fuiste tú, no tienes que hacer nada más. Si no fuiste tú, avísale a ${company} y comunícate de inmediato con la ayuda de NEVORA.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}

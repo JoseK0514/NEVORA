@@ -15,12 +15,13 @@ export type InvitationStatusResult =
       registeredEmailMasked:string|null;invitationRevision:number;
       invitation:null|{id:string;state:'ISSUED'|'CONSUMED'|'REVOKED'|'EXPIRED'|'INVALIDATED';
         issuedAt:string;expiresAt:string;issuerName:string};
-      delivery:'UNAVAILABLE'|'PREPARED'|'PROVIDER_ACCEPTED'|'UNKNOWN'|'FAILED';
+      delivery:'UNAVAILABLE'|DeliveryState;
       deliveryAvailable:boolean;
       allowedCommands:('ISSUE'|'REVOKE')[];retryAfterMs:number|null }
   | { state:'unavailable'; reason:AccessFailure };
 
-export type DeliveryState='PREPARED'|'PROVIDER_ACCEPTED'|'UNKNOWN'|'FAILED';
+/** SHOWN_IN_PERSON: issued as a QR code on the Owner's phone (migration 0105); no email carries the link. */
+export type DeliveryState='PREPARED'|'PROVIDER_ACCEPTED'|'UNKNOWN'|'FAILED'|'SHOWN_IN_PERSON';
 
 export type InvitationReceipt={operationId:string;invitationId:string;revision:number;
   employeeId:string;action:'ISSUE'|'REVOKE';committedAt:string;
