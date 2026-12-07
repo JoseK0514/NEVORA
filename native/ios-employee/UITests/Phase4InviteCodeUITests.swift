@@ -294,7 +294,7 @@ final class Phase4InviteCodeUITests: XCTestCase {
         XCTAssertTrue(gone, "The code is gone after NEVORA was in the background")
         XCTAssertTrue(shown, "The code shows")
         XCTAssertEqual(imageLabel, "Código QR para crear la cuenta de Rosa")
-        XCTAssertTrue(expiryLabel.hasPrefix("Funciona una vez, hasta la"), "The expiry in Spanish: \(expiryLabel)")
+        XCTAssertTrue(expiryLabel.hasPrefix("Funciona una vez (hasta la"), "The expiry in Spanish: \(expiryLabel)")
         report(found, "p4-qr-xxxl-es-audit")
     }
 }

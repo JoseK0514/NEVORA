@@ -286,7 +286,7 @@ final class Phase4ScheduleUITests: XCTestCase {
         snapshot("p4-schedule-es-01-day-grid")
         try audit(app, "ES Day grid", into: found)
         drag(app, block, at: 120, by: 60)
-        let changed = text(app, beginningWith: "Turno cambiado a")
+        let changed = text(app, beginningWith: "Turno cambiado (")
         XCTAssertTrue(changed.waitForExistence(timeout: 20), "The drop saved")
         XCTAssertTrue(changed.label.contains("cuando publiques"), "A published week holds the change: \(changed.label)")
         bringToTop(app)
@@ -313,6 +313,10 @@ final class Phase4ScheduleUITests: XCTestCase {
         let block = el(app, luis)
 
         hook("/__mode", ["mode": "block"])
+        // Let the grid settle before the first hold, as test1's audit does; a hold on a moving layout is missed.
+        sleep(2)
+        _ = app.debugDescription
+        snapshot("p4-schedule-04b-before-refusal")
         drag(app, block, at: 120, by: 60)
         let refused = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'The shift wasn’t changed.'")).firstMatch
         XCTAssertTrue(refused.waitForExistence(timeout: 20), "Refused before saving")

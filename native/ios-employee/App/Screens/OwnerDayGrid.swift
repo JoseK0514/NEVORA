@@ -33,7 +33,9 @@ struct OwnerDayGrid: View {
         var span: ShiftSpan
     }
 
-    private static let axis: CGFloat = 52
+    /// The hour column: wide enough for the longest label ("12 p. m.") at full size in every text size the grid shows,
+    /// so a label is never shrunk or cut (the accessibility audit reports scaled text as clipped).
+    @ScaledMetric(relativeTo: .caption2) private var axis: CGFloat = 64
 
     var body: some View {
         let spans: [String: ShiftSpan] = Dictionary(uniqueKeysWithValues: shifts.map { ($0.id, span(of: $0)) })
@@ -43,7 +45,7 @@ struct OwnerDayGrid: View {
         let lifted: String? = drag?.id
         let snapped: ShiftSpan? = drag?.span
         return GeometryReader { (proxy: GeometryProxy) in
-            grid(spans: spans, hours: hours, places: places, lane: proxy.size.width - Self.axis - 4)
+            grid(spans: spans, hours: hours, places: places, lane: proxy.size.width - axis - 4)
         }
         .frame(height: height)
         .coordinateSpace(name: "dayGrid")
@@ -65,7 +67,7 @@ struct OwnerDayGrid: View {
             }
             if let drag, let place = places[drag.id] {
                 liveLabel(drag.span)
-                    .offset(x: Self.axis + CGFloat(place.column) * lane / CGFloat(place.columns), y: max(0, y(drag.span.start, hours) - 34))
+                    .offset(x: axis + CGFloat(place.column) * lane / CGFloat(place.columns), y: max(0, y(drag.span.start, hours) - 34))
                     .zIndex(3)
                     .allowsHitTesting(false)
             }
@@ -78,7 +80,7 @@ struct OwnerDayGrid: View {
         let layer: Double = drag?.id == shift.id ? 2 : (placing[shift.id] != nil ? 1 : 0)
         return block(shift, span: span, height: height)
             .frame(width: max(width - 4, 40))
-            .offset(x: Self.axis + CGFloat(place.column) * width, y: y(span.start, hours))
+            .offset(x: axis + CGFloat(place.column) * width, y: y(span.start, hours))
             .zIndex(layer)
     }
 
@@ -99,8 +101,8 @@ struct OwnerDayGrid: View {
             HStack(alignment: .center, spacing: 6) {
                 Text(verbatim: Self.hourLabel(value))
                     .font(NV.Font.inter(11.5, .medium, relativeTo: .caption2)).foregroundStyle(NV.Color.grey).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(width: Self.axis - 8, alignment: .trailing)
+                    .lineLimit(1).fixedSize()
+                    .frame(width: axis - 8, alignment: .trailing)
                 Rectangle().fill(value == 24 ? NV.Color.fieldEdge.opacity(0.5) : NV.Color.line).frame(height: 1)
             }
             .frame(height: 16)

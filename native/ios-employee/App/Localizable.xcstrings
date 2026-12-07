@@ -2806,7 +2806,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambio deshecho. El turno vuelve a %@."
+            "value": "Cambio deshecho. El turno vuelve a su horario anterior (%@)."
           }
         }
       }
@@ -10206,7 +10206,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turno cambiado a %@."
+            "value": "Turno cambiado (%@)."
           }
         }
       }
@@ -10216,7 +10216,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turno cambiado a %@. Las personas lo ven cuando publiques."
+            "value": "Turno cambiado (%@). Las personas lo ven cuando publiques."
           }
         }
       }
@@ -14546,7 +14546,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funciona una vez, hasta las %@."
+            "value": "Funciona una vez (hasta las %@)."
           }
         }
       }
