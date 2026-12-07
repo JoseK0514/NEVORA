@@ -63,7 +63,7 @@ struct HelpView: View {
             "Choose Approve or Decline. The person gets a notification with your answer.",
         ]),
         Topic(id: "team", title: "Add an employee", glyph: "profile", steps: [
-            "Open More, then Team, and choose Add person.",
+            "Open Team and choose Add person.", // The Owner's Team tab (Phase 1 merge, deda7a8b6).
             "Enter their name and how to reach them, then choose Add person.",
             "They get an invitation to sign in with their own Employee ID.",
         ]),

@@ -6491,16 +6491,6 @@
         }
       }
     },
-    "Open More, then Team, and choose Add person.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Más, luego Equipo, y elige Añadir persona."
-          }
-        }
-      }
-    },
     "Open NEVORA on the web": {
       "localizations": {
         "es": {
@@ -6547,6 +6537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir Configuración"
+          }
+        }
+      }
+    },
+    "Open Team and choose Add person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Equipo y elige Añadir persona."
           }
         }
       }
