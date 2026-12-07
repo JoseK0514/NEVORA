@@ -312,9 +312,25 @@ Built on `claude/ios-phase3`, no Simulator used:
 - `generate-project.py` adds the widget target and its embed phase; `tools/strings.py` checks both catalogs.
 - `xcodebuild build-for-testing` succeeds for the app and the extension; strings check: 1611 keys, 0 problems.
 
-Not yet: the app writing the snapshot from its stores and clearing it at sign-out, `RootView` reading `GlanceLink`
-and the pending link, Live Activity token reporting, the notification service extension, Face ID, Liquid Glass, and
-every on-screen check. Those need a Simulator, the Remember me merge, or Jose's account decisions.
+Later the same day, after builds were cleared (commits `9045290fc`, `ffbb28b8f`, `0241d5946`, `2906a5388`):
+
+- The app writes the glance snapshot from Home, Hours and the Owner's stores and clears it at every session end;
+  `RootView` follows widget, Live Activity and Siri links and a banner's Review.
+- Live Activity "On shift": started and ended from Hours now, with a break timer and a stale date 8 h after clock-in;
+  push-to-start and update tokens reported under the signed push challenge to the three routes in "Server work" (a 404
+  reads as "not offered"); a More switch to turn it off; a swipe-away is remembered for that punch.
+- Banner approval: `OWNER_REQUEST` with Approve (`.authenticationRequired`) and Review; the notification service
+  rewrites "Open NEVORA." from the preview route within 8 s; approval reads the request fresh, runs the outside-approval
+  and schedule checks, sends one decision under one operation ID, and says the outcome in a local notification.
+- Face ID: a switch in More, a cover window above the app (it covers sheets and alerts and keeps VoiceOver inside),
+  2 minutes away, the password as fallback, and a changed enrollment turning the switch off.
+- Kit tests: 226 pass. Strings check: 1632 keys, 0 problems.
+- Simulator UI runs (`UITests/Phase3UITests.swift`, iPhone 18 Pro, local fictional stand-in): all four pass. Apple's
+  audit on every state with 0 counted issues; leak scan 0 on every run. The runs found and fixed three bugs: a crash
+  after Approve on a banner, the cover not covering sheets or VoiceOver, and an orphaned period at the largest size.
+
+Still open: widget rendering evidence on the Home Screen, the real Face ID prompt (the tests use a Debug stand-in),
+push-to-start on a device (needs Jose's push setup), the Liquid Glass before/after screenshots, and a Reduce Motion run.
 
 ## Order of work
 
@@ -351,8 +367,10 @@ every on-screen check. Those need a Simulator, the Remember me merge, or Jose's 
 1. **Apple account (Jose's hands):** enable Push Notifications and App Groups on the App ID; register the App Group
    (`group.com.velani.nevora.employee.development`, and the production one later); register the widget and
    notification service App IDs with the App Group; the APNs auth key in the server's secret store when Codex asks.
-2. **Security:** move the session token into a shared Keychain access group so the notification service can fetch the
-   banner preview. Without it, the banner stays generic and Owners approve from inside the app.
+2. **Security:** let the app copy the Owner's session into a shared Keychain access group (keychain sharing on the App
+   ID, then `NEVORASharedKeychainGroup` in Info.plist) so the notification service can fetch the banner preview. The
+   code is in and dormant until then; Employees never share theirs, and sign-out removes the copy. Without it, the
+   banner stays generic and Owners approve from inside the app.
 3. **Liquid Glass:** ship or not, from the screenshots.
 4. **Minimum iOS 18:** the roadmap recommends it; it removes the availability guards. Not blocking.
 5. **Spanish phrases for Siri:** confirm with one or two real employees before release.
