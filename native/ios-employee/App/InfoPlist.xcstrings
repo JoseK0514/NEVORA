@@ -1,0 +1,14 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Face ID permission, shown once when the person turns on Open with Face ID.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "NEVORA uses Face ID to open the app on this iPhone." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "NEVORA usa Face ID para abrir la app en este iPhone." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

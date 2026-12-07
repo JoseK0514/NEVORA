@@ -25,6 +25,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>nevora</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -35,6 +46,10 @@
 	<string>$(NEVORA_BACKEND_ORIGIN)</string>
 	<key>NEVORAPortalDomain</key>
 	<string>$(NEVORA_PORTAL_DOMAIN)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>NEVORA uses Face ID to open the app on this iPhone.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Inter.ttf</string>

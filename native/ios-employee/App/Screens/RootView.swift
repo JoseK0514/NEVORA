@@ -5,6 +5,9 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(BillingStore.self) private var billing
     @Environment(PushStore.self) private var push
+    @Environment(AppLock.self) private var lock
+    @Environment(LiveActivityCenter.self) private var shifts
+    @Environment(LinkInbox.self) private var links
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -41,6 +44,10 @@ struct RootView: View {
                 VStack { Spacer(); BillingUnavailableNote().padding(.horizontal, 16).padding(.bottom, 96) }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            // Face ID is on and NEVORA was away: the cover sits over everything until Face ID or the password.
+            if lock.locked, app.signedInId != nil {
+                LockCover().transition(.opacity)
+            }
             // App-switcher privacy: schedule and request details are covered while the app is not active.
             if scenePhase != .active, app.signedInId != nil {
                 LaunchView().transition(.opacity)
@@ -51,12 +58,50 @@ struct RootView: View {
         // Whether this iPhone gets notifications, read at sign-in and on every return; sign-out forgets what it showed.
         .task(id: app.signedInId) { if app.signedInId != nil { await push.refresh() } else { push.reset() } }
         .onChange(of: scenePhase) { _, now in if now == .active, app.signedInId != nil { Task { await push.refresh() } } }
+        // Phase 3: the Face ID cover, the widgets' snapshot, the On shift Live Activity and the banner's shared session
+        // follow who is signed in; sign-out and every session end clear them.
+        .onChange(of: sessionKey, initial: true) { sessionChanged() }
+        .onChange(of: scenePhase) { _, now in
+            switch now {
+            case .background: lock.didEnterBackground()
+            case .active: lock.willEnterForeground(); links.collect()
+            default: break
+            }
+        }
+        .onOpenURL { url in if let link = GlanceLink(url: url) { links.pending = link } }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: lock.locked)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
         .feedback(.done, trigger: phaseKey) { old, new in old == "signedOut" && new.hasPrefix("in-") }
         // A purchase or a plan change reopens a paused company: the same light tap as NEVORA opens.
         .feedback(.done, trigger: phaseKey) { old, new in old.hasSuffix("-paused") && new.hasPrefix("in-") && !new.hasSuffix("-paused") }
+    }
+
+    private var sessionKey: String {
+        switch app.phase {
+        case .launching: "launching"
+        case .signedOut: "signedOut"
+        case .signedIn(let me): "employee-\(me.employee.id)"
+        case .signedInOwner(let owner): "owner-\(owner.employee.id)"
+        case .unreachable: "unreachable"
+        }
+    }
+
+    private func sessionChanged() {
+        switch app.phase {
+        case .signedOut:
+            lock.signedOut(); shifts.stop(); GlanceWriter.clear(); SessionShare.clear()
+        case .signedIn(let me):
+            lock.signedIn(me.employee.id); shifts.start(employeeId: me.employee.id, client: app.client); SessionShare.sync(owner: false)
+        case .signedInOwner(let owner):
+            lock.signedIn(owner.employee.id); shifts.stop(); SessionShare.sync(owner: true)
+            #if DEBUG
+            Task { await TestBanner.schedule(app.client) }
+            #endif
+        case .launching, .unreachable:
+            break
+        }
     }
 
     private var phaseKey: String {

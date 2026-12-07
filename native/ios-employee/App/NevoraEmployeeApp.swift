@@ -7,6 +7,8 @@ struct NevoraEmployeeApp: App {
     @State private var signup: SignupStore?
     @State private var billing: BillingStore?
     @State private var push: PushStore?
+    @State private var shifts: LiveActivityCenter?
+    @State private var lock = AppLock(gate: LocalBiometricGate(), memory: DefaultsLockMemory())
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var configurationProblem = false
     @Environment(\.scenePhase) private var scenePhase
@@ -37,6 +39,7 @@ struct NevoraEmployeeApp: App {
             _push = State(initialValue: PushStore(app: model, system: Self.pushSystem(), keys: KeychainPushKeyStore(service: service + ".push"),
                                                   memory: DefaultsPushMemory()))
             _signup = State(initialValue: SignupStore(client: client, vault: vault))
+            _shifts = State(initialValue: LiveActivityCenter(keys: KeychainPushKeyStore(service: service + ".push"), memory: DefaultsPushMemory()))
         } else {
             _configurationProblem = State(initialValue: true)
         }
@@ -91,12 +94,15 @@ struct NevoraEmployeeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let app, let signup, let billing, let push {
+                if let app, let signup, let billing, let push, let shifts {
                     RootView()
                         .environment(app)
                         .environment(signup)
                         .environment(billing)
                         .environment(push)
+                        .environment(shifts)
+                        .environment(lock)
+                        .environment(LinkInbox.shared)
                         .task { await app.launch() }
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { Task { await app.resume() } }

@@ -25,6 +25,7 @@ struct MoreView: View {
                            phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? me.profile.phone,
                            pendingEmail: details?.pending?.email, edit: { editing = $0 })
             PasswordRow { changingPassword = true }
+            FaceIDRow()
             NavigationLink { AvailabilityView(store: availability) } label: {
                 CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
                     Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
@@ -35,6 +36,7 @@ struct MoreView: View {
             .accessibilityIdentifier("more.availability")
             CalendarLinkRow()
             NotificationsRow(owner: false)
+            LockScreenShiftRow()
             AccountSections(employeeId: me.employee.id, howTo: .employee)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
@@ -82,6 +84,7 @@ struct OwnerMoreView: View {
                            phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? owner.profile.phone,
                            pendingEmail: details?.pending?.email, signInEmail: true, edit: { editing = $0 })
             PasswordRow { changingPassword = true }
+            FaceIDRow()
             OwnerCompanyCard(owner: owner)
             OwnerManageCard(owner: owner)
             NotificationsRow(owner: true)

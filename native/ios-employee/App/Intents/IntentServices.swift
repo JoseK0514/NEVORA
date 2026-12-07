@@ -38,26 +38,26 @@ enum IntentServices {
     }
 
     /// A fresh Employee snapshot, saved for the widgets; nil when the server didn't answer in time.
-    static func refreshEmployee(_ client: APIClient) async -> GlanceSnapshot? {
-        await quickly {
+    @MainActor static func refreshEmployee(_ client: APIClient) async -> GlanceSnapshot? {
+        let snapshot = await quickly {
             async let me = client.me()
             async let home = client.home()
             async let hours = try? client.hoursNow()
-            let snapshot = GlanceSnapshot.employee(id: try await me.employee.id, home: try await home, hours: await hours, now: .now)
-            try? glance?.save(snapshot)
-            return snapshot
+            return GlanceSnapshot.employee(id: try await me.employee.id, home: try await home, hours: await hours, now: .now)
         }
+        if let snapshot { GlanceWriter.save(snapshot) }
+        return snapshot
     }
 
     /// A fresh Owner snapshot (Today, and Requests when it answers), saved for the widgets.
-    static func refreshOwner(_ client: APIClient) async -> GlanceSnapshot? {
-        await quickly {
+    @MainActor static func refreshOwner(_ client: APIClient) async -> GlanceSnapshot? {
+        let snapshot = await quickly {
             async let me = client.ownerMe()
             async let today = client.ownerToday()
             async let requests = try? client.ownerRequests()
-            let snapshot = GlanceSnapshot.owner(id: try await me.employee.id, today: try await today, requests: await requests, now: .now)
-            try? glance?.save(snapshot)
-            return snapshot
+            return GlanceSnapshot.owner(id: try await me.employee.id, today: try await today, requests: await requests, now: .now)
         }
+        if let snapshot { GlanceWriter.save(snapshot) }
+        return snapshot
     }
 }

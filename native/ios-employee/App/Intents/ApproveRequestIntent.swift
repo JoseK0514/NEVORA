@@ -82,49 +82,8 @@ struct ApproveRequestIntent: AppIntent {
             try await requestConfirmation() // iOS 17 asks without the summary; the parameter summary names the request.
         }
 
-        guard let fresh = await IntentServices.quickly({ try await client.ownerRequests() }) else {
-            return .result(dialog: IntentDialog(stringLiteral: String(localized: "Requests didn’t load. Nothing was approved. Try again.")))
-        }
-        let operation = UUID()
-        var check = OutsideApproval.check(request.id, seenRevision: request.revision, in: fresh, operationId: operation)
-        if case .ready(.timeOff(let id, _, _)) = check, let item = fresh.timeOff.items.first(where: { $0.id == id }) {
-            check = await Self.timeOffCheck(item, client: client) ? check : .needsReview
-        }
-        switch check {
-        case .gone: return .result(dialog: IntentDialog(stringLiteral: String(localized: "This request was already decided or withdrawn.")))
-        case .changed: return .result(dialog: IntentDialog(stringLiteral: String(localized: "This request changed. Open NEVORA to review it.")))
-        case .needsReview: return .result(dialog: IntentDialog(stringLiteral: String(localized: "This request needs a look in NEVORA before you approve it.")))
-        case .ready(let decision):
-            return .result(dialog: IntentDialog(stringLiteral: await Self.send(decision, client: client, request: request)))
-        }
-    }
-
-    /// Time off goes ahead only when the Owner's schedule shows it lands on no shift.
-    static func timeOffCheck(_ item: OwnerTimeOff, client: APIClient) async -> Bool {
-        let mondays = TimeOffConflicts.weeks(for: item)
-        var weeks: [OwnerWeek] = []
-        for monday in mondays {
-            guard let week = await IntentServices.quickly({ try await client.ownerWeek(monday) }) else { return false }
-            weeks.append(week)
-        }
-        return weeks.count == mondays.count && OutsideApproval.timeOffClear(item, weeks: weeks)
-    }
-
-    /// Sends once, and once more with the same operation ID when the first answer is lost.
-    static func send(_ decision: OwnerDecision, client: APIClient, request: OwnerRequestEntity) async -> String {
-        for _ in 0..<2 {
-            switch await IntentServices.quickly(seconds: 8, { try await client.decide(decision) }) {
-            case .done?:
-                switch request.kind {
-                case .timeOff: return String(localized: "Time off approved for \(request.name).")
-                case .shiftChange: return String(localized: "Shift change approved for \(request.name).")
-                case .timeFix: return String(localized: "Time fix approved for \(request.name).")
-                }
-            case .changed?: return String(localized: "This request changed. Open NEVORA to review it.")
-            case .refused?: return String(localized: "NEVORA couldn’t approve this request. Open NEVORA to see why.")
-            case .unknown?, nil: continue
-            }
-        }
-        return String(localized: "We couldn’t confirm the approval. Try again: it won’t be sent twice.")
+        let outcome = await OutsideApprover(client: client).approve(request.id, seenRevision: request.revision)
+        if case .approved = outcome { _ = await IntentServices.refreshOwner(client) }
+        return .result(dialog: IntentDialog(stringLiteral: ApprovalWords.text(outcome, name: request.name)))
     }
 }

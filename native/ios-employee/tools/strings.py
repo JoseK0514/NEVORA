@@ -3,8 +3,9 @@
 
 usage: strings.py DERIVED_DATA [--merge TRANSLATIONS.py]
 
-Reads every *.stringsdata the app (NEVORA) and the widget extension (NevoraWidgets) produced under DERIVED_DATA and checks
-each against its own catalog (App/Localizable.xcstrings, Widgets/Localizable.xcstrings), then:
+Reads every *.stringsdata the app (NEVORA), the widget extension (NevoraWidgets) and the notification service
+(NevoraNotificationService) produced under DERIVED_DATA and checks each against its own catalog (App/, Widgets/ and
+NotificationService/Localizable.xcstrings), then:
   - reports keys missing from App/Localizable.xcstrings or without a Spanish value,
   - reports Spanish values whose placeholders differ from the key's,
   - reports copy that breaks docs/design/voice.md: hype and filler words, exclamation marks, emoji and em dashes,
@@ -18,7 +19,8 @@ import glob, json, re, runpy, sys, pathlib
 
 root = pathlib.Path(__file__).resolve().parent.parent
 # Each target's build folder name and the catalog its strings belong in.
-targets = [('NEVORA', root / 'App' / 'Localizable.xcstrings'), ('NevoraWidgets', root / 'Widgets' / 'Localizable.xcstrings')]
+targets = [('NEVORA', root / 'App' / 'Localizable.xcstrings'), ('NevoraWidgets', root / 'Widgets' / 'Localizable.xcstrings'),
+           ('NevoraNotificationService', root / 'NotificationService' / 'Localizable.xcstrings')]
 spec = re.compile(r'%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)')
 
 # Words and marks the voice rules ban in either language (docs/native/ios-app-roadmap.md, "Words we don't use").

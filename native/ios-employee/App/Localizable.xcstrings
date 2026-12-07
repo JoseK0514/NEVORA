@@ -1211,6 +1211,16 @@
         }
       }
     },
+    "1 request to review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 solicitud para revisar"
+          }
+        }
+      }
+    },
     "1 shift": {
       "localizations": {
         "es": {
@@ -1561,6 +1571,16 @@
         }
       }
     },
+    "A timer from clock-in to clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un contador desde que ponchas la entrada hasta la salida."
+          }
+        }
+      }
+    },
     "About %@ this week · %@ so far": {
       "localizations": {
         "es": {
@@ -1907,6 +1927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajuste"
+          }
+        }
+      }
+    },
+    "After 2 minutes away. Your password still works.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de 2 minutos fuera. Tu contraseña sigue funcionando."
           }
         }
       }
@@ -5151,6 +5181,46 @@
         }
       }
     },
+    "Face ID changed on this iPhone, so this turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID cambió en este iPhone, así que esto se desactivó."
+          }
+        }
+      }
+    },
+    "Face ID changed on this iPhone. Sign in with your password to open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID cambió en este iPhone. Inicia sesión con tu contraseña para abrir NEVORA."
+          }
+        }
+      }
+    },
+    "Face ID didn’t match, so it’s still off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no coincidió, así que sigue desactivado."
+          }
+        }
+      }
+    },
+    "Face ID isn’t available. Use your password to open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no está disponible. Usa tu contraseña para abrir NEVORA."
+          }
+        }
+      }
+    },
     "Family emergency": {
       "localizations": {
         "es": {
@@ -6431,6 +6501,16 @@
         }
       }
     },
+    "Live Activities are off for NEVORA in iPhone Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las Actividades en vivo de NEVORA están desactivadas en Configuración del iPhone."
+          }
+        }
+      }
+    },
     "Load latest": {
       "localizations": {
         "es": {
@@ -6817,6 +6897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA todavía no confirmó que se guardó. Desliza hacia abajo para actualizar antes de guardar de nuevo."
+          }
+        }
+      }
+    },
+    "NEVORA didn’t open. Try again, or use your password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no se abrió. Inténtalo de nuevo o usa tu contraseña."
           }
         }
       }
@@ -8241,6 +8331,26 @@
         }
       }
     },
+    "Open NEVORA on this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir NEVORA en este iPhone."
+          }
+        }
+      }
+    },
+    "Open NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA."
+          }
+        }
+      }
+    },
     "Open Requests and choose Request time off.": {
       "localizations": {
         "es": {
@@ -8337,6 +8447,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abierto hasta el %@"
+          }
+        }
+      }
+    },
+    "Open with Face ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Face ID"
+          }
+        }
+      }
+    },
+    "Open with Optic ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Optic ID"
+          }
+        }
+      }
+    },
+    "Open with Touch ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir con Touch ID"
           }
         }
       }
@@ -10121,6 +10261,16 @@
         }
       }
     },
+    "Set up Face ID in iPhone Settings first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero configura Face ID en Configuración del iPhone."
+          }
+        }
+      }
+    },
     "Set up the Clocker": {
       "localizations": {
         "es": {
@@ -10427,6 +10577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar código"
+          }
+        }
+      }
+    },
+    "Show my shift on the Lock Screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver mi turno en la pantalla bloqueada"
           }
         }
       }
@@ -13391,6 +13551,16 @@
         }
       }
     },
+    "Turn on Face ID for NEVORA on this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar Face ID para NEVORA en este iPhone."
+          }
+        }
+      }
+    },
     "Turn on notifications": {
       "localizations": {
         "es": {
@@ -13577,6 +13747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa un máximo de 1,024 caracteres."
+          }
+        }
+      }
+    },
+    "Use password instead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar contraseña"
           }
         }
       }
