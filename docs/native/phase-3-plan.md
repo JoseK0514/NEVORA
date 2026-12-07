@@ -375,4 +375,5 @@ push-to-start on a device (needs Jose's push setup), the Liquid Glass before/aft
    banner stays generic and Owners approve from inside the app.
 3. **Liquid Glass:** system chrome only (decided); ship or not, from the before/after screenshots.
 4. **Minimum iOS 18:** decided December 7; done.
-5. **Spanish phrases for Siri:** Jose is reviewing the 8 phrases in `App/AppShortcuts.xcstrings`; unchanged until he replies.
+5. **Spanish phrases for Siri:** Jose approved all 8 in `App/AppShortcuts.xcstrings` as written (December 7); final for
+   the first release, kept exactly as they are.
