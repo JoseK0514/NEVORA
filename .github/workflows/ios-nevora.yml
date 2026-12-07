@@ -152,7 +152,12 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run typecheck
       - name: Unit tests
-        run: npm test -- --maxWorkers=1 --exclude src/test/manual-publication.test.ts
+        # A command-line --exclude replaces the unit config's list, so its entries (the defaults plus native/**) are
+        # repeated here before the one known failure. Expect 1588 test files.
+        run: >-
+          npm test -- --maxWorkers=1
+          --exclude '**/node_modules/**' --exclude '**/dist/**' --exclude '**/.{idea,git,cache,output,temp}/**'
+          --exclude 'native/**' --exclude src/test/manual-publication.test.ts
       # Known failure that predates the iPhone work (it fails at Phase 0B, 4f8b8a222): the checked-in web manuals no
       # longer match the application's content hash. Web manuals are Codex's area. Shown as a warning, not hidden.
       - name: Web manuals check (known failure, owned by the web manuals)
