@@ -183,6 +183,11 @@ public actor APIClient {
     public func ownerToday() async throws -> OwnerToday { try await get("api/mobile/v1/owner/today") }
     public func ownerRequests() async throws -> OwnerRequests { try await get("api/mobile/v1/owner/requests") }
     public func home() async throws -> Home { try await get("api/mobile/v1/employee/home") }
+    /// Who else works at the same place during one of the person's own published shifts.
+    public func coworkers(shift: String) async throws -> ShiftCoworkers {
+        let id = shift.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? shift
+        return try await get("api/mobile/v1/employee/shifts/\(id)/coworkers")
+    }
     public func schedule(week: String?) async throws -> ScheduleWeek {
         try await get("api/mobile/v1/employee/schedule/\(week ?? "current")")
     }

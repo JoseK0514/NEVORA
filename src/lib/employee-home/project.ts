@@ -61,7 +61,7 @@ export function projectEmployeeHome(input:HomeSnapshot):EmployeeHomeRead{
    if(sources[itemSource[row.ref.kind]].state==='unavailable')continue;
    const key=row.ref.kind+':'+row.ref.id,old=merged.get(key);
    if(old){if(old.ref.version!==row.ref.version)throw Error('Mixed source revisions');
-    merged.set(key,{...old,required:old.required||row.required,actionable:old.actionable||row.actionable,label:row.ref.kind==='SCHEDULE'&&(old.required||row.required)?'Schedule updated — review required':[old.label,row.label].sort()[0],changedAt:old.changedAt>row.changedAt?old.changedAt:row.changedAt});
+    merged.set(key,{...old,required:old.required||row.required,actionable:old.actionable||row.actionable,label:row.ref.kind==='SCHEDULE'&&(old.required||row.required)?'Schedule updated — review required':[old.label,row.label].sort()[0],changedAt:old.changedAt>row.changedAt?old.changedAt:row.changedAt,...(old.locations||row.locations?{locations:[...new Set([...(old.locations??[]),...(row.locations??[])])].sort()}:{})});
    }else merged.set(key,row);
   }
   const available=sources.schedule.state!=='unavailable'&&input.publicationState!=='unavailable';

@@ -99,6 +99,8 @@ it('canonical confirmation removes required weekly update; equivalent own terms 
  let r=await home();if(!('snapshot' in r))throw Error('No Home');expect(r.snapshot.attention.filter(i=>i.ref.kind==='SCHEDULE')).toEqual([]);
  await publishScheduleWithRevision({locationId:'loc-1',weekStart:fixture.week,managerId:'QAOWNER'},db.executor);r=await home();if(!('snapshot' in r))throw Error('No Home');expect(r.snapshot.attention.filter(i=>i.ref.kind==='SCHEDULE')).toEqual([]);
  await q('UPDATE shifts SET start_time=\'09:00\' WHERE id=$1',[fixture.sourceId]);await publishScheduleWithRevision({locationId:'loc-1',weekStart:fixture.week,managerId:'QAOWNER'},db.executor);r=await home();if(!('snapshot' in r))throw Error('No Home');expect(r.snapshot.attention.filter(i=>i.ref.kind==='SCHEDULE')).toMatchObject([{required:true,label:'Schedule updated — review required'}]);
+ // The iPhone app names the place (Phase 1, Dec 6, 2026): the short name of the location whose shift changed.
+ {const [loc]=await db.executor.query<{short_name:string}>({text:"SELECT short_name FROM locations WHERE id='loc-1'",values:[]});expect(r.snapshot.attention.find(i=>i.ref.kind==='SCHEDULE')?.locations).toEqual([loc.short_name]);}
 });
 it('Home impression never marks read; explicit current detail receipt removes info and edited same-status content resurfaces',async()=>{
  await home();expect(await q('SELECT * FROM employee_attention_receipts')).toEqual([]);

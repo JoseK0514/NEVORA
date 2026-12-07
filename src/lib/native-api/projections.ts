@@ -51,7 +51,7 @@ const ATTENTION_KINDS = { SCHEDULE: 'schedule', EXCHANGE: 'shift_change', TIME_O
 export type NativeHome =
   | { state: 'ready' | 'partial'; observedAt: string; timeZone: string; publicationState: 'complete' | 'partial' | 'unavailable';
       unpublishedLocations: string[]; currentShift: NativeAssignment | null; nextShift: NativeAssignment | null; allSet: boolean;
-      attention: { kind: (typeof ATTENTION_KINDS)[keyof typeof ATTENTION_KINDS]; id: string; label: string; required: boolean; actionable: boolean; deadlineAt: string | null; changedAt: string }[] }
+      attention: { kind: (typeof ATTENTION_KINDS)[keyof typeof ATTENTION_KINDS]; id: string; label: string; required: boolean; actionable: boolean; deadlineAt: string | null; changedAt: string; locations?: string[] }[] }
   | { state: 'unavailable' };
 
 /** Company Updates are deferred in the first iPhone release, so communication items are not projected. */
@@ -64,7 +64,8 @@ export function projectHome(read: EmployeeHomeRead): NativeHome {
     currentShift: projectAssignment(s.currentShift, s.timeZone), nextShift: projectAssignment(s.nextShift, s.timeZone), allSet: read.allSet,
     attention: s.attention.flatMap(item => {
       const kind = ATTENTION_KINDS[item.ref.kind as keyof typeof ATTENTION_KINDS];
-      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: isoInstant(item.deadlineAt), changedAt: isoInstant(item.changedAt) }] : [];
+      return kind ? [{ kind, id: item.ref.id, label: item.label, required: item.required, actionable: item.actionable, deadlineAt: isoInstant(item.deadlineAt), changedAt: isoInstant(item.changedAt),
+        ...(kind === 'schedule' && item.locations?.length ? { locations: item.locations } : {}) }] : [];
     }),
   };
 }

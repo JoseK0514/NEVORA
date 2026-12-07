@@ -1231,6 +1231,16 @@
         }
       }
     },
+    "Add to Calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir al calendario"
+          }
+        }
+      }
+    },
     "Add your first person": {
       "localizations": {
         "es": {
@@ -1251,12 +1261,32 @@
         }
       }
     },
+    "Added to your calendar.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió a tu calendario."
+          }
+        }
+      }
+    },
     "Address copied": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Dirección copiada"
+          }
+        }
+      }
+    },
+    "Adds it again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo añade otra vez"
           }
         }
       }
@@ -2761,6 +2791,26 @@
         }
       }
     },
+    "Coworkers didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus compañeros no cargaron."
+          }
+        }
+      }
+    },
+    "Coworkers didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus compañeros no se actualizaron."
+          }
+        }
+      }
+    },
     "Create my company": {
       "localizations": {
         "es": {
@@ -4161,6 +4211,16 @@
         }
       }
     },
+    "In your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu calendario"
+          }
+        }
+      }
+    },
     "Install the version your company shared with you.": {
       "localizations": {
         "es": {
@@ -4771,6 +4831,16 @@
         }
       }
     },
+    "More people work this shift than shown here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay más personas en este turno de las que se muestran aquí."
+          }
+        }
+      }
+    },
     "Move": {
       "localizations": {
         "es": {
@@ -5127,6 +5197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no tienes notificaciones."
+          }
+        }
+      }
+    },
+    "No one else is scheduled at %@ during this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie más tiene turno en %@ a esa hora."
           }
         }
       }
@@ -7321,6 +7401,16 @@
         }
       }
     },
+    "Shift at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno en %@"
+          }
+        }
+      }
+    },
     "Shift changes": {
       "localizations": {
         "es": {
@@ -7827,6 +7917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empieza"
+          }
+        }
+      }
+    },
+    "Starts in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza en %@"
           }
         }
       }
@@ -10351,6 +10451,16 @@
         }
       }
     },
+    "Week of %@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana del %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "We’ll send a link to confirm a new address.": {
       "localizations": {
         "es": {
@@ -10577,6 +10687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correo del trabajo"
+          }
+        }
+      }
+    },
+    "Working with you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajan contigo"
           }
         }
       }
@@ -11597,6 +11717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Conéctate e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "You’re offline. Coworkers didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Tus compañeros no cargaron."
           }
         }
       }

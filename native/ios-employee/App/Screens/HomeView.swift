@@ -74,7 +74,7 @@ struct HomeView: View {
             if let error = store.home.error, error != .offline {
                 StaleNote(error: error, stale: Text("Home didn’t refresh.")) { await store.load() }
             }
-            NextShiftCard(home: home, open: { tab = .schedule }).arrive(2)
+            NextShiftCard(home: home, store: store, open: { tab = .schedule }).arrive(2)
             AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } }).arrive(3)
         } else if let error = store.home.error {
             LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }
@@ -89,6 +89,8 @@ struct HomeView: View {
 /// is final, then the way into the schedule.
 struct NextShiftCard: View {
     let home: Home
+    /// Coworkers for the shift come from Home's store; without one the card shows the shift alone.
+    var store: HomeStore? = nil
     var open: () -> Void
 
     var body: some View {
@@ -105,6 +107,9 @@ struct NextShiftCard: View {
             }
             VStack(alignment: .leading, spacing: 16) {
                 if let shift {
+                    if !live, let start = shift.interval(timeZone: home.timeZone)?.start {
+                        StartsIn(start: start)
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
                             .font(NV.Font.inter(26, .bold, relativeTo: .title)).tracking(-0.5).monospacedDigit()
@@ -120,6 +125,8 @@ struct NextShiftCard: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("home.shiftDetails")
+                    if let store { CoworkersList(store: store, shift: shift) }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("No upcoming shifts").font(NV.Font.title).foregroundStyle(NV.Color.ink)
@@ -127,6 +134,15 @@ struct NextShiftCard: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            }
+            .padding(.horizontal, NV.Space.inset).padding(.top, 8).padding(.bottom, shift == nil ? 0 : 12)
+            if let shift {
+                // Add to Calendar is a row of the card, between hairlines, not another pill beside View schedule.
+                RowDivider().padding(.trailing, NV.Space.inset)
+                CalendarRow(shift: shift, timeZone: home.timeZone)
+                RowDivider().padding(.trailing, NV.Space.inset)
+            }
+            VStack(alignment: .leading, spacing: 16) {
                 if !home.unpublishedLocations.isEmpty {
                     InsetNote(icon: "info", title: Text("Not published yet at \(ListFormatter.localizedString(byJoining: home.unpublishedLocations))"),
                               detail: Text("Shifts there can still change."))
@@ -135,7 +151,7 @@ struct NextShiftCard: View {
                     .buttonStyle(QuietButtonStyle())
                     .accessibilityIdentifier("home.shift")
             }
-            .padding(.horizontal, NV.Space.inset).padding(.top, 8).padding(.bottom, NV.Space.inset)
+            .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, NV.Space.inset)
         }
         .card(padding: 0)
     }
@@ -156,11 +172,15 @@ struct LiveChip: View {
     }
 }
 
-/// What needs the person, one row each, with the one action a row asks for.
+/// What needs the person (Jose, Dec 6, 2026: "more premium, clean and elevated"; Jose picked "B, solid teal Review").
+/// A single required item gets its own card: a "Needs you" status, the change as the card's headline, the week and
+/// places, and one solid teal Review, the only filled action on the card, which sets it apart from View schedule. Two or more items, or one that only informs, stay a list of pressable rows with a teal
+/// "Review" and chevron, and the count shows in the header.
 struct AttentionCard: View {
     let home: Home
     @Binding var tab: AppTab
     var openWeek: (String) -> Void = { _ in }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if home.attention.isEmpty {
@@ -170,29 +190,68 @@ struct AttentionCard: View {
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
             }
+        } else if home.attention.count == 1, let item = home.attention.first, item.required && item.actionable {
+            spotlightCard(item)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("Needs you")) { CountPill(count: home.attention.count) }
+                CardHeader(title: Text("Needs you")) {
+                    if home.attention.count > 1 { CountPill(count: home.attention.count) }
+                }
                 ForEach(Array(home.attention.enumerated()), id: \.offset) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    Button {
-                        if item.kind == "schedule", CalendarMath.date(item.id) != nil { openWeek(item.id) }
-                        tab = destination(item)
-                    } label: {
-                        CardRow(leading: { RowGlyph(name: icon(item.kind), tone: item.required ? .warning : nil) },
-                                title: title(item), detail: detail(item), stacksTrailing: item.required && item.actionable, trailing: {
-                            if item.required && item.actionable { RowAction(title: "Review") }
-                            else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
-                        })
-                    }
-                    .buttonStyle(RowPressStyle())
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier(item.kind == "schedule" ? "home.reviewWeek" : "")
+                    Button { go(item) } label: { row(item) }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(item.kind == "schedule" ? "home.reviewWeek" : "")
                 }
                 Spacer().frame(height: 4)
             }
             .card(padding: 0)
         }
+    }
+
+    private func go(_ item: AttentionItem) {
+        if item.kind == "schedule", CalendarMath.date(item.id) != nil { openWeek(item.id) }
+        tab = destination(item)
+    }
+
+    /// Glyph, title and one detail line; "Review" in teal words with the chevron, or the chevron alone. At accessibility
+    /// sizes "Review" moves under the words so the title keeps whole words.
+    private func row(_ item: AttentionItem) -> some View {
+        let review = item.required && item.actionable
+        return CardRow(leading: { RowGlyph(name: icon(item.kind), tone: item.required ? .warning : nil) },
+                       title: title(item), detail: detail(item), stacksTrailing: review, trailing: {
+            HStack(spacing: 4) {
+                if review { Text("Review").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal) }
+                Icon("caretRight", size: 14).foregroundStyle(review ? NV.Color.teal : NV.Color.chevron)
+            }
+            .frame(minHeight: NV.target)
+        })
+    }
+
+    /// The one required item as its own card. An amber dot and "Needs you" over the title, the week and places, then
+    /// one solid teal Review.
+    private func spotlightCard(_ item: AttentionItem) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    StatusChip(text: "Needs you", tone: .wait)
+                    title(item).font(NV.Font.title).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
+                    if let detail = detail(item) {
+                        detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !typeSize.isAccessibilitySize { RowGlyph(name: icon(item.kind), tone: .warning) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("home.attention")
+            Button { go(item) } label: { Text("Review") }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier(item.kind == "schedule" ? "home.reviewWeek" : "")
+        }
+        .padding(NV.Space.inset)
+        .card(padding: 0)
     }
 
     private func destination(_ item: AttentionItem) -> AppTab {
@@ -211,7 +270,13 @@ struct AttentionCard: View {
     }
 
     private func detail(_ item: AttentionItem) -> Text? {
-        if item.kind == "schedule", CalendarMath.date(item.id) != nil { return Text("Week of \(Format.weekRange(item.id))") }
+        if item.kind == "schedule", CalendarMath.date(item.id) != nil {
+            // Week and place, so two schedule alerts never read the same (roadmap: no vague status).
+            if let places = item.locations, !places.isEmpty {
+                return Text("Week of \(Format.weekRange(item.id)) · \(ListFormatter.localizedString(byJoining: places))")
+            }
+            return Text("Week of \(Format.weekRange(item.id))")
+        }
         return parts(item.label).detail.map { Text(verbatim: $0) }
     }
 

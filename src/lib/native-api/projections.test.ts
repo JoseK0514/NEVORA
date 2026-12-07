@@ -35,6 +35,19 @@ it('projects Home without authorities, revisions or Company Updates', () => {
   expect(projectHome({state: 'unavailable', reason: 'x'})).toEqual({state: 'unavailable'});
 });
 
+it('names the places a schedule alert is about, and only for schedule alerts', () => {
+  const at = {deadlineAt: null, changedAt: '2026-12-07T10:00:00Z', required: true, actionable: true};
+  const home = projectHome({state: 'ready', allSet: false, snapshot: {observedAt: '2026-12-08T12:00:00Z', authority: 'a', timeZone: 'America/Puerto_Rico', validForMs: 30000,
+    sources: {} as never, publicationState: 'complete', currentShift: null, nextShift: null,
+    attention: [
+      {ref: {kind: 'SCHEDULE', id: '2026-12-07', version: 'v'}, label: 'Schedule updated — review required', href: '/app/schedule', locations: ['Loíza', 'Plaza'], ...at},
+      {ref: {kind: 'SCHEDULE', id: '2026-12-14', version: 'v'}, label: 'Review schedule', href: '/app/schedule', locations: [], ...at},
+      {ref: {kind: 'TIME_OFF', id: 'r1', version: 'v'}, label: 'Time off approved', href: '/app/requests/r1', locations: ['Loíza'], ...at},
+    ]}});
+  if (home.state === 'unavailable') throw Error('expected ready');
+  expect(home.attention.map(a => a.locations)).toEqual([['Loíza', 'Plaza'], undefined, undefined]);
+});
+
 it('projects the published week in time order and keeps approved can\'t-work shifts flagged', () => {
   const row = (id: string, date: string, start: string, callout = false) => ({id, scheduleId: 'sch', employeeId: 'E', employeeName: '', locationId: 'loc-1', date, startTime: start + ':00', endTime: '17:00:00',
     positionId: 'p', positionName: 'Barista', isDesignatedLead: false, isCalloutApproved: callout, scheduleStatus: 'PUBLISHED'});
