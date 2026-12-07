@@ -40,6 +40,9 @@ struct CorrectionSheet: View {
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
         }
+        // Dragging the content down puts the keyboard away. Where the sheet's content fits the screen, the same drag
+        // goes on to pull the sheet down, so once a reason is typed only Close (or Send) ends the sheet.
+        .interactiveDismissDisabled(!sent && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .motion(Motion.arrive, value: sent)
         .feedback(.refused, trigger: problem != nil) { _, now in now }
         .task {
@@ -86,7 +89,7 @@ struct CorrectionSheet: View {
                     .accessibilityIdentifier("fix.location")
                 }
             }
-            when("Started", $start, in: Date.distantPast...Date.now, id: "fix.start")
+            when("Started", $start, in: Date.distantPast...latestStart, id: "fix.start")
             when("Ended", $end, in: start...Date.distantFuture, id: "fix.end")
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
@@ -107,6 +110,13 @@ struct CorrectionSheet: View {
         .tint(NV.Color.teal)
         .environment(\.timeZone, timeZone)
         .card(padding: 18)
+    }
+
+    /// Started can't be later than now, except that a recorded start stays as it is: if the phone's clock is behind
+    /// the server's, the picker would otherwise show now while the total and what's sent use the recorded start.
+    private var latestStart: Date {
+        if case .entry(let entry) = target { return max(.now, entry.startAt) }
+        return .now
     }
 
     private var isEntry: Bool { if case .entry = target { true } else { false } }

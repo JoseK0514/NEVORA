@@ -32,6 +32,11 @@ const migrationsAfter0084 = [
  '0097_employee_contact_revision.sql',
  '0098_calendar_workspace_time_zone.sql',
  '0099_employee_contact_email_confirmation.sql',
+ '0100_missed_clock_in_alert.sql',
+ '0101_workspace_closure.sql',
+ '0102_closure_apple_billing.sql',
+ '0103_plan_limits_30_50.sql',
+ '0104_owner_sign_in_email_change.sql',
 ] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
 
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
@@ -41,10 +46,12 @@ it('adds employee contact email and revision while preserving the previous regis
  const revisionMigration='0097_employee_contact_revision.sql';
  // 0099 reads contact_email in its functions, so it follows the two files under test, as in BASE_MIGRATIONS.
  const confirmationMigration='0099_employee_contact_email_confirmation.sql';
+ // 0104's Owner account functions read contact_updated_at from 0097, so it follows the files under test too.
+ const ownerEmailMigration='0104_owner_sign_in_email_change.sql';
  const source='R1-CONTACT',registered='registered@example.invalid',contact='preferred@example.invalid';
  try {
   await client.connect();
-  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration&&file!==confirmationMigration)){
+  for(const file of BASE_MIGRATIONS.filter(file=>file!==migration&&file!==revisionMigration&&file!==confirmationMigration&&file!==ownerEmailMigration)){
    await client.query(await readFile('db/migrations/'+file,'utf8'));
   }
   await client.query(
@@ -56,6 +63,7 @@ it('adds employee contact email and revision while preserving the previous regis
   await client.query('UPDATE employees SET contact_email=$2 WHERE id=$1',[source,contact]);
   await client.query(await readFile('db/migrations/'+revisionMigration,'utf8'));
   await client.query(await readFile('db/migrations/'+confirmationMigration,'utf8'));
+  await client.query(await readFile('db/migrations/'+ownerEmailMigration,'utf8'));
   expect((await client.query(
    'SELECT email,contact_email,contact_updated_at,GREATEST(updated_at,contact_updated_at)=updated_at AS same_revision FROM employees WHERE id=$1',[source],
   )).rows).toEqual([{email:registered,contact_email:contact,contact_updated_at:null,same_revision:true}]);

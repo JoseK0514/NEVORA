@@ -265,8 +265,8 @@ final class PlanUITests: XCTestCase {
     func test7TrialLastWeekSaysBillingStartsToday() throws {
         scenario("trialopen")
         let app = launch(), found = Found()
-        try signIn(app, landing: "owner.team")
-        tap(app, "owner.trial")
+        try signIn(app, landing: "owner.today.strip")
+        openPlan(app, "owner.trial")
         let early = el(app, "plan.early")
         XCTAssertTrue(early.waitForExistence(timeout: 15), "The early-billing notice")
         reveal(app, el(app, "plan.subscribe"))
@@ -282,8 +282,8 @@ final class PlanUITests: XCTestCase {
     func test8TrialLastWeekSpanishLargest() throws {
         scenario("trialopen")
         let app = launch(spanishLargest: true), found = Found()
-        try signIn(app, landing: "owner.team")
-        tap(app, "owner.trial")
+        try signIn(app, landing: "owner.today.strip")
+        openPlan(app, "owner.trial")
         let early = el(app, "plan.early")
         XCTAssertTrue(early.waitForExistence(timeout: 15))
         reveal(app, early)

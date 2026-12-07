@@ -73,16 +73,20 @@ final class TimeUITests: XCTestCase {
         let reason = app.textFields["fix.reason"]
         reason.tap(); reason.typeText("Salí a las 4:45")
         // Return adds a line in this field. The sheet puts the keyboard away when its content is dragged down into the
-        // keyboard; drag slowly from just above the field so the sheet itself doesn't close.
+        // keyboard; start on the content just above the field (inside it, the drag scrolls the field's own text). Once a
+        // reason is typed the sheet can't be dragged closed, so the drag can go most of the way through the keyboard,
+        // which it needs or the keyboard springs back.
         let from = reason.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -30))
-        // The keyboard follows the finger and springs back unless the drag goes most of the way through it.
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "The keyboard is up")
         let drop = keyboard.frame.maxY - 24 - (reason.frame.minY - 30)
         from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: drop)), withVelocity: .default, thenHoldForDuration: 0)
-        sleep(2)
+        // After an interactive dismissal the keyboard can stay in the tree for a while, parked below the screen.
+        let screen = app.windows.firstMatch.frame.maxY
+        let away = NSPredicate { _, _ in !keyboard.exists || keyboard.frame.minY >= screen }
+        wait(for: [expectation(for: away, evaluatedWith: nil)], timeout: 5)
+        XCTAssertTrue(!keyboard.exists || keyboard.frame.minY >= screen, "The keyboard is away")
         XCTAssertTrue(reason.exists && (reason.value as? String ?? "").contains("4:45"), "The sheet is still open, with the reason")
-        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard is away")
     }
 
     /// Opens Time (the third tab) and waits for this week's punches.
