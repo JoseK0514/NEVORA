@@ -201,6 +201,10 @@ Nothing has been signed or changed on the Apple account. Jose signs into Xcode w
 device build after that registers the App Group, Keychain Sharing and Push on the App IDs. Simulator builds
 (`CODE_SIGN_IDENTITY=-`) and CI (`CODE_SIGNING_ALLOWED=NO`) don't contact Apple.
 
+`aps-environment` is `development` in the committed file. The TestFlight and App Store export must carry `production`,
+and the server's APNs environment must match the build that registered the token (sandbox for development builds,
+production for TestFlight and App Store). Both are checked when Jose signs in and the first archive is made.
+
 ## Server work
 
 Codex owns the backend and hosting, so this section is a spec for Codex unless the parent reassigns it. Every addition
