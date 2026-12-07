@@ -82,6 +82,7 @@ struct OwnerMoreView: View {
                            pendingEmail: details?.pending?.email, signInEmail: true, edit: { editing = $0 })
             PasswordRow { changingPassword = true }
             OwnerCompanyCard(owner: owner)
+            OwnerManageCard(owner: owner)
             NotificationsRow(owner: true)
             AccountSections(employeeId: owner.employee.id)
         }

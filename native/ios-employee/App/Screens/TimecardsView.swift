@@ -1,0 +1,747 @@
+import SwiftUI
+import NevoraEmployeeKit
+
+/// The Owner's Timecards, one Monday–Sunday week at a time: who's ready to approve, what holds the others back, and
+/// "Approve all clean". Only the web's own issues hold a card back; the other chips are information. Each approval is
+/// the web's own command, one card at a time. Payroll stays on the web.
+struct TimecardsView: View {
+    /// The workplace's zone: the week's times are read in it.
+    let timeZone: String
+    @Environment(AppModel.self) private var app
+    @State private var store: TimecardsStore?
+    @State private var confirmingAll = false
+    @State private var batch: (tone: Tone, text: String)?
+    @State private var approvedAll = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                if let store { content(store) } else { RowsSkeleton(rows: 4) }
+            }
+            .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+        }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        .navigationTitle(Text("Timecards"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await store?.load() }
+        .motion(Motion.arrive, value: store?.week.value)
+        .motion(Motion.arrive, value: batch?.text)
+        .feedback(.done, trigger: approvedAll)
+        .task {
+            if store == nil { store = TimecardsStore(app: app) }
+            if store?.week.value == nil { await store?.load() }
+        }
+        .accessibilityIdentifier("owner.timecards")
+    }
+
+    @ViewBuilder private func content(_ store: TimecardsStore) -> some View {
+        WeekSwitcher(weekStart: store.weekStart, busy: store.week.isLoading || !store.approving.isEmpty) { monday in
+            batch = nil
+            Task { await store.show(week: monday) }
+        }
+        .arrive(0)
+        if let week = store.week.value {
+            if let error = store.week.error {
+                StaleNote(error: error, stale: Text("Timecards didn’t refresh.")) { await store.load() }
+            }
+            if week.timeClockSetupNeeded {
+                InsetNote(icon: "clock", tone: .warning, title: Text("The time clock isn’t set up yet."),
+                          detail: Text("Timecards fill in once people clock in. Set it up on the web."))
+                    .card(padding: 0)
+            }
+            if let batch { Notice(tone: batch.tone, text: Text(verbatim: batch.text)).dropIn().accessibilityIdentifier("owner.timecards.batch") }
+            if week.people.isEmpty {
+                StatePanel(tone: .info, icon: "clock", title: Text("No time recorded this week"))
+                    .accessibilityIdentifier("owner.timecards.empty")
+            } else {
+                approveAll(week, store: store).arrive(1)
+                people(week, store: store).arrive(2)
+            }
+            NavigationLink { ClockerRecoveryView(store: store, timeZone: timeZone) } label: {
+                CardRow(leading: { RowGlyph(name: "timer") }, title: Text("Clocker checks"), detail: Text("When a shared Clocker lost its answer"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .card(padding: 0).arrive(3)
+            .accessibilityIdentifier("owner.timecards.recovery")
+            StillWorking(busy: !store.approving.isEmpty)
+        } else if let error = store.week.error {
+            LoadProblem(error: error, failed: Text("Timecards didn’t load.")) { await store.load() }
+        } else {
+            RowsSkeleton(rows: 5)
+        }
+    }
+
+    @ViewBuilder private func approveAll(_ week: OwnerTimecardWeek, store: TimecardsStore) -> some View {
+        let clean = week.clean
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(clean.isEmpty ? "Nothing ready to approve" : clean.count == 1 ? "1 ready to approve" : "\(clean.count) ready to approve")
+                    .font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
+                Spacer(minLength: 0)
+            }
+            if !clean.isEmpty {
+                Button { confirmingAll = true } label: {
+                    CommandLabel(phase: store.approving.isEmpty ? .idle : .busy) { Text("Approve all clean") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: !store.approving.isEmpty))
+                .disabled(!store.approving.isEmpty)
+                .accessibilityIdentifier("owner.timecards.approveAll")
+                .confirmation(Text(clean.count == 1 ? "Approve 1 timecard?" : "Approve \(clean.count) timecards?"), isPresented: $confirmingAll) {
+                    Button("Approve") { Task { await runBatch(store, names: Dictionary(uniqueKeysWithValues: week.people.map { ($0.employeeId, $0.name) })) } }
+                    Button("Not now", role: .cancel) {}
+                } message: {
+                    Text(verbatim: ListFormatter.localizedString(byJoining: clean.map(\.name)))
+                }
+            }
+        }
+        .card(padding: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.timecards.ready")
+    }
+
+    private func people(_ week: OwnerTimecardWeek, store: TimecardsStore) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("People")) { CountPill(count: week.people.count) }
+            ForEach(Array(week.people.enumerated()), id: \.element.id) { index, person in
+                if index > 0 { RowDivider() }
+                NavigationLink { TimecardPersonView(store: store, employeeId: person.employeeId, timeZone: timeZone) } label: {
+                    TimecardRow(person: person, approving: store.approving.contains(person.employeeId))
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.timecard.\(person.employeeId)")
+            }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("owner.timecards.people")
+    }
+
+    private func runBatch(_ store: TimecardsStore, names: [String: String]) async {
+        batch = nil
+        if store.isStale() { await store.load() }
+        let result = await store.approveAllClean()
+        let approved = result.approved.count
+        var text = approved == 1 ? String(localized: "Approved 1 timecard.") : String(localized: "Approved \(approved) timecards.")
+        if let stop = result.stoppedAt {
+            let name = names[stop.employeeId] ?? ""
+            text += " " + TimecardText.stopped(name, stop.outcome)
+            if !result.notSent.isEmpty {
+                text += " " + String(localized: "Not sent: \(ListFormatter.localizedString(byJoining: result.notSent.compactMap { names[$0] })).")
+            }
+        }
+        if approved > 0 { approvedAll += 1 }
+        withMotion(Motion.arrive) { batch = (result.stoppedAt == nil ? .success : .warning, text) }
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
+
+/// Back a week, the week shown, forward a week.
+struct WeekSwitcher: View {
+    let weekStart: String?
+    var busy = false
+    let show: (String) -> Void
+    var body: some View {
+        HStack(spacing: 4) {
+            step(-7, icon: "caretLeft", label: Text("Previous week"), id: "week.previous")
+            Spacer(minLength: 0)
+            Text(verbatim: weekStart.map(Format.weekRange) ?? " ").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink)
+                .monospacedDigit().multilineTextAlignment(.center)
+                .accessibilityIdentifier("week.shown")
+            Spacer(minLength: 0)
+            step(7, icon: "caretRight", label: Text("Next week"), id: "week.next")
+        }
+        .padding(.horizontal, 6).frame(minHeight: NV.touch)
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func step(_ days: Int, icon: String, label: Text, id: String) -> some View {
+        Button { if let weekStart, let next = CalendarMath.addDays(days, to: weekStart) { show(next) } } label: {
+            Icon(icon, size: 16).foregroundStyle(NV.Color.ink).frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(weekStart == nil || busy)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// A person's week in the list: name, recorded time, and the chips that matter.
+struct TimecardRow: View {
+    let person: OwnerTimecardWeek.Person
+    let approving: Bool
+    var body: some View {
+        CardRow(leading: { Initials(first: first, last: last, muted: false) }, title: Text(verbatim: person.name),
+                detail: Text(verbatim: Dotted.join([Format.duration(seconds: person.recordedMinutes * 60), shifts])), stacksTrailing: true, trailing: {
+            if approving { ProgressView().tint(NV.Color.grey) } else { TimecardChips(person: person, limit: 2) }
+        })
+        .accessibilityElement(children: .combine)
+    }
+    private var shifts: String { person.entries.count == 1 ? String(localized: "1 shift") : String(localized: "\(person.entries.count) shifts") }
+    private var first: String { String(person.name.split(separator: " ").first ?? "") }
+    private var last: String { String(person.name.split(separator: " ").dropFirst().last ?? "") }
+}
+
+/// What holds a card back first, then information, then where it stands. Each fact once: a missed punch is already
+/// said by "Not clocked out".
+struct TimecardChips: View {
+    let person: OwnerTimecardWeek.Person
+    var limit = 10
+    var body: some View {
+        let chips = TimecardText.chips(person)
+        VStack(alignment: .trailing, spacing: 2) {
+            ForEach(Array(chips.prefix(limit).enumerated()), id: \.offset) { _, chip in StatusChip(text: chip.0, tone: chip.1) }
+            if chips.count > limit { Text("\(chips.count - limit) more").font(NV.Font.caption).foregroundStyle(NV.Color.grey) }
+        }
+    }
+}
+
+enum TimecardText {
+    /// `issues: false` leaves out what blocks approval, for the person's own page, where "Fix before approving" says it.
+    static func chips(_ p: OwnerTimecardWeek.Person, issues withIssues: Bool = true) -> [(LocalizedStringKey, StatusChip.Tone)] {
+        var out: [(LocalizedStringKey, StatusChip.Tone)] = withIssues ? p.issues.map { (issue($0), .stop) } : []
+        let saysMissed = p.issues.contains(.openEntry) || p.issues.contains(.openBreak)
+        for flag in p.flags {
+            switch flag {
+            case .missedPunch: if !saysMissed { out.append(("Missed punch", .wait)) }
+            case .longShift: out.append(("Shift over 12 h", .wait))
+            case .overHours:
+                if let limit = p.maximumWeeklyHours {
+                    let key: LocalizedStringKey = "Over \(CoverPersonRow.number(limit))\u{00A0}h"
+                    out.append((key, .wait))
+                } else { out.append(("Over their hours", .wait)) }
+            }
+        }
+        if p.pendingCorrections > 0 && !p.issues.contains(.pendingCorrection) { out.append(("Time fix waiting", .wait)) }
+        switch (p.state, p.blockedBy) {
+        case (.approved, _): out.append(("Approved", .done))
+        case (.finalized, _): out.append(("Final", .done))
+        case (_, .yours?): out.append(("Yours", .info))
+        default: if p.canApprove { out.append(("Ready", .info)) }
+        }
+        return out
+    }
+
+    static func issue(_ issue: OwnerTimecardWeek.Issue) -> LocalizedStringKey {
+        switch issue {
+        case .periodOpen: "Week not over"
+        case .openEntry: "Not clocked out"
+        case .openBreak: "Break not ended"
+        case .pendingCorrection: "Time fix waiting"
+        case .overlappingTime: "Times overlap"
+        case .missingShiftDisposition: "Missed shift to settle"
+        case .other: "Check on the web"
+        }
+    }
+
+    /// What to do about an issue, in the person's detail.
+    static func fix(_ issue: OwnerTimecardWeek.Issue) -> LocalizedStringKey {
+        switch issue {
+        case .periodOpen: "The week isn’t over yet. Approve it once it ends."
+        case .openEntry: "A shift has no clock-out. Use Fix time on it to add the end."
+        case .openBreak: "A break has no end. Use Fix time on its shift."
+        case .pendingCorrection: "A time fix is waiting. Decide it in Requests first."
+        case .overlappingTime: "Two times overlap. Fix one of them first."
+        case .missingShiftDisposition: "A scheduled shift has no time. Settle it on the web."
+        case .other: "Something needs a look on the web first."
+        }
+    }
+
+    static func stopped(_ name: String, _ outcome: Result<CommandOutcome, APIError>) -> String {
+        switch outcome {
+        case .success(.changed): String(localized: "Stopped at \(name): their time changed. Check it and approve again.")
+        case .success(.refused(let reason)): String(localized: "Stopped at \(name): \(refusal(reason))")
+        case .failure(.offline): String(localized: "Stopped at \(name): you’re offline.")
+        default: String(localized: "Stopped at \(name): we couldn’t confirm it. Pull down to check.")
+        }
+    }
+
+    static func refusal(_ reason: String) -> String {
+        switch reason {
+        case "self_review": String(localized: "This is your own time, so someone else approves it.")
+        case "finalized_period", "payroll_approved": String(localized: "That week is final.")
+        case "issues", "blocked": String(localized: "Something on it needs fixing first.")
+        default: String(localized: "It couldn’t be approved right now.")
+        }
+    }
+
+    static func action(_ raw: String) -> LocalizedStringKey {
+        switch raw {
+        case "CLOCK_IN": "Clock in"
+        case "CLOCK_OUT": "Clock out"
+        case "BREAK_START": "Break start"
+        case "BREAK_END": "Break end"
+        default: "Punch"
+        }
+    }
+}
+
+/// One person's week: each day's shifts and breaks, what holds it back, Approve, and Fix time on a shift.
+struct TimecardPersonView: View {
+    let store: TimecardsStore
+    let employeeId: String
+    let timeZone: String
+    @State private var confirming = false
+    @State private var problem: Problem?
+    @State private var done = false
+    @State private var fixing: OwnerTimecardWeek.Entry?
+    @State private var fixSent: String?
+
+    private var person: OwnerTimecardWeek.Person? { store.week.value?.people.first { $0.employeeId == employeeId } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                if let person {
+                    header(person).arrive(0)
+                    if let fixSent { Notice(tone: .success, text: Text(verbatim: fixSent)).dropIn().accessibilityIdentifier("timecard.fixSent") }
+                    if !person.issues.isEmpty { issues(person).arrive(1) }
+                    entries(person).arrive(2)
+                    if let problem { ProblemNote(problem: problem).dropIn() }
+                    action(person).arrive(3)
+                    StillWorking(busy: store.approving.contains(employeeId))
+                } else {
+                    StatePanel(tone: .info, title: Text("This timecard isn’t in the week shown."))
+                }
+            }
+            .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+        }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        .navigationTitle(Text(verbatim: person?.name ?? ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await store.load() }
+        .motion(Motion.arrive, value: person)
+        .motion(Motion.arrive, value: problem)
+        .feedback(.done, trigger: done) { _, now in now }
+        .problemFeedback(problem)
+        .sheet(item: $fixing) { entry in
+            if let person {
+                OwnerFixTimeSheet(store: store, person: person, entry: entry, timeZone: timeZone) { text in
+                    withMotion(Motion.arrive) { fixSent = text }
+                }
+            }
+        }
+        .accessibilityIdentifier("owner.timecard")
+    }
+
+    private func header(_ person: OwnerTimecardWeek.Person) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: Format.duration(seconds: person.recordedMinutes * 60)).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+                Spacer(minLength: 8)
+                if let start = store.week.value?.week.startDate { Text(verbatim: Format.weekRange(start)).font(NV.Font.meta).foregroundStyle(NV.Color.grey) }
+            }
+            Text(verbatim: Dotted.join([String(localized: "\(Format.duration(seconds: person.breakMinutes * 60)) in breaks"),
+                                        person.maximumWeeklyHours.map { String(localized: "limit \(CoverPersonRow.number($0))\u{00A0}h") }]))
+                .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            FlowChips(person: person)
+        }
+        .card(padding: 18)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func issues(_ person: OwnerTimecardWeek.Person) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Fix before approving"))
+            ForEach(Array(person.issues.enumerated()), id: \.offset) { _, issue in
+                InsetNote(icon: "warning", tone: .warning, title: Text(TimecardText.issue(issue)), detail: Text(TimecardText.fix(issue)))
+            }
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("timecard.issues")
+    }
+
+    private func entries(_ person: OwnerTimecardWeek.Person) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Shifts")) { CountPill(count: person.entries.count) }
+            if person.entries.isEmpty {
+                InsetNote(icon: "clock", title: Text("No time recorded this week."))
+            }
+            ForEach(Array(person.entries.enumerated()), id: \.element.id) { index, entry in
+                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                TimecardEntryRow(entry: entry, timeZone: timeZone, canFix: entry.canFix && person.blockedBy != .yours && person.state.isOpen) {
+                    fixSent = nil; fixing = entry
+                }
+            }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("timecard.entries")
+    }
+
+    @ViewBuilder private func action(_ person: OwnerTimecardWeek.Person) -> some View {
+        if person.canApprove {
+            let busy = store.approving.contains(employeeId)
+            Button { confirming = true } label: {
+                CommandLabel(phase: done ? .done : busy ? .busy : .idle) { Text("Approve week") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: busy || done))
+            .disabled(busy || done)
+            .accessibilityIdentifier("timecard.approve")
+            .confirmation(Text("Approve \(person.name)’s week?"), isPresented: $confirming) {
+                Button("Approve") { Task { await approve(person) } }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("\(Format.duration(seconds: person.recordedMinutes * 60)) recorded.")
+            }
+        } else if person.blockedBy == .yours {
+            InsetNote(icon: "profile", title: Text("This is your own time, so someone else approves it.")).card(padding: 0)
+        }
+    }
+
+    private func approve(_ person: OwnerTimecardWeek.Person) async {
+        problem = nil
+        if store.isStale() {
+            await store.load()
+            guard let fresh = store.week.value?.people.first(where: { $0.employeeId == employeeId }),
+                  fresh.revision == person.revision, fresh.sourceHash == person.sourceHash, fresh.canApprove else {
+                problem = .refused(String(localized: "This timecard changed. Check it and approve again.")); return
+            }
+        }
+        switch await store.approve(person) {
+        case .success(.done):
+            done = true
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Approved"))
+        case .success(.changed): problem = .refused(String(localized: "This timecard changed. Check it and approve again."))
+        case .success(.refused(let reason)): problem = .refused(TimecardText.refusal(reason))
+        case .failure(.offline): problem = .offline(String(localized: "You’re offline. Nothing was sent."))
+        default: problem = .unconfirmed(String(localized: "We couldn’t confirm it. Pull down to check before trying again."))
+        }
+    }
+}
+
+/// Every chip for one person, wrapping onto more lines as needed.
+struct FlowChips: View {
+    let person: OwnerTimecardWeek.Person
+    var body: some View {
+        let chips = TimecardText.chips(person, issues: false)
+        if !chips.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
+                VStack(alignment: .leading, spacing: 4) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
+            }
+        }
+    }
+}
+
+/// One shift: the day, clock in to clock out, place, breaks, and Fix time.
+struct TimecardEntryRow: View {
+    let entry: OwnerTimecardWeek.Entry
+    let timeZone: String
+    let canFix: Bool
+    let fix: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            DateKey(iso: Format.instantISODay(entry.startAt, timeZone: timeZone))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
+                Text(verbatim: Dotted.join([entry.positionName, entry.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                ForEach(entry.breaks) { b in
+                    Text(verbatim: Dotted.join([b.name, "\(Format.clock(b.startAt, timeZone: timeZone))\(Format.rangeDash)\(b.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "no end"))"]))
+                        .font(NV.Font.meta).foregroundStyle(b.endAt == nil ? NV.Color.amber : NV.Color.ink2).monospacedDigit()
+                }
+                if entry.adjusted { Text("Changed by an approved fix").font(NV.Font.meta).foregroundStyle(NV.Color.ink2) }
+                if canFix {
+                    Button(action: fix) {
+                        Text("Fix time").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                            .frame(minHeight: NV.target).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(Text("Fix time, \(Format.instantDayLong(entry.startAt, timeZone: timeZone))"))
+                    .accessibilityIdentifier("timecard.fix.\(entry.id)")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var range: String {
+        let start = Format.clock(entry.startAt, timeZone: timeZone)
+        guard let end = entry.endAt else { return String(localized: "\(start), not clocked out") }
+        return "\(start)\(Format.rangeDash)\(Format.clock(end, timeZone: timeZone))"
+    }
+}
+
+/// "Fix time" for someone else's shift or break. It goes to review by someone other than the person and the Owner who
+/// filed it; nothing changes on the timecard until then.
+struct OwnerFixTimeSheet: View {
+    let store: TimecardsStore
+    let person: OwnerTimecardWeek.Person
+    let entry: OwnerTimecardWeek.Entry
+    let timeZone: String
+    let sent: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    /// nil: the shift's own times; else a break's ID.
+    @State private var target: String?
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var reason = ""
+    @State private var problem: Problem?
+    @State private var lastDraft: OwnerTimeFixDraft?
+    @State private var finished = false
+    @FocusState private var reasonFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var zone: TimeZone { TimeZone(identifier: timeZone) ?? .current }
+
+    var body: some View {
+        SheetScaffold(title: Text("Fix time"), close: { dismiss() }) {
+            if finished {
+                SentPanel(title: "Sent for review", detail: "Someone other than you and \(person.name) reviews it. Nothing changes on the timecard until then.") { dismiss() }
+            } else {
+                DetailRow(label: "Recorded", value: Text(verbatim: recorded)).card(padding: 0)
+                if !entry.breaks.isEmpty { targetPicker }
+                form
+                if let problem { ProblemNote(problem: problem).dropIn() }
+                Button { Task { await send() } } label: {
+                    CommandLabel(phase: store.fixing ? .busy : .idle) { Text("Send for review") }
+                }
+                .buttonStyle(PrimaryButtonStyle(busy: store.fixing))
+                .disabled(store.fixing || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("ownerFix.send")
+                StillWorking(busy: store.fixing)
+            }
+        }
+        .motion(Motion.arrive, value: finished)
+        .motion(Motion.arrive, value: problem)
+        .problemFeedback(problem)
+        .onAppear { reset() }
+        .onChange(of: target) { _, _ in reset() }
+    }
+
+    private var recorded: String {
+        let day = Format.instantDayLong(entry.startAt, timeZone: timeZone)
+        let s = Format.clock(entry.startAt, timeZone: timeZone)
+        let e = entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "not clocked out")
+        return "\(day), \(s)\(Format.rangeDash)\(e)"
+    }
+
+    private var targetPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("What to fix").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
+            Picker(selection: $target) {
+                Text("Shift times").tag(String?.none)
+                ForEach(entry.breaks) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+            } label: { Text("What to fix") }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("ownerFix.target")
+        }
+        .card(padding: 18)
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("What it should be").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
+            when(target == nil ? "Clock in" : "Break start", $start, in: Date.distantPast...Date.now, id: "ownerFix.start")
+            when(target == nil ? "Clock out" : "Break end", $end, in: start...Date.distantFuture, id: "ownerFix.end")
+            if end > start {
+                Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
+                TextField(text: $reason, axis: .vertical) { Text("For example, forgot to clock out") }
+                    .lineLimit(3...6)
+                    .font(NV.Font.body).foregroundStyle(NV.Color.ink)
+                    .padding(14)
+                    .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
+                    .focused($reasonFocused)
+                    .accessibilityIdentifier("ownerFix.reason")
+            }
+        }
+        .font(NV.Font.body)
+        .tint(NV.Color.teal)
+        .environment(\.timeZone, zone)
+        .card(padding: 18)
+    }
+
+    @ViewBuilder
+    private func when(_ label: LocalizedStringKey, _ date: Binding<Date>, in range: ClosedRange<Date>, id: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).accessibilityHidden(true)
+                DatePicker(selection: date, in: range) { Text(label) }.labelsHidden().accessibilityLabel(Text(label)).accessibilityIdentifier(id)
+            }
+        } else {
+            DatePicker(selection: date, in: range) { Text(label).font(NV.Font.bodySmallStrong) }.accessibilityIdentifier(id)
+        }
+    }
+
+    private func reset() {
+        if let id = target, let b = entry.breaks.first(where: { $0.id == id }) {
+            start = b.startAt; end = b.endAt ?? b.startAt.addingTimeInterval(30 * 60)
+        } else {
+            start = entry.startAt; end = entry.endAt ?? entry.startAt.addingTimeInterval(8 * 3600)
+        }
+        problem = nil
+    }
+
+    private func draft() -> OwnerTimeFixDraft {
+        let make = { (id: UUID) -> OwnerTimeFixDraft in
+            let d = target.map { CorrectionDraft(kind: .breakTime, timeEntryId: entry.id, breakEntryId: $0, start: start, end: end, reason: reason, operationId: id) }
+                ?? CorrectionDraft(kind: .entry, timeEntryId: entry.id, start: start, end: end, reason: reason, operationId: id)
+            return OwnerTimeFixDraft(employeeId: person.employeeId, draft: d)
+        }
+        // The same fix sent again reuses its operation ID, so a retry after a lost reply files it once.
+        if let last = lastDraft, let id = UUID(uuidString: last.draft.operationId), make(id) == last { return last }
+        return make(UUID())
+    }
+
+    private func send() async {
+        let d = draft()
+        switch d.draft.problem {
+        case .reasonMissing: problem = .refused(String(localized: "Add a reason.")); return
+        case .reasonTooLong: problem = .refused(String(localized: "Keep the reason to 500 characters.")); return
+        case .endBeforeStart: problem = .refused(String(localized: "The end needs to be after the start.")); return
+        case nil: break
+        }
+        problem = nil
+        lastDraft = d
+        switch await store.fix(d) {
+        case .success(.done):
+            reasonFocused = false
+            finished = true
+            sent(String(localized: "Fix sent for review. Someone other than you and \(person.name) decides it."))
+        case .success(.changed(let reason)) where reason == "conflict":
+            problem = .refused(String(localized: "A fix for this time is already waiting. Decide it in Requests."))
+        case .success(.changed): problem = .refused(String(localized: "Their time changed. Close this and check it again.")); lastDraft = nil
+        case .success(.refused(let reason)): problem = .refused(OwnerText.refusal(reason))
+        case .success(.unknown): problem = .unconfirmed(String(localized: "We couldn’t confirm it. Send again: it won’t be filed twice."))
+        case .failure(.offline): problem = .offline(String(localized: "You’re offline. Nothing was sent."))
+        case .failure: problem = .unconfirmed(String(localized: "That didn’t go through. Try again."))
+        }
+    }
+}
+
+/// Clocker checks: when a shared Clocker lost its answer, the person asked the Owner to check. Read only, as on the web;
+/// to add a punch that didn't happen, use Fix time.
+struct ClockerRecoveryView: View {
+    let store: TimecardsStore
+    let timeZone: String
+    @State private var reviewing: ClockerRecoveryPage.Request?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                if let page = store.recovery.value {
+                    if let error = store.recovery.error {
+                        StaleNote(error: error, stale: Text("This didn’t refresh.")) { await store.loadRecovery() }
+                    }
+                    if page.requests.isEmpty {
+                        StatePanel(tone: .success, icon: "checkCircle", title: Text("No Clocker checks"))
+                            .accessibilityIdentifier("recovery.empty")
+                    } else {
+                        list(page).arrive(0)
+                        if page.nextCursor != nil {
+                            Button("Show older") { Task { await store.loadOlderRecovery() } }
+                                .buttonStyle(QuietButtonStyle())
+                                .accessibilityIdentifier("recovery.older")
+                        }
+                    }
+                } else if let error = store.recovery.error {
+                    LoadProblem(error: error, failed: Text("Clocker checks didn’t load.")) { await store.loadRecovery() }
+                } else {
+                    RowsSkeleton(rows: 3)
+                }
+            }
+            .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+        }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        .navigationTitle(Text("Clocker checks"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await store.loadRecovery() }
+        .motion(Motion.arrive, value: store.recovery.value)
+        .sheet(item: $reviewing) { ClockerReviewSheet(store: store, request: $0, timeZone: timeZone) }
+        .task { if store.recovery.value == nil { await store.loadRecovery() } }
+        .accessibilityIdentifier("owner.recovery")
+    }
+
+    private func list(_ page: ClockerRecoveryPage) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(page.requests.enumerated()), id: \.element.id) { index, request in
+                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                let detail = Text(verbatim: Dotted.join([request.deviceName, request.locationName,
+                                                         // One unbroken date and time, so a narrow row never splits "Dec 6".
+                                                         "\(Format.instantDay(request.requestedAt, timeZone: timeZone)), \(Format.clock(request.requestedAt, timeZone: timeZone))"
+                                                            .replacingOccurrences(of: " ", with: "\u{00A0}")]))
+                if request.commandId != nil {
+                    Button { reviewing = request } label: {
+                        CardRow(leading: { RowGlyph(name: "timer") }, title: Text(verbatim: request.requesterName), detail: detail, trailing: {
+                            Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                        })
+                    }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("recovery.\(request.requestId)")
+                } else {
+                    CardRow(leading: { RowGlyph(name: "timer") }, title: Text(verbatim: request.requesterName),
+                            detail: detail + Text(verbatim: "\n") + Text("The Clocker didn’t know which punch it was."), trailing: { EmptyView() })
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("recovery.\(request.requestId)")
+                }
+            }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// What the Clocker recorded for one punch, or that it recorded nothing.
+struct ClockerReviewSheet: View {
+    let store: TimecardsStore
+    let request: ClockerRecoveryPage.Request
+    let timeZone: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var review: Loadable<ClockerRecoveryReview> = .idle
+
+    var body: some View {
+        SheetScaffold(title: Text(verbatim: request.requesterName), close: { dismiss() }) {
+            switch review {
+            case .loaded(let r) where r.receipts.isEmpty:
+                InsetNote(icon: "warning", tone: .warning, title: Text("The Clocker recorded nothing for this punch."),
+                          detail: Text("If they worked, open their timecard and use Fix time to add it."))
+                    .card(padding: 0).accessibilityIdentifier("review.nothing")
+            case .loaded(let r):
+                VStack(alignment: .leading, spacing: 0) {
+                    CardHeader(title: Text("Recorded"))
+                    ForEach(Array(r.receipts.enumerated()), id: \.offset) { index, receipt in
+                        if index > 0 { RowDivider() }
+                        CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(TimecardText.action(receipt.action)),
+                                detail: Text(verbatim: Dotted.join(["\(Format.instantDay(receipt.performedAt, timeZone: timeZone)), \(Format.clock(receipt.performedAt, timeZone: timeZone))",
+                                                                    receipt.deviceName, receipt.locationName])), trailing: { EmptyView() })
+                            .accessibilityElement(children: .combine)
+                    }
+                    Spacer().frame(height: 6)
+                }
+                .card(padding: 0).accessibilityIdentifier("review.recorded")
+                Text("It’s already on their timecard. Nothing else to do.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+            case .failed(let error, _):
+                LoadProblem(error: error, failed: Text("This didn’t load.")) { await load() }
+            default:
+                RowsSkeleton(rows: 2)
+            }
+        }
+        .motion(Motion.arrive, value: review)
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard let id = request.commandId else { return }
+        review = .loading(previous: nil)
+        switch await store.review(commandId: id) {
+        case .success(let r): review = .loaded(r)
+        case .failure(let e): review = .failed(e, previous: nil)
+        }
+    }
+}
