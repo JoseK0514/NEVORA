@@ -311,6 +311,16 @@
         }
       }
     },
+    "%@ scans the code with their phone’s camera, then chooses a password in NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ escanea el código con la cámara de su teléfono y luego escoge una contraseña en NEVORA."
+          }
+        }
+      }
+    },
     "%@ stays open.": {
       "localizations": {
         "es": {
@@ -5321,6 +5331,16 @@
         }
       }
     },
+    "For %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para %@"
+          }
+        }
+      }
+    },
     "For example, I forgot to clock out": {
       "localizations": {
         "es": {
@@ -5577,6 +5597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oculta"
+          }
+        }
+      }
+    },
+    "Hidden while your screen is shared or NEVORA isn’t in front.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculto mientras compartes la pantalla o NEVORA no está al frente."
           }
         }
       }
@@ -5971,6 +6001,26 @@
         }
       }
     },
+    "Invite by QR code isn’t on for your company yet. Send the invitation by email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitar con código QR todavía no está activo para tu compañía. Envía la invitación por correo."
+          }
+        }
+      }
+    },
+    "Invite with a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitar con código QR"
+          }
+        }
+      }
+    },
     "It can’t sign in. For help, email support@thevelani.com with your reference.": {
       "localizations": {
         "es": {
@@ -6047,6 +6097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Funciona por tiempo limitado. Si venció, pídele al dueño que te envíe otra."
+          }
+        }
+      }
+    },
+    "It works once, for 7 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona una vez, por 7 días."
           }
         }
       }
@@ -6367,6 +6427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se copió el enlace."
+          }
+        }
+      }
+    },
+    "Link copied. It clears from this phone in 5 minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace copiado. Se borra de este teléfono en 5 minutos."
           }
         }
       }
@@ -6767,6 +6837,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no pudo hacer esto ahora. %@ Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t make the code right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo crear el código ahora. Intenta de nuevo en un momento."
           }
         }
       }
@@ -8291,6 +8371,16 @@
         }
       }
     },
+    "Open this link on your phone to set up your NEVORA account. It works once.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre este enlace en tu teléfono para crear tu cuenta de NEVORA. Funciona una vez."
+          }
+        }
+      }
+    },
     "Open time from %@": {
       "localizations": {
         "es": {
@@ -8977,6 +9067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ponche"
+          }
+        }
+      }
+    },
+    "QR code to set up %@’s account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código QR para crear la cuenta de %@"
           }
         }
       }
@@ -10051,6 +10151,16 @@
         }
       }
     },
+    "Set up your NEVORA account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea tu cuenta de NEVORA"
+          }
+        }
+      }
+    },
     "Set up your account": {
       "localizations": {
         "es": {
@@ -10097,6 +10207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La configuración está en pausa para una revisión."
+          }
+        }
+      }
+    },
+    "Share link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir enlace"
           }
         }
       }
@@ -10341,12 +10461,42 @@
         }
       }
     },
+    "Show a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código QR"
+          }
+        }
+      }
+    },
+    "Show a QR code instead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código QR en su lugar"
+          }
+        }
+      }
+    },
     "Show code": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar código"
+          }
+        }
+      }
+    },
+    "Show it only to %@. Anyone who scans it can set up this account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muéstraselo solo a %@. Cualquiera que lo escanee puede crear esta cuenta."
           }
         }
       }
@@ -10381,6 +10531,16 @@
         }
       }
     },
+    "Show the code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar el código"
+          }
+        }
+      }
+    },
     "Shown": {
       "localizations": {
         "es": {
@@ -10397,6 +10557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se muestra una sola vez. Cópialo ahora. Si lo pierdes, obtén un enlace nuevo."
+          }
+        }
+      }
+    },
+    "Shows a code they scan with their phone to set up their account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra un código que escanean con su teléfono para crear su cuenta"
           }
         }
       }
@@ -11421,6 +11591,26 @@
         }
       }
     },
+    "The code is ready for %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código está listo para %@."
+          }
+        }
+      }
+    },
+    "The code was made, but it didn’t reach this phone. Show a new one: it replaces that one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código se creó, pero no llegó a este teléfono. Muestra uno nuevo: reemplaza ese."
+          }
+        }
+      }
+    },
     "The copy preview didn’t load.": {
       "localizations": {
         "es": {
@@ -11527,6 +11717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El enlace del correo deja de funcionar. Puedes enviar otra más tarde."
+          }
+        }
+      }
+    },
+    "The link in the invitation email stops working.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace del correo de invitación deja de funcionar."
           }
         }
       }
@@ -11837,6 +12037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sus datos cambiaron. Escoge a esa persona otra vez."
+          }
+        }
+      }
+    },
+    "Their details changed. Close this, check them, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos cambiaron. Cierra esto, revísalos y vuelve a intentar."
           }
         }
       }
@@ -13751,6 +13961,16 @@
         }
       }
     },
+    "We couldn’t confirm the code was made. Close this and check their invitation before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se creó el código. Cierra esto y revisa su invitación antes de intentar de nuevo."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the copy. Copying again is safe: it never adds a shift twice.": {
       "localizations": {
         "es": {
@@ -14347,6 +14567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trabaja en esta localidad"
+          }
+        }
+      }
+    },
+    "Works once, until %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona una vez, hasta el %@."
           }
         }
       }
@@ -15457,6 +15687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. No se creó ningún código."
+          }
+        }
+      }
+    },
+    "You’re offline. No code was made. Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se creó ningún código. Conéctate y vuelve a intentar."
           }
         }
       }
