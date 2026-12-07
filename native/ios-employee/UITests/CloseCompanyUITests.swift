@@ -68,6 +68,12 @@ final class CloseCompanyUITests: XCTestCase {
             let all = app.menuItems.matching(NSPredicate(format: "label IN {'Select All', 'Seleccionar todo'}")).firstMatch
             if all.waitForExistence(timeout: 3) { all.tap(); id.typeText(XCUIKeyboardKey.delete.rawValue) }
         }
+        // Remember me fills in the kept ID. If the edit menu didn't select it (Spanish at the largest text size), put
+        // the cursor at the end and delete what's left, so the ID isn't typed twice.
+        if let left = id.value as? String, !left.isEmpty, left != id.placeholderValue {
+            id.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            id.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: left.count + 2))
+        }
         id.typeText("ANA")
         try pastePassword(app, into: app.secureTextFields["signIn.password"])
         el(app, "signIn.submit").tap()

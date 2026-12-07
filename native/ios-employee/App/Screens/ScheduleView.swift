@@ -140,6 +140,11 @@ struct WeekPage: View {
                 notes(week, removed: marks.removed).arrive(0)
                 // After the first week loads, not at launch: the card says what notifications are for before iOS asks.
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
+                // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week).
+                if week.shifts.isEmpty, week.unpublishedLocations.isEmpty, marks.removed.isEmpty {
+                    Moment(art: .emptyWeek, title: Text("No shifts this week"), message: Text("Every day this week is a day off."))
+                        .arrive(1).accessibilityIdentifier(visible ? "schedule.emptyWeek" : "")
+                }
                 DayList(week: week, title: title(week), open: open, changes: marks.changed).arrive(1)
             } else if let error = state.error {
                 ScheduleProblem(error: error) { await store.show(weekStart) }

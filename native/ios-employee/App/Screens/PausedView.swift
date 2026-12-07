@@ -17,8 +17,7 @@ struct PausedView: View {
             HeroTitle(eyebrow: Text(verbatim: workspace), title: Text("NEVORA is paused"))
                 .padding(.top, 10)
         } content: {
-            StatePanel(tone: .info, icon: owner ? "lock" : "info", title: headline, message: detail,
-                       actionTitle: "Check again") { await app.confirm() }
+            Moment(art: .paused, title: headline, message: detail, actionTitle: "Check again") { await app.confirm() }
                 .accessibilityIdentifier("paused.note")
             if owner { PlanContent() }
             AccountSections(employeeId: employeeId)

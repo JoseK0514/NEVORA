@@ -1,0 +1,8 @@
+{
+  "images" : [
+    { "filename" : "hours-approved.svg", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "contrast", "value" : "high" } ], "filename" : "hours-approved-contrast.svg", "idiom" : "universal" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 },
+  "properties" : { "preserves-vector-representation" : true }
+}

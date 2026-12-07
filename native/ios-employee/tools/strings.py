@@ -3,7 +3,9 @@
 
 usage: strings.py DERIVED_DATA [--merge TRANSLATIONS.py]
 
-Reads every NEVORA *.stringsdata under DERIVED_DATA, then:
+Reads every *.stringsdata the app (NEVORA), the widget extension (NevoraWidgets) and the notification service
+(NevoraNotificationService) produced under DERIVED_DATA and checks each against its own catalog (App/, Widgets/ and
+NotificationService/Localizable.xcstrings), then:
   - reports keys missing from App/Localizable.xcstrings or without a Spanish value,
   - reports Spanish values whose placeholders differ from the key's,
   - reports copy that breaks docs/design/voice.md: hype and filler words, exclamation marks, emoji and em dashes,
@@ -16,7 +18,9 @@ Exit status 1 when anything is missing or mismatched, so CI can run it after a b
 import glob, json, re, runpy, sys, pathlib
 
 root = pathlib.Path(__file__).resolve().parent.parent
-catalog_path = root / 'App' / 'Localizable.xcstrings'
+# Each target's build folder name and the catalog its strings belong in.
+targets = [('NEVORA', root / 'App' / 'Localizable.xcstrings'), ('NevoraWidgets', root / 'Widgets' / 'Localizable.xcstrings'),
+           ('NevoraNotificationService', root / 'NotificationService' / 'Localizable.xcstrings')]
 spec = re.compile(r'%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)')
 
 # Words and marks the voice rules ban in either language (docs/native/ios-app-roadmap.md, "Words we don't use").
@@ -54,14 +58,25 @@ def specifiers(s):
 
 def main():
     dd = sys.argv[1]
-    keys = set()
-    for f in glob.glob(f'{dd}/Build/Intermediates.noindex/**/NEVORA.build/**/*.stringsdata', recursive=True):
-        for table, entries in json.load(open(f))['tables'].items():
-            if table == 'Localizable':
-                keys.update(e['key'] for e in entries if e['key'])  # '' is an unlabeled field, nothing to translate
+    source = runpy.run_path(sys.argv[sys.argv.index('--merge') + 1]) if '--merge' in sys.argv else None
+    total_keys = total_problems = 0
+    for product, catalog_path in targets:
+        keys = set()
+        found = glob.glob(f'{dd}/Build/Intermediates.noindex/**/{product}.build/**/*.stringsdata', recursive=True)
+        if not found and product != 'NEVORA':
+            continue  # An older build without this target.
+        for f in found:
+            for table, entries in json.load(open(f))['tables'].items():
+                if table == 'Localizable':
+                    keys.update(e['key'] for e in entries if e['key'])  # '' is an unlabeled field, nothing to translate
+        keys_count, problems = check(keys, catalog_path, source)
+        total_keys += keys_count; total_problems += problems
+    print(f'{total_keys} keys, {total_problems} problems')
+    sys.exit(1 if total_problems else 0)
+
+def check(keys, catalog_path, source):
     catalog = json.load(open(catalog_path)) if catalog_path.exists() else {'sourceLanguage': 'en', 'strings': {}, 'version': '1.0'}
-    if '--merge' in sys.argv:
-        source = runpy.run_path(sys.argv[sys.argv.index('--merge') + 1])
+    if source is not None:
         es, plurals = source['ES'], source.get('PLURALS', {})
         strings = {}
         for k in sorted(keys):
@@ -78,14 +93,13 @@ def main():
         localizations = catalog['strings'].get(k, {}).get('localizations', {})
         shown = texts(localizations.get('es'))
         if not shown:
-            print(f'missing es: {k!r}'); problems += 1
+            print(f'missing es ({catalog_path.parent.name}): {k!r}'); problems += 1
         for value in shown:
             if specifiers(value) != specifiers(k):
                 print(f'placeholders differ: {k!r} -> {value!r}'); problems += 1
         for text in [k, *shown, *texts(localizations.get('en'))]:
             if found := wording(text):
                 print(f'wording {found}: {text!r}'); problems += 1
-    print(f'{len(keys)} keys, {problems} problems')
-    sys.exit(1 if problems else 0)
+    return len(keys), problems
 
 main()

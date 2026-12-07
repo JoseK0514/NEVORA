@@ -391,6 +391,7 @@ private struct SettingUpStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Illustration(art: .firstSetup, width: 150).frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
                 row(0, Text("Reserving \(signup.progress.business?.workplaceAddress ?? "")"))
                 RowDivider(inset: NV.Space.inset + 48)

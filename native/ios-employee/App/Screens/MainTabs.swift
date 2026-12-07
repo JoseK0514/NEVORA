@@ -7,6 +7,7 @@ enum AppTab: Hashable, CaseIterable { case home, schedule, time, requests, more 
 struct MainTabs: View {
     let me: Me
     @Environment(AppModel.self) private var app
+    @Environment(LinkInbox.self) private var links
     @State private var tab: AppTab = .home
     @State private var home: HomeStore?
     @State private var schedule: ScheduleStore?
@@ -54,6 +55,8 @@ struct MainTabs: View {
             if let inbox { InboxSheet(store: inbox, owner: false, go: go) }
         }
         .environment(\.pageTurn, turn)
+        .modifier(EmployeeGlance(employeeId: me.employee.id, home: home, hours: hours))
+        .onChange(of: links.pending, initial: true) { follow(links.take()) }
         .onChange(of: tab) { old, new in
             let order = AppTab.allCases
             turn = PageTurn(count: turn.count + 1, forward: (order.firstIndex(of: new) ?? 0) > (order.firstIndex(of: old) ?? 0), at: .now)
@@ -64,6 +67,19 @@ struct MainTabs: View {
             guard let hours, hours.currentWeekStart == nil else { return }
             try? await Task.sleep(for: .milliseconds(800))
             if hours.currentWeekStart == nil { await hours.start() }
+        }
+    }
+
+    /// Where a widget, Live Activity, Siri or a banner's Review leads.
+    private func follow(_ link: GlanceLink?) {
+        switch link {
+        case .home?: tab = .home
+        case .schedule(let day)?:
+            tab = .schedule
+            if let day, let week = CalendarMath.weekStart(of: day), let schedule { Task { await schedule.show(week) } }
+        case .time?: tab = .time
+        case .requests?, .timeOff?: tab = .requests
+        case nil: break
         }
     }
 

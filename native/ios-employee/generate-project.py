@@ -12,6 +12,9 @@ import plistlib
 root = Path(__file__).resolve().parent
 objects = {}
 BUNDLE = 'com.velani.nevora.employee.development'
+# Phase 3: the App Group the widgets read, and the keychain group the notification service reads (entitlements below).
+APP_GROUP = 'group.' + BUNDLE
+SHARED_KEYCHAIN = '$(AppIdentifierPrefix)' + BUNDLE + '.shared'
 TEAM = ''  # Signing team is chosen at build time: DEVELOPMENT_TEAM=XXXXXXXXXX (never committed).
 
 
@@ -94,6 +97,69 @@ project = add('PBXProject',
 proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=app, remoteInfo='NEVORA')
 objects[ui]['dependencies'] = [add('PBXTargetDependency', target=app, targetProxy=proxy)]
 
+# Phase 3 (docs/native/phase-3-plan.md): the widget extension and the folder it shares with the app. Added after the
+# original objects so their IDs stay the same. Shared/ holds what both processes compile or load: the Live Activity
+# attributes, the widget tokens and the Inter font. The App Group, push and keychain entitlements are wired (Jose's
+# decision, Dec 7): Xcode's automatic signing registers them on the Apple account at the first device build after Jose
+# signs in. Simulator builds with CODE_SIGN_IDENTITY=- don't contact Apple.
+shared_folder = add('PBXFileSystemSynchronizedRootGroup', path='Shared', sourceTree='<group>', exceptions=[])
+widgets_folder = add('PBXFileSystemSynchronizedRootGroup', path='Widgets', sourceTree='<group>', exceptions=[])
+widgets_kit = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
+widgets_product = add('PBXFileReference', explicitFileType='wrapper.app-extension', includeInIndex=0, path='NevoraWidgets.appex', sourceTree='BUILT_PRODUCTS_DIR')
+objects[products]['children'].append(widgets_product)
+objects[main_group]['children'][2:2] = [shared_folder, widgets_folder]
+widgets_settings = dict(
+    common, PRODUCT_NAME='NevoraWidgets', PRODUCT_MODULE_NAME='NevoraWidgets', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.widgets',
+    GENERATE_INFOPLIST_FILE='NO', INFOPLIST_FILE='Configuration/Widgets-Info.plist', SKIP_INSTALL='YES',
+    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraWidgets.entitlements',
+    APPLICATION_EXTENSION_API_ONLY='YES', ENABLE_PREVIEWS='YES',
+    LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
+)
+widgets = add('PBXNativeTarget', name='NevoraWidgets', productName='NevoraWidgets', productReference=widgets_product,
+              productType='com.apple.product-type.app-extension', buildConfigurationList=configurations(widgets_settings),
+              buildPhases=phases([widgets_kit]), buildRules=[], dependencies=[],
+              fileSystemSynchronizedGroups=[widgets_folder, shared_folder], packageProductDependencies=[widgets_kit])
+embed = add('PBXCopyFilesBuildPhase', buildActionMask=2147483647, dstPath='', dstSubfolderSpec=13,
+            files=[add('PBXBuildFile', fileRef=widgets_product, settings={'ATTRIBUTES': ['RemoveHeadersOnCopy']})],
+            name='Embed Foundation Extensions', runOnlyForDeploymentPostprocessing=0)
+objects[app]['buildPhases'].append(embed)
+objects[app]['fileSystemSynchronizedGroups'].append(shared_folder)
+widgets_proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=widgets, remoteInfo='NevoraWidgets')
+objects[app]['dependencies'].append(add('PBXTargetDependency', target=widgets, targetProxy=widgets_proxy))
+objects[project]['targets'].append(widgets)
+objects[project]['attributes']['TargetAttributes'][widgets] = {'CreatedOnToolsVersion': '27.0'}
+
+# Phase 3, feature 4: the notification service that rewrites the Owner's request banner from a short preview, and the
+# Banner/ folder it shares with the app (the app builds the same banner in Debug for Simulator checks). The keychain
+# group it reads the Owner's session from is in the entitlements below; without a preview the banner stays "Open NEVORA.".
+banner_folder = add('PBXFileSystemSynchronizedRootGroup', path='Banner', sourceTree='<group>', exceptions=[])
+service_folder = add('PBXFileSystemSynchronizedRootGroup', path='NotificationService', sourceTree='<group>', exceptions=[])
+service_kit = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
+service_product = add('PBXFileReference', explicitFileType='wrapper.app-extension', includeInIndex=0,
+                      path='NevoraNotificationService.appex', sourceTree='BUILT_PRODUCTS_DIR')
+objects[products]['children'].append(service_product)
+objects[main_group]['children'][4:4] = [banner_folder, service_folder]
+service_settings = dict(
+    common, PRODUCT_NAME='NevoraNotificationService', PRODUCT_MODULE_NAME='NevoraNotificationService',
+    PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.notification-service', GENERATE_INFOPLIST_FILE='NO', SKIP_INSTALL='YES',
+    APPLICATION_EXTENSION_API_ONLY='YES', NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='',
+    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraNotificationService.entitlements',
+    LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
+)
+service = add('PBXNativeTarget', name='NevoraNotificationService', productName='NevoraNotificationService', productReference=service_product,
+              productType='com.apple.product-type.app-extension',
+              buildConfigurationList=configurations(service_settings,
+                                                    debug_only=dict(INFOPLIST_FILE='Configuration/NotificationService-Debug-Info.plist'),
+                                                    release_only=dict(INFOPLIST_FILE='Configuration/NotificationService-Release-Info.plist')),
+              buildPhases=phases([service_kit]), buildRules=[], dependencies=[],
+              fileSystemSynchronizedGroups=[service_folder, banner_folder], packageProductDependencies=[service_kit])
+objects[embed]['files'].append(add('PBXBuildFile', fileRef=service_product, settings={'ATTRIBUTES': ['RemoveHeadersOnCopy']}))
+objects[app]['fileSystemSynchronizedGroups'].append(banner_folder)
+service_proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=1, remoteGlobalIDString=service, remoteInfo='NevoraNotificationService')
+objects[app]['dependencies'].append(add('PBXTargetDependency', target=service, targetProxy=service_proxy))
+objects[project]['targets'].append(service)
+objects[project]['attributes']['TargetAttributes'][service] = {'CreatedOnToolsVersion': '27.0'}
+
 
 def encode(value, level=0):
     if isinstance(value, dict):
@@ -143,6 +209,7 @@ for name in ['Debug', 'Release']:
         'LSRequiresIPhoneOS': True, 'ITSAppUsesNonExemptEncryption': False,
         'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)',
         'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
+        'NEVORASharedKeychainGroup': SHARED_KEYCHAIN,
         'UIAppFonts': ['Inter.ttf'],
         # DESIGN.MD: light mode only.
         'UIUserInterfaceStyle': 'Light',
@@ -152,11 +219,50 @@ for name in ['Debug', 'Release']:
         'UIApplicationSceneManifest': {'UIApplicationSupportsMultipleScenes': False},
         'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
         'UIRequiredDeviceCapabilities': ['arm64'],
+        # Phase 3: the On shift Live Activity, Face ID to reopen (Spanish in App/InfoPlist.xcstrings), and the links
+        # widgets, Live Activities and banners open (nevora://schedule?day=…; no IDs or private text).
+        'NSSupportsLiveActivities': True,
+        'NSFaceIDUsageDescription': 'NEVORA uses Face ID to open the app on this iPhone.',
+        'CFBundleURLTypes': [{'CFBundleURLName': '$(PRODUCT_BUNDLE_IDENTIFIER)', 'CFBundleURLSchemes': ['nevora']}],
     }
     if name == 'Debug':
         # Local QA only: loopback (simulator) and the Mac's private LAN address (physical device). Compiled out of Release.
         info['NSAppTransportSecurity'] = {'NSAllowsLocalNetworking': True}
         info['NSLocalNetworkUsageDescription'] = 'Connects to the NEVORA test server on this network during development.'
     (configuration / f'{name}-Info.plist').write_bytes(plistlib.dumps(info, sort_keys=True))
-(configuration / 'NevoraEmployee.entitlements').write_bytes(plistlib.dumps({}, sort_keys=True))
-print('Generated NevoraEmployee.xcodeproj, scheme, Info.plists and entitlements')
+# Entitlements. The App Group carries the widgets' snapshot. The app lists its own keychain group first, so items saved
+# without a group (the session, push keys) stay where they were; the shared group holds only the Owner's session copy for
+# the notification service, and is named per bundle so a development build never reads a release build's session.
+entitlements = {
+    'NevoraEmployee': {'aps-environment': 'development', 'com.apple.security.application-groups': [APP_GROUP],
+                       'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN]},
+    'NevoraWidgets': {'com.apple.security.application-groups': [APP_GROUP]},
+    'NevoraNotificationService': {'keychain-access-groups': [SHARED_KEYCHAIN]},
+}
+for name, value in entitlements.items():
+    (configuration / f'{name}.entitlements').write_bytes(plistlib.dumps(value, sort_keys=True))
+widgets_info = {
+    'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es'], 'CFBundleAllowMixedLocalizations': True,
+    'CFBundleExecutable': '$(EXECUTABLE_NAME)', 'CFBundleIdentifier': '$(PRODUCT_BUNDLE_IDENTIFIER)',
+    'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': '$(PRODUCT_NAME)', 'CFBundleDisplayName': 'NEVORA',
+    'CFBundlePackageType': '$(PRODUCT_BUNDLE_PACKAGE_TYPE)', 'CFBundleShortVersionString': '$(MARKETING_VERSION)',
+    'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)', 'UIAppFonts': ['Inter.ttf'],
+    'NSExtension': {'NSExtensionPointIdentifier': 'com.apple.widgetkit-extension'},
+}
+(configuration / 'Widgets-Info.plist').write_bytes(plistlib.dumps(widgets_info, sort_keys=True))
+for name in ['Debug', 'Release']:
+    service_info = {
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es'], 'CFBundleAllowMixedLocalizations': True,
+        'CFBundleExecutable': '$(EXECUTABLE_NAME)', 'CFBundleIdentifier': '$(PRODUCT_BUNDLE_IDENTIFIER)',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': '$(PRODUCT_NAME)', 'CFBundleDisplayName': 'NEVORA',
+        'CFBundlePackageType': '$(PRODUCT_BUNDLE_PACKAGE_TYPE)', 'CFBundleShortVersionString': '$(MARKETING_VERSION)',
+        'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
+        'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)', 'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
+        'NEVORASharedKeychainGroup': SHARED_KEYCHAIN,
+        'NSExtension': {'NSExtensionPointIdentifier': 'com.apple.usernotifications.service',
+                        'NSExtensionPrincipalClass': '$(PRODUCT_MODULE_NAME).NotificationService'},
+    }
+    if name == 'Debug':
+        service_info['NSAppTransportSecurity'] = {'NSAllowsLocalNetworking': True}
+    (configuration / f'NotificationService-{name}-Info.plist').write_bytes(plistlib.dumps(service_info, sort_keys=True))
+print('Generated NevoraEmployee.xcodeproj (app, widgets, notification service, UI tests), scheme, Info.plists and entitlements')

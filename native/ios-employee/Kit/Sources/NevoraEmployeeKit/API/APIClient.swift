@@ -139,6 +139,8 @@ public actor APIClient {
     }
     /// The role saved with this phone's session, if any (a hint for which home to load; the server decides).
     public var savedRole: EmployeeRole? { tokens.read()?.role }
+    /// Whose session this phone holds, for matching the glance snapshot. A hint only, like the role.
+    public var savedEmployeeId: String? { tokens.read()?.employeeId }
 
     // MARK: Session
 
