@@ -150,7 +150,17 @@ new tables, so code without the migration would fail those reads.
 - Invite by QR code, server side: `b17b74c90`. Local disposable PostgreSQL on fictional data: type check clean,
   `native-owner-qr-invitation` 4/4, `company-access-integration` 620/620, `release1-migrations` 25/25, migration order
   6/6. Not yet on any hosted environment.
-- UI tests written (`d851e2ecb`, updated for the limits); they run when the parent session hands over a Simulator.
+- UI tests (`d851e2ecb`, `3de6cc0ec`), Dec 7, 2026, on the iPhone 18 Pro Simulator (DCE0012A) with local fictional
+  stand-ins, each test alone; leak scan 0 in every run (the Owner password and every QR proof issued):
+  - Phase4ScheduleUITests: test1 (EN drag, resize, undo) pass, also with Reduce Motion (set back to off and read back);
+    test2 (ES) pass after the fix below; test4 (ES, largest text, list fallback) pass; test3 (refusals) **open**: the
+    refusals work, but the audit still counts one "Text clipped" with no element on the refused-check screen.
+  - Phase4InviteCodeUITests: test1 (show and leave), test2 (not available), test3 (ES, largest text) pass. Only the
+    intro and after-leaving images are kept; nothing captured while a code showed.
+  - OwnerScheduleUITests 5/5 pass (on the build before the hour-column change).
+  - Fixed from these runs (`3de6cc0ec`): the hour column now scales and never shrinks its labels (the audit reported
+    the shrunk labels as clipped); Spanish times no longer end a sentence ("p. m.." read twice); the scheme keeps no
+    automatic screenshots or screen recording; the refusal test lets the grid settle before its first hold.
 - AlarmKit break alarm: deferred, not built. It needs the minimum iOS decision and adds a new permission prompt; it
   goes in a later phase.
 - Release sequence: Codex deploys `0105` then the app code to a Vercel Preview for hosted QA, then Development
