@@ -2,12 +2,13 @@ import CoreImage.CIFilterBuiltins
 import NevoraEmployeeKit
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 /// Invite by QR code (docs/native/phase-4-plan.md, decision 11): for setting someone up in person. The Owner shows
-/// the code; the person scans it with their phone's camera and chooses a password in NEVORA. The link is a secret,
-/// so it lives only in this sheet's state: it's never stored, logged or read aloud, it hides while the screen is shared
-/// or NEVORA isn't in front, and leaving NEVORA or closing the sheet drops it.
+/// the code; the person scans it with their phone's camera and chooses a password in NEVORA. Jose's limits (Dec 7,
+/// 2026, "A, 15-minute QR"): it works once, for 15 minutes, and replaces any earlier link. The link is a secret, so it
+/// lives only in this sheet's state and on this screen: there's no Share or Copy, it's never stored, logged or read
+/// aloud, it hides while the screen is shared or NEVORA isn't in front, and leaving NEVORA, closing the sheet or its
+/// expiry drops it. When the person finishes, NEVORA emails them a notice.
 struct InviteCodeSheet: View {
     let personId: String
     let firstName: String
@@ -19,17 +20,12 @@ struct InviteCodeSheet: View {
     @State private var code: InvitationCode?
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
-    @State private var copied = false
     @State private var shared = InviteCodeSheet.screenShared
 
     var body: some View {
         SheetScaffold(title: Text("Invite with a QR code"), close: { dismiss() }) {
             if let code {
                 codeCard(code).dropIn()
-                if copied {
-                    Notice(tone: .success, text: Text("Link copied. It clears from this phone in 5 minutes.")).dropIn()
-                        .accessibilityIdentifier("invite.code.copied")
-                }
                 Button { dismiss() } label: { Text("Done") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("invite.code.done")
@@ -38,14 +34,14 @@ struct InviteCodeSheet: View {
             }
         }
         .motion(Motion.arrive, value: problem)
-        .motion(Motion.arrive, value: copied)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .interactiveDismissDisabled(phase == .busy)
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in shared = Self.screenShared }
         // Leaving NEVORA drops the code, as Sign-in help drops a reset code: a new one replaces it when the Owner is back.
-        .onChange(of: scenePhase) { _, now in if now == .background { code = nil; copied = false } }
+        .onChange(of: scenePhase) { _, now in if now == .background { code = nil } }
         .onDisappear { code = nil }
+        .task(id: code?.expiresAt) { await expire() }
     }
 
     // MARK: Before the code
@@ -56,7 +52,7 @@ struct InviteCodeSheet: View {
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 10) {
                 Notice(tone: .warning, icon: "lock", text: Text("Show it only to \(firstName). Anyone who scans it can set up this account."))
-                Notice(tone: .info, icon: "timer", text: Text("It works once, for 7 days."))
+                Notice(tone: .info, icon: "timer", text: Text("It works once, for 15 minutes. NEVORA emails \(firstName) when the account is set up."))
                 if replacesEmail {
                     Notice(tone: .info, icon: "mail", text: Text("The link in the invitation email stops working."))
                 }
@@ -106,44 +102,17 @@ struct InviteCodeSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
             VStack(spacing: 4) {
                 Text("For \(firstName)").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink)
-                Text("Works once, until \(code.expiresAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())).")
+                Text("Works once, until \(code.expiresAt.formatted(date: .omitted, time: .shortened)).")
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("invite.code.expiry")
             }
             .frame(maxWidth: .infinity)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { shareButton(code); copyButton(code) }
-                VStack(spacing: 10) { shareButton(code); copyButton(code) }
-            }
-            .disabled(hidden)
         }
         .frame(maxWidth: .infinity)
         .card(padding: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("invite.code")
-    }
-
-    private func shareButton(_ code: InvitationCode) -> some View {
-        ShareLink(item: code.url, subject: Text("Set up your NEVORA account"),
-                  message: Text("Open this link on your phone to set up your NEVORA account. It works once.")) {
-            HStack(spacing: 6) { Icon("share", size: 16); Text("Share link") }
-        }
-        .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
-        .accessibilityIdentifier("invite.code.share")
-    }
-
-    private func copyButton(_ code: InvitationCode) -> some View {
-        Button {
-            // This phone only (no Universal Clipboard), and gone after 5 minutes.
-            UIPasteboard.general.setItems([[UTType.url.identifier: code.url]],
-                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
-            withMotion { copied = true }
-        } label: {
-            HStack(spacing: 6) { Icon("copy", size: 16); Text("Copy link") }
-        }
-        .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
-        .accessibilityIdentifier("invite.code.copy")
     }
 
     // MARK: Making it
@@ -168,7 +137,7 @@ struct InviteCodeSheet: View {
         case .success(.changed):
             problem = .refused(String(localized: "Their details changed. Close this, check them, then try again."))
         case .success(.off):
-            problem = .refused(String(localized: "Invite by QR code isn’t on for your company yet. Send the invitation by email."))
+            problem = .refused(String(localized: "Invite by QR code isn’t available right now. Send the invitation by email."))
         case .success(.unknown):
             problem = .unconfirmed(String(localized: "We couldn’t confirm the code was made. Close this and check their invitation before trying again."))
         case .failure(.offline):
@@ -177,6 +146,18 @@ struct InviteCodeSheet: View {
             problem = .unavailable(String(localized: "NEVORA couldn’t make the code right now. Try again in a moment."))
         }
         phase = .idle
+    }
+
+    /// After 15 minutes the code no longer works, so it leaves the screen.
+    private func expire() async {
+        guard let expiresAt = code?.expiresAt else { return }
+        let wait = expiresAt.timeIntervalSinceNow
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        guard !Task.isCancelled, code?.expiresAt == expiresAt else { return }
+        withMotion {
+            code = nil
+            problem = .refused(String(localized: "The code expired. Show a new one if \(firstName) still needs it."))
+        }
     }
 
     // MARK: Drawing

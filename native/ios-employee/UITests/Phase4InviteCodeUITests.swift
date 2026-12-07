@@ -199,8 +199,8 @@ final class Phase4InviteCodeUITests: XCTestCase {
         sleep(1)
     }
 
-    /// The intro, then the code with its expiry, Share and Copy; leaving NEVORA drops it.
-    func test1ShowCopyAndLeave() throws {
+    /// The intro, then the code with its expiry and no way to share or copy it (Jose's limits); leaving NEVORA drops it.
+    func test1ShowAndLeave() throws {
         let found = Found()
         let app = launch()
         try signIn(app)
@@ -216,13 +216,11 @@ final class Phase4InviteCodeUITests: XCTestCase {
         let imageLabel = shown ? image.label : ""
         let expiry = el(app, "invite.code.expiry")
         let expiryLabel = expiry.exists ? expiry.label : ""
-        let share = el(app, "invite.code.share"), copy = el(app, "invite.code.copy")
-        let shareTall = share.exists && share.frame.height >= 44, copyTall = copy.exists && copy.frame.height >= 44
-        if copy.exists { copy.tap() }
-        let copied = el(app, "invite.code.copied").waitForExistence(timeout: 5)
+        let noShare = !el(app, "invite.code.share").exists && !app.buttons["Share link"].exists && !app.buttons["Share"].exists
+        let noCopy = !el(app, "invite.code.copy").exists && !app.buttons["Copy link"].exists && !app.buttons["Copy"].exists
+        let done = el(app, "invite.code.done")
+        let doneTall = done.exists && done.frame.height >= 44
         XCUIDevice.shared.press(.home)
-        // The copied link stays on this phone for 5 minutes; the test clears it now.
-        UIPasteboard.general.items = []
         sleep(2)
         app.activate()
         let back = el(app, "invite.code.show").waitForExistence(timeout: 10)
@@ -232,8 +230,8 @@ final class Phase4InviteCodeUITests: XCTestCase {
         XCTAssertTrue(shown, "The code shows")
         XCTAssertEqual(imageLabel, "QR code to set up Rosa’s account", "The code is described, never read out")
         XCTAssertTrue(expiryLabel.hasPrefix("Works once, until"), "The expiry shows: \(expiryLabel)")
-        XCTAssertTrue(shareTall && copyTall, "Share and Copy are at least 44 pt tall")
-        XCTAssertTrue(copied, "Copy says where the link went and for how long")
+        XCTAssertTrue(noShare && noCopy, "No Share and no Copy: the code stays on the Owner's screen")
+        XCTAssertTrue(doneTall, "Done is at least 44 pt tall")
         XCTAssertTrue(back, "The sheet is back at its start, ready to show a new code")
 
         // The code is gone: the sheet can be captured and audited again.
@@ -244,8 +242,8 @@ final class Phase4InviteCodeUITests: XCTestCase {
         report(found, "p4-qr-audit")
     }
 
-    /// Before the server turns the route on, the sheet says so and points to email.
-    func test2NotOnYet() throws {
+    /// When the company can't send account email (so no activation notice), the sheet says so and points to email.
+    func test2NotAvailable() throws {
         hook("/__qr", ["mode": "off"])
         let found = Found()
         let app = launch()
@@ -255,10 +253,10 @@ final class Phase4InviteCodeUITests: XCTestCase {
         el(app, "invite.code.show").tap()
         let problem = el(app, "invite.code.problem")
         XCTAssertTrue(problem.waitForExistence(timeout: 20), "The sheet explains")
-        XCTAssertTrue(app.staticTexts["Invite by QR code isn’t on for your company yet. Send the invitation by email."].exists)
+        XCTAssertTrue(app.staticTexts["Invite by QR code isn’t available right now. Send the invitation by email."].exists)
         XCTAssertFalse(el(app, "invite.code.image").exists, "No code")
-        snapshot("p4-qr-03-not-on-yet")
-        try audit(app, "QR not on yet", into: found)
+        snapshot("p4-qr-03-not-available")
+        try audit(app, "QR not available", into: found)
         report(found, "p4-qr-off-audit")
     }
 
@@ -296,7 +294,7 @@ final class Phase4InviteCodeUITests: XCTestCase {
         XCTAssertTrue(gone, "The code is gone after NEVORA was in the background")
         XCTAssertTrue(shown, "The code shows")
         XCTAssertEqual(imageLabel, "Código QR para crear la cuenta de Rosa")
-        XCTAssertTrue(expiryLabel.hasPrefix("Funciona una vez, hasta el"), "The expiry in Spanish: \(expiryLabel)")
+        XCTAssertTrue(expiryLabel.hasPrefix("Funciona una vez, hasta la"), "The expiry in Spanish: \(expiryLabel)")
         report(found, "p4-qr-xxxl-es-audit")
     }
 }

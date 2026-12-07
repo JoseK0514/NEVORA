@@ -14,7 +14,7 @@ promotion or App Store submission. Local commits only. No push, PR, deploy, paid
 |---|---|---|---|
 | Drag to move and resize shifts | A time grid (the week screen has lists only), Kit drag maths, the existing check and edit routes | Nothing | Build |
 | Undo the last schedule change | The store remembers the last edit; undo sends the same edit route with a version check | Nothing | Build |
-| Invite by QR code | The existing invitation (same token type and service) shown as a QR; one new native route | **Jose: security** (below) | Build the sheet; route off until yes |
+| Invite by QR code | The existing invitation (same token type and service) shown as a QR; one new native route, migration 0105 | Jose chose option A, 15 minutes (Dec 7) | Built, app and server |
 | AlarmKit break alarm | iOS 26 AlarmKit, `NSAlarmKitUsageDescription`, opt-in in More, availability guard | Jose: min iOS (below) | If time allows |
 | Owner "Today's floor" Live Activity | ActivityKit types in `Shared/`, push-to-start, the widget extension | Phase 3 (extension, push tokens, App Group) | Wait |
 | Push-updated Owner widgets | iOS 26 widget push (`apns-push-type: widgets`) on Phase 3's On now and Needs you | Phase 3, Push capability | Wait |
@@ -53,21 +53,26 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
    spring; the block moves step by step and returns with a fade.
 10. **VoiceOver.** Drag is never the only way. Each block is a button that opens the editor (time pickers), with named
     actions Duplicate, Move, Delete, and Undo when there is one. Undo is also a visible button on the result note.
-11. **QR invite.** Recommendation: the QR carries a fresh invitation link (option A below). It shows only on a sheet on
-    the Owner's phone with the link's expiry, a Share button (the share sheet) and Copy (clipboard on this device only,
-    cleared after 5 minutes). Showing a QR replaces any emailed link. The link is never logged, never kept after the
-    sheet closes, and never captured in test screenshots.
+11. **QR invite (Jose's decision, Dec 7, 2026: "A, 15-minute QR").** The QR carries a fresh invitation link. His
+    limits, and loosening any of them is a new security decision for him:
+    - It expires 15 minutes after it's issued and works once.
+    - Issuing it retires any earlier link for that person, emailed or QR.
+    - It shows only on the Owner's own screen: no Share and no Copy, and nothing read aloud (VoiceOver hears "QR code
+      to set up Rosa's account").
+    - It hides while the screen is shared or captured and while NEVORA isn't in front, and leaving NEVORA, closing
+      the sheet or reaching its expiry drops it.
+    - It's never stored, logged or printed: the server keeps only its digest, the reply is no-store, and a replay of
+      the same operation returns no link.
+    - When the account is set up from a QR, the person gets an email notice (EN and ES, per voice.md), so a setup
+      they didn't do is visible to them. Tests use stand-ins only.
 12. **AlarmKit break alarm** (if built): off by default, in More, only on iOS 26 or later with AlarmKit authorized; it
     alarms at the end of the break the person starts on the Clocker. Its copy says the alarm is a reminder and the
     Clocker record is what counts.
 
 ## Needs Jose
 
-1. **Security: QR invite (blocking that route).** Today the activation link is email-only by design: the server stores
-   only its digest and sends the link to the person's registered email. Whoever holds the link can set that person's
-   password. A QR means a new native route (new files only) that issues the same invitation and returns the link to
-   the Owner's phone. (A) real invitation link in the QR, recommended for in-person onboarding; (B) the QR carries only
-   the company's sign-in link and the person still activates from the email.
+1. **Security: QR invite.** Decided Dec 7, 2026: option A with a 15-minute link (decision 11). Built on that basis;
+   anything looser goes back to Jose.
 2. **Apple account:** Push Notifications and App Groups (Phase 3's list) also unlock the Owner Live Activity and widget
    push here. AlarmKit needs no capability, only the usage string.
 3. **Minimum iOS:** AlarmKit and widget push need iOS 26; Control Center controls need iOS 18. With iOS 17.0 kept, each
@@ -75,32 +80,64 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
 4. **VoiceOver by hand:** the Accessibility Nutrition Label can't be claimed until Jose (or a tester) completes every
    common task with VoiceOver and at 200% text. The draft lists what to claim and how each was checked.
 
-## Server work: invitation link (Codex, after Jose's yes on option A)
+## Server work: invitation link (built here, Dec 7, 2026)
 
-The app is built against this route and reads a missing route (a 404 page) or `qr_unavailable` as "not on yet", so
-nothing breaks before it exists. Not built here: it needs a security yes, and part of it changes existing files.
+Claude owns this server logic and migration on this branch; Codex deploys. New files:
 
-- `POST /api/mobile/v1/owner/team/{employeeId}/invitation/link`, Owner session only, in a new route file. Body
-  `{ action: "ISSUE", operationId, expectedEmployeeVersion, expectedInvitationRevision }`, checked like Send invitation.
-- Issues the same invitation `issueOrRevokeInvitation` makes (same token type, 168 h, single use, digest stored, the
-  open invitation revoked) and the same rate limits (3 per person, 300 overall per 15 minutes), but returns the link
-  instead of calling `InvitationDelivery.send`.
-- Replies: 200 `{ state: "done", link, expiresAt }`; 409 `{ state: "changed" }`; 429 `{ state: "limited",
-  retryAfterSeconds }`; 202 `{ state: "unknown" }`; 503 `{ state: "unavailable", reason: "qr_unavailable" }` while a
-  server flag (off by default) is off.
-- A replay with the same `operationId` returns `done` with `link: null`: the server never keeps the bearer. The app
-  says the code didn't reach the phone and offers a new one, which replaces it.
-- Never log the link or the bearer; audit "invitation shown in person" with the actor, as other invitation events.
-- **Gap that touches existing files:** the delivery states (PREPARED, PROVIDER_ACCEPTED, UNKNOWN, FAILED) have none
-  that truly says "shown in person". A new state needs a migration and changes to the invitation projection and the
-  web Team card that reads it. Codex owns that; recording it as PROVIDER_ACCEPTED would be untrue.
+- `db/migrations/0105_invitation_qr.sql`, a base migration after `0104` (below for why). It adds two tables and
+  changes none:
+  - `company_invitation_qr_issues`: which invitations went to the Owner's phone. Append-only (`nevora_immutable_ledger`).
+  - `company_invitation_qr_notices`: the activation notice queue (QUEUED, then PROVIDER_ACCEPTED or FAILED; at most 5
+    attempts).
+  - Grants: SELECT and INSERT on the first, SELECT, INSERT and UPDATE on the second, to the app role.
+- `src/lib/auth/invitations/qr.server.ts`: `issueInvitationQr`. The same Owner guards, version checks, eligibility and
+  issue counters as `issueOrRevokeInvitation` (3 per person and 300 per company each 15 minutes, shared with email
+  invitations), the same retirement of earlier links (`REISSUED`), a 15-minute `expires_at`, the digest only, a QR
+  issue row instead of an email, and an assertion that the lifetime is at most 15 minutes. Its operation hash has its
+  own space, so an email operation ID never replays as a QR. A replay returns `link: null`. No channel (the company
+  can't send account email, so no notice could go out) means `unavailable`, `delivery_unavailable`.
+- `src/lib/auth/invitations/qr-notice.server.ts`: `sendQrActivationNotices` sends queued notices to the registered
+  email (right after activation, and on later QR issues for any that didn't go out). It never logs an address.
+- `src/app/api/mobile/v1/owner/team/[employeeId]/invitation/link/route.ts`: `POST`, Owner session only, body is the
+  ISSUE command of `POST /invitation`. Replies 200 `{ state: "done", link, expiresAt }`, 409 `changed`, 429 `limited`
+  with `Retry-After`, 400 `invalid`, 202 `unknown`, 503 `unavailable` (`qr_unavailable` when there's no account
+  email). The reply is no-store.
+- `src/test/integration/native-owner-qr-invitation.integration.ts` and `vitest.native-owner-qr-invitation.config.mts`
+  (4 tests, below), added to the server matrix in `.github/workflows/ios-nevora.yml`.
+
+Changes to existing files, each minimal and contract-preserving:
+
+| File | Change | Why |
+|---|---|---|
+| `src/lib/auth/invitations/model.ts` | `DeliveryState` gains `SHOWN_IN_PERSON` | The truthful state for a QR; recording PROVIDER_ACCEPTED would be untrue |
+| `src/lib/auth/invitations/service.server.ts` | Exports its guards and readers for `qr.server.ts`; the status and receipt read `SHOWN_IN_PERSON` when a QR issue row exists; the receipt validator accepts it | One set of Owner guards and limits, not a copy; email invitations read as before |
+| `src/lib/auth/invitations/claim.server.ts` | The consume transaction inserts the notice row for a QR invitation; after commit, a best-effort send | The notice is queued atomically with the activation and can't be skipped |
+| `src/lib/auth/account-email-copy.ts` | `qrActivationNoticeEmail`, EN and ES | The notice's copy, built like the other account emails |
+| `src/components/company-access/commands.ts`, `access-copy.ts` | The web Team card accepts and describes `SHOWN_IN_PERSON` | The web reader validates delivery values strictly and would otherwise reject the status |
+| `db/migrations/order.ts`, `src/test/integration/local-postgres.ts`, `release1-migrations.integration.ts` | `0105` appended to the base list | The order test and the upgrade rehearsal keep these in step |
+| `src/lib/company-bootstrap/manifest.generated.ts` | Regenerated (`node scripts/onboarding-manifest.mjs --write`) | The manifest checks every migration's bytes |
+| `docs/product/specs/codex-joint/DEPLOY-RUNBOOK.md` | Step 5 gains `0105` | Deploy order |
+
+Why a base migration: the invitation tables come from `0032`, a final migration pinned to the recorded Development
+baseline (`release1-migrations` compares `FINAL_MIGRATIONS` with it, and the rehearsal plan uses it). Altering them
+would change that pinned list. `0105` only adds tables keyed by the invitation ID, so it runs in either position.
+
+Deploy order: apply `0105` before the app code. The invitation status (web and iPhone) and every activation read the
+new tables, so code without the migration would fail those reads.
 
 ## Tests
 
 - Kit: drag maths (snap, clamp, crossing midnight, minimum and maximum length, off-step starts) and the undo state
   (recorded on edit, not on create, cleared by publish and by other writes, version-checked, refused when changed).
 - UI (OwnerScheduleUITests stand-in, new Phase 4 tests): drag and resize in EN and ES, the largest text size (list
-  fallback), Reduce Motion, refusal, undo; QR sheet with the link hidden from captures. Audit rules as in the existing
+  fallback), Reduce Motion, refusal, undo; QR sheet with the link hidden from captures and no Share or Copy.
+- PostgreSQL (`native-owner-qr-invitation`): exactly 15 minutes, the digest only (the bearer appears in no row),
+  `SHOWN_IN_PERSON` on the status and receipt, replay without the link, single use, the notice queued in the
+  activation and sent once through a stand-in mailbox, no notice for an expired QR, earlier emailed and QR links
+  retired, the fourth issue in 15 minutes limited (email or QR) with no writes, another company's Owner, a Manager and
+  a company without account email refused with no writes.
+- Leak scan: the stand-in records every link it issues; the scan fails if any proof appears in a screenshot,
+  attachment or log. No capture is taken while a code is on screen. Audit rules as in the existing
   helpers: disabled controls exempt, contrast and text-size readings counted only when a recheck confirms them,
   NOT AUDITED never counted as passed, a failure rerun alone once before it's called real.
 
@@ -108,6 +145,13 @@ nothing breaks before it exists. Not built here: it needs a security yes, and pa
 
 - Plan: `eea6ec334`.
 - Drag, resize and undo: Kit `90d14f2e1` (ShiftGridTests 14, ScheduleUndoTests 9), app `0775be39a`.
-- Invite by QR code, app side: `83033763b` (InvitationCodeTests 7). Kit total 215 passing. The route above waits on
-  Jose's yes and Codex.
-- UI tests: wait on a Simulator handed over by the parent session.
+- Invite by QR code, app side: `83033763b` (InvitationCodeTests 7). Kit total 215 passing. Jose's limits (15 minutes,
+  no Share or Copy, hidden when away, the notice) applied in the commit after the server's.
+- Invite by QR code, server side: `b17b74c90`. Local disposable PostgreSQL on fictional data: type check clean,
+  `native-owner-qr-invitation` 4/4, `company-access-integration` 620/620, `release1-migrations` 25/25, migration order
+  6/6. Not yet on any hosted environment.
+- UI tests written (`d851e2ecb`, updated for the limits); they run when the parent session hands over a Simulator.
+- AlarmKit break alarm: deferred, not built. It needs the minimum iOS decision and adds a new permission prompt; it
+  goes in a later phase.
+- Release sequence: Codex deploys `0105` then the app code to a Vercel Preview for hosted QA, then Development
+  acceptance, then Jose approves the exact build before any main merge, production promotion or App Store submission.

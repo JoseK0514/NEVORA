@@ -1,9 +1,9 @@
 import Foundation
 
 // Invite by QR code (docs/native/phase-4-plan.md, decision 11, and "Server work: invitation link"). The server issues
-// the same invitation the email sends (same token type, same 7-day expiry, same single use) and returns its link to
-// the Owner's phone instead of emailing it. The link is a secret: it lives only in the sheet that shows it, never in a
-// store, a log or a description.
+// the same invitation the email sends (same token type, same single use) for 15 minutes (Jose, Dec 7, 2026, "A,
+// 15-minute QR") and returns its link to the Owner's phone instead of emailing it; using it emails the person a
+// notice. The link is a secret: it lives only in the sheet that shows it, never in a store, a log or a description.
 
 /// An invitation link to show as a QR code, and when it stops working.
 public struct InvitationCode: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -30,7 +30,8 @@ public enum InvitationCodeOutcome: Equatable, Sendable {
     case limited(retryAfterSeconds: Int)
     /// The person or invitation changed since the screen loaded.
     case changed
-    /// Invite by QR code isn't on for this company.
+    /// Invite by QR code isn't available: an older server without the route, or a company that can't send account email
+    /// (so the activation notice couldn't go out).
     case off
     case unknown
 }

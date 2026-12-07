@@ -6001,12 +6001,12 @@
         }
       }
     },
-    "Invite by QR code isn’t on for your company yet. Send the invitation by email.": {
+    "Invite by QR code isn’t available right now. Send the invitation by email.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitar con código QR todavía no está activo para tu compañía. Envía la invitación por correo."
+            "value": "Invitar con código QR no está disponible ahora. Envía la invitación por correo."
           }
         }
       }
@@ -6101,12 +6101,12 @@
         }
       }
     },
-    "It works once, for 7 days.": {
+    "It works once, for 15 minutes. NEVORA emails %@ when the account is set up.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funciona una vez, por 7 días."
+            "value": "Funciona una vez, por 15 minutos. NEVORA le envía un correo a %@ cuando se crea la cuenta."
           }
         }
       }
@@ -6427,16 +6427,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se copió el enlace."
-          }
-        }
-      }
-    },
-    "Link copied. It clears from this phone in 5 minutes.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enlace copiado. Se borra de este teléfono en 5 minutos."
           }
         }
       }
@@ -8371,16 +8361,6 @@
         }
       }
     },
-    "Open this link on your phone to set up your NEVORA account. It works once.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre este enlace en tu teléfono para crear tu cuenta de NEVORA. Funciona una vez."
-          }
-        }
-      }
-    },
     "Open time from %@": {
       "localizations": {
         "es": {
@@ -10151,16 +10131,6 @@
         }
       }
     },
-    "Set up your NEVORA account": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crea tu cuenta de NEVORA"
-          }
-        }
-      }
-    },
     "Set up your account": {
       "localizations": {
         "es": {
@@ -10207,16 +10177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La configuración está en pausa para una revisión."
-          }
-        }
-      }
-    },
-    "Share link": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compartir enlace"
           }
         }
       }
@@ -11587,6 +11547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La fecha de cierre ya pasó, así que %@ no puede seguir abierta."
+          }
+        }
+      }
+    },
+    "The code expired. Show a new one if %@ still needs it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código venció. Muestra uno nuevo si %@ todavía lo necesita."
           }
         }
       }
@@ -14576,7 +14546,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funciona una vez, hasta el %@."
+            "value": "Funciona una vez, hasta las %@."
           }
         }
       }
