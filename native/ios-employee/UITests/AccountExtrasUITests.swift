@@ -3,7 +3,7 @@ import XCTest
 
 /// Phase 2 account extras against the local fictional stand-in (Costa Café; Luis Ortiz, Employee 2, and Ana Costa,
 /// Owner): Add shifts to your calendar (the private calendar link, created, shown once, copied, replaced and turned off,
-/// with every problem it can meet). Apple's accessibility audit runs on each screen. Passwords are pasted, never typed. The calendar links are
+/// with every problem it can meet) and Help's how-to for each role. Apple's accessibility audit runs on each screen. Passwords are pasted, never typed. The calendar links are
 /// the stand-in's fictional ones; nothing reaches a real calendar.
 final class AccountExtrasUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
@@ -345,6 +345,13 @@ final class AccountExtrasUITests: XCTestCase {
         return status
     }
 
+    /// The Close button of the sheet on top (Help's own, or the Support page opened over it).
+    private func topClose(_ app: XCUIApplication) -> XCUIElement {
+        let all = app.buttons.matching(identifier: "sheet.close")
+        for i in stride(from: all.count - 1, through: 0, by: -1) where all.element(boundBy: i).isHittable { return all.element(boundBy: i) }
+        return all.firstMatch
+    }
+
     /// The one-time link as the screen shows it.
     private func shownLink(_ app: XCUIApplication) -> String {
         let link = el(app, "calendar.link")
@@ -367,8 +374,8 @@ final class AccountExtrasUITests: XCTestCase {
 
     // MARK: Tests
 
-    /// Puerto Rico Spanish at the largest accessibility text size, first: the calendar row on More, and the link before
-    /// and after it's created.
+    /// Puerto Rico Spanish at the largest accessibility text size, first: the calendar row on More, the link before and
+    /// after it's created, and Help's how-to with a topic open.
     func test0SpanishLargestText() throws {
         let found = Found()
         let app = launch(Self.spanish)
@@ -396,6 +403,22 @@ final class AccountExtrasUITests: XCTestCase {
         checkTarget(el(app, "calendar.revoke"), "Turn off link")
         snapshot("extras-xxxl-es-04-calendar-rows")
         try audit(app, "ES XXXL calendar, rows", into: found)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+
+        let help = reveal(app, "more.help")
+        checkTarget(help, "The Help row")
+        help.tap()
+        waitFor(el(app, "help.confirm"), "Help's how-to")
+        snapshot("extras-xxxl-es-05-help")
+        try audit(app, "ES XXXL Help", into: found)
+        el(app, "help.confirm").tap()
+        waitFor(el(app, "help.confirm.steps"), "The topic's steps")
+        XCTAssertTrue(text(app, containing: "Confirmar esta semana").exists, "The steps name the Spanish button")
+        snapshot("extras-xxxl-es-06-help-open")
+        try audit(app, "ES XXXL Help, a topic open", into: found)
+        topClose(app).tap()
+        sleep(1)
         report(found, "extras-xxxl-es-audit")
     }
 
@@ -518,5 +541,56 @@ final class AccountExtrasUITests: XCTestCase {
         snapshot("extras-en-15-calendar-no-locations")
         try audit(app, "EN calendar, no work location", into: found)
         report(found, "extras-calendar-problems-audit")
+    }
+
+    /// Help for each role: the Employee's how-to (one topic open at a time) and Support; the Owner's own topics.
+    func test3Help() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openMore(app)
+        reveal(app, "more.help").tap()
+        waitFor(el(app, "help.confirm"), "Help's how-to")
+        for id in ["help.timeOff", "help.swap", "help.fixTime", "help.calendar", "help.password"] {
+            XCTAssertTrue(el(app, id).exists, "\(id) is an Employee topic")
+        }
+        XCTAssertFalse(el(app, "help.publish").exists, "No Owner topic for an Employee")
+        checkTarget(el(app, "help.confirm"), "A topic")
+        snapshot("extras-en-20-help")
+        try audit(app, "EN Help, Employee", into: found)
+        el(app, "help.swap").tap()
+        waitFor(el(app, "help.swap.steps"), "Swap's steps")
+        XCTAssertEqual(el(app, "help.swap").value as? String, "Expanded", "The open topic says so")
+        el(app, "help.fixTime").tap()
+        waitFor(el(app, "help.fixTime.steps"), "Fix my time's steps")
+        XCTAssertFalse(el(app, "help.swap.steps").exists, "One topic open at a time")
+        snapshot("extras-en-21-help-open")
+        try audit(app, "EN Help, a topic open", into: found)
+        let support = reveal(app, "help.support")
+        checkTarget(support, "Common questions and support")
+        support.tap()
+        let closes = app.buttons.matching(identifier: "sheet.close")
+        for _ in 0..<20 where closes.count < 2 { usleep(500_000) }
+        XCTAssertEqual(closes.count, 2, "The Support page opened over Help")
+        // The page's title; its text comes from the web (the stand-in serves no documents, FirstFlow checks them on QA).
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Support")).firstMatch.waitForExistence(timeout: 10),
+                      "Help's support row opens the Support page")
+        snapshot("extras-en-22-help-support")
+        topClose(app).tap()
+        sleep(1)
+        topClose(app).tap()
+        sleep(1)
+
+        // The Owner sees the Owner's topics.
+        let owner = launch()
+        try signIn(owner, as: "ANA")
+        openMore(owner)
+        reveal(owner, "more.help").tap()
+        waitFor(el(owner, "help.publish"), "The Owner's how-to")
+        for id in ["help.requests", "help.team", "help.web", "help.password"] { XCTAssertTrue(el(owner, id).exists, "\(id) is an Owner topic") }
+        XCTAssertFalse(el(owner, "help.confirm").exists, "No Employee topic for the Owner")
+        snapshot("extras-en-23-help-owner")
+        try audit(owner, "EN Help, Owner", into: found)
+        report(found, "extras-help-en-audit")
     }
 }

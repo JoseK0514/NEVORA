@@ -35,7 +35,7 @@ struct MoreView: View {
             .accessibilityIdentifier("more.availability")
             CalendarLinkRow()
             NotificationsRow(owner: false)
-            AccountSections(employeeId: me.employee.id)
+            AccountSections(employeeId: me.employee.id, howTo: .employee)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
         .sheet(item: $editing) { field in if let contact { ContactSheet(store: contact, start: field) } }
@@ -93,7 +93,7 @@ struct OwnerMoreView: View {
                 .accessibilityIdentifier("more.plan")
             }
             NotificationsRow(owner: true)
-            AccountSections(employeeId: owner.employee.id)
+            AccountSections(employeeId: owner.employee.id, howTo: .owner)
         }
         .sheet(item: $editing) { field in if let contact { ContactSheet(store: contact, start: field) } }
         .sheet(isPresented: $changingPassword) { ChangePasswordSheet() }
@@ -219,6 +219,8 @@ struct PasswordRow: View {
 /// and Terms of Use links and the version (App Review 1.5 and 5.1.1).
 struct AccountSections: View {
     let employeeId: String
+    /// Whose how-to Help opens. None (a paused workspace) opens the Support page, as before.
+    var howTo: HelpView.Role? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
@@ -227,6 +229,7 @@ struct AccountSections: View {
     @State private var copied = false
     @State private var reading: LegalDocument.Slug?
     @State private var accessibility = false
+    @State private var helping: HelpView.Role?
 
     /// The address on the public Support page (src/lib/legal/policies.ts SUPPORT_EMAIL).
     static let supportEmail = "support@thevelani.com"
@@ -261,18 +264,21 @@ struct AccountSections: View {
             .sheet(item: $reading) { LegalSheet(slug: $0) }
     }
 
-    /// Help opens the Support page inside the app (the same words as the public page). The address is printed, not
-    /// hidden behind a tap, and copies itself when the phone has no mail app set up.
+    /// Help opens the person's how-to (Phase 2), or the Support page inside the app (the same words as the public page)
+    /// where there's no how-to. The address is printed, not hidden behind a tap, and copies itself when the phone has no
+    /// mail app set up.
     private var support: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Help and support"))
-            Button { reading = .support } label: {
-                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"), detail: Text("Answers and how to reach support"), trailing: {
+            Button { if let howTo { helping = howTo } else { reading = .support } } label: {
+                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"),
+                        detail: howTo == nil ? Text("Answers and how to reach support") : Text("How-to, answers and support"), trailing: {
                     Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
                 })
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("more.help")
+            .sheet(item: $helping) { HelpView(role: $0) }
             RowDivider(inset: NV.Space.inset + 48)
             Button { accessibility = true } label: {
                 CardRow(leading: { RowGlyph(name: "accessibility") }, title: Text("Accessibility"), detail: Text("VoiceOver, Larger Text and Reduce Motion"), trailing: {

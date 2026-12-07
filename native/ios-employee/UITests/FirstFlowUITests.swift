@@ -161,8 +161,21 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["more.privacy"].isHittable, "Privacy Policy is visible at the foot of More")
         XCTAssertTrue(app.buttons["more.emailSupport"].label.contains("support@thevelani.com"), "The support address is printed on More")
         snapshot("07b-more-support-legal")
-        for (button, heading, shot) in [("more.help", "Contact support", "07c-legal-support"),
-                                        ("more.privacy", "Who we are", "07d-legal-privacy"),
+        // Help opens the person's how-to (Phase 2); the Support page is its last row.
+        app.buttons["more.help"].tap()
+        XCTAssertTrue(app.buttons["help.support"].waitForExistence(timeout: 10), "Help opens the how-to")
+        app.buttons["help.support"].tap()
+        let supportHeading = app.staticTexts.matching(NSPredicate(format: "label == %@", "Contact support")).firstMatch
+        XCTAssertTrue(supportHeading.waitForExistence(timeout: 20), "Help's support row shows Contact support inside the app")
+        XCTAssertFalse(app.staticTexts["This page didn’t load."].exists, "The Support page loaded its document")
+        snapshot("07c-legal-support")
+        for _ in 0..<2 {
+            let closes = app.buttons.matching(identifier: "sheet.close")
+            (0..<closes.count).map { closes.element(boundBy: $0) }.last(where: { $0.isHittable })?.tap()
+            sleep(1)
+        }
+        XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+        for (button, heading, shot) in [("more.privacy", "Who we are", "07d-legal-privacy"),
                                         ("more.terms", "Using NEVORA", "07e-legal-terms")] {
             app.buttons[button].tap()
             let section = app.staticTexts.matching(NSPredicate(format: "label == %@", heading)).firstMatch
