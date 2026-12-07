@@ -211,6 +211,127 @@ public actor APIClient {
         try await command("api/mobile/v1/owner/requests", body: decision)
     }
 
+    /// Find cover for an approved can't-work: where the cover stands and who can take it.
+    public func ownerCover(calloutId: String) async throws -> OwnerCover {
+        try await get("api/mobile/v1/owner/cover/\(Self.pathSegment(calloutId))")
+    }
+
+    /// Sends "Coverage available" to the chosen people. One operation ID per tap; a retry reuses it and sends nothing twice.
+    public func offerCover(calloutId: String, employeeIds: [String], operationId: UUID) async throws -> CoverOfferOutcome {
+        struct Body: Encodable { let operationId: String; let employeeIds: [String] }
+        struct Reply: Decodable { let state: String; let offered: [String]?; let skipped: [CoverSkip]?; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/cover/\(Self.pathSegment(calloutId))/offer", method: "POST",
+                                               body: Body(operationId: operationId.uuidString.lowercased(), employeeIds: employeeIds), authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"): return .offered(offered: reply?.offered ?? [], skipped: reply?.skipped ?? [])
+        case (409, "changed"): return .changed
+        case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        case (202, "unknown"): return .unknown
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    // MARK: Help someone sign in
+
+    /// Whether the person has a Clocker PIN, and the version a change must name.
+    public func clockerPin(employeeId: String) async throws -> ClockerPinStatus {
+        try await get("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/clocker-pin")
+    }
+
+    /// Sets or replaces the person's Clocker PIN. `done` means saved; the reply never carries the PIN.
+    public func setClockerPin(employeeId: String, pin: String, expectedVersion: Int, operationId: UUID) async throws -> CommandOutcome {
+        struct Body: Encodable { let pin: String; let expectedVersion: Int; let operationId: String }
+        return try await command("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/clocker-pin",
+                                 body: Body(pin: pin, expectedVersion: expectedVersion, operationId: operationId.uuidString.lowercased()))
+    }
+
+    /// A one-time reset code for someone who can't sign in. Refusals come back as `.refused`; anything else throws.
+    public func issueResetCode(employeeId: String, attestation: String) async throws -> ResetCodeOutcome {
+        struct Body: Encodable { let attestation: String }
+        struct Reply: Decodable { let state: String; let code: String?; let expiresAt: Date?; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/recovery", method: "POST",
+                                               body: Body(attestation: attestation), authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"):
+            guard let code = reply?.code, let expiresAt = reply?.expiresAt else { throw APIError.unreadable }
+            return .issued(ResetCode(employeeId: employeeId, code: code, expiresAt: expiresAt, link: resetLink(code)))
+        case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    /// The company's reset page with the code in the fragment, which never reaches a server: the same link the web hands over.
+    func resetLink(_ code: String) -> URL? {
+        var components = URLComponents(url: base(.company, authorized: true).url, resolvingAgainstBaseURL: false)
+        components?.path = "/reset-access"
+        components?.fragment = "proof=\(code)"
+        return components?.url
+    }
+
+    // MARK: Owner timecards
+
+    /// One Monday–Sunday week of timecards; nil is this week in the company's time zone.
+    public func ownerTimecards(week: String?) async throws -> OwnerTimecardWeek {
+        try await get(week.map { "api/mobile/v1/owner/timecards/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/timecards")
+    }
+
+    /// Approves one person's week, bound to the revision and source the Owner looked at. One operation ID per tap.
+    public func approveTimecard(_ person: OwnerTimecardWeek.Person, weekStart: String, operationId: UUID) async throws -> CommandOutcome {
+        struct Body: Encodable { let operationId: String; let employeeId: String; let weekStart: String; let expectedRevision: Int; let expectedSourceHash: String }
+        return try await command("api/mobile/v1/owner/timecards/approve", body: Body(operationId: operationId.uuidString.lowercased(), employeeId: person.employeeId,
+                                                                                   weekStart: weekStart, expectedRevision: person.revision, expectedSourceHash: person.sourceHash))
+    }
+
+    /// "Fix time" for someone else; `done` carries the request's ID and it waits for someone else to review it.
+    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/timecards/fix", body: fix)
+    }
+
+    /// Clocker check requests, newest first; pass `nextCursor` for older ones.
+    public func clockerRecovery(after cursor: String? = nil) async throws -> ClockerRecoveryPage {
+        try await get(cursor.map { "api/mobile/v1/owner/clocker-recovery/older/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/clocker-recovery")
+    }
+
+    /// What a Clocker's ledger recorded for one command.
+    public func clockerRecoveryReview(commandId: String) async throws -> ClockerRecoveryReview {
+        try await get("api/mobile/v1/owner/clocker-recovery/\(Self.pathSegment(commandId))")
+    }
+
+    /// Decided time off and shift changes, newest first. Read only.
+    public func ownerHistory() async throws -> OwnerHistory {
+        try await get("api/mobile/v1/owner/history")
+    }
+
+    /// Team availability for a week (a Monday), or the default week the web shows.
+    public func ownerAvailability(week: String?) async throws -> OwnerAvailabilityWeek {
+        try await get(week.map { "api/mobile/v1/owner/availability/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/availability")
+    }
+
+    /// Sets or clears a week's availability deadline. `changed(time_zone)`: the workplace's zone moved; reload.
+    public func setAvailabilityDeadline(_ draft: AvailabilityDeadlineDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/availability/deadline", body: draft)
+    }
+
+    /// One person's time-off balances and ledger.
+    public func timeOffBalance(employeeId: String) async throws -> OwnerTimeOffBalance {
+        try await get("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/time-off")
+    }
+
+    /// Adds or removes time from one balance. `done(id:)` carries the ledger entry; resend the same draft on unknown.
+    public func adjustTimeOff(_ draft: TimeOffAdjustmentDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/team/\(Self.pathSegment(draft.employeeId))/time-off/adjust", body: draft)
+    }
+
+    /// The web's Reports CSV for the period, as bytes for a file. Failures come back as JSON and throw.
+    public func hoursExport(_ request: HoursExportRequest) async throws -> Data {
+        let path = "api/mobile/v1/owner/hours-export/\(Self.pathSegment(request.startDate))/\(Self.pathSegment(request.endDate))/\(request.language.rawValue)"
+        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true)
+        guard status == 200 else { throw Self.error(status: status, data: data) }
+        return data
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }

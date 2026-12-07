@@ -192,13 +192,21 @@ struct HeroScreen<Hero: View, Content: View>: View {
 /// Card header: 17 pt bold title with an optional trailing piece (mock `.ch`).
 struct CardHeader<Trailing: View>: View {
     let title: Text
+    /// Opt-in: at accessibility sizes the trailing count moves under a long title, so the title keeps whole words.
+    var stacksTrailing = false
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+    init(title: Text, stacksTrailing: Bool = false, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title; self.stacksTrailing = stacksTrailing; self.trailing = trailing()
+    }
     var body: some View {
-        HStack(spacing: 8) {
+        let below = stacksTrailing && typeSize.isAccessibilitySize
+        (below ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))) {
             title.font(NV.Font.cardTitle).tracking(-0.2).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            if !below { Spacer(minLength: 8) }
             trailing
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 6)
     }
 }

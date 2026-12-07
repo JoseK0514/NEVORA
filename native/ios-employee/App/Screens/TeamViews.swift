@@ -487,6 +487,7 @@ struct PersonView: View {
                     if savedNote { Notice(tone: .success, text: Text("Their details are saved.")).dropIn() }
                     invitation(detail).arrive(1)
                     details(detail.person).arrive(2)
+                    if !detail.person.isSelf && detail.person.role != .owner { PersonHelpCard(person: detail.person).arrive(3) }
                     if !detail.person.isSelf { PersonStatusCard(store: store, person: detail.person, team: store.team.value).arrive(3) }
                 } else if let error = read.error {
                     if error == .notFound {

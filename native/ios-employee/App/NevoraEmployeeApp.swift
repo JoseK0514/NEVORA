@@ -12,6 +12,8 @@ struct NevoraEmployeeApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // An hours file left from an earlier run (the app closed while the share sheet was open) goes now.
+        HoursExportStore.sweep()
         if let origin = Self.backendOrigin() {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
             let service = Bundle.main.bundleIdentifier ?? "nevora"

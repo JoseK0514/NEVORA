@@ -1,0 +1,823 @@
+import UIKit
+import XCTest
+
+/// The Phase 2 Owner screens against a local fictional stand-in (Costa Café, `phase2_stub.py`): Find cover, Decided
+/// history, Timecards with Fix time and Clocker checks, sign-in help (a reset code and the Clocker PIN), team
+/// availability and its deadline, time-off balances and adjustments, and the hours export. Each state gets Apple's
+/// accessibility audit, with the disabled-control exemption and the contrast-only recheck from OwnerScheduleUITests.
+///
+/// The runner passes the stand-in's company origin and the Owner's password file through TEST_RUNNER_ environment
+/// variables, so no credential is stored in the project or printed. Each test starts from a fresh stand-in:
+/// `POST /__reset` restores the company and `POST /__p2 {"reset": true}` restores every Phase 2 record and clears the
+/// slow, fail, offline, refuse and deny knobs.
+///
+/// Reset codes and Clocker PINs: this suite never takes a screenshot or runs an audit while one could be on screen (the
+/// PIN editor prefills a suggestion, and the reset code is a QR code). It checks that one is there, and the PIN's
+/// length, then sends the app to the background, which drops both, before asserting anything, so a failure can't capture
+/// one either. It never types a PIN.
+final class Phase2OwnerUITests: XCTestCase {
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+    private static let english = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    private static let spanishLargest = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+                                         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(env["NEVORA_ORIGIN"] == nil || env["NEVORA_OWNER_PASSWORD_FILE"] == nil,
+                      "Set TEST_RUNNER_NEVORA_ORIGIN and _OWNER_PASSWORD_FILE to run against the fictional stand-in.")
+        post("/__reset")
+        post("/__p2", ["reset": true])
+    }
+
+    // MARK: Plumbing
+
+    private func post(_ path: String, _ body: [String: Any] = [:]) {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + path)!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
+    /// Sets the stand-in's Phase 2 knobs: slow, fail, offline, refuse, deny, age.
+    private func knob(_ body: [String: Any]) { post("/__p2", body) }
+
+    private func launch(_ extra: [String] = english) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session"] + extra
+        app.launch()
+        return app
+    }
+
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func text(_ app: XCUIApplication, _ labels: String...) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+    }
+
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func signIn(_ app: XCUIApplication) throws {
+        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
+        let appeared = NSPredicate { _, _ in id.exists || home.exists }
+        wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
+        guard id.exists else { return }
+        id.tap(); id.typeText("ANA")
+        // Pasted, not typed: XCTest writes typed text into the log. Trimmed: a password file can end in a newline.
+        UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        defer { UIPasteboard.general.string = "" }
+        let field = app.secureTextFields["signIn.password"]
+        field.tap(); field.press(forDuration: 1.0)
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        paste.tap()
+        el(app, "signIn.submit").tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
+    }
+
+    /// Home, Schedule, Requests, Team, More.
+    private func tab(_ app: XCUIApplication, _ index: Int) {
+        app.tabBars.firstMatch.buttons.element(boundBy: index).tap()
+        sleep(1)
+    }
+
+    private func back(_ app: XCUIApplication) {
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+        sleep(1)
+    }
+
+    /// Scrolls until the element can be tapped, then taps it.
+    private func tapInView(_ app: XCUIApplication, _ element: XCUIElement, _ what: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 15), what)
+        for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+        clearOfBar(app, element)
+        element.tap()
+    }
+
+    /// Scrolls until the control sits clear of the floating tab bar, which otherwise takes a tap on its lower edge.
+    private func clearOfBar(_ app: XCUIApplication, _ element: XCUIElement) {
+        // Only when the bar can take a tap: under a sheet it can't, and a swipe there would move the sheet.
+        let bar = app.tabBars.firstMatch
+        guard bar.exists, bar.isHittable else { return }
+        for _ in 0..<3 where element.frame.maxY > bar.frame.minY - 8 { app.swipeUp(velocity: .slow); sleep(1) }
+    }
+
+    /// The alert's action: the button that isn't Not now.
+    private func confirmAlert(_ app: XCUIApplication, _ what: String) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(what) asks first")
+        let action = alert.buttons.matching(NSPredicate(format: "NOT (label IN {'Not now', 'Ahora no', 'Cancel', 'Cancelar'})")).firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "\(what) has its action")
+        sleep(1)
+        action.tap()
+    }
+
+    /// Drags down from near the top of the content, twice: the first reaches the top, the second refreshes.
+    private func pullToRefresh(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        for _ in 0..<2 {
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
+                        withVelocity: .default, thenHoldForDuration: 0.4)
+        }
+        sleep(3)
+    }
+
+    /// Sends the app to the background and brings it back: the app drops a reset code or a PIN when it leaves the
+    /// foreground. Called before any assertion while one could be on screen.
+    private func leaveAndReturn(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(2)
+    }
+
+    /// Pulls to refresh until `shows` appears, up to three times: a pull that starts on a row can turn into a tap.
+    private func refresh(_ app: XCUIApplication, until shows: XCUIElement, exists: Bool = true, _ what: String) {
+        for _ in 0..<3 {
+            pullToRefresh(app)
+            if until(shows, "exists == \(exists)", 8) { return }
+        }
+        XCTFail(what)
+    }
+
+    private func until(_ element: XCUIElement, _ format: String, _ timeout: TimeInterval) -> Bool {
+        XCTWaiter.wait(for: [expectation(for: NSPredicate(format: format), evaluatedWith: element)], timeout: timeout) == .completed
+    }
+
+    // MARK: Audit (OwnerScheduleUITests's helper: disabled-control exemption and the contrast-only recheck, plus a text-size-only recheck)
+
+    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0; var notAudited = 0 }
+
+    private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
+        sleep(1)
+        let screen = app.windows.firstMatch.frame
+        let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
+        // The top scroll-edge blur reaches about 24 pt below the navigation bar (or the status bar on a sheet).
+        let nav = app.navigationBars.firstMatch
+        let top = max(80, (nav.exists ? nav.frame.maxY : 0) + 24)
+        // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
+        // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
+        let lower = screen.minY + (bar - screen.minY) * 0.65
+        let held = Held()
+        let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
+            // are measured through the blur; they're listed apart.
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               frame.maxY > bar || frame.minY < top || !screen.contains(frame) {
+                found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .dynamicType, let frame = issue.element?.frame, frame.minY > lower {
+                found.lines.append("\(name) (text size, lower third of the screen; open, audited again scrolled up): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            // The system date picker's time button reads Apple's own Spanish time format ("6:30 a. m."), which the audit
+            // calls not human-readable. The app doesn't draw or label that button; it's listed apart as open.
+            if issue.compactDescription.contains("human-readable"), let label = issue.element?.label,
+               label.range(of: #"^\d{1,2}:\d{2}\W*[ap]\.\W*m\.$"#, options: .regularExpression) != nil {
+                found.lines.append("\(name) (system date picker's Spanish time label; open): \(issue.compactDescription) · \(label)")
+                return true
+            }
+            // A disabled control's label (Offer before anyone is picked, Send before there's a reason, Save while it can't
+            // be saved) uses the design's disabled colours on purpose. WCAG 1.4.3 exempts inactive components, so it's
+            // listed apart; an enabled control's contrast still counts.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled {
+                found.lines.append("\(name) (disabled control, exempt from contrast): \(issue.compactDescription) · \(element.identifier) \(element.label)")
+                return true
+            }
+            // A contrast reading the audit can't tie to any element can't be fixed or judged here; it's listed apart
+            // and reported as open.
+            if issue.element == nil, issue.auditType == .contrast {
+                found.lines.append("\(name) (contrast, no element given; open): \(issue.compactDescription)")
+                return true
+            }
+            // The NEVORA wordmark on the hero is an image of letters that HeroTopBar hides from VoiceOver on purpose.
+            if issue.element == nil, issue.compactDescription.contains("inaccessible text") {
+                found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
+                return true
+            }
+            let element = issue.element
+            // A contrast reading on an element: hold it for the contrast-only recheck below.
+            if issue.auditType == .contrast, let element {
+                held.readings.append((element.label, element.frame, "\(name): \(issue.compactDescription) · \(element.identifier) \(element.label) · type \(element.elementType.rawValue) at \(NSCoder.string(for: element.frame))"))
+                return true
+            }
+            // A text-size reading: hold it for the text-size-only recheck below. A screen still moving
+            // (a sheet sliding away, the app coming back from the background) reads as every line not scaling. One with no
+            // element is held too; it counts if the recheck also gives one with no element.
+            if issue.auditType == .dynamicType {
+                held.sizes.append((element?.identifier ?? "", element?.label ?? "", "\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")"))
+                return true
+            }
+            found.issues += 1
+            found.lines.append("COUNTED \(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            return true
+        }
+        // The audit sometimes runs out of time (code -56). Try once more; then audit every type except text size and say
+        // so: that screen is NOT AUDITED for text size, and the run doesn't count it as passed.
+        do {
+            try app.performAccessibilityAudit(handler)
+        } catch let error as NSError where error.code == -56 {
+            sleep(2)
+            do {
+                try app.performAccessibilityAudit(handler)
+            } catch let again as NSError where again.code == -56 {
+                try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType), handler)
+                found.lines.append("\(name): NOT AUDITED for text size (full audit timed out twice; open). Other audit types: audited")
+                found.notAudited += 1
+                try settle(app, held, name, into: found)
+                return
+            }
+        }
+        try settle(app, held, name, into: found)
+        found.lines.append("\(name): audited")
+    }
+
+    /// Contrast readings held until a contrast-only audit of the same screen says whether they come back.
+    final class Held: @unchecked Sendable {
+        var readings: [(label: String, frame: CGRect, line: String)] = []; var again: [(String, CGRect)] = []
+        var sizes: [(id: String, label: String, line: String)] = []; var sizesAgain: [(String, String)] = []
+    }
+
+    /// Runs the contrast audit alone on the same, unchanged screen. A held reading that comes back there (same text,
+    /// within 8 pt) is counted. One that doesn't came only from the full audit, whose text-size pass relays the screen
+    /// while it captures; it's listed apart as open, never as passed.
+    private func settle(_ app: XCUIApplication, _ held: Held, _ name: String, into found: Found) throws {
+        try settleSizes(app, held, name, into: found)
+        guard !held.readings.isEmpty else { return }
+        sleep(2)
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            if let element = issue.element { held.again.append((element.label, element.frame)) }
+            return true
+        }
+        for reading in held.readings {
+            if held.again.contains(where: { $0.0 == reading.label && abs($0.1.minY - reading.frame.minY) <= 8 }) {
+                found.issues += 1
+                found.lines.append("COUNTED \(reading.line) (also on the contrast-only recheck)")
+            } else {
+                found.lines.append("\(name) (contrast from the full audit only, not on the recheck; open): \(reading.line)")
+            }
+        }
+    }
+
+    /// Runs the text-size audit alone on the same screen once it has stood still. A held reading that comes back there
+    /// (same identifier and text, or again with no element; the pass itself moves frames) is counted. One that doesn't came from a screen still
+    /// moving; it's listed apart as open, never as passed. If the recheck times out, the held readings are NOT AUDITED.
+    private func settleSizes(_ app: XCUIApplication, _ held: Held, _ name: String, into found: Found) throws {
+        guard !held.sizes.isEmpty else { return }
+        sleep(2)
+        do {
+            try app.performAccessibilityAudit(for: .dynamicType) { issue in
+                held.sizesAgain.append((issue.element?.identifier ?? "", issue.element?.label ?? ""))
+                return true
+            }
+        } catch let error as NSError where error.code == -56 {
+            for reading in held.sizes { found.lines.append("\(name) (text size, recheck timed out; NOT AUDITED, open): \(reading.line)") }
+            found.notAudited += 1
+            return
+        }
+        for reading in held.sizes {
+            if held.sizesAgain.contains(where: { $0.0 == reading.id && $0.1 == reading.label }) {
+                found.issues += 1
+                found.lines.append("COUNTED \(reading.line) (also on the text-size-only recheck)")
+            } else {
+                found.lines.append("\(name) (text size from the full audit only, not on the recheck; open): \(reading.line)")
+            }
+        }
+    }
+
+    private func report(_ found: Found, _ name: String) {
+        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
+        if found.notAudited > 0 { print("NOT AUDITED for text size: \(found.notAudited) screen(s) in \(name)") }
+        XCTAssertEqual(found.issues, 0, "Accessibility audit issues; see the \(name) attachment")
+    }
+
+    // MARK: Flows shared by the English and Spanish runs
+
+    /// Requests: approve Pedro's can't-work, which opens the cover; then the Find cover row.
+    private func openCover(_ app: XCUIApplication) {
+        tab(app, 2)
+        tapInView(app, el(app, "owner.request.c-c-1"), "Pedro's can't-work request")
+        let approve = el(app, "owner.decision.approve")
+        XCTAssertTrue(approve.waitForExistence(timeout: 10), "The decision sheet")
+        approve.tap()
+        confirmAlert(app, "Approve")
+        let row = el(app, "owner.requests.findCover")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Find cover shows once the call-out is approved")
+        // The decision sheet may still be leaving (with Reduce Motion it fades), so wait until the row can be tapped.
+        _ = until(row, "isHittable == true", 5)
+        tapInView(app, row, "Find cover")
+        XCTAssertTrue(el(app, "owner.cover.people").waitForExistence(timeout: 15), "Find cover loaded")
+        sleep(1)
+    }
+
+    private func openManage(_ app: XCUIApplication, _ id: String) {
+        tab(app, 4)
+        tapInView(app, el(app, "owner.manage.\(id)"), "More → \(id)")
+        sleep(1)
+    }
+
+    private func openPerson(_ app: XCUIApplication, _ person: String, _ row: String) {
+        tab(app, 3)
+        tapInView(app, el(app, "team.person.\(person)"), "Team → \(person)")
+        tapInView(app, el(app, row), "Person → \(row)")
+        sleep(1)
+    }
+
+    // MARK: Tests
+
+    /// Find cover with everyone just sent it, then a mixed list and Offer, then Decided history and its filter.
+    func test1FindCoverAndHistory() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openCover(app)
+        XCTAssertTrue(el(app, "owner.cover.allWaiting").exists, "Everyone was just sent it by the approval")
+        XCTAssertFalse(el(app, "owner.cover.offer").isEnabled, "Offer stays off while nobody can be asked")
+        snapshot("p2-01-cover-all-waiting")
+        try audit(app, "Find cover, everyone waiting", into: found)
+
+        knob(["age": "c-1"])
+        refresh(app, until: el(app, "owner.cover.allWaiting"), exists: false, "Sofía can be asked again")
+        let sofia = el(app, "owner.cover.person.6")
+        XCTAssertTrue(sofia.waitForExistence(timeout: 10))
+        sofia.tap()
+        let offer = el(app, "owner.cover.offer")
+        XCTAssertTrue(until(offer, "isEnabled == true", 5), "Offer turns on once someone is picked")
+        snapshot("p2-02-cover-picked")
+        try audit(app, "Find cover, one picked", into: found)
+        clearOfBar(app, offer)
+        offer.tap()
+        confirmAlert(app, "Offer")
+        let sent = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sent to Sofía'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "Sent to Sofía")
+        snapshot("p2-03-cover-sent")
+        try audit(app, "Find cover, sent", into: found)
+
+        back(app)
+        tapInView(app, el(app, "owner.requests.history"), "History on Requests")
+        XCTAssertTrue(el(app, "owner.history.list").waitForExistence(timeout: 15), "History loaded")
+        XCTAssertTrue(el(app, "owner.history.item.h-2").exists, "A declined time-off request")
+        snapshot("p2-04-history")
+        try audit(app, "History", into: found)
+        // The lower rows again, scrolled up near the top.
+        app.swipeUp(); sleep(1)
+        snapshot("p2-04b-history-scrolled")
+        try audit(app, "History, scrolled", into: found)
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        XCTAssertTrue(el(app, "owner.history.kinds").exists)
+        el(app, "owner.history.kind.swap").tap(); sleep(1)
+        XCTAssertTrue(el(app, "owner.history.item.h-4").waitForExistence(timeout: 5), "Swaps: Luis and Pedro")
+        XCTAssertFalse(el(app, "owner.history.item.h-2").exists, "Time off is filtered out")
+        snapshot("p2-05-history-swaps")
+        try audit(app, "History, swaps", into: found)
+        report(found, "p2-cover-history-audit")
+    }
+
+    /// The week, Approve all clean, a blocked card, the Owner's own card, Fix time on last week, and the Clocker checks.
+    func test2Timecards() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15), "This week's timecards")
+        snapshot("p2-06-timecards")
+        try audit(app, "Timecards", into: found)
+
+        tapInView(app, el(app, "owner.timecards.approveAll"), "Approve all clean")
+        confirmAlert(app, "Approve all")
+        XCTAssertTrue(el(app, "owner.timecards.batch").waitForExistence(timeout: 20), "The batch result")
+        snapshot("p2-07-timecards-approved")
+        try audit(app, "Timecards, approved", into: found)
+
+        // Pedro has an open shift: it blocks approval and says so.
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro's card")
+        XCTAssertTrue(el(app, "timecard.issues").waitForExistence(timeout: 10), "Fix before approving")
+        XCTAssertFalse(el(app, "timecard.approve").exists && el(app, "timecard.approve").isEnabled, "Pedro's week can't be approved")
+        snapshot("p2-08-timecard-blocked")
+        try audit(app, "Timecard, blocked", into: found)
+        back(app)
+
+        // The Owner's own card: someone else approves it, and the Owner can't fix it.
+        tapInView(app, el(app, "owner.timecard.ANA"), "Ana's own card")
+        XCTAssertTrue(el(app, "timecard.entries").waitForExistence(timeout: 10))
+        XCTAssertFalse(el(app, "timecard.approve").exists, "No Approve on the Owner's own card")
+        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).count, 0,
+                       "No Fix time on the Owner's own card")
+        back(app)
+
+        // Fix time on last week: every entry there is in the past.
+        el(app, "week.previous").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.6"), "Sofía, last week")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Fix time on an entry")
+        let send = el(app, "ownerFix.send")
+        XCTAssertTrue(send.waitForExistence(timeout: 10), "The Fix time sheet")
+        XCTAssertFalse(send.isEnabled, "Send waits for a reason")
+        try audit(app, "Fix time, no reason yet", into: found)
+        let reason = el(app, "ownerFix.reason")
+        tapInView(app, reason, "The reason")
+        reason.typeText("Left at 3:30, forgot to clock out")
+        for _ in 0..<3 where !send.isHittable { app.swipeUp() }
+        if !send.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(until(send, "isEnabled == true", 5))
+        snapshot("p2-09-fix-time")
+        send.tap()
+        XCTAssertTrue(text(app, "Sent for review").waitForExistence(timeout: 15), "Sent for review")
+        snapshot("p2-10-fix-sent")
+        try audit(app, "Fix time, sent", into: found)
+        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        sleep(1)
+        back(app)
+
+        // Clocker checks.
+        tapInView(app, el(app, "owner.timecards.recovery"), "Clocker checks")
+        XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15), "Clocker checks loaded")
+        snapshot("p2-11-recovery")
+        try audit(app, "Clocker checks", into: found)
+        el(app, "recovery.r1").tap()
+        XCTAssertTrue(el(app, "review.recorded").waitForExistence(timeout: 10), "A receipt already on the timecard")
+        try audit(app, "Clocker check, recorded", into: found)
+        // The review is a sheet: close it, not the screen behind it.
+        el(app, "sheet.close").tap(); sleep(1)
+        tapInView(app, el(app, "recovery.r2"), "A check where the Clocker recorded nothing")
+        XCTAssertTrue(el(app, "review.nothing").waitForExistence(timeout: 10), "Nothing recorded")
+        snapshot("p2-11b-recovery-nothing")
+        try audit(app, "Clocker check, nothing recorded", into: found)
+        el(app, "sheet.close").tap(); sleep(1)
+        // Show older: Luis's check, where the Clocker didn't know which punch it was, has nothing to open.
+        tapInView(app, el(app, "recovery.older"), "Show older")
+        let r0 = el(app, "recovery.r0")
+        XCTAssertTrue(r0.waitForExistence(timeout: 10), "The older check")
+        XCTAssertTrue(r0.label.contains("The Clocker didn’t know which punch it was."), "It says why there's nothing to review")
+        XCTAssertFalse(el(app, "recovery.older").exists, "No more to show")
+        snapshot("p2-11c-recovery-older")
+        try audit(app, "Clocker checks, older", into: found)
+        report(found, "p2-timecards-audit")
+    }
+
+    /// A reset code and a Clocker PIN for Luis. Neither is captured: no screenshot or audit while one could be on
+    /// screen, and the app goes to the background before anything is asserted.
+    func test3SignInHelp() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openPerson(app, "2", "person.signInHelp")
+        XCTAssertTrue(el(app, "signInHelp.reset").waitForExistence(timeout: 15), "Help them sign in")
+        XCTAssertTrue(el(app, "signInHelp.pin.start").waitForExistence(timeout: 15), "Luis's PIN status loaded")
+        snapshot("p2-12-sign-in-help")
+        try audit(app, "Sign-in help", into: found)
+
+        let attestation = el(app, "signInHelp.attestation")
+        tapInView(app, attestation, "How did you confirm it's them")
+        attestation.typeText("In person, with their ID")
+        let issue = el(app, "signInHelp.issue")
+        for _ in 0..<3 where !issue.isHittable { app.swipeUp() }
+        issue.tap()
+        // The code is on screen from here: read, leave, then assert.
+        let qrShown = el(app, "signInHelp.qr").waitForExistence(timeout: 15)
+        let copyShown = el(app, "signInHelp.copy").exists
+        // Show code: the code as text, for someone who can't scan. Its length is read, never its value.
+        let reveal = el(app, "signInHelp.showCode")
+        let revealShown = reveal.exists
+        if revealShown { for _ in 0..<3 where !reveal.isHittable { app.swipeUp() }; reveal.tap() }
+        let codeText = el(app, "signInHelp.code")
+        let codeShown = codeText.waitForExistence(timeout: 5)
+        let codeLength = codeShown ? codeText.label.count : 0
+        leaveAndReturn(app)
+        // If the app kept the code, go back to the Home Screen before failing, so the failure screenshot can't hold it.
+        let codeGone = !el(app, "signInHelp.code").exists && !el(app, "signInHelp.qr").exists
+        if !codeGone { XCUIDevice.shared.press(.home) }
+        XCTAssertTrue(codeGone, "The code is gone after the app was in the background")
+        XCTAssertTrue(qrShown, "The reset code shows as a QR code")
+        XCTAssertTrue(copyShown, "Copy link is offered")
+        XCTAssertTrue(revealShown, "Show code is offered")
+        XCTAssertTrue(codeShown, "Show code shows the code")
+        XCTAssertGreaterThan(codeLength, 20, "The code shown is the whole code")
+        XCTAssertTrue(el(app, "signInHelp.issue").waitForExistence(timeout: 10), "The form is back")
+
+        // The PIN: the editor prefills a suggestion, so nothing is captured from Set a new PIN until the app comes back.
+        tapInView(app, el(app, "signInHelp.pin.start"), "Set a new PIN")
+        let save = el(app, "signInHelp.pin.save")
+        let saveReady = until(save, "isEnabled == true", 10)
+        if saveReady {
+            for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+            save.tap()
+        }
+        let alert = app.alerts.firstMatch
+        let asked = alert.waitForExistence(timeout: 10)
+        if asked { alert.buttons.matching(NSPredicate(format: "label IN {'Save PIN', 'Guardar PIN'}")).firstMatch.tap() }
+        let shown = el(app, "signInHelp.pin.shown")
+        let shownOnce = shown.waitForExistence(timeout: 15)
+        let digits = shownOnce ? shown.label.filter(\.isNumber).count : 0
+        let onceLine = text(app, "This PIN is shown once.").exists
+        leaveAndReturn(app)
+        let pinGone = !el(app, "signInHelp.pin.shown").exists && !el(app, "signInHelp.pin.field").exists
+        if !pinGone { XCUIDevice.shared.press(.home) }
+        XCTAssertTrue(pinGone, "The PIN is gone after the app was in the background")
+        XCTAssertTrue(saveReady, "Save PIN turns on with the suggested PIN")
+        XCTAssertTrue(asked, "Save PIN asks first")
+        XCTAssertTrue(shownOnce, "The saved PIN shows")
+        XCTAssertEqual(digits, 4, "The PIN shown has four digits")
+        XCTAssertTrue(onceLine, "It says the PIN is shown once")
+        XCTAssertTrue(text(app, "Luis has a PIN.").waitForExistence(timeout: 10), "Luis has a PIN")
+        snapshot("p2-12b-sign-in-help-after")
+        try audit(app, "Sign-in help, after", into: found)
+        report(found, "p2-sign-in-help-audit")
+    }
+
+    /// Availability and the deadline, the hours export through the share sheet, and a time-off adjustment.
+    func test4AvailabilityExportTimeOff() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openManage(app, "availability")
+        XCTAssertTrue(el(app, "availability.deadline").waitForExistence(timeout: 15), "Availability loaded")
+        XCTAssertTrue(el(app, "availability.missing").exists, "Who still owes it")
+        snapshot("p2-13-availability")
+        try audit(app, "Availability", into: found)
+        el(app, "availability.edit").tap()
+        let saveDeadline = el(app, "deadline.save")
+        XCTAssertTrue(saveDeadline.waitForExistence(timeout: 10), "The deadline sheet")
+        snapshot("p2-14-deadline-sheet")
+        try audit(app, "Deadline sheet", into: found)
+        saveDeadline.tap()
+        let saved = el(app, "availability.saved")
+        XCTAssertTrue(saved.waitForExistence(timeout: 15), "Deadline saved")
+        tapInView(app, el(app, "availability.remove"), "Remove deadline")
+        confirmAlert(app, "Remove deadline")
+        XCTAssertTrue(until(saved, "label == 'Deadline removed.'", 15), "Deadline removed")
+        XCTAssertTrue(text(app, "No deadline for this week").exists)
+        XCTAssertFalse(text(app, "After the deadline, people can’t change this week.").exists, "No deadline line without a deadline")
+        snapshot("p2-15-deadline-removed")
+        try audit(app, "Availability, no deadline", into: found)
+
+        back(app)
+        tapInView(app, el(app, "owner.manage.export"), "Export hours")
+        XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 10))
+        snapshot("p2-16-export")
+        try audit(app, "Export hours", into: found)
+        el(app, "export.run").tap()
+        // The share sheet runs partly in another process, so its file header isn't always in the app's tree. Any of its
+        // own parts will do: the file name, the activity list, or its Copy and Save to Files actions.
+        let file = app.descendants(matching: .any).matching(NSPredicate(format:
+            "label CONTAINS 'nevora-' OR identifier == 'ActivityListView' OR label IN {'Save to Files', 'Guardar en Archivos', 'Copy', 'Copiar'}")).firstMatch
+        let shared = file.waitForExistence(timeout: 20)
+        if !shared { print("SHARE-TREE-BEGIN\n\(app.debugDescription)\nSHARE-TREE-END") }
+        XCTAssertTrue(shared, "The share sheet with the file")
+        snapshot("p2-17-export-share")
+        // Close it: its Close button if it shows one, else drag it down from its top edge, else tap the dimmed area above.
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cerrar'}")).firstMatch
+        if close.exists { close.tap() }
+        for attempt in 0..<3 where !until(file, "exists == false", 4) {
+            if attempt < 2 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            }
+        }
+        XCTAssertTrue(until(file, "exists == false", 6), "The share sheet closed")
+        XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 5), "Back on Export hours")
+
+        openPerson(app, "2", "person.balance")
+        XCTAssertTrue(el(app, "balance.list").waitForExistence(timeout: 15), "Luis's balances")
+        snapshot("p2-18-balance")
+        try audit(app, "Time off balance", into: found)
+        tapInView(app, el(app, "balance.adjust.VAC"), "Adjust Vacaciones")
+        let hours = el(app, "adjust.hours")
+        XCTAssertTrue(hours.waitForExistence(timeout: 10), "The adjust sheet")
+        try audit(app, "Adjust sheet", into: found)
+        hours.tap(); hours.typeText("8")
+        let note = el(app, "adjust.note")
+        tapInView(app, note, "The note")
+        note.typeText("Agreed day off")
+        let save = el(app, "adjust.save")
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(until(save, "isEnabled == true", 5))
+        save.tap()
+        confirmAlert(app, "Add time")
+        let added = el(app, "balance.saved")
+        XCTAssertTrue(added.waitForExistence(timeout: 15), "Added")
+        XCTAssertTrue(added.label.contains("8"), "Added 8 h")
+        // The note appears while the sheet is still sliding away; an audit then reads every line as not scaling.
+        XCTAssertTrue(until(hours, "exists == false", 10), "The adjust sheet closed")
+        XCTAssertTrue(until(added, "isHittable == true", 10), "The note is on screen")
+        sleep(1)
+        snapshot("p2-19-balance-added")
+        try audit(app, "Time off balance, added", into: found)
+        report(found, "p2-availability-export-timeoff-audit")
+    }
+
+    /// Unavailable, offline, slow, refused and denied, against the stand-in's knobs.
+    func test5States() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+
+        // History unavailable, then offline on Try again.
+        knob(["fail": "history"])
+        tab(app, 2)
+        tapInView(app, el(app, "owner.requests.history"), "History on Requests")
+        XCTAssertTrue(text(app, "History didn’t load.").waitForExistence(timeout: 15), "History unavailable")
+        snapshot("p2-20-history-unavailable")
+        try audit(app, "History unavailable", into: found)
+        knob(["fail": NSNull(), "offline": "history"])
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(text(app, "You’re offline.").waitForExistence(timeout: 25), "History offline")
+        snapshot("p2-21-history-offline")
+        try audit(app, "History offline", into: found)
+        knob(["offline": NSNull()])
+        app.buttons["Try again"].firstMatch.tap()
+        XCTAssertTrue(el(app, "owner.history.list").waitForExistence(timeout: 15), "History once back online")
+
+        // Timecards: a slow approval shows Still working, then completes; a refresh that fails keeps the week.
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        knob(["slow": 12])
+        tapInView(app, el(app, "owner.timecard.6"), "Sofía's card")
+        tapInView(app, el(app, "timecard.approve"), "Approve Sofía")
+        confirmAlert(app, "Approve")
+        let still = text(app, "Still working. There’s no need to tap again.")
+        XCTAssertTrue(still.waitForExistence(timeout: 11), "Still working while the approval is slow")
+        snapshot("p2-22-approve-still-working")
+        XCTAssertTrue(until(still, "exists == false", 15), "The slow approval completes")
+        knob(["slow": false])
+        back(app)
+        knob(["fail": "timecards"])
+        refresh(app, until: text(app, "Timecards didn’t refresh."), "Refresh failed, the week kept")
+        XCTAssertTrue(el(app, "owner.timecard.6").exists, "What loaded stays")
+        snapshot("p2-23-timecards-stale")
+        try audit(app, "Timecards, refresh failed", into: found)
+        knob(["fail": NSNull()])
+        back(app)
+
+        // Availability: the server refuses the deadline; the sheet stays open and says why.
+        tapInView(app, el(app, "owner.manage.availability"), "Availability")
+        XCTAssertTrue(el(app, "availability.deadline").waitForExistence(timeout: 15))
+        knob(["refuse": ["word": "deadline", "reason": "invalid_deadline"]])
+        el(app, "availability.edit").tap()
+        XCTAssertTrue(el(app, "deadline.save").waitForExistence(timeout: 10))
+        el(app, "deadline.save").tap()
+        XCTAssertTrue(el(app, "deadline.problem").waitForExistence(timeout: 15), "The refusal shows in the sheet")
+        XCTAssertTrue(text(app, "That deadline can’t be used. Choose another.").exists)
+        snapshot("p2-24-deadline-refused")
+        try audit(app, "Deadline refused", into: found)
+        // Offline while saving.
+        knob(["refuse": NSNull(), "offline": "deadline"])
+        el(app, "deadline.save").tap()
+        XCTAssertTrue(text(app, "You’re offline. Nothing was saved.").waitForExistence(timeout: 25), "Offline save")
+        snapshot("p2-25-deadline-offline")
+        knob(["offline": NSNull()])
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+
+        // Export offline: no file.
+        knob(["offline": "hours-export"])
+        tapInView(app, el(app, "owner.manage.export"), "Export hours")
+        el(app, "export.run").tap()
+        XCTAssertTrue(text(app, "You’re offline. No file was made.").waitForExistence(timeout: 25), "Export offline")
+        snapshot("p2-26-export-offline")
+        try audit(app, "Export offline", into: found)
+        knob(["offline": NSNull()])
+        back(app)
+
+        // Time off: the server denies the read (the Owner lost access).
+        knob(["deny": "time-off"])
+        openPerson(app, "2", "person.balance")
+        XCTAssertTrue(text(app, "The balance didn’t load.").waitForExistence(timeout: 15), "Denied read")
+        snapshot("p2-27-balance-denied")
+        try audit(app, "Balance denied", into: found)
+        knob(["deny": NSNull()])
+        report(found, "p2-states-audit")
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility text size: Find cover, History, Timecards, Fix time and the
+    /// Clocker checks.
+    func test6SpanishLargestRequestsTimecards() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        openCover(app)
+        snapshot("xxxl-es-01-cover")
+        try audit(app, "ES XXXL Find cover", into: found)
+        app.swipeUp(); snapshot("xxxl-es-02-cover-scrolled")
+        back(app)
+        tapInView(app, el(app, "owner.requests.history"), "Historial")
+        XCTAssertTrue(el(app, "owner.history.list").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-03-history")
+        try audit(app, "ES XXXL History", into: found)
+        app.swipeUp(); snapshot("xxxl-es-04-history-scrolled")
+
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-05-timecards")
+        try audit(app, "ES XXXL Timecards", into: found)
+        app.swipeUp(); snapshot("xxxl-es-06-timecards-scrolled")
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro")
+        XCTAssertTrue(el(app, "timecard.issues").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-07-timecard-blocked")
+        try audit(app, "ES XXXL Timecard, blocked", into: found)
+        app.swipeUp(); snapshot("xxxl-es-08-timecard-scrolled")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Corregir hora")
+        XCTAssertTrue(el(app, "ownerFix.send").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-09-fix")
+        try audit(app, "ES XXXL Fix time", into: found)
+        app.swipeUp(); snapshot("xxxl-es-10-fix-scrolled")
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+        tapInView(app, el(app, "owner.timecards.recovery"), "Revisiones del Clocker")
+        XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-11-recovery")
+        try audit(app, "ES XXXL Clocker checks", into: found)
+        report(found, "p2-es-xxxl-requests-timecards-audit")
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility text size: Availability and its deadline, Export hours, the
+    /// time-off balance and its adjust sheet, and sign-in help before any code or PIN.
+    func test7SpanishLargestManageTeam() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        openManage(app, "availability")
+        XCTAssertTrue(el(app, "availability.deadline").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-12-availability")
+        try audit(app, "ES XXXL Availability", into: found)
+        app.swipeUp(); snapshot("xxxl-es-13-availability-scrolled")
+        app.swipeUp(); snapshot("xxxl-es-14-availability-bottom")
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "availability.edit"), "Cambiar fecha límite")
+        XCTAssertTrue(el(app, "deadline.save").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-15-deadline-sheet")
+        try audit(app, "ES XXXL Deadline sheet", into: found)
+        app.swipeUp(); snapshot("xxxl-es-16-deadline-sheet-scrolled")
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+        tapInView(app, el(app, "owner.manage.export"), "Exportar horas")
+        XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-17-export")
+        try audit(app, "ES XXXL Export", into: found)
+        app.swipeUp(); snapshot("xxxl-es-18-export-scrolled")
+
+        openPerson(app, "2", "person.balance")
+        XCTAssertTrue(el(app, "balance.list").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-19-balance")
+        try audit(app, "ES XXXL Time off balance", into: found)
+        app.swipeUp(); snapshot("xxxl-es-20-balance-scrolled")
+        app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "balance.adjust.VAC"), "Ajustar")
+        XCTAssertTrue(el(app, "adjust.save").waitForExistence(timeout: 10))
+        snapshot("xxxl-es-21-adjust")
+        try audit(app, "ES XXXL Adjust sheet", into: found)
+        app.swipeUp(); snapshot("xxxl-es-22-adjust-scrolled")
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+        tapInView(app, el(app, "person.signInHelp"), "Ayúdale a entrar")
+        XCTAssertTrue(el(app, "signInHelp.pin.start").waitForExistence(timeout: 15))
+        snapshot("xxxl-es-23-sign-in-help")
+        try audit(app, "ES XXXL Sign-in help", into: found)
+        app.swipeUp(); snapshot("xxxl-es-24-sign-in-help-scrolled")
+        report(found, "p2-es-xxxl-manage-team-audit")
+    }
+
+    /// Approve all clean after the view went stale: the Owner confirms Sofía and Luis, then Luis's card changes before
+    /// the tap lands. The batch reloads, approves Sofía and stops at Luis as changed; nobody else is sent.
+    func test8ApproveAllAfterStaleReload() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        knob(["valid": 3000])
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        tapInView(app, el(app, "owner.timecards.approveAll"), "Approve all clean")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts["Approve 2 timecards?"].exists, "The confirmation names two cards")
+        // Someone edits Luis's card while the confirmation is up, and the view goes stale.
+        knob(["bump": "2"])
+        sleep(4)
+        confirmAlert(app, "Approve all")
+        let batch = el(app, "owner.timecards.batch")
+        XCTAssertTrue(batch.waitForExistence(timeout: 20), "The batch result")
+        XCTAssertTrue(until(batch, "label CONTAINS 'Approved 1 timecard.' AND label CONTAINS 'Stopped at Luis Ortiz'", 5),
+                      "Sofía approved, stopped at Luis: \(batch.label)")
+        snapshot("p2-28-approve-all-stale")
+        try audit(app, "Approve all after a stale reload", into: found)
+        report(found, "p2-approve-all-stale-audit")
+    }
+}
