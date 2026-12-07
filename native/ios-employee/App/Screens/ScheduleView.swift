@@ -207,17 +207,18 @@ struct WeekPage: View {
         if changed || confirmed || !week.unpublishedLocations.isEmpty || !removed.isEmpty {
             VStack(spacing: 0) {
                 if changed {
+                    // What changed, then the card's one solid action at full width (no pill in the row, Jose, Dec 7, 2026).
                     let busy = store.confirming.contains(weekStart)
-                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Confirm this week"),
-                            detail: confirmNote.map { Text(verbatim: $0) } ?? Text("Your schedule changed. Check the days below."), stacksTrailing: true, trailing: {
-                        Button { Task { await confirm() } } label: {
-                            RowAction(title: busy ? "Confirming…" : "Confirm").opacity(busy ? 0.7 : 1)
-                        }
-                        .buttonStyle(PressableStyle())
-                        .disabled(busy)
-                        .accessibilityLabel(Text(busy ? "Confirming schedule" : "Confirm schedule"))
-                        .accessibilityIdentifier(visible ? "schedule.confirm" : "")
-                    })
+                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Your schedule changed"),
+                            detail: confirmNote.map { Text(verbatim: $0) } ?? Text("Check the days below, then confirm."), trailing: { EmptyView() })
+                        .accessibilityElement(children: .combine)
+                    Button { Task { await confirm() } } label: {
+                        CommandLabel(phase: busy ? .busy : .idle) { Text("Confirm this week") }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(busy: busy))
+                    .disabled(busy)
+                    .accessibilityIdentifier(visible ? "schedule.confirm" : "")
+                    .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
                 } else if confirmed {
                     CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("Confirmed"),
                             detail: Text("Your manager can see you confirmed this week."), trailing: { EmptyView() })
