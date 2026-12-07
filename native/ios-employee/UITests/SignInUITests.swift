@@ -126,14 +126,6 @@ final class SignInUITests: XCTestCase {
                 found.lines.append("\(name) (hero wordmark, not a control): \(issue.compactDescription)")
                 return true
             }
-            // The links under the form were there before Remember me and this branch doesn't change them; the audit reads
-            // their text frames (18 pt) rather than their 44 pt touch areas, and the footer's fixed size. Listed apart as
-            // a follow-up for the sign-in screen, never counted here.
-            let before = ["signIn.forgot", "signIn.idHelp", "signIn.setUp", "signIn.help", "signIn.privacy", "signIn.terms"]
-            if let id = issue.element?.identifier, before.contains(id) {
-                found.lines.append("\(name) (link that was there before, follow-up): \(issue.compactDescription) · \(id)")
-                return true
-            }
             if issue.element == nil, issue.compactDescription.contains("inaccessible text") {
                 found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
                 return true

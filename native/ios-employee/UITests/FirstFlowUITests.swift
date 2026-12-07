@@ -598,13 +598,12 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["fix.send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'These are already the recorded times.'")).firstMatch.waitForExistence(timeout: 5),
                       "The same times as recorded aren't sent")
-        // Move the end to 4:45 with the compact time picker's wheels.
-        let ended = app.datePickers["fix.end"]
-        ended.buttons.element(boundBy: ended.buttons.count - 1).tap()
+        // Move the end to 4:45: the Ended row opens a time wheel under it, and a second tap closes it.
+        app.buttons["fix.end"].tap()
         let minutes = app.pickerWheels.element(boundBy: 1)
         XCTAssertTrue(minutes.waitForExistence(timeout: 5), "Time wheels")
         minutes.adjust(toPickerWheelValue: "45")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        app.buttons["fix.end"].tap()
         snapshot("14c2-fix-edited")
         app.buttons["fix.send"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["shiftChange.sent"].waitForExistence(timeout: 20), "Sent for review")

@@ -162,7 +162,6 @@ enum BalanceText {
 
 /// Adds time to a balance or removes it, with a note and the date it counts from (today or earlier).
 struct AdjustTimeOffSheet: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let store: TimeOffBalanceStore
     let balance: OwnerTimeOffBalance.Balance
     let name: String
@@ -176,6 +175,7 @@ struct AdjustTimeOffSheet: View {
     @State private var problem: Problem?
     @State private var confirming = false
     @State private var lastDraft: TimeOffAdjustmentDraft?
+    @State private var openDate: String?
 
     private static let utc = TimeZone(identifier: "UTC")!
 
@@ -200,19 +200,12 @@ struct AdjustTimeOffSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                         .accessibilityIdentifier("adjust.hours")
                 }
-                // At accessibility sizes the label sits above the picker, so it keeps whole words (as in Fix time).
-                Group {
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Counts from").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).accessibilityHidden(true)
-                            DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from") }
-                                .labelsHidden().accessibilityLabel(Text("Counts from")).accessibilityIdentifier("adjust.date")
-                        }
-                    } else {
-                        DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from").font(NV.Font.bodySmallStrong) }
-                            .accessibilityIdentifier("adjust.date")
-                    }
-                }
+                // One row in the field style, like Hours and Note: the day in teal opens a day wheel (no grey pill).
+                TimeRow(label: "Counts from", date: $date, range: Date.distantPast...maxDate, day: "", timeZone: "UTC",
+                        id: "adjust.date", open: $openDate, dateOnly: true)
+                    .padding(.horizontal, 14)
+                    .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                 .environment(\.timeZone, Self.utc)
                 .tint(NV.Color.teal)
                 VStack(alignment: .leading, spacing: 6) {

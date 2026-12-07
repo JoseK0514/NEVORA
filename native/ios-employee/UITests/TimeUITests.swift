@@ -119,6 +119,23 @@ final class TimeUITests: XCTestCase {
     }
 
     /// Taps a punch row and waits for its sheet.
+    private func until(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)], timeout: timeout) == .completed
+    }
+
+    /// Started and Ended: one full-width row each, at least 44 pt, read as "Started, 8:00 AM" (label, then value).
+    private func checkTimeRows(_ app: XCUIApplication, started: String, ended: String) {
+        let screen = app.windows.firstMatch.frame
+        for (id, word) in [("fix.start", started), ("fix.end", ended)] {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(word) row")
+            XCTAssertEqual(row.label, word, "VoiceOver hears the label first: \(row.label)")
+            XCTAssertFalse((row.value as? String ?? "").isEmpty, "and then the time")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(word) is at least 44 pt tall: \(row.frame)")
+            XCTAssertGreaterThan(row.frame.width, screen.width * 0.6, "\(word) spans the card: \(row.frame)")
+        }
+    }
+
     private func openPunch(_ app: XCUIApplication, _ index: Int) {
         app.buttons["time.entry.\(index)"].tap()
         XCTAssertTrue(el(app, "punch.total").waitForExistence(timeout: 10), "Punch \(index) opened")
@@ -147,9 +164,6 @@ final class TimeUITests: XCTestCase {
         sleep(1)
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
-        // The Fix sheet's system date pickers: their time chips show dark text on light grey, yet the audit has read one
-        // of the four as failing. Readings inside them are listed apart (open), not hidden.
-        let pickers = ["fix.start", "fix.end"].map { el(app, $0) }.filter { $0.exists }.map { $0.frame }
         // Where each text sits before the audit. The audit's larger-text pass can scroll a sheet, then measure a text at
         // its new place in a capture taken before it moved; such readings are listed apart (open), with both places.
         var before: [String: CGRect] = [:]
@@ -162,11 +176,6 @@ final class TimeUITests: XCTestCase {
             if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
                abs(was.minY - element.frame.minY) > 8 {
                 found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
-                return true
-            }
-            if issue.auditType == .contrast, let frame = issue.element?.frame,
-               pickers.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }) {
-                found.lines.append("\(name) (system date picker, open): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             // Rows passing under the tab bar's material or the top scroll-edge blur (the status band and the blur below
@@ -249,9 +258,22 @@ final class TimeUITests: XCTestCase {
         app.buttons["punch.ask"].tap()
         XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Ask to change these times opened")
         XCTAssertTrue(app.staticTexts["Ask to change these times"].exists, "The request sheet's title")
+        checkTimeRows(app, started: "Started", ended: "Ended")
         fillReason(app)
         snapshot("time-05-request-sheet")
         try audit(app, "Ask to change these times", into: found)
+        // Ended opens a time wheel under it; opening Started closes it, so one wheel shows at a time.
+        let ended = app.buttons["fix.end"]
+        ended.tap()
+        XCTAssertTrue(el(app, "fix.end.wheel").waitForExistence(timeout: 5), "Ended opens its wheel")
+        XCTAssertTrue(app.buttons["fix.end.day"].exists, "Change day is in the open area")
+        snapshot("time-05b-ended-open")
+        try audit(app, "Ended open", into: found)
+        app.buttons["fix.start"].tap()
+        XCTAssertTrue(el(app, "fix.start.wheel").waitForExistence(timeout: 5), "Started opens its wheel")
+        XCTAssertTrue(until(el(app, "fix.end.wheel"), "exists == false", 5), "Only one wheel at a time")
+        app.buttons["fix.start"].tap()
+        XCTAssertTrue(until(el(app, "fix.start.wheel"), "exists == false", 5), "Started closes")
         closeTopSheet(app)
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["fix.reason"])
         wait(for: [closed], timeout: 10)
@@ -330,10 +352,7 @@ final class TimeUITests: XCTestCase {
         try audit(app, "ES XXXL punch sheet", into: found)
         app.buttons["punch.ask"].tap()
         XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Pedir cambio de horas opened")
-        // At this size the labels sit above the pickers, so the pickers start at the card's left edge.
-        for id in ["fix.start", "fix.end"] {
-            XCTAssertLessThan(el(app, id).frame.minX, 80, "\(id) sits under its label: \(el(app, id).frame)")
-        }
+        checkTimeRows(app, started: "Empezó", ended: "Terminó")
         fillReason(app)
         snapshot("time-xxxl-es-request-sheet")
         try audit(app, "ES XXXL request sheet", into: found)

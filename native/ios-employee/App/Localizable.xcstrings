@@ -2761,6 +2761,16 @@
         }
       }
     },
+    "Change day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar día"
+          }
+        }
+      }
+    },
     "Change deadline": {
       "localizations": {
         "es": {
@@ -3597,6 +3607,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerrada"
+          }
+        }
+      }
+    },
+    "Closes the date picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra el selector de fecha"
+          }
+        }
+      }
+    },
+    "Closes the time picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra el selector de hora"
           }
         }
       }
@@ -5277,6 +5307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Corregir hora, %@"
+          }
+        }
+      }
+    },
+    "For a shift that crosses midnight": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para un turno que pasa de la medianoche"
           }
         }
       }
@@ -8301,12 +8341,32 @@
         }
       }
     },
+    "Opens the date picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el selector de fecha"
+          }
+        }
+      }
+    },
     "Opens the shift to edit it": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Abre el turno para editarlo"
+          }
+        }
+      }
+    },
+    "Opens the time picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el selector de hora"
           }
         }
       }
