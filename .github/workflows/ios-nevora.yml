@@ -43,7 +43,12 @@ jobs:
           set -euo pipefail
           head=$(git rev-parse HEAD)
           if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
-            range="$head~1..$head"
+            # A new branch has no "before" commit: scan everything it adds on top of ios-nevora, not just its last commit.
+            if git rev-parse -q --verify origin/ios-nevora >/dev/null; then
+              range="$(git merge-base origin/ios-nevora "$head")..$head"
+            else
+              range="$head~1..$head"
+            fi
           else
             range="$BASE..$head"
           fi

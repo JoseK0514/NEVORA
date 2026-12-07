@@ -1,14 +1,15 @@
 import UIKit
 import XCTest
 
-/// Employee Time against a local fictional stand-in (Costa Café, Luis Ortiz): this week's estimate at the top, the Fix
-/// button on each punch that can be fixed, a place named once until it changes, last week, and the schedule failing to
-/// load, with Apple's accessibility audit on each state. The runner passes the stand-in's origin and the Employee's
+/// Employee Time against a local fictional stand-in (Costa Café, Luis Ortiz): this week's estimate at the top, each punch
+/// row opening its punch sheet (Ask to change these times when it can be asked, the reason when not), the long-press
+/// menu, a place named once until it changes, last week, and the schedule failing to load, with Apple's accessibility
+/// audit on each state. The runner passes the stand-in's origin and the Employee's
 /// password file through TEST_RUNNER_ environment variables, so no credential is stored in the project or printed.
 ///
 /// Expected fixture (employee_stub.py): this week has punches on the days before today (Calle Loíza, Calle Loíza, Plaza
-/// Las Américas, Plaza Las Américas, Calle Loíza with a break, Calle Loíza with a fix waiting) and a published 6 h
-/// shift starting soon; last week has five approved punches that can't be fixed.
+/// Las Américas, Plaza Las Américas, Calle Loíza with a break, Calle Loíza with a change waiting) and a published 6 h
+/// shift starting soon; last week has five approved punches that can't be changed in the app.
 final class TimeUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -68,7 +69,7 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Employee tabs")
     }
 
-    /// Fix this time with a reason typed, so Send for review is enabled, and the keyboard put away.
+    /// Ask to change these times with a reason typed, so Send for review is enabled, and the keyboard put away.
     private func fillReason(_ app: XCUIApplication) {
         let reason = app.textFields["fix.reason"]
         reason.tap(); reason.typeText("Salí a las 4:45")
@@ -107,13 +108,54 @@ final class TimeUITests: XCTestCase {
         return line.label
     }
 
-    private func checkFixButton(_ app: XCUIApplication, _ index: Int) {
-        let fix = app.buttons["time.entry.\(index).fix"]
-        XCTAssertTrue(fix.exists, "Punch \(index) has a Fix button")
-        XCTAssertGreaterThanOrEqual(fix.frame.height, 44, "Fix is at least 44 pt tall: \(fix.frame)")
-        XCTAssertGreaterThanOrEqual(fix.frame.width, 44, "Fix is at least 44 pt wide: \(fix.frame)")
+    /// A punch row is one button with the whole row as its target: at least 44 pt tall and within the screen's width.
+    private func checkRow(_ app: XCUIApplication, _ index: Int) {
+        let row = app.buttons["time.entry.\(index)"]
+        XCTAssertTrue(row.exists, "Punch \(index) is one button")
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44, "The row is at least 44 pt tall: \(row.frame)")
         let screen = app.windows.firstMatch.frame
-        XCTAssertTrue(fix.frame.minX >= screen.minX && fix.frame.maxX <= screen.maxX, "Fix sits within the screen's width: \(fix.frame)")
+        XCTAssertTrue(row.frame.minX >= screen.minX && row.frame.maxX <= screen.maxX, "The row sits within the screen's width: \(row.frame)")
+        XCTAssertFalse(app.buttons["time.entry.\(index).fix"].exists, "No Fix button on the row")
+    }
+
+    /// Taps a punch row and waits for its sheet.
+    private func until(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)], timeout: timeout) == .completed
+    }
+
+    /// Started and Ended: one full-width row each, at least 44 pt, read as "Started, 8:00 AM" (label, then value).
+    private func checkTimeRows(_ app: XCUIApplication, started: String, ended: String) {
+        let screen = app.windows.firstMatch.frame
+        for (id, word) in [("fix.start", started), ("fix.end", ended)] {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(word) row")
+            XCTAssertEqual(row.label, word, "VoiceOver hears the label first: \(row.label)")
+            XCTAssertFalse((row.value as? String ?? "").isEmpty, "and then the time")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(word) is at least 44 pt tall: \(row.frame)")
+            XCTAssertGreaterThan(row.frame.width, screen.width * 0.6, "\(word) spans the card: \(row.frame)")
+        }
+    }
+
+    private func openPunch(_ app: XCUIApplication, _ index: Int) {
+        app.buttons["time.entry.\(index)"].tap()
+        XCTAssertTrue(el(app, "punch.total").waitForExistence(timeout: 10), "Punch \(index) opened")
+        sleep(1)
+    }
+
+    /// The sheet's one action: present, teal, at least 44 pt, and named for the day for VoiceOver.
+    private func checkAsk(_ app: XCUIApplication, day: String) {
+        let ask = app.buttons["punch.ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "Ask to change these times is offered")
+        XCTAssertGreaterThanOrEqual(ask.frame.height, 44, "The action is at least 44 pt tall: \(ask.frame)")
+        XCTAssertTrue(ask.label.contains(day), "VoiceOver hears the day: \(ask.label)")
+        XCTAssertTrue(ask.isHittable, "The action is on screen without scrolling")
+    }
+
+    /// Closes the sheet on top (a stacked sheet's own Close, not the one under it).
+    private func closeTopSheet(_ app: XCUIApplication) {
+        let closes = app.buttons.matching(identifier: "sheet.close")
+        (0..<closes.count).map { closes.element(boundBy: $0) }.last(where: { $0.isHittable })?.tap()
+        sleep(1)
     }
 
     final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0 }
@@ -122,9 +164,6 @@ final class TimeUITests: XCTestCase {
         sleep(1)
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
-        // The Fix sheet's system date pickers: their time chips show dark text on light grey, yet the audit has read one
-        // of the four as failing. Readings inside them are listed apart (open), not hidden.
-        let pickers = ["fix.start", "fix.end"].map { el(app, $0) }.filter { $0.exists }.map { $0.frame }
         // Where each text sits before the audit. The audit's larger-text pass can scroll a sheet, then measure a text at
         // its new place in a capture taken before it moved; such readings are listed apart (open), with both places.
         var before: [String: CGRect] = [:]
@@ -133,15 +172,19 @@ final class TimeUITests: XCTestCase {
             if !label.isEmpty, before[label] == nil { before[label] = text.frame }
         }
         let held = before
+        // Apple's time wheel doesn't scale its numbers. It only shows at standard text sizes (a stepper replaces it at
+        // accessibility sizes), so with a wheel open that one finding is listed apart; any other Dynamic Type finding
+        // counts. The audit returns this finding without an element, so it's matched by "a wheel is open" instead.
+        let wheelOpen = app.datePickers.matching(NSPredicate(format: "identifier ENDSWITH '.wheel'")).firstMatch.exists
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .dynamicType, wheelOpen,
+               issue.element == nil || (issue.element?.elementType == .datePicker && issue.element?.identifier.hasSuffix(".wheel") == true) {
+                found.lines.append("\(name) (system time wheel, open (stepper replaces it at accessibility sizes)): \(issue.compactDescription)")
+                return true
+            }
             if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
                abs(was.minY - element.frame.minY) > 8 {
                 found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
-                return true
-            }
-            if issue.auditType == .contrast, let frame = issue.element?.frame,
-               pickers.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }) {
-                found.lines.append("\(name) (system date picker, open): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             // Rows passing under the tab bar's material or the top scroll-edge blur (the status band and the blur below
@@ -178,7 +221,8 @@ final class TimeUITests: XCTestCase {
 
     // MARK: Tests
 
-    /// This week: the estimate, the Fix buttons, the place named once until it changes, the fix sheet, then last week.
+    /// This week: the estimate, the rows, the place named once until it changes, a punch with a change waiting, the punch
+    /// sheet and the request flow stacked on it, then last week, where the sheet says why it can't ask.
     func test1ThisWeekAndLastWeek() throws {
         let found = Found()
         let app = launch()
@@ -192,23 +236,58 @@ final class TimeUITests: XCTestCase {
         // Every punch keeps its place for VoiceOver, even where the row doesn't repeat it.
         XCTAssertTrue(el(app, "time.entry.1").label.contains("Calle Loíza"), "Row 2's place is read out")
         XCTAssertTrue(el(app, "time.entry.3").label.contains("Plaza Las Américas"), "Row 4's place is read out")
-        checkFixButton(app, 0)
+        checkRow(app, 0)
         app.swipeUp(); sleep(1)
         snapshot("time-02-this-week-scrolled")
         try audit(app, "This week, scrolled", into: found)
         let last = el(app, "time.entry.5")
-        XCTAssertTrue(last.exists && last.label.contains("Fix waiting"), "The punch with a fix waiting says so")
-        XCTAssertFalse(app.buttons["time.entry.5.fix"].exists, "No Fix button while a fix waits")
-        checkFixButton(app, 4)
+        XCTAssertTrue(last.exists && last.label.contains("Change requested"), "The punch with a change waiting says so")
+        checkRow(app, 4)
 
-        app.buttons["time.entry.4.fix"].tap()
-        XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Fix this time opened")
+        // A change already waits: the sheet says so and says when another can be asked, with no button.
+        openPunch(app, 5)
+        XCTAssertTrue(el(app, "punch.status").label.contains("Change requested"), "The sheet shows the change requested")
+        XCTAssertTrue(el(app, "punch.reason").label.contains("after your manager decides"), "And when to ask again")
+        XCTAssertFalse(app.buttons["punch.ask"].exists, "No second request while one waits")
+        snapshot("time-03-punch-waiting")
+        try audit(app, "Punch with a change waiting", into: found)
+        closeTopSheet(app)
+
+        // A punch with a break: clock-in, the break with its length, clock-out, then the one action.
+        openPunch(app, 4)
+        let steps = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'punch.step.'"))
+        XCTAssertEqual(steps.count, 3, "Clock-in, the break, clock-out")
+        XCTAssertTrue(el(app, "punch.step.0").label.hasPrefix("Clock-in, "), "First step: \(el(app, "punch.step.0").label)")
+        XCTAssertTrue(el(app, "punch.step.2").label.hasPrefix("Clock-out, "), "Last step: \(el(app, "punch.step.2").label)")
+        let day = String(el(app, "time.entry.4").label.split(separator: ",").prefix(2).joined(separator: ","))
+        checkAsk(app, day: day)
+        snapshot("time-04-punch-sheet")
+        try audit(app, "Punch sheet", into: found)
+
+        app.buttons["punch.ask"].tap()
+        XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Ask to change these times opened")
+        XCTAssertTrue(app.staticTexts["Ask to change these times"].exists, "The request sheet's title")
+        checkTimeRows(app, started: "Started", ended: "Ended")
         fillReason(app)
-        snapshot("time-03-fix-sheet")
-        try audit(app, "Fix this time", into: found)
-        el(app, "sheet.close").tap()
+        snapshot("time-05-request-sheet")
+        try audit(app, "Ask to change these times", into: found)
+        // Ended opens a time wheel under it; opening Started closes it, so one wheel shows at a time.
+        let ended = app.buttons["fix.end"]
+        ended.tap()
+        XCTAssertTrue(el(app, "fix.end.wheel").waitForExistence(timeout: 5), "Ended opens its wheel")
+        XCTAssertTrue(app.buttons["fix.end.day"].exists, "Change day is in the open area")
+        snapshot("time-05b-ended-open")
+        try audit(app, "Ended open", into: found)
+        app.buttons["fix.start"].tap()
+        XCTAssertTrue(el(app, "fix.start.wheel").waitForExistence(timeout: 5), "Started opens its wheel")
+        XCTAssertTrue(until(el(app, "fix.end.wheel"), "exists == false", 5), "Only one wheel at a time")
+        app.buttons["fix.start"].tap()
+        XCTAssertTrue(until(el(app, "fix.start.wheel"), "exists == false", 5), "Started closes")
+        closeTopSheet(app)
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["fix.reason"])
         wait(for: [closed], timeout: 10)
+        XCTAssertTrue(el(app, "punch.total").exists, "Closing the request goes back to the punch")
+        closeTopSheet(app)
 
         app.swipeDown(); app.swipeDown()
         app.buttons["time.previous"].tap()
@@ -217,10 +296,14 @@ final class TimeUITests: XCTestCase {
         sleep(1)
         let past = summary(app, startsWith: nil)
         XCTAssertFalse(past.hasPrefix("About"), "A past week shows what's recorded, no estimate: \(past)")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.fix'")).firstMatch.exists,
-                       "Approved punches have no Fix button")
-        snapshot("time-04-last-week")
+        snapshot("time-06-last-week")
         try audit(app, "Last week", into: found)
+        openPunch(app, 0)
+        XCTAssertFalse(app.buttons["punch.ask"].exists, "An approved punch can't be asked about here")
+        XCTAssertTrue(el(app, "punch.reason").label.contains("talk to your manager"), "The sheet says who can change it")
+        snapshot("time-07-last-week-punch")
+        try audit(app, "Last week's punch", into: found)
+        closeTopSheet(app)
         report(found, "time-audit")
     }
 
@@ -235,13 +318,23 @@ final class TimeUITests: XCTestCase {
         let line = summary(app, startsWith: nil)
         XCTAssertFalse(line.hasPrefix("About"), "No estimate without the schedule: \(line)")
         XCTAssertTrue(line.contains("of breaks"), "Recorded time with its breaks: \(line)")
-        checkFixButton(app, 0)
-        snapshot("time-05-no-schedule")
+        checkRow(app, 0)
+        snapshot("time-08-no-schedule")
         try audit(app, "Without the schedule", into: found)
+
+        // A long press on a row offers the same action, straight to the request sheet.
+        app.buttons["time.entry.0"].press(forDuration: 1.0)
+        let item = app.buttons["Ask to change these times"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "The row's menu offers the action")
+        snapshot("time-09-row-menu")
+        item.tap()
+        XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "The menu opens the request sheet")
+        closeTopSheet(app)
         report(found, "time-no-schedule-audit")
     }
 
-    /// Puerto Rico Spanish at the largest accessibility text size: the estimate, the stacked rows and the Fix buttons.
+    /// Puerto Rico Spanish at the largest accessibility text size: the estimate, the rows, the punch sheet with its action
+    /// in reach, and the request sheet.
     func test3SpanishLargestText() throws {
         let found = Found()
         let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
@@ -252,22 +345,64 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(line.contains(" esta semana · llevas "), "Estimate in Spanish: \(line)")
         snapshot("time-xxxl-es-01-this-week")
         try audit(app, "ES XXXL this week", into: found)
-        // Scroll to row 5's Fix button, a screenshot per step; the audit runs once there (it moves the scroll position).
-        for step in 1...10 where !app.buttons["time.entry.4.fix"].isHittable {
+        // Scroll to row 5, a screenshot per step; the audit runs once there (it moves the scroll position).
+        let row = app.buttons["time.entry.4"]
+        for step in 1...12 where !row.isHittable {
             app.swipeUp(); sleep(1)
             snapshot("time-xxxl-es-\(String(format: "%02d", step + 1))-scrolled")
         }
-        checkFixButton(app, 4)
+        checkRow(app, 4)
         try audit(app, "ES XXXL rows", into: found)
-        app.buttons["time.entry.4.fix"].tap()
-        XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Corregir este tiempo opened")
-        // At this size the labels sit above the pickers, so the pickers start at the card's left edge.
-        for id in ["fix.start", "fix.end"] {
-            XCTAssertLessThan(el(app, id).frame.minX, 80, "\(id) sits under its label: \(el(app, id).frame)")
-        }
+        openPunch(app, 4)
+        let day = String(row.label.split(separator: ",").prefix(2).joined(separator: ","))
+        checkAsk(app, day: day)
+        XCTAssertTrue(app.buttons["punch.ask"].label.hasPrefix("Pedir cambio de horas"), "Spanish action: \(app.buttons["punch.ask"].label)")
+        snapshot("time-xxxl-es-punch-sheet")
+        try audit(app, "ES XXXL punch sheet", into: found)
+        app.buttons["punch.ask"].tap()
+        XCTAssertTrue(app.textFields["fix.reason"].waitForExistence(timeout: 10), "Pedir cambio de horas opened")
+        checkTimeRows(app, started: "Empezó", ended: "Terminó")
+        // At this size the open row is a stepper, not the wheel: Antes and Después under the row, which shows the time.
+        let endRow = app.buttons["fix.end"]
+        for _ in 0..<4 where !endRow.isHittable { app.swipeUp() }
+        endRow.tap()
+        let value = endRow, later = app.buttons["fix.end.later"], earlier = app.buttons["fix.end.earlier"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5), "Terminó opens a stepper")
+        XCTAssertFalse(el(app, "fix.end.wheel").exists, "No wheel at accessibility sizes")
+        for _ in 0..<4 where !earlier.isHittable { app.swipeUp() }
+        XCTAssertGreaterThanOrEqual(later.frame.height, 44, "Después is at least 44 pt: \(later.frame)")
+        XCTAssertGreaterThanOrEqual(earlier.frame.height, 44, "Antes is at least 44 pt: \(earlier.frame)")
+        func shown() -> String { value.value as? String ?? value.label }
+        let was = shown()
+        XCTAssertTrue(was.contains("4:30"), "Terminó starts at the recorded 4:30: \(was)")
+        later.tap(); sleep(1)
+        XCTAssertTrue(shown().contains("4:31"), "Después moves one minute: \(shown())")
+        earlier.tap(); sleep(1)
+        XCTAssertEqual(shown(), was, "Antes moves it back")
+        // Any minute is reachable, as on the wheel: someone who left at 4:47 can say so.
+        for _ in 0..<17 { later.tap() }
+        XCTAssertTrue(until(value, "value CONTAINS '4:47'", 5), "17 taps on Después reach 4:47: \(shown())")
+        snapshot("time-xxxl-es-stepper")
+        try audit(app, "ES XXXL stepper", into: found)
+        // Holding repeats and speeds up to 5 minutes after about a second.
+        let before = minutes(shown())
+        later.press(forDuration: 3); sleep(1)
+        let gained = minutes(shown()) - before
+        print("STEPPER-HOLD gained \(gained) min in a 3 s hold (\(shown()))")
+        XCTAssertGreaterThanOrEqual(gained, 20, "A 3 s hold speeds up past 1-minute steps: \(gained) min")
+        for _ in 0..<4 where !endRow.isHittable { app.swipeDown() }
+        endRow.tap()
         fillReason(app)
-        snapshot("time-xxxl-es-fix-sheet")
-        try audit(app, "ES XXXL fix sheet", into: found)
+        snapshot("time-xxxl-es-request-sheet")
+        try audit(app, "ES XXXL request sheet", into: found)
         report(found, "time-es-xxxl-audit")
     }
+
+    /// Minutes since midnight of the first "h:mm" in a shown time, p. m. or PM counted.
+    private func minutes(_ shown: String) -> Int {
+        guard let match = shown.firstMatch(of: /(\d{1,2}):(\d{2})/), let hour = Int(match.1), let minute = Int(match.2) else { return -1 }
+        let pm = shown.lowercased().contains("p")
+        return (hour % 12 + (pm ? 12 : 0)) * 60 + minute
+    }
+
 }

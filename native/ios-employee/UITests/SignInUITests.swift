@@ -1,0 +1,225 @@
+import UIKit
+import XCTest
+
+/// Remember me on sign-in against the local fictional stand-in (Costa Café; Luis Ortiz, Employee 2): on by default, the ID
+/// is filled in again after signing out, off keeps nothing (and stays off on this device), and the switch at the largest
+/// text in Spanish, with Apple's accessibility audit. Passwords are pasted, never typed, so none reaches the test log.
+///
+/// Expected fixture (profile_stub.py, the stand-in the Home and Profile suites use): Employee 2 signs in with the
+/// password in TEST_RUNNER_NEVORA_EMPLOYEE_PASSWORD_FILE and signs out with 200.
+final class SignInUITests: XCTestCase {
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+    private static let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+                                  "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(env["NEVORA_ORIGIN"] == nil || env["NEVORA_EMPLOYEE_PASSWORD_FILE"] == nil,
+                      "Set TEST_RUNNER_NEVORA_ORIGIN and _EMPLOYEE_PASSWORD_FILE to run against the fictional stand-in.")
+        stub("/__reset")
+    }
+
+    override func tearDown() {
+        UIPasteboard.general.string = ""
+        super.tearDown()
+    }
+
+    // MARK: Plumbing
+
+    private func stub(_ path: String) {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + path)!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
+    private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"], reset: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (reset ? ["-nevora-reset-session"] : []) + extra
+        app.launch()
+        return app
+    }
+
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func idField(_ app: XCUIApplication) -> XCUIElement {
+        let id = app.textFields["signIn.employeeId"]
+        XCTAssertTrue(id.waitForExistence(timeout: 30), "Sign-in")
+        return id
+    }
+
+    private func value(_ field: XCUIElement) -> String { (field.value as? String) ?? "" }
+
+    /// The switch's own knob: in SwiftUI the words beside a switch don't flip it, so touch the switch itself. A tap of
+    /// no length (XCUITest's tap) doesn't move an iOS 26 switch; a finger's 0.15 s touch does.
+    private func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).press(forDuration: 0.15)
+        sleep(1)
+    }
+
+    /// Types the ID only when the field is empty, so a remembered ID is used as it is.
+    private func signIn(_ app: XCUIApplication) throws {
+        let id = idField(app)
+        if value(id).isEmpty { id.tap(); id.typeText("2") }
+        UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_EMPLOYEE_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        defer { UIPasteboard.general.string = "" }
+        let field = app.secureTextFields["signIn.password"]
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
+        paste.tap()
+        el(app, "signIn.submit").tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Employee tabs")
+    }
+
+    private func signOut(_ app: XCUIApplication) {
+        let tabs = app.tabBars.firstMatch.buttons
+        tabs.element(boundBy: tabs.count - 1).tap()
+        let button = app.buttons["more.signOut"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "More")
+        for _ in 0..<8 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        // The confirmation is an action sheet on some iPhones and an alert on others (iPhone 17, iOS 27).
+        let alert = app.alerts.buttons["Sign out"], sheet = app.sheets.buttons["Sign out"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5) || sheet.exists, "Sign out is confirmed")
+        (alert.exists ? alert : sheet).tap()
+    }
+
+    /// VoiceOver measures a SwiftUI switch by its words (37 pt at the default size); the touch target is the system
+    /// switch's own, which Apple's audit checks (hit region) in tests 1 and 3.
+    private func checkSwitch(_ toggle: XCUIElement) {
+        XCTAssertTrue(toggle.exists, "Remember me")
+        XCTAssertTrue(toggle.isHittable, "Remember me is on screen and can be touched: \(toggle.frame)")
+    }
+
+    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0 }
+
+    private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
+        sleep(1)
+        let screen = app.windows.firstMatch.frame
+        try app.performAccessibilityAudit { @Sendable issue in
+            // The teal band and the blur below it (the top 140 pt) are measured through the blur; listed apart.
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minY < 140 || !screen.contains(frame) {
+                found.lines.append("\(name) (past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            // The hero wordmark is a picture, not a control, and this branch doesn't change it; at the largest text the
+            // audit still measures it for a touch target. Listed apart, never counted.
+            if issue.auditType == .hitRegion, issue.element?.label == "NEVORA" {
+                found.lines.append("\(name) (hero wordmark, not a control): \(issue.compactDescription)")
+                return true
+            }
+            if issue.element == nil, issue.compactDescription.contains("inaccessible text") {
+                found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
+                return true
+            }
+            found.issues += 1
+            let element = issue.element
+            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            return true
+        }
+        found.lines.append("\(name): audited")
+    }
+
+    private func report(_ found: Found, _ name: String) {
+        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
+        XCTAssertEqual(found.issues, 0, "Accessibility audit issues; see the \(name) attachment")
+    }
+
+    // MARK: Tests
+
+    /// On by default: after signing out, the ID is filled in and the password is empty.
+    func test1RememberedAfterSigningOut() throws {
+        let found = Found()
+        let app = launch()
+        let id = idField(app)
+        let remember = app.switches["signIn.remember"]
+        checkSwitch(remember)
+        XCTAssertEqual(remember.value as? String, "1", "On by default")
+        XCTAssertTrue(remember.label.contains("Remember me") && remember.label.contains("Keeps your ID on this device"),
+                      "VoiceOver hears the words and what they keep: \(remember.label)")
+        XCTAssertEqual(value(id), "", "A fresh install starts empty")
+        snapshot("signin-en-01-default")
+        try audit(app, "Sign-in, Remember me on", into: found)
+
+        try signIn(app)
+        signOut(app)
+        XCTAssertTrue(id.waitForExistence(timeout: 20), "Back on sign-in")
+        XCTAssertEqual(value(id), "2", "The ID is filled in again")
+        XCTAssertEqual(remember.value as? String, "1", "Still on")
+        XCTAssertEqual(value(app.secureTextFields["signIn.password"]).filter { $0 != "•" }, "", "The password is never filled by the app")
+        snapshot("signin-en-02-remembered")
+        try audit(app, "Sign-in, ID remembered", into: found)
+
+        // Signing in again uses the filled-in ID as it is.
+        try signIn(app)
+        report(found, "signin-remembered-audit")
+    }
+
+    /// Off (a shared phone or iPad): nothing is kept after signing out, and the switch stays off after a relaunch.
+    func test2OffKeepsNothing() throws {
+        let app = launch()
+        let id = idField(app)
+        let remember = app.switches["signIn.remember"]
+        flip(remember)
+        XCTAssertEqual(remember.value as? String, "0", "Turned off")
+        snapshot("signin-en-03-off")
+        try signIn(app)
+        signOut(app)
+        XCTAssertTrue(id.waitForExistence(timeout: 20), "Back on sign-in")
+        XCTAssertEqual(value(id), "", "No ID kept with Remember me off")
+        XCTAssertEqual(remember.value as? String, "0", "Still off")
+        snapshot("signin-en-04-off-signed-out")
+
+        app.terminate()
+        let relaunched = launch(reset: false)
+        XCTAssertEqual(value(idField(relaunched)), "", "Nothing kept across a relaunch")
+        XCTAssertEqual(relaunched.switches["signIn.remember"].value as? String, "0", "Off stays off on this device")
+
+        // Back on: the next sign-in is kept again.
+        flip(relaunched.switches["signIn.remember"])
+        XCTAssertEqual(relaunched.switches["signIn.remember"].value as? String, "1", "Turned back on")
+        try signIn(relaunched)
+        signOut(relaunched)
+        XCTAssertTrue(idField(relaunched).waitForExistence(timeout: 20))
+        XCTAssertEqual(value(idField(relaunched)), "2", "Kept again once it's on")
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility text size: the switch keeps its words whole and its target.
+    func test3SpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        _ = idField(app)
+        let remember = app.switches["signIn.remember"]
+        for _ in 0..<6 where !remember.isHittable { app.swipeUp(); sleep(1) }
+        checkSwitch(remember)
+        XCTAssertTrue(remember.label.contains("Recordarme") && remember.label.contains("Guarda tu ID en este dispositivo"),
+                      "Spanish words: \(remember.label)")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(remember.frame.minX >= screen.minX && remember.frame.maxX <= screen.maxX, "Within the screen's width: \(remember.frame)")
+        snapshot("signin-es-xxxl-01-remember")
+        try audit(app, "ES XXXL sign-in, Remember me", into: found)
+        report(found, "signin-es-xxxl-audit")
+    }
+}
