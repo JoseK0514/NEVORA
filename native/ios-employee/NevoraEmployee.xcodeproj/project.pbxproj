@@ -371,6 +371,7 @@
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"INFOPLIST_FILE" = "Configuration/Widgets-Info.plist";
 				"SKIP_INSTALL" = "YES";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraWidgets.entitlements";
 				"APPLICATION_EXTENSION_API_ONLY" = "YES";
 				"ENABLE_PREVIEWS" = "YES";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
@@ -400,6 +401,7 @@
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"INFOPLIST_FILE" = "Configuration/Widgets-Info.plist";
 				"SKIP_INSTALL" = "YES";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraWidgets.entitlements";
 				"APPLICATION_EXTENSION_API_ONLY" = "YES";
 				"ENABLE_PREVIEWS" = "YES";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
@@ -524,6 +526,7 @@
 				"APPLICATION_EXTENSION_API_ONLY" = "YES";
 				"NEVORA_BACKEND_ORIGIN" = "";
 				"NEVORA_PORTAL_DOMAIN" = "";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraNotificationService.entitlements";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
@@ -554,6 +557,7 @@
 				"APPLICATION_EXTENSION_API_ONLY" = "YES";
 				"NEVORA_BACKEND_ORIGIN" = "";
 				"NEVORA_PORTAL_DOMAIN" = "";
+				"CODE_SIGN_ENTITLEMENTS" = "Configuration/NevoraNotificationService.entitlements";
 				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";

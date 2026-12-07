@@ -12,6 +12,9 @@ import plistlib
 root = Path(__file__).resolve().parent
 objects = {}
 BUNDLE = 'com.velani.nevora.employee.development'
+# Phase 3: the App Group the widgets read, and the keychain group the notification service reads (entitlements below).
+APP_GROUP = 'group.' + BUNDLE
+SHARED_KEYCHAIN = '$(AppIdentifierPrefix)' + BUNDLE + '.shared'
 TEAM = ''  # Signing team is chosen at build time: DEVELOPMENT_TEAM=XXXXXXXXXX (never committed).
 
 
@@ -96,8 +99,9 @@ objects[ui]['dependencies'] = [add('PBXTargetDependency', target=app, targetProx
 
 # Phase 3 (docs/native/phase-3-plan.md): the widget extension and the folder it shares with the app. Added after the
 # original objects so their IDs stay the same. Shared/ holds what both processes compile or load: the Live Activity
-# attributes, the widget tokens and the Inter font. App Group, push and keychain entitlements are not wired yet: Xcode's
-# automatic signing would register them on the Apple account at the next device build, and that is Jose's call.
+# attributes, the widget tokens and the Inter font. The App Group, push and keychain entitlements are wired (Jose's
+# decision, Dec 7): Xcode's automatic signing registers them on the Apple account at the first device build after Jose
+# signs in. Simulator builds with CODE_SIGN_IDENTITY=- don't contact Apple.
 shared_folder = add('PBXFileSystemSynchronizedRootGroup', path='Shared', sourceTree='<group>', exceptions=[])
 widgets_folder = add('PBXFileSystemSynchronizedRootGroup', path='Widgets', sourceTree='<group>', exceptions=[])
 widgets_kit = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
@@ -107,6 +111,7 @@ objects[main_group]['children'][2:2] = [shared_folder, widgets_folder]
 widgets_settings = dict(
     common, PRODUCT_NAME='NevoraWidgets', PRODUCT_MODULE_NAME='NevoraWidgets', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.widgets',
     GENERATE_INFOPLIST_FILE='NO', INFOPLIST_FILE='Configuration/Widgets-Info.plist', SKIP_INSTALL='YES',
+    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraWidgets.entitlements',
     APPLICATION_EXTENSION_API_ONLY='YES', ENABLE_PREVIEWS='YES',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
 )
@@ -126,7 +131,7 @@ objects[project]['attributes']['TargetAttributes'][widgets] = {'CreatedOnToolsVe
 
 # Phase 3, feature 4: the notification service that rewrites the Owner's request banner from a short preview, and the
 # Banner/ folder it shares with the app (the app builds the same banner in Debug for Simulator checks). The keychain
-# group it reads the Owner's session from is Jose's to turn on; until then the banner stays "Open NEVORA.".
+# group it reads the Owner's session from is in the entitlements below; without a preview the banner stays "Open NEVORA.".
 banner_folder = add('PBXFileSystemSynchronizedRootGroup', path='Banner', sourceTree='<group>', exceptions=[])
 service_folder = add('PBXFileSystemSynchronizedRootGroup', path='NotificationService', sourceTree='<group>', exceptions=[])
 service_kit = add('XCSwiftPackageProductDependency', package=kit_package, productName='NevoraEmployeeKit')
@@ -138,6 +143,7 @@ service_settings = dict(
     common, PRODUCT_NAME='NevoraNotificationService', PRODUCT_MODULE_NAME='NevoraNotificationService',
     PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.notification-service', GENERATE_INFOPLIST_FILE='NO', SKIP_INSTALL='YES',
     APPLICATION_EXTENSION_API_ONLY='YES', NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='',
+    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraNotificationService.entitlements',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
 )
 service = add('PBXNativeTarget', name='NevoraNotificationService', productName='NevoraNotificationService', productReference=service_product,
@@ -203,6 +209,7 @@ for name in ['Debug', 'Release']:
         'LSRequiresIPhoneOS': True, 'ITSAppUsesNonExemptEncryption': False,
         'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)',
         'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
+        'NEVORASharedKeychainGroup': SHARED_KEYCHAIN,
         'UIAppFonts': ['Inter.ttf'],
         # DESIGN.MD: light mode only.
         'UIUserInterfaceStyle': 'Light',
@@ -223,7 +230,17 @@ for name in ['Debug', 'Release']:
         info['NSAppTransportSecurity'] = {'NSAllowsLocalNetworking': True}
         info['NSLocalNetworkUsageDescription'] = 'Connects to the NEVORA test server on this network during development.'
     (configuration / f'{name}-Info.plist').write_bytes(plistlib.dumps(info, sort_keys=True))
-(configuration / 'NevoraEmployee.entitlements').write_bytes(plistlib.dumps({}, sort_keys=True))
+# Entitlements. The App Group carries the widgets' snapshot. The app lists its own keychain group first, so items saved
+# without a group (the session, push keys) stay where they were; the shared group holds only the Owner's session copy for
+# the notification service, and is named per bundle so a development build never reads a release build's session.
+entitlements = {
+    'NevoraEmployee': {'aps-environment': 'development', 'com.apple.security.application-groups': [APP_GROUP],
+                       'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN]},
+    'NevoraWidgets': {'com.apple.security.application-groups': [APP_GROUP]},
+    'NevoraNotificationService': {'keychain-access-groups': [SHARED_KEYCHAIN]},
+}
+for name, value in entitlements.items():
+    (configuration / f'{name}.entitlements').write_bytes(plistlib.dumps(value, sort_keys=True))
 widgets_info = {
     'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es'], 'CFBundleAllowMixedLocalizations': True,
     'CFBundleExecutable': '$(EXECUTABLE_NAME)', 'CFBundleIdentifier': '$(PRODUCT_BUNDLE_IDENTIFIER)',
@@ -241,7 +258,7 @@ for name in ['Debug', 'Release']:
         'CFBundlePackageType': '$(PRODUCT_BUNDLE_PACKAGE_TYPE)', 'CFBundleShortVersionString': '$(MARKETING_VERSION)',
         'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
         'NEVORABackendOrigin': '$(NEVORA_BACKEND_ORIGIN)', 'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
-        # NEVORASharedKeychainGroup is added with the keychain sharing entitlement, on Jose's yes (plan, "Needs Jose").
+        'NEVORASharedKeychainGroup': SHARED_KEYCHAIN,
         'NSExtension': {'NSExtensionPointIdentifier': 'com.apple.usernotifications.service',
                         'NSExtensionPrincipalClass': '$(PRODUCT_MODULE_NAME).NotificationService'},
     }

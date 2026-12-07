@@ -46,6 +46,8 @@
 	<string>$(NEVORA_BACKEND_ORIGIN)</string>
 	<key>NEVORAPortalDomain</key>
 	<string>$(NEVORA_PORTAL_DOMAIN)</string>
+	<key>NEVORASharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)com.velani.nevora.employee.development.shared</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

@@ -38,8 +38,8 @@ Folders (Xcode synchronized groups, so new files need no project regeneration):
   share the type), the Inter font (moved from `App/Resources/Fonts`), and the widget tokens.
 - `generate-project.py` gains the widget target, its embed phase, the shared folder and the scheme entry.
 
-Deployment target stays iOS 17.0 (unchanged). Push-to-start needs iOS 17.2, accented rendering needs iOS 18, and both sit
-behind `#available`. If Jose takes the roadmap's "raise the minimum to 18", the guards come out.
+Minimum iOS 18 (Jose, December 7; on `claude/ios-phase1` at `51f4d6a7c`). Push-to-start and accented rendering need no
+`#available` guards; only iOS 26 checks remain.
 
 ## The shared data layer: the glance snapshot
 
@@ -114,7 +114,7 @@ No pay amounts on any widget or the Lock Screen, ever. VoiceOver labels are full
 ### 3. Live Activity "On shift" (Employee)
 
 - **Start:** the server sends a push-to-start Live Activity push when the Clocker records the person's clock-in. The app
-  registers its push-to-start token (`Activity<OnShiftAttributes>.pushToStartTokenUpdates`, iOS 17.2+) at sign-in and
+  registers its push-to-start token (`Activity<OnShiftAttributes>.pushToStartTokenUpdates`) at sign-in and
   whenever iOS rotates it. iOS wakes the app briefly when the activity starts; the app then reports that activity's
   own update token (`pushTokenUpdates`).
 - **Content:** attributes are the location name and the time entry ID; the content state is the phase (working, on
@@ -174,8 +174,9 @@ branch is merged into `claude/ios-phase1`.
 ### 6. Liquid Glass chrome pass
 
 Behind a switch (`nevora.design.glass`, Debug launch argument `-nevora-glass`), off by default. The pass: the system tab
-bar's iOS 26 material instead of the current custom background, glass on floating toolbars and sheet grabbers,
-`glassEffect` only on chrome, never behind text in content. Teal stays in content; the band stays as it is. Output:
+bar's iOS 26 material instead of the current custom background, glass on floating toolbars and sheet grabbers.
+Jose's direction (December 7): Liquid Glass only on system chrome (tab bar, toolbars, sheets), never custom glass on
+cards or tiles. Teal stays in content; the band stays as it is. Output:
 before and after screenshots of Home, Schedule, Requests and one sheet for each role, in English and Spanish, at default
 and largest text. Jose decides whether it ships. If it doesn't, the switch and its code are removed in the same phase.
 
@@ -185,7 +186,7 @@ and largest text. Jose decides whether it ships. If it doesn't, the switch and i
 |---|---|---|
 | `aps-environment` | app | Push Notifications. Also unblocks Phase 0B push on a signed build. |
 | `com.apple.security.application-groups`: `group.com.velani.nevora.employee.development` (production: without `.development`) | app, widgets, notification service | The glance snapshot. |
-| `keychain-access-groups`: `$(AppIdentifierPrefix)com.velani.nevora.employee.shared` | app, notification service | Only for the banner preview: the notification service reads the session token. Needs Jose's yes (below). |
+| `keychain-access-groups`: the app's own `$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)` first, then `$(AppIdentifierPrefix)<bundle>.shared` | app; notification service (shared only) | Only for the banner preview: the app copies the Owner's session into the shared group. The app's own group comes first, so items saved without a group stay where they were. Named per bundle, so a development build never reads a release build's session. `NEVORASharedKeychainGroup` in both Info.plists names it. |
 | `NSSupportsLiveActivities` = YES | app Info.plist | |
 | `NSFaceIDUsageDescription` | app Info.plist | Both languages through `InfoPlist.xcstrings`. |
 | `UIBackgroundModes`: `remote-notification`, `fetch` | app Info.plist | Silent snapshot refresh and the backstop refresh. |
@@ -194,10 +195,11 @@ and largest text. Jose decides whether it ships. If it doesn't, the switch and i
 
 App Intents and App Shortcuts need no Siri entitlement.
 
-None of these entitlements is in the committed configuration yet. With automatic signing, Xcode registers an App Group
-or capability on the Apple account at the next device build, and those account changes are Jose's. Until they are on,
-`FileGlanceStore(appGroup:)` returns nil, the widgets show "Open NEVORA to see your next shift." and Siri answers only
-from the server.
+The entitlements files are generated and wired on `claude/ios-phase3` (Jose's decision, December 7):
+`Configuration/NevoraEmployee.entitlements`, `NevoraWidgets.entitlements`, `NevoraNotificationService.entitlements`.
+Nothing has been signed or changed on the Apple account. Jose signs into Xcode with automatic signing first; the first
+device build after that registers the App Group, Keychain Sharing and Push on the App IDs. Simulator builds
+(`CODE_SIGN_IDENTITY=-`) and CI (`CODE_SIGNING_ALLOWED=NO`) don't contact Apple.
 
 ## Server work
 
@@ -353,24 +355,24 @@ push-to-start on a device (needs Jose's push setup), the Liquid Glass before/aft
 6. Face ID uses biometrics only, with the NEVORA password as the fallback; it locks after 2 minutes in the background.
 7. Live Activity alert text only on start; break updates are silent.
 8. Short names ("Ana R.") on the Owner's surfaces, first surname initial for two-surname names.
-9. Deployment target stays iOS 17.0 with availability guards.
+9. Minimum iOS 18 (Jose's decision); only iOS 26 checks remain.
 10. Liquid Glass switch removed if Jose says no, rather than kept dormant.
 11. Shared `Shared/` folder for the font and Live Activity type, instead of duplicating them.
 12. Server work is specified for Codex, behind flags that are off by default.
 13. App Shortcut tiles use SF Symbol names, because iOS draws them and takes only system symbols. Everywhere we draw,
     Phosphor stays.
-14. Entitlements stay out of the committed configuration until Jose turns them on in the Apple account.
+14. Entitlements are wired on the branch; the Apple account changes happen when Jose signs in and builds.
 15. Widget copy reuses the app's Spanish where the key already exists ("Needs you" · "Te necesita").
 
 ## Needs Jose
 
-1. **Apple account (Jose's hands):** enable Push Notifications and App Groups on the App ID; register the App Group
+1. **Apple account (Jose's hands, after he signs into Xcode):** enable Push Notifications and App Groups on the App ID; register the App Group
    (`group.com.velani.nevora.employee.development`, and the production one later); register the widget and
    notification service App IDs with the App Group; the APNs auth key in the server's secret store when Codex asks.
 2. **Security:** let the app copy the Owner's session into a shared Keychain access group (keychain sharing on the App
    ID, then `NEVORASharedKeychainGroup` in Info.plist) so the notification service can fetch the banner preview. The
    code is in and dormant until then; Employees never share theirs, and sign-out removes the copy. Without it, the
    banner stays generic and Owners approve from inside the app.
-3. **Liquid Glass:** ship or not, from the screenshots.
-4. **Minimum iOS 18:** the roadmap recommends it; it removes the availability guards. Not blocking.
-5. **Spanish phrases for Siri:** confirm with one or two real employees before release.
+3. **Liquid Glass:** system chrome only (decided); ship or not, from the before/after screenshots.
+4. **Minimum iOS 18:** decided December 7; done.
+5. **Spanish phrases for Siri:** Jose is reviewing the 8 phrases in `App/AppShortcuts.xcstrings`; unchanged until he replies.
