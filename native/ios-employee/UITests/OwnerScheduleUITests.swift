@@ -8,7 +8,8 @@ import XCTest
 /// printed. The stand-in's /__reset and /__mode hooks set up each state.
 ///
 /// Expected fixture: this week empty; last week published with 13 shifts for 7 people, one of which can't be copied
-/// (approved time off this week), so Copy last week previews "12 shifts · 96 h · 7 people".
+/// (approved time off this week), so Copy last week previews "12 shifts · 96 h · 7 people". test4 needs the stand-in's
+/// `hold` mode: a write waits until the mode changes, 18 s at most.
 final class OwnerScheduleUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -319,12 +320,16 @@ final class OwnerScheduleUITests: XCTestCase {
                       XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'weekly hours'"), evaluatedWith: el(app, "owner.schedule.editor.problem"))], timeout: 15) == .completed)
         snapshot("schedule-16-editor-refused")
 
-        // Slow: the button holds its size with a spinner, then "Still working".
-        mode("slow")
+        // Slow: the button holds its size with a spinner, then "Still working" after 8 s. The stand-in holds the save
+        // until the test lets it go (18 s at most, under the app's 20 s timeout), so a loaded Mac can't make the reply
+        // arrive before the line is read.
+        mode("hold")
         saveEditor(app)
         sleep(1)
         snapshot("schedule-17-editor-spinner")
-        XCTAssertTrue(app.staticTexts["Still working. There’s no need to tap again."].waitForExistence(timeout: 12))
+        let still = app.staticTexts["Still working. There’s no need to tap again."]
+        XCTAssertFalse(still.exists, "Still working waits 8 seconds before it shows")
+        XCTAssertTrue(still.waitForExistence(timeout: 16), "Still working shows while the save is held")
         snapshot("schedule-18-editor-still-working")
         mode("none")
         XCTAssertTrue(el(app, "owner.schedule.outcome").waitForExistence(timeout: 20), "Saved once the slow reply came")
