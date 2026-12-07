@@ -33,11 +33,15 @@ public struct StoredSession: Codable, Equatable, Sendable {
 public struct KeychainTokenStore: TokenStore {
     let service: String
     let account = "employee-session"
+    /// A keychain group shared with an extension (the notification service). Nil is the app's own group.
+    let accessGroup: String?
 
-    public init(service: String) { self.service = service }
+    public init(service: String, accessGroup: String? = nil) { self.service = service; self.accessGroup = accessGroup }
 
     private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        if let accessGroup { q[kSecAttrAccessGroup as String] = accessGroup }
+        return q
     }
 
     public func read() -> StoredSession? {
