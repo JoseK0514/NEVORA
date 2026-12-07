@@ -89,7 +89,7 @@ struct InboxSheet: View {
                 }
             }
         } else if let error = store.inbox.error {
-            LoadProblem(error: error, failed: Text("Your notifications didn’t load.")) { await store.load() }
+            LoadProblem(error: error, failed: Text("Your notifications didn’t load."), drawing: true) { await store.load() }
         } else {
             RowsSkeleton(rows: 4).card()
         }

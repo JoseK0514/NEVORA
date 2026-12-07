@@ -118,12 +118,18 @@ struct LoadableContent<Value: Equatable & Sendable, Content: View, Placeholder: 
 }
 
 /// Nothing loaded. Offline is a fact about the phone, so it's informational; anything else is a warning.
+/// `drawing` shows the offline drawing, only on screens that already have a moment (Schedule, Inbox, Owner Requests),
+/// so a screen never shows two and Home and work screens keep none (docs/design/illustrations/brief.md).
 struct LoadProblem: View {
     let error: APIError
     let failed: Text
+    var drawing = false
     let retry: () async -> Void
     var body: some View {
-        if error == .offline {
+        if error == .offline, drawing {
+            Moment(art: .offline, title: Text("You’re offline"), message: Text("Connect to Wi‑Fi or cellular data, then try again."),
+                   actionTitle: "Try again", action: retry)
+        } else if error == .offline {
             StatePanel(tone: .info, icon: "offline", title: Text("You’re offline."),
                        message: Text("Connect to Wi‑Fi or cellular data, then try again."), actionTitle: "Try again", action: retry)
         } else {

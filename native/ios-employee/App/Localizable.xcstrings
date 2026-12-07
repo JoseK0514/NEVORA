@@ -7181,12 +7181,12 @@
         }
       }
     },
-    "NEVORA didn’t respond.": {
+    "NEVORA didn’t respond": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "NEVORA no respondió."
+            "value": "NEVORA no respondió"
           }
         }
       }

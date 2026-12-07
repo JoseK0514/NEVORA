@@ -66,7 +66,7 @@ struct OwnerRequestsView: View {
                 history.arrive(3)
                 FreshnessLine(updated: requests.observedAt, offline: store.requests.error == .offline).frame(maxWidth: .infinity)
             } else if let error = store.requests.error {
-                LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
+                LoadProblem(error: error, failed: Text("Requests didn’t load."), drawing: true) { await store.loadRequests() }
             } else {
                 RequestsSkeleton()
             }

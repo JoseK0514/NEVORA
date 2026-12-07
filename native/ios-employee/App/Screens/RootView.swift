@@ -145,9 +145,10 @@ struct UnreachableView: View {
             HeroTopBar()
             HeroTitle(title: Text("Can’t reach NEVORA")).padding(.top, 10)
         } content: {
-            StatePanel(tone: .warning, icon: "offline", title: Text("NEVORA didn’t respond."),
-                       message: Text("Check your connection, then try again. You’re still signed in."),
-                       actionTitle: "Try again") { await app.confirm() }
+            // The one full-screen offline moment (brief: offline): a saved session, and NEVORA can't be reached.
+            Moment(art: .offline, title: Text("NEVORA didn’t respond"),
+                   message: Text("Check your connection, then try again. You’re still signed in."),
+                   actionTitle: "Try again") { await app.confirm() }
         }
     }
 }

@@ -18,7 +18,7 @@ struct ScheduleView: View {
                     HeroTopBar()
                     HeroTitle(title: Text("Schedule"), sub: Text(verbatim: " ")).padding(.top, 10)
                 } content: {
-                    if let error = store.lastError { ScheduleProblem(error: error) { await store.start() } } else { WeekSkeleton() }
+                    if let error = store.lastError { ScheduleProblem(error: error, drawing: true) { await store.start() } } else { WeekSkeleton() }
                 }
             } else {
                 ScrollView(.horizontal) {
@@ -140,14 +140,16 @@ struct WeekPage: View {
                 notes(week, removed: marks.removed).arrive(0)
                 // After the first week loads, not at launch: the card says what notifications are for before iOS asks.
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
-                // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week).
+                // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week). It
+                // takes the day list's place, since that list would only repeat "Day off" seven times.
                 if week.shifts.isEmpty, week.unpublishedLocations.isEmpty, marks.removed.isEmpty {
                     Moment(art: .emptyWeek, title: Text("No shifts this week"), message: Text("Every day this week is a day off."))
                         .arrive(1).accessibilityIdentifier(visible ? "schedule.emptyWeek" : "")
+                } else {
+                    DayList(week: week, title: title(week), open: open, changes: marks.changed).arrive(1)
                 }
-                DayList(week: week, title: title(week), open: open, changes: marks.changed).arrive(1)
             } else if let error = state.error {
-                ScheduleProblem(error: error) { await store.show(weekStart) }
+                ScheduleProblem(error: error, drawing: true) { await store.show(weekStart) }
             } else {
                 WeekSkeleton()
             }
@@ -448,9 +450,11 @@ struct RemovedShifts: View {
 
 struct ScheduleProblem: View {
     let error: APIError
+    /// Only Schedule shows the offline drawing; Time and Availability keep the plain panel.
+    var drawing = false
     var retry: () async -> Void
     var body: some View {
-        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), retry: retry)
+        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), drawing: drawing, retry: retry)
     }
 }
 

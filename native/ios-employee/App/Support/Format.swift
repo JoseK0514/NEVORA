@@ -40,9 +40,23 @@ enum Format {
 
     static func dayNumber(_ iso: String) -> String { String(Int(iso.suffix(2)) ?? 0) }
 
-    /// "Dec 7 – 13" / "7–13 dic".
+    /// "Dec 7 – 13" / "7–13 dic"; across New Year "Dec 28 – Jan 3" / "28 dic – 3 ene", without the years.
     static func weekRange(_ weekStart: String) -> String {
         guard let start = CalendarMath.date(weekStart), let end = CalendarMath.addDays(6, to: weekStart).flatMap(CalendarMath.date) else { return weekStart }
+        return shortRange(start, end, startKey: weekStart, endKey: CalendarMath.addDays(6, to: weekStart) ?? weekStart)
+    }
+
+    /// A range in month and day. The interval formatter adds both years when a range crosses New Year
+    /// ("28 de dic de 2026–3 de ene de 2027"), which wraps on a phone; a range of a month or less reads clearly without them.
+    private static func shortRange(_ start: Date, _ end: Date, startKey: String, endKey: String) -> String {
+        if startKey.prefix(4) != endKey.prefix(4), end.timeIntervalSince(start) <= 31 * 86_400 {
+            // Spanish ranges read "30 de nov – 6 de dic", so each end keeps its "de".
+            let day = DateFormatter()
+            day.locale = locale
+            day.timeZone = utc
+            day.dateFormat = locale.language.languageCode == .spanish ? "d 'de' MMM" : DateFormatter.dateFormat(fromTemplate: "MMMd", options: 0, locale: locale)
+            return "\(day.string(from: start))\(rangeDash)\(day.string(from: end))"
+        }
         let f = DateIntervalFormatter()
         f.locale = locale
         f.timeZone = utc
@@ -67,11 +81,7 @@ enum Format {
             f.timeZone = utc
             return a.formatted(f)
         }
-        let f = DateIntervalFormatter()
-        f.locale = locale
-        f.timeZone = utc
-        f.dateTemplate = "MMMd"
-        return f.string(from: a, to: b)
+        return shortRange(a, b, startKey: start, endKey: end)
     }
 
     /// Month abbreviation for a date key ("DEC").

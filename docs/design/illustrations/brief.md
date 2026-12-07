@@ -1,6 +1,8 @@
-# NEVORA illustration brief (pilot, December 7, 2026)
+# NEVORA illustration brief (adopted, December 7, 2026)
 
-Status: Jose approved the pilot style on December 7, 2026 ("Yes, draw the set"). All eight drawings exist; five are in the iPhone app.
+Status: adopted. Jose approved the pilot style on December 7, 2026 ("Yes, draw the set"), then adopted it the same day after
+seeing it in the app ("this gives such a clean and unique look to the app"). All eight drawings exist; six are in the
+iPhone app. The web app's six thin line drawings move to this set next.
 
 ## Why
 
@@ -26,8 +28,8 @@ The final titles follow `docs/design/voice.md` and the string catalog. This tabl
 
 ## Never
 
-- On Home (an approved rule), or on screens where people do their work: schedule editing, timecards, requests lists,
-  clock-in.
+- On Home (an approved rule), or on screens where people do their work: schedule editing, timecards, clock-in, and a
+  requests list that has requests in it. An empty list may show its moment; a list with items never does.
 - A "success" picture before the server confirms the action. Loading and errors never show a success or "all clear"
   drawing.
 - Words, numbers, logos or brand marks inside a drawing. Text stays real text, so Spanish and Dynamic Type work.
@@ -69,14 +71,16 @@ The final titles follow `docs/design/voice.md` and the string catalog. This tabl
 
 | Drawing | Shows | In the iPhone app |
 |---|---|---|
-| `empty-week` | A cat asleep on a folded apron | Employee Schedule, a published week with no shifts |
+| `empty-week` | A cat asleep on a folded apron | Employee Schedule, a published week with no shifts. It takes the day list's place |
 | `all-caught-up` | Coffee on its saucer, a pastry, a sprig | Inbox (Unread, empty) and Owner Requests (nothing waiting) |
 | `paused` | A café table with its chair up, the lamp off, a moon | The paused screen (trial ended, payment failed, plan cancelled) |
 | `first-setup` | A shopfront with an awning and a blank sign | Owner signup, while the company is set up |
 | `hours-approved` | A worker in an apron cheering, confetti | Not yet: no screen confirms approved hours |
 | `time-off-approved` | A beach chair, umbrella and sun hat | Not yet: no full-panel approval moment |
 | `no-open-shifts` | A clipboard with blank lines and a pencil | Not yet: no open-shifts screen on iPhone |
-| `offline` | A plug pulled from its socket | Not yet: offline stays a StatePanel until there's a full-screen offline moment |
+| `offline` | A plug pulled from its socket | "Can't reach NEVORA" at launch (a saved session, no answer), and Schedule, Inbox and Owner Requests when nothing loaded yet. Other screens keep the plain panel |
 
 `Moment` (App/Design/Illustration.swift) is the full-panel layout: drawing, title, one sentence, at most one action.
+`LoadProblem(drawing: true)` is the offline moment; only screens that already have a moment turn it on, so a screen
+never shows two drawings.
 `pilot.html` shows the first three on iPhone screens in English and Spanish.
