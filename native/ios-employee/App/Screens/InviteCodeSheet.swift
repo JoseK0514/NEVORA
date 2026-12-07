@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Invite by QR code (docs/native/phase-4-plan.md, decision 11): for setting someone up in person. The Owner shows
 /// the code; the person scans it with their phone's camera and chooses a password in NEVORA. The link is a secret,
 /// so it lives only in this sheet's state: it's never stored, logged or read aloud, it hides while the screen is shared
-/// or NEVORA is in the background, and closing the sheet drops it.
+/// or NEVORA isn't in front, and leaving NEVORA or closing the sheet drops it.
 struct InviteCodeSheet: View {
     let personId: String
     let firstName: String
@@ -43,6 +43,8 @@ struct InviteCodeSheet: View {
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .interactiveDismissDisabled(phase == .busy)
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in shared = Self.screenShared }
+        // Leaving NEVORA drops the code, as Sign-in help drops a reset code: a new one replaces it when the Owner is back.
+        .onChange(of: scenePhase) { _, now in if now == .background { code = nil; copied = false } }
         .onDisappear { code = nil }
     }
 

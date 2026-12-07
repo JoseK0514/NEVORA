@@ -429,6 +429,8 @@ struct OwnerScheduleView: View {
                     drop: { shift, span in Task { await drop(shift, to: span) } }
                 )
                 .padding(.leading, 4).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 14)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("owner.schedule.dayGrid")
             }
             if !gone.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
