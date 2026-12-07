@@ -25,7 +25,7 @@ async function maximumWeeklyHours(employeeIds: string[], ex: SqlExecutor): Promi
 }
 
 /**
- * GET /owner/timecards?week=YYYY-MM-DD (a Monday; default: this week in the company's time zone). The web's timecards
+ * GET /owner/timecards[/weeks/{monday}] (default: this week in the company's time zone). The web's timecards
  * under the web's company-access check, one row per person. The view goes stale after validForMs, as on the web.
  */
 export async function readOwnerTimecards(proof: SessionMutationProof, weekStart: string | null, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
@@ -77,7 +77,7 @@ export async function fixOwnerTime(proof: SessionMutationProof, fix: OwnerTimeFi
   if (fix.employeeId === proof.employee.id) return reply(422, { state: 'refused', reason: 'self_review' });
   const result = await submitDelegatedTimeCorrection(proof, fix.employeeId, fix.command, ex).catch(() => ({ status: 'unavailable' as const }));
   switch (result.status) {
-    case 'pending': return reply(200, { state: 'done', requestId: result.requestId, revision: result.revision, waitsForReview: true });
+    case 'pending': return reply(200, { state: 'done', id: result.requestId, requestId: result.requestId, revision: result.revision, waitsForReview: true });
     case 'blocked': return reply(422, { state: 'refused', reason: result.reason });
     case 'conflict': return reply(409, { state: 'changed', reason: 'conflict' });
     case 'outcome-unknown': return reply(202, { state: 'unknown' });

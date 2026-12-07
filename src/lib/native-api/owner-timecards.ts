@@ -5,6 +5,7 @@ import { parseCorrectionRequestCommand, type CorrectionRequestCommand } from '@/
 import type { TimecardIssue } from '@/lib/timecards/project';
 import type { TimecardItem } from '@/lib/timecards/read-model';
 import { batchExclusion } from '@/lib/timecards/reviewed-batch';
+import { isoInstant } from './projections';
 
 /**
  * Timecards for the Owner's iPhone (Phase 2 Owner, Dec 7, 2026): one Monday–Sunday week of the web's own timecards
@@ -61,8 +62,10 @@ export function projectOwnerTimecard(item: TimecardItem, actorId: string, maximu
     blockedBy: batchExclusion(item, actorId, 'APPROVE'),
     pendingCorrections: card.pendingCorrections,
     entries: card.entries.map(e => ({
-      id: e.id, startAt: e.startAt, endAt: e.endAt, locationId: e.locationId, locationName: e.locationName, positionName: e.positionName,
-      adjusted: e.sourceKind === 'ADJUSTMENT', breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: b.startAt, endAt: b.endAt })),
+      // ISO 8601 UTC with milliseconds, the one form the app reads (raw punches can carry microseconds).
+      id: e.id, startAt: isoInstant(e.startAt), endAt: isoInstant(e.endAt), locationId: e.locationId, locationName: e.locationName,
+      positionName: e.positionName, adjusted: e.sourceKind === 'ADJUSTMENT',
+      breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: isoInstant(b.startAt), endAt: isoInstant(b.endAt) })),
     })),
   };
 }

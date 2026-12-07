@@ -46,7 +46,7 @@ it('reads one week with the web\'s issues and the Owner\'s flags, and says who c
   expect(w).toMatchObject({ state: 'ready', week: { startDate: '2026-09-21', endDate: '2026-09-27' } });
   expect(w.validForMs).toBeGreaterThan(0);
   expect(person(w, 'c34-a')).toMatchObject({ name: expect.any(String), state: 'draft', recordedMinutes: 480, issues: [], flags: [], blockedBy: null });
-  expect(person(w, 'c34-a').entries).toEqual([expect.objectContaining({ id: 'TC-A1', endAt: expect.stringMatching(/Z$/), adjusted: false })]);
+  expect(person(w, 'c34-a').entries).toEqual([expect.objectContaining({ id: 'TC-A1', startAt: '2026-09-22T12:00:00.000Z', endAt: '2026-09-22T20:00:00.000Z', locationId: 'loc-1', adjusted: false })]);
   const blair = person(w, 'c34-b');
   expect(blair.issues).toContain('open_entry');
   expect(blair.flags).toEqual(['missed_punch', 'long_shift', 'over_hours']);
@@ -112,6 +112,9 @@ it('shows the Owner what a Clocker recorded when someone there asked for a check
   expect(list).toMatchObject({ status: 200, body: { state: 'ready', requests: [{ requestId, commandId, requesterId: 'c34-a' }], nextCursor: null } });
   const review = await readOwnerClockerRecovery(owner, commandId, f.db.executor);
   expect(review).toMatchObject({ status: 200, body: { state: 'ready', commandId, receipts: [{ employeeId: 'c34-a', action: 'CLOCK_IN' }] } });
+  const isoZ = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+  expect((review.body as { receipts: { performedAt: string }[] }).receipts[0].performedAt).toMatch(isoZ);
+  expect((list.body as { requests: { requestedAt: string }[] }).requests[0].requestedAt).toMatch(isoZ);
   // A command the ledger never saw reads as nothing recorded.
   expect((await readOwnerClockerRecovery(owner, randomUUID(), f.db.executor)).body).toMatchObject({ state: 'ready', receipts: [] });
   expect(await f.q('SELECT (SELECT count(*) FROM time_entries)::int AS entries,(SELECT count(*) FROM clocker_command_ledger)::int AS ledger')).toEqual(before);

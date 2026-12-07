@@ -5,6 +5,6 @@ import { sendReply } from '@/lib/native-api/owner-schedule.server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** GET /owner/clocker-recovery?cursor=: Clocker review requests, newest first ({requests, nextCursor}). Read only. */
-export const GET = (request: Request) => withNativeOwner(request, false, async proof =>
-  sendReply(await listOwnerClockerRecovery(proof, new URL(request.url).searchParams.get('cursor'))));
+/** GET /owner/clocker-recovery: Clocker review requests, newest first ({requests, nextCursor}). Older ones:
+ * /owner/clocker-recovery/older/{nextCursor}. Read only. */
+export const GET = (request: Request) => withNativeOwner(request, false, async proof => sendReply(await listOwnerClockerRecovery(proof, null)));

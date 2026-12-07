@@ -232,6 +232,35 @@ public actor APIClient {
         }
     }
 
+    // MARK: Owner timecards
+
+    /// One Monday–Sunday week of timecards; nil is this week in the company's time zone.
+    public func ownerTimecards(week: String?) async throws -> OwnerTimecardWeek {
+        try await get(week.map { "api/mobile/v1/owner/timecards/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/timecards")
+    }
+
+    /// Approves one person's week, bound to the revision and source the Owner looked at. One operation ID per tap.
+    public func approveTimecard(_ person: OwnerTimecardWeek.Person, weekStart: String, operationId: UUID) async throws -> CommandOutcome {
+        struct Body: Encodable { let operationId: String; let employeeId: String; let weekStart: String; let expectedRevision: Int; let expectedSourceHash: String }
+        return try await command("api/mobile/v1/owner/timecards/approve", body: Body(operationId: operationId.uuidString.lowercased(), employeeId: person.employeeId,
+                                                                                   weekStart: weekStart, expectedRevision: person.revision, expectedSourceHash: person.sourceHash))
+    }
+
+    /// "Fix time" for someone else; `done` carries the request's ID and it waits for someone else to review it.
+    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/timecards/fix", body: fix)
+    }
+
+    /// Clocker check requests, newest first; pass `nextCursor` for older ones.
+    public func clockerRecovery(after cursor: String? = nil) async throws -> ClockerRecoveryPage {
+        try await get(cursor.map { "api/mobile/v1/owner/clocker-recovery/older/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/clocker-recovery")
+    }
+
+    /// What a Clocker's ledger recorded for one command.
+    public func clockerRecoveryReview(commandId: String) async throws -> ClockerRecoveryReview {
+        try await get("api/mobile/v1/owner/clocker-recovery/\(Self.pathSegment(commandId))")
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }
