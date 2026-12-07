@@ -17,6 +17,12 @@ enum GlanceStyle {
     static let card = Color.white
     /// The hero's own top-right light (HeroBackground's #3FB3A8), lifted so a live dot reads on teal.
     static let glow = Color(hex: 0x8FE3D8)
+    /// A deeper teal set into the hero, for neutral pills (white text at 9:1).
+    static let inset = Color(hex: 0x05302E).opacity(0.5)
+    /// The avatar disc: white initials at 8.9:1.
+    static let disc = Color(hex: 0x13524E)
+    /// Amber lifted to read on teal, for the track's "not clocked in" segments.
+    static let amberGlow = Color(hex: 0xF5C27A)
 
     static func inter(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
         .custom("Inter", size: size, relativeTo: style).weight(weight)
@@ -28,6 +34,7 @@ enum GlanceStyle {
     static let bodyStrong = inter(15, .semibold, relativeTo: .body)
     static let lead = inter(15, .semibold, relativeTo: .subheadline)
     static let meta = inter(12.5, .medium, relativeTo: .footnote)
+    static let pill = inter(11, .semibold, relativeTo: .caption2)
     static let note = inter(14, .semibold, relativeTo: .subheadline)
     /// The one large figure: a time, a count or a running timer.
     static let hero = inter(40, .bold, relativeTo: .largeTitle)
@@ -91,37 +98,133 @@ struct GlanceIcon: View {
     }
 }
 
-/// The small capitals at the top of each widget: an icon (or the live dot while a shift runs) and the widget's name.
-/// With `updated`, the time the data was read sits at the right, once it is aging.
+/// The quiet label at the top of each widget (the reference's "Paycheck estimate"): an icon, or the live dot while a
+/// shift runs, and the widget's name in sentence case. A status pill can sit at the right; once the data is aging
+/// the pill says when it was read instead.
 struct GlanceEyebrow: View {
     var icon: String? = nil
     var live = false
     let title: LocalizedStringResource
     var updated: String? = nil
+    var pill: GlancePill? = nil
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
         let ink = GlanceInk(mode: mode)
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             if live {
                 Circle().fill(ink.onHero ? GlanceStyle.glow : ink.primary).frame(width: 7, height: 7)
                     .overlay(Circle().stroke(GlanceStyle.glow.opacity(ink.onHero ? 0.35 : 0), lineWidth: 4))
-                    .padding(.trailing, 1).widgetAccentable()
+                    .padding(.horizontal, 2).widgetAccentable()
             } else if let icon {
-                GlanceIcon(name: icon, size: 12).widgetAccentable()
+                GlanceIcon(name: icon, size: 13).widgetAccentable()
             }
-            Text(title).font(GlanceStyle.eyebrow).tracking(0.8).textCase(.uppercase).lineLimit(1)
-            Spacer(minLength: 4)
+            Text(title).font(GlanceStyle.label).lineLimit(1).layoutPriority(1)
+            Spacer(minLength: 6)
             if let updated {
-                HStack(spacing: 3) {
-                    GlanceIcon(name: "refresh", size: 10)
-                    Text(verbatim: updated).font(GlanceStyle.eyebrow).monospacedDigit().lineLimit(1)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Updated \(updated)"))
+                GlancePill(text: "\(updated)", icon: "refresh")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Updated \(updated)"))
+            } else if let pill {
+                pill
             }
         }
         .foregroundStyle(ink.primary)
+    }
+}
+
+/// A status pill (the reference's "Payroll processing"): a word, never colour alone, since iOS may draw the widget in
+/// one colour. Neutral is a deeper teal inset on the hero; attention is the app's amber on cream.
+struct GlancePill: View {
+    enum Tone { case neutral, attention }
+    let text: LocalizedStringResource
+    var icon: String? = nil
+    var tone: Tone = .neutral
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        let ink = GlanceInk(mode: mode)
+        let attention = tone == .attention && ink.onHero
+        HStack(spacing: 4) {
+            if let icon { GlanceIcon(name: icon, size: 10) }
+            Text(text).font(GlanceStyle.pill).monospacedDigit().lineLimit(1)
+        }
+        .foregroundStyle(attention ? GlanceStyle.amber : ink.primary)
+        .padding(.horizontal, 8).frame(height: 21)
+        .background(Capsule().fill(attention ? GlanceStyle.amber50 : ink.onHero ? GlanceStyle.inset : ink.glass))
+        .overlay(Capsule().strokeBorder(attention || !ink.onHero ? .clear : Color.white.opacity(0.12), lineWidth: 1))
+        .fixedSize()
+    }
+}
+
+/// "X of Y" as a track of equal segments (the reference's step track), drawn from shapes and redrawn with each
+/// timeline entry. Done segments glow; segments that need attention are amber; the rest are the empty track. Past
+/// twelve, one continuous bar, so the segments never shrink to slivers.
+struct GlanceSteps: View {
+    let done: Int
+    var attention: Int = 0
+    let total: Int
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        let ink = GlanceInk(mode: mode)
+        let empty = ink.onHero ? Color.white.opacity(0.2) : ink.primary.opacity(0.2)
+        let full = ink.onHero ? GlanceStyle.glow : ink.primary
+        let warm = ink.onHero ? GlanceStyle.amberGlow : ink.primary.opacity(0.55)
+        Group {
+            if total <= 12 {
+                HStack(spacing: 3) {
+                    ForEach(0..<max(total, 1), id: \.self) { index in
+                        Capsule().fill(index < done ? full : index < done + attention ? warm : empty)
+                            .widgetAccentable(index < done)
+                    }
+                }
+            } else {
+                GeometryReader { proxy in
+                    let unit = proxy.size.width / CGFloat(total)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(empty)
+                        Capsule().fill(warm).frame(width: unit * CGFloat(min(done + attention, total)))
+                        Capsule().fill(full).frame(width: unit * CGFloat(min(done, total))).widgetAccentable()
+                    }
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Initials on a disc, with a ring in the hero's own colour so neighbours in a stack stay apart without cutting each
+/// other's letters (initials at ~40% of the diameter, never under 11pt).
+struct GlanceAvatar: View {
+    let name: String
+    var size: CGFloat = 28
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        let ink = GlanceInk(mode: mode)
+        Text(verbatim: Self.initials(name)).font(GlanceStyle.inter(max(11, size * 0.4), .bold, relativeTo: .caption2))
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .foregroundStyle(ink.primary)
+            .frame(width: size, height: size)
+            .background(Circle().fill(ink.onHero ? GlanceStyle.disc : ink.glass))
+            .padding(2)
+            .background(Circle().fill(ink.onHero ? GlanceStyle.teal : .clear))
+            .accessibilityHidden(true)
+    }
+
+    /// "Ana R." → "AR"; one letter for one name.
+    static func initials(_ name: String) -> String {
+        String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()
+    }
+}
+
+/// The reference's divider between the figure and the row under it.
+struct GlanceHairline: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        Rectangle().fill(GlanceInk(mode: mode).onHero ? Color.white.opacity(0.16) : Color.primary.opacity(0.15)).frame(height: 1)
     }
 }
 

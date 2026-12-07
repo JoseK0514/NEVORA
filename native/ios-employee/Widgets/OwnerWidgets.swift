@@ -31,90 +31,119 @@ struct OnNowView: View {
         .glanceBackground()
     }
 
-    var home: some View {
-        HStack(alignment: .top, spacing: 14) {
+    @ViewBuilder var home: some View {
+        if let owner, showsFacts {
+            if family == .systemMedium { medium(owner) } else { small(owner) }
+        } else {
             VStack(alignment: .leading, spacing: 0) {
-                GlanceEyebrow(icon: "team", title: "On now", updated: showsFacts ? glanceUpdated(entry.snapshot, entry.freshness) : nil)
+                GlanceEyebrow(icon: "team", title: "On now")
                 Spacer(minLength: 6)
-                if let owner, showsFacts {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(owner.onNowCount, format: .number).font(GlanceStyle.hero).tracking(-1.6).monospacedDigit()
-                            .contentTransition(.numericText()).widgetAccentable()
-                        // Against the day's plan: "2 of 3" says more than "2". Only when something was scheduled.
-                        if owner.scheduled > 0 { Text("of \(owner.scheduled)").font(GlanceStyle.lead).monospacedDigit() }
-                    }
-                    .foregroundStyle(ink.primary).lineLimit(1).minimumScaleFactor(0.8)
-                    if family != .systemMedium, !owner.onNow.isEmpty { faces(owner.onNow).padding(.top, 4) }
-                    Spacer(minLength: 8)
-                    if owner.notClockedIn > 0 { missing(owner.notClockedIn) }
-                } else {
-                    OpenAppNote(icon: "team", text: entry.snapshot?.role == .employee ? "For Owners" : "Open NEVORA to see who’s on now.")
-                }
+                OpenAppNote(icon: "team", text: entry.snapshot?.role == .employee ? "For Owners" : "Open NEVORA to see who’s on now.")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken)
-            if family == .systemMedium, let owner, showsFacts, !owner.onNow.isEmpty {
-                Rectangle().fill(ink.glassEdge).frame(width: 1).padding(.vertical, 2)
-                people(owner.onNow)
-            }
         }
     }
 
-    /// Up to four initials, overlapping, and "+2" for the rest.
-    func faces(_ people: [GlancePerson]) -> some View {
-        HStack(spacing: -7) {
-            ForEach(people.prefix(4), id: \.self) { person in
-                Text(verbatim: Self.initials(person.name)).font(GlanceStyle.inter(10, .bold, relativeTo: .caption2))
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .foregroundStyle(ink.primary)
-                    .frame(width: 26, height: 26)
-                    // A deep teal disc (white initials at 8.9:1) with a light rim, so overlapping faces stay apart.
-                    .background(Circle().fill(ink.onHero ? Color(hex: 0x13524E) : ink.glass))
-                    .overlay(Circle().strokeBorder(ink.onHero ? Color.white.opacity(0.4) : .clear, lineWidth: 1.5))
+    /// The label, the count against the day's plan, the plan as a track, then the one thing that may need the Owner
+    /// (who hasn't clocked in) or, when nobody is missing, who is on.
+    func small(_ owner: OwnerGlance) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GlanceEyebrow(icon: "team", title: "On now", updated: glanceUpdated(entry.snapshot, entry.freshness))
+            Spacer(minLength: 6)
+            count(owner)
+            if owner.scheduled > 0 { steps(owner).padding(.top, 9) }
+            Spacer(minLength: 10)
+            if owner.notClockedIn > 0 {
+                missing(owner.notClockedIn)
+            } else if !owner.onNow.isEmpty {
+                faces(owner, limit: 3)
             }
-            if people.count > 4 {
-                Text(verbatim: "+\(people.count - 4)").font(GlanceStyle.inter(10, .bold, relativeTo: .caption2))
-                    .foregroundStyle(ink.primary).padding(.leading, 11)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// The reference's card: label and status pill, the figure with the faces beside it, the track, a hairline, and
+    /// who they are.
+    func medium(_ owner: OwnerGlance) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GlanceEyebrow(icon: "team", title: "On now", updated: glanceUpdated(entry.snapshot, entry.freshness),
+                          pill: owner.notClockedIn > 0 ? missing(owner.notClockedIn) : nil)
+            Spacer(minLength: 4)
+            HStack(alignment: .center, spacing: 12) {
+                count(owner)
+                Spacer(minLength: 0)
+                if !owner.onNow.isEmpty { faces(owner, limit: 4) }
+            }
+            if owner.scheduled > 0 { steps(owner).padding(.top, 8) }
+            Spacer(minLength: 8)
+            GlanceHairline()
+            names(owner).padding(.top, 9)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// "2 of 3": the count, and the day's plan on its baseline when something was scheduled.
+    func count(_ owner: OwnerGlance) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(owner.onNowCount, format: .number).font(GlanceStyle.hero).tracking(-1.6).monospacedDigit()
+                .contentTransition(.numericText()).widgetAccentable()
+            if owner.scheduled > 0 { Text("of \(owner.scheduled)").font(GlanceStyle.lead).monospacedDigit() }
+        }
+        .foregroundStyle(ink.primary).lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    /// One segment per scheduled person: clocked in glows, not clocked in is amber, still to start is the track.
+    func steps(_ owner: OwnerGlance) -> some View {
+        GlanceSteps(done: min(owner.onNowCount, owner.scheduled), attention: owner.notClockedIn, total: owner.scheduled)
+    }
+
+    /// Up to `limit` faces, each ringed in the hero's colour so the overlap never cuts a letter, and "+2" for the rest
+    /// on a disc of the same size.
+    func faces(_ owner: OwnerGlance, limit: Int) -> some View {
+        let rest = owner.onNowCount - min(owner.onNow.count, limit)
+        return HStack(spacing: -7) {
+            ForEach(owner.onNow.prefix(limit), id: \.self) { GlanceAvatar(name: $0.name) }
+            if rest > 0 {
+                Text(verbatim: "+\(rest)").font(GlanceStyle.inter(11, .bold, relativeTo: .caption2))
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .foregroundStyle(ink.primary)
+                    .frame(width: 28, height: 28).background(Circle().fill(ink.glass))
+                    .padding(2).background(Circle().fill(ink.onHero ? GlanceStyle.teal : .clear))
             }
         }
         .accessibilityHidden(true)
     }
 
-    /// "1 not clocked in" on a warm chip: the one thing on this widget that may need the Owner.
-    func missing(_ count: Int) -> some View {
-        HStack(spacing: 4) {
-            GlanceIcon(name: "warning", size: 11)
-            Group { count == 1 ? Text("1 not clocked in") : Text("\(count) not clocked in") }
-                .font(GlanceStyle.inter(11.5, .semibold, relativeTo: .caption)).lineLimit(1).minimumScaleFactor(0.85)
-        }
-        .foregroundStyle(ink.onHero ? GlanceStyle.amber : ink.primary)
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(Capsule().fill(ink.onHero ? GlanceStyle.amber50 : ink.glass))
+    func missing(_ count: Int) -> GlancePill {
+        GlancePill(text: count == 1 ? "1 not clocked in" : "\(count) not clocked in", icon: "warning", tone: .attention)
     }
 
-    /// Who is on, on glass: initials, the name, and where (or that they are on a break).
-    func people(_ people: [GlancePerson]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(people.prefix(3), id: \.self) { person in
-                HStack(spacing: 8) {
-                    Text(verbatim: Self.initials(person.name)).font(GlanceStyle.inter(10, .bold, relativeTo: .caption2))
-                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                        .frame(width: 26, height: 26).glanceGlass(Circle())
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: person.name).font(GlanceStyle.label).lineLimit(1)
-                        Group { if person.onBreak { Text("On break") } else { Text(verbatim: person.locationName) } }
-                            .font(GlanceStyle.meta).lineLimit(1)
-                    }
+    /// Who is working, by name, and at the right who is on a break: one name when it is one person, else how many.
+    func names(_ owner: OwnerGlance) -> some View {
+        let working = owner.onNow.filter { !$0.onBreak }.prefix(3).map(\.name)
+        let resting = owner.onNow.filter(\.onBreak)
+        return HStack(spacing: 8) {
+            if !working.isEmpty {
+                Text(verbatim: working.formatted(.list(type: .and, width: .short))).font(GlanceStyle.meta).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let first = resting.first {
+                HStack(spacing: 4) {
+                    GlanceIcon(name: "timer", size: 12)
+                    Group { resting.count == 1 ? Text("\(first.name) on break") : Text("\(resting.count) on break") }
+                        .font(GlanceStyle.meta).lineLimit(1)
                 }
-                .foregroundStyle(ink.primary)
+                .layoutPriority(1)
             }
-            if people.count > 3 {
-                Text(verbatim: "+\(people.count - 3)").font(GlanceStyle.label).foregroundStyle(ink.secondary).padding(.leading, 34)
-            }
+            GlanceIcon(name: "caretRight", size: 11)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(ink.primary)
     }
 
     var circular: some View {
@@ -137,11 +166,6 @@ struct OnNowView: View {
         guard let owner, showsFacts else { return Text("Open NEVORA to see who’s on now.") }
         let count = owner.onNowCount == 1 ? Text("1 person is clocked in") : Text("\(owner.onNowCount) people are clocked in")
         return owner.scheduled > 0 ? Text("\(count), of \(owner.scheduled) scheduled") : count
-    }
-
-    /// "Ana R." → "AR"; one letter for one name.
-    static func initials(_ name: String) -> String {
-        String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased()
     }
 }
 

@@ -86,7 +86,8 @@ struct NextShiftView: View {
             case .current(let shift):
                 GlanceEyebrow(live: true, title: "On shift", updated: updated)
                 Spacer(minLength: 6)
-                Text("Until \(format.time(shift.end))").font(GlanceStyle.title).foregroundStyle(ink.primary).lineLimit(1)
+                left(shift).font(GlanceStyle.heroTimer).tracking(-1.2).foregroundStyle(ink.primary).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Left, until \(format.time(shift.end))").font(GlanceStyle.meta).foregroundStyle(ink.secondary).lineLimit(1)
                 Spacer(minLength: 8)
                 ShiftProgress(shift: shift, format: format)
             case .next(let shift):
@@ -94,7 +95,7 @@ struct NextShiftView: View {
                 Spacer(minLength: 6)
                 Text(format.relativeDay(shift.start, now: entry.date)).font(GlanceStyle.lead).foregroundStyle(ink.primary).lineLimit(1)
                 GlanceClock(date: shift.start, format: format).foregroundStyle(ink.primary)
-                Text(verbatim: "– \(format.time(shift.end))").font(GlanceStyle.meta).foregroundStyle(ink.secondary).lineLimit(1)
+                Text("Until \(format.time(shift.end))").font(GlanceStyle.meta).foregroundStyle(ink.secondary).lineLimit(1)
                 Spacer(minLength: 8)
                 place(shift.locationName)
             case .none:
@@ -112,6 +113,11 @@ struct NextShiftView: View {
         .accessibilityLabel(spoken)
     }
 
+    /// Time left in a scheduled shift, counting down on the device.
+    func left(_ shift: GlanceShift) -> some View {
+        Text(timerInterval: max(entry.date, shift.start)...max(entry.date, shift.end), countsDown: true).monospacedDigit()
+    }
+
     func place(_ name: String) -> some View {
         HStack(spacing: 4) {
             GlanceIcon(name: "location", size: 12)
@@ -120,21 +126,58 @@ struct NextShiftView: View {
         .foregroundStyle(ink.secondary)
     }
 
-    /// The small widget, then the shifts after it, past a hairline. Signed out or stale, the note takes the width.
+    /// The reference's card across the full width: the label (with the day as a pill for a shift to come), the
+    /// figure with since/until and where at its right, the shift's progress, a hairline, and the shift after it.
     @ViewBuilder var medium: some View {
         switch content {
-        case .onClock, .current, .next:
-            HStack(alignment: .top, spacing: 16) {
-                small
-                Rectangle().fill(ink.glassEdge).frame(width: 1).padding(.vertical, 2)
-                later.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        case .onClock(let punch, let location, let shift):
+            card(title: punch.phase == .onBreak ? "On break" : "On shift", live: true, pill: nil, progress: shift) {
+                OnShiftTimer(state: punch)
+            } side: {
+                Text("Since \(format.time(punch.clockedInAt))")
+                place(location)
+            }
+        case .current(let shift):
+            card(title: "On shift", live: true, pill: nil, progress: shift) {
+                left(shift)
+            } side: {
+                Text("Left, until \(format.time(shift.end))")
+                place(shift.locationName)
+            }
+        case .next(let shift):
+            card(title: "Next shift", live: false, pill: GlancePill(text: "\(format.relativeDay(shift.start, now: entry.date))"), progress: nil) {
+                GlanceClock(date: shift.start, format: format)
+            } side: {
+                Text("Until \(format.time(shift.end))")
+                place(shift.locationName)
             }
         default:
             small
         }
     }
 
-    /// Shifts after the one the left side shows.
+    func card<Figure: View, Side: View>(title: LocalizedStringResource, live: Bool, pill: GlancePill?, progress: GlanceShift?,
+                                        @ViewBuilder figure: () -> Figure, @ViewBuilder side: () -> Side) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GlanceEyebrow(icon: live ? nil : "calendar", live: live, title: title, updated: updated, pill: pill)
+            Spacer(minLength: 4)
+            HStack(alignment: .center, spacing: 12) {
+                figure().font(GlanceStyle.hero).tracking(-1.6).foregroundStyle(ink.primary).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 3) { side() }
+                    .font(GlanceStyle.meta).foregroundStyle(ink.secondary).lineLimit(1).fixedSize()
+            }
+            if let progress { ShiftProgress(shift: progress, format: format, labels: false).padding(.top, 6) }
+            Spacer(minLength: 8)
+            GlanceHairline()
+            later.padding(.top, 9)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// Shifts after the one the figure shows.
     var laterShifts: [GlanceShift] {
         let shown: Date? = switch content {
         case .onClock(_, _, let shift): shift?.start ?? entry.date
@@ -142,24 +185,25 @@ struct NextShiftView: View {
         default: nil
         }
         guard let shown, let shifts = entry.snapshot?.employee?.shifts else { return [] }
-        return Array(shifts.filter { $0.start > shown }.prefix(3))
+        return shifts.filter { $0.start > shown }
     }
 
-    @ViewBuilder var later: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("After that").font(GlanceStyle.eyebrow).tracking(0.8).textCase(.uppercase).foregroundStyle(ink.primary)
-            if laterShifts.isEmpty {
-                Text("No shifts scheduled").font(GlanceStyle.meta).foregroundStyle(ink.secondary)
+    /// The row under the hairline: the shift after this one, and how many more follow.
+    var later: some View {
+        HStack(spacing: 6) {
+            if let shift = laterShifts.first {
+                GlanceIcon(name: "calendar", size: 12)
+                Text(format.relativeDay(shift.start, now: entry.date)).font(GlanceStyle.label).lineLimit(1)
+                Text(verbatim: format.range(shift)).font(GlanceStyle.meta).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                if laterShifts.count > 1 { Text("+\(laterShifts.count - 1) more").font(GlanceStyle.meta).lineLimit(1).fixedSize() }
+            } else {
+                Text("Nothing else scheduled").font(GlanceStyle.meta).lineLimit(1)
+                Spacer(minLength: 4)
             }
-            ForEach(laterShifts) { shift in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(format.relativeDay(shift.start, now: entry.date)).font(GlanceStyle.label).foregroundStyle(ink.primary).lineLimit(1)
-                    Text(verbatim: format.range(shift)).font(GlanceStyle.meta).monospacedDigit().foregroundStyle(ink.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-            }
+            GlanceIcon(name: "caretRight", size: 11)
         }
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(ink.primary)
     }
 
     // MARK: Lock Screen: day and time; the location is hidden while the phone is locked.
@@ -250,6 +294,8 @@ struct NextShiftView: View {
 struct ShiftProgress: View {
     let shift: GlanceShift
     let format: GlanceFormat
+    /// The start and end under the bar; off where the card already says them.
+    var labels = true
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
@@ -259,12 +305,12 @@ struct ShiftProgress: View {
                 .progressViewStyle(.linear)
                 .tint(ink.onHero ? GlanceStyle.glow : ink.primary)
                 .widgetAccentable()
-            HStack {
+            if labels { HStack {
                 Text(verbatim: format.time(shift.start))
                 Spacer(minLength: 4)
                 Text(verbatim: format.time(shift.end))
             }
-            .font(GlanceStyle.eyebrow).monospacedDigit().foregroundStyle(ink.secondary).lineLimit(1)
+            .font(GlanceStyle.eyebrow).monospacedDigit().foregroundStyle(ink.secondary).lineLimit(1) }
         }
         .accessibilityHidden(true)
     }
