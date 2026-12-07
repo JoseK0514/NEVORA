@@ -75,6 +75,26 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
 4. **VoiceOver by hand:** the Accessibility Nutrition Label can't be claimed until Jose (or a tester) completes every
    common task with VoiceOver and at 200% text. The draft lists what to claim and how each was checked.
 
+## Server work: invitation link (Codex, after Jose's yes on option A)
+
+The app is built against this route and reads a missing route (a 404 page) or `qr_unavailable` as "not on yet", so
+nothing breaks before it exists. Not built here: it needs a security yes, and part of it changes existing files.
+
+- `POST /api/mobile/v1/owner/team/{employeeId}/invitation/link`, Owner session only, in a new route file. Body
+  `{ action: "ISSUE", operationId, expectedEmployeeVersion, expectedInvitationRevision }`, checked like Send invitation.
+- Issues the same invitation `issueOrRevokeInvitation` makes (same token type, 168 h, single use, digest stored, the
+  open invitation revoked) and the same rate limits (3 per person, 300 overall per 15 minutes), but returns the link
+  instead of calling `InvitationDelivery.send`.
+- Replies: 200 `{ state: "done", link, expiresAt }`; 409 `{ state: "changed" }`; 429 `{ state: "limited",
+  retryAfterSeconds }`; 202 `{ state: "unknown" }`; 503 `{ state: "unavailable", reason: "qr_unavailable" }` while a
+  server flag (off by default) is off.
+- A replay with the same `operationId` returns `done` with `link: null`: the server never keeps the bearer. The app
+  says the code didn't reach the phone and offers a new one, which replaces it.
+- Never log the link or the bearer; audit "invitation shown in person" with the actor, as other invitation events.
+- **Gap that touches existing files:** the delivery states (PREPARED, PROVIDER_ACCEPTED, UNKNOWN, FAILED) have none
+  that truly says "shown in person". A new state needs a migration and changes to the invitation projection and the
+  web Team card that reads it. Codex owns that; recording it as PROVIDER_ACCEPTED would be untrue.
+
 ## Tests
 
 - Kit: drag maths (snap, clamp, crossing midnight, minimum and maximum length, off-step starts) and the undo state
@@ -86,4 +106,8 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
 
 ## Status
 
-- Plan: this file.
+- Plan: `eea6ec334`.
+- Drag, resize and undo: Kit `90d14f2e1` (ShiftGridTests 14, ScheduleUndoTests 9), app `0775be39a`.
+- Invite by QR code, app side: `83033763b` (InvitationCodeTests 7). Kit total 215 passing. The route above waits on
+  Jose's yes and Codex.
+- UI tests: wait on a Simulator handed over by the parent session.
