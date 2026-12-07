@@ -44,7 +44,7 @@ products = add('PBXGroup', children=[app_product, ui_product], name='Products', 
 main_group = add('PBXGroup', children=[app_folder, ui_folder, config_folder, products], sourceTree='<group>')
 
 common = dict(
-    SWIFT_VERSION='6.0', SWIFT_STRICT_CONCURRENCY='complete', IPHONEOS_DEPLOYMENT_TARGET='17.0', SDKROOT='iphoneos',
+    SWIFT_VERSION='6.0', SWIFT_STRICT_CONCURRENCY='complete', IPHONEOS_DEPLOYMENT_TARGET='18.0', SDKROOT='iphoneos',
     TARGETED_DEVICE_FAMILY='1', CODE_SIGN_STYLE='Automatic', DEVELOPMENT_TEAM=TEAM,
     CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='1.0.0', ENABLE_USER_SCRIPT_SANDBOXING='YES',
     LOCALIZATION_PREFERS_STRING_CATALOGS='YES', SWIFT_EMIT_LOC_STRINGS='YES',
