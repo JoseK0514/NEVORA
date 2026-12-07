@@ -172,28 +172,28 @@ struct RequestsView: View {
         .card(padding: 0)
     }
 
-    /// Shifts a teammate offered that the server says you can take. Picking one up asks first.
+    /// Shifts a teammate offered that the server says you can take. The whole row opens the pick-up question (no pill on
+    /// each row, Jose, Dec 7, 2026); a row the server won't let you take says why and opens nothing.
     private func pickUpCard(_ changes: ShiftChanges) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Shifts you can pick up"))
             ForEach(Array(changes.pickUp.enumerated()), id: \.element.id) { index, shift in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 let busy = shifts.working.contains(shift.id)
-                CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
-                        detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), stacksTrailing: shift.eligible, trailing: {
-                    if shift.eligible {
-                        Button { pickUpProblem = nil; pickingUp = shift } label: {
-                            ZStack {
-                                RowAction(title: "Pick up").opacity(busy ? 0.55 : 1)
-                                if busy { ProgressView().controlSize(.small).tint(.white).transition(.opacity) }
-                            }
-                            .animation(.easeOut(duration: 0.15), value: busy)
-                        }
-                        .buttonStyle(PressableStyle())
-                        .disabled(busy)
-                        .accessibilityIdentifier("requests.pickUp.\(index)")
-                    }
+                let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
+                                  detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
+                    if busy { ProgressView().controlSize(.small).tint(NV.Color.grey).transition(.opacity) }
+                    else if shift.eligible { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
                 })
+                if shift.eligible {
+                    Button { pickUpProblem = nil; pickingUp = shift } label: { row.animation(.easeOut(duration: 0.15), value: busy) }
+                        .buttonStyle(RowPressStyle())
+                        .disabled(busy)
+                        .accessibilityHint(Text("Asks before you pick it up"))
+                        .accessibilityIdentifier("requests.pickUp.\(index)")
+                } else {
+                    row.accessibilityElement(children: .combine)
+                }
             }
             if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
             Spacer().frame(height: 4)

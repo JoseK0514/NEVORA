@@ -7,7 +7,6 @@ struct TimeOffBalanceView: View {
     let employeeId: String
     let name: String
     @Environment(AppModel.self) private var app
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var store: TimeOffBalanceStore?
     @State private var adjusting: OwnerTimeOffBalance.Balance?
     @State private var saved: String?
@@ -70,24 +69,34 @@ struct TimeOffBalanceView: View {
             CardHeader(title: Text(verbatim: name))
             ForEach(Array(list.enumerated()), id: \.element.id) { index, balance in
                 if index > 0 { RowDivider() }
-                // At accessibility sizes Adjust moves under the balance, so the policy name keeps whole words.
-                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))) {
+                // The whole row opens Adjust (Jose, Dec 7: no white pill at the row's end). A row that can't be
+                // adjusted here has no chevron and says why below.
+                let row = HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: balance.label).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(verbatim: BalanceText.amount(balance.balanceMinutes, fullDay: balance.fullDayMinutes))
                             .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
                             .contentTransition(.numericText())
                     }
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                    if balance.canAdjust {
-                        Button { saved = nil; adjusting = balance } label: { Text("Adjust") }
-                            .buttonStyle(SecondaryButtonStyle()).fixedSize()
-                            .accessibilityLabel(Text("Adjust \(balance.label)"))
-                            .accessibilityIdentifier("balance.adjust.\(balance.code)")
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if balance.canAdjust { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
-                .accessibilityElement(children: .contain)
+                .frame(minHeight: NV.target)
+                .contentShape(Rectangle())
+                if balance.canAdjust {
+                    Button { saved = nil; adjusting = balance } label: { row }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: "\(balance.label), \(BalanceText.amount(balance.balanceMinutes, fullDay: balance.fullDayMinutes))"))
+                        .accessibilityHint(Text("Add or remove time"))
+                        .accessibilityInputLabels([Text("Adjust \(balance.label)"), Text(verbatim: balance.label)])
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("balance.adjust.\(balance.code)")
+                } else {
+                    row.accessibilityElement(children: .combine)
+                }
                 if !balance.canAdjust {
                     Text("This policy changed. Adjust it on the web.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                         .padding(.horizontal, NV.Space.inset).padding(.bottom, 10)
@@ -153,7 +162,6 @@ enum BalanceText {
 
 /// Adds time to a balance or removes it, with a note and the date it counts from (today or earlier).
 struct AdjustTimeOffSheet: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let store: TimeOffBalanceStore
     let balance: OwnerTimeOffBalance.Balance
     let name: String
@@ -167,6 +175,7 @@ struct AdjustTimeOffSheet: View {
     @State private var problem: Problem?
     @State private var confirming = false
     @State private var lastDraft: TimeOffAdjustmentDraft?
+    @State private var openDate: String?
 
     private static let utc = TimeZone(identifier: "UTC")!
 
@@ -191,19 +200,12 @@ struct AdjustTimeOffSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                         .accessibilityIdentifier("adjust.hours")
                 }
-                // At accessibility sizes the label sits above the picker, so it keeps whole words (as in Fix time).
-                Group {
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Counts from").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).accessibilityHidden(true)
-                            DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from") }
-                                .labelsHidden().accessibilityLabel(Text("Counts from")).accessibilityIdentifier("adjust.date")
-                        }
-                    } else {
-                        DatePicker(selection: $date, in: ...maxDate, displayedComponents: .date) { Text("Counts from").font(NV.Font.bodySmallStrong) }
-                            .accessibilityIdentifier("adjust.date")
-                    }
-                }
+                // One row in the field style, like Hours and Note: the day in teal opens a day wheel (no grey pill).
+                TimeRow(label: "Counts from", date: $date, range: Date.distantPast...maxDate, day: "", timeZone: "UTC",
+                        id: "adjust.date", open: $openDate, dateOnly: true)
+                    .padding(.horizontal, 14)
+                    .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                 .environment(\.timeZone, Self.utc)
                 .tint(NV.Color.teal)
                 VStack(alignment: .leading, spacing: 6) {

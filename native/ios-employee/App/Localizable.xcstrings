@@ -481,6 +481,46 @@
         }
       }
     },
+    "%lld changes are waiting for review.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld change is waiting for review."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes are waiting for review."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cambio espera revisión."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cambios esperan revisión."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld changes aren’t published": {
       "localizations": {
         "es": {
@@ -547,46 +587,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld turnos en borrador"
-          }
-        }
-      }
-    },
-    "%lld fixes are waiting for review.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fix is waiting for review."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld fixes are waiting for review."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld corrección espera revisión."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld correcciones esperan revisión."
-                }
-              }
-            }
           }
         }
       }
@@ -1031,6 +1031,16 @@
         }
       }
     },
+    "1 change is waiting for review.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 cambio espera revisión."
+          }
+        }
+      }
+    },
     "1 change isn’t published": {
       "localizations": {
         "es": {
@@ -1051,6 +1061,26 @@
         }
       }
     },
+    "1 day earlier": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 día antes"
+          }
+        }
+      }
+    },
+    "1 day later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 día después"
+          }
+        }
+      }
+    },
     "1 draft shift": {
       "localizations": {
         "es": {
@@ -1061,12 +1091,22 @@
         }
       }
     },
-    "1 fix is waiting for review.": {
+    "1 minute earlier": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 corrección espera revisión."
+            "value": "1 minuto antes"
+          }
+        }
+      }
+    },
+    "1 minute later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 minuto después"
           }
         }
       }
@@ -1271,6 +1311,16 @@
         }
       }
     },
+    "A change to these times is already waiting. You’ll see the decision under Your change requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay un cambio pendiente para estas horas. Verás la decisión en Tus solicitudes de cambio."
+          }
+        }
+      }
+    },
     "A code can’t be made for them right now.": {
       "localizations": {
         "es": {
@@ -1287,16 +1337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un día, varios días o parte de un día"
-          }
-        }
-      }
-    },
-    "A fix for this time is already waiting. You’ll see the decision under Your time fixes.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ya hay una corrección pendiente para este tiempo. Verás la decisión en Tus correcciones."
           }
         }
       }
@@ -1717,6 +1757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añade o cambia turnos. Tu equipo no los ve hasta que publiques."
+          }
+        }
+      }
+    },
+    "Add or remove time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade o quita tiempo"
           }
         }
       }
@@ -2261,6 +2311,26 @@
         }
       }
     },
+    "Ask to change the times on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir cambio de horas del %@"
+          }
+        }
+      }
+    },
+    "Ask to change these times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir cambio de horas"
+          }
+        }
+      }
+    },
     "Ask your Owner to renew. Your records are kept, and you can still manage your account here.": {
       "localizations": {
         "es": {
@@ -2287,6 +2357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pediste"
+          }
+        }
+      }
+    },
+    "Asks before you pick it up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te pregunta antes de tomarlo"
           }
         }
       }
@@ -2721,12 +2801,32 @@
         }
       }
     },
+    "Change day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar día"
+          }
+        }
+      }
+    },
     "Change deadline": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar fecha límite"
+          }
+        }
+      }
+    },
+    "Change my hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar mis horas"
           }
         }
       }
@@ -2747,6 +2847,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar de plan"
+          }
+        }
+      }
+    },
+    "Change request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud de cambio"
+          }
+        }
+      }
+    },
+    "Change requested": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio pedido"
           }
         }
       }
@@ -2877,6 +2997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisa las fechas y horas, y envía de nuevo."
+          }
+        }
+      }
+    },
+    "Check the days below, then confirm.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa los días abajo y luego confirma."
           }
         }
       }
@@ -3041,6 +3171,16 @@
         }
       }
     },
+    "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Pedir cambio de horas y di lo que pasó, por ejemplo, que se te olvidó ponchar la salida."
+          }
+        }
+      }
+    },
     "Choose Confirm this week. It tells your manager you saw this version.": {
       "localizations": {
         "es": {
@@ -3061,16 +3201,6 @@
         }
       }
     },
-    "Choose Fix, then say what happened, for example that you forgot to clock out.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige Corregir y di lo que pasó, por ejemplo, que se te olvidó marcar la salida."
-          }
-        }
-      }
-    },
     "Choose Review and publish, check the changes, then choose Publish schedule.": {
       "localizations": {
         "es": {
@@ -3081,12 +3211,12 @@
         }
       }
     },
-    "Choose Send for review. Your time stays as recorded until your manager approves the fix.": {
+    "Choose Send for review. Your time stays as recorded until your manager approves the change.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige Enviar para revisión. Tu tiempo se queda como está registrado hasta que tu gerente apruebe la corrección."
+            "value": "Elige Enviar para revisión. Tu tiempo se queda como está registrado hasta que tu gerente apruebe el cambio."
           }
         }
       }
@@ -3361,6 +3491,26 @@
         }
       }
     },
+    "Clock-in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrada"
+          }
+        }
+      }
+    },
+    "Clock-out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida"
+          }
+        }
+      }
+    },
     "Clocked in": {
       "localizations": {
         "es": {
@@ -3501,6 +3651,26 @@
         }
       }
     },
+    "Closes the date picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra el selector de fecha"
+          }
+        }
+      }
+    },
+    "Closes the time picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra el selector de hora"
+          }
+        }
+      }
+    },
     "Closing needs it, so nothing can change yet.": {
       "localizations": {
         "es": {
@@ -3551,32 +3721,12 @@
         }
       }
     },
-    "Confirm": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirmar"
-          }
-        }
-      }
-    },
     "Confirm new password": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirma la contraseña nueva"
-          }
-        }
-      }
-    },
-    "Confirm schedule": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirmar horario"
           }
         }
       }
@@ -3627,26 +3777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirmado"
-          }
-        }
-      }
-    },
-    "Confirming schedule": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirmando horario"
-          }
-        }
-      }
-    },
-    "Confirming…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirmando…"
           }
         }
       }
@@ -5181,16 +5311,6 @@
         }
       }
     },
-    "Fix": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corregir"
-          }
-        }
-      }
-    },
     "Fix before approving": {
       "localizations": {
         "es": {
@@ -5201,42 +5321,12 @@
         }
       }
     },
-    "Fix my time": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corregir mi tiempo"
-          }
-        }
-      }
-    },
     "Fix sent for review. Someone other than you and %@ decides it.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Corrección enviada para revisión. La decide alguien que no seas tú ni %@."
-          }
-        }
-      }
-    },
-    "Fix the time on %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corregir el tiempo del %@"
-          }
-        }
-      }
-    },
-    "Fix this time": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corregir este tiempo"
           }
         }
       }
@@ -5261,12 +5351,12 @@
         }
       }
     },
-    "Fix waiting": {
+    "For a shift that crosses midnight": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrección pendiente"
+            "value": "Para un turno que pasa de la medianoche"
           }
         }
       }
@@ -5587,6 +5677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El historial no se actualizó."
+          }
+        }
+      }
+    },
+    "Hold to move faster": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén presionado para ir más rápido"
           }
         }
       }
@@ -6161,6 +6261,16 @@
         }
       }
     },
+    "Keeps your ID on this device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda tu ID en este dispositivo"
+          }
+        }
+      }
+    },
     "Know when your schedule changes": {
       "localizations": {
         "es": {
@@ -6247,6 +6357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los turnos de la semana pasada ya están en esta semana."
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después"
           }
         }
       }
@@ -6701,12 +6821,12 @@
         }
       }
     },
-    "NEVORA didn’t confirm it yet. Check Your time fixes before sending again.": {
+    "NEVORA didn’t confirm it yet. Check Your change requests before sending again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "NEVORA todavía no lo confirmó. Revisa Tus correcciones antes de enviar de nuevo."
+            "value": "NEVORA todavía no lo confirmó. Revisa Tus solicitudes de cambio antes de enviar de nuevo."
           }
         }
       }
@@ -8171,12 +8291,12 @@
         }
       }
     },
-    "Open Time and find the day.": {
+    "Open Time and choose the punch.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Tiempo y busca el día."
+            "value": "Abre Tiempo y elige el ponche."
           }
         }
       }
@@ -8251,16 +8371,6 @@
         }
       }
     },
-    "Opens Fix this time": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Corregir este tiempo"
-          }
-        }
-      }
-    },
     "Opens Settings": {
       "localizations": {
         "es": {
@@ -8291,12 +8401,32 @@
         }
       }
     },
+    "Opens the date picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el selector de fecha"
+          }
+        }
+      }
+    },
     "Opens the shift to edit it": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Abre el turno para editarlo"
+          }
+        }
+      }
+    },
+    "Opens the time picker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el selector de hora"
           }
         }
       }
@@ -8987,6 +9117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reducir movimiento"
+          }
+        }
+      }
+    },
+    "Remember me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordarme"
           }
         }
       }
@@ -10291,6 +10431,16 @@
         }
       }
     },
+    "Shows the times for this punch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra las horas de este ponche"
+          }
+        }
+      }
+    },
     "Sign in": {
       "localizations": {
         "es": {
@@ -10437,6 +10587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pequeño"
+          }
+        }
+      }
+    },
+    "So far": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta ahora"
           }
         }
       }
@@ -11171,12 +11331,12 @@
         }
       }
     },
-    "That shift is still running. Fix it after you clock out.": {
+    "That shift is still running. You can ask to change it after you clock out.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ese turno sigue en curso. Corrígelo después de ponchar la salida."
+            "value": "Ese turno sigue en curso. Puedes pedir el cambio después de ponchar la salida."
           }
         }
       }
@@ -12151,16 +12311,6 @@
         }
       }
     },
-    "This fix needs a different reviewer. Ask your manager.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta corrección necesita otra persona que la revise. Pregúntale a tu gerente."
-          }
-        }
-      }
-    },
     "This iPhone couldn’t set up notifications": {
       "localizations": {
         "es": {
@@ -12377,6 +12527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta solicitud ya está cerrada."
+          }
+        }
+      }
+    },
+    "This request needs a different reviewer. Ask your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud necesita otra persona que la revise. Pregúntale a tu gerente."
           }
         }
       }
@@ -12821,6 +12981,16 @@
         }
       }
     },
+    "To change these times, talk to your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para cambiar estas horas, habla con tu gerente."
+          }
+        }
+      }
+    },
     "To get them, open Settings, tap Notifications, then turn on Allow Notifications.": {
       "localizations": {
         "es": {
@@ -12987,6 +13157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demasiados intentos por ahora."
+          }
+        }
+      }
+    },
+    "Total": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
           }
         }
       }
@@ -14201,6 +14381,26 @@
         }
       }
     },
+    "You can ask for another change after your manager decides.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes pedir otro cambio cuando tu gerente decida."
+          }
+        }
+      }
+    },
+    "You can ask to change these times after you clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes pedir un cambio de horas después de ponchar la salida."
+          }
+        }
+      }
+    },
     "You can change it until %@.": {
       "localizations": {
         "es": {
@@ -14281,12 +14481,12 @@
         }
       }
     },
-    "You can’t send this fix. Ask your manager.": {
+    "You can’t send this request. Ask your manager.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No puedes enviar esta corrección. Pregúntale a tu gerente."
+            "value": "No puedes enviar esta solicitud. Pregúntale a tu gerente."
           }
         }
       }
@@ -14511,6 +14711,16 @@
         }
       }
     },
+    "Your change requests": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus solicitudes de cambio"
+          }
+        }
+      }
+    },
     "Your company": {
       "localizations": {
         "es": {
@@ -14661,12 +14871,12 @@
         }
       }
     },
-    "Your hours changed while you were fixing them. Check them and send again.": {
+    "Your hours changed while you were editing them. Check them and send again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus horas cambiaron mientras las corregías. Revísalas y envía de nuevo."
+            "value": "Tus horas cambiaron mientras las editabas. Revísalas y envía de nuevo."
           }
         }
       }
@@ -14691,12 +14901,12 @@
         }
       }
     },
-    "Your manager reviews it. The decision shows under Your time fixes.": {
+    "Your manager reviews it. The decision shows under Your change requests.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu gerente la revisa. La decisión aparece en Tus correcciones."
+            "value": "Tu gerente la revisa. La decisión aparece en Tus solicitudes de cambio."
           }
         }
       }
@@ -14891,16 +15101,6 @@
         }
       }
     },
-    "Your schedule changed. Check the days below.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu horario cambió. Revisa los días abajo."
-          }
-        }
-      }
-    },
     "Your schedule didn’t load.": {
       "localizations": {
         "es": {
@@ -15017,16 +15217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu compañero tiene que aceptar primero."
-          }
-        }
-      }
-    },
-    "Your time fixes": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus correcciones"
           }
         }
       }
