@@ -1,8 +1,8 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Employee More: who you are on the hero, then your details, Availability, Help and support, Sign out, Delete my
-/// account, and the Privacy Policy and Terms of Use.
+/// Employee More: who you are on the hero, then your details, Availability, Add shifts to your calendar, Help and
+/// support, Sign out, Delete my account, and the Privacy Policy and Terms of Use.
 struct MoreView: View {
     let me: Me
     let availability: AvailabilityStore
@@ -33,6 +33,7 @@ struct MoreView: View {
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
             .accessibilityIdentifier("more.availability")
+            CalendarLinkRow()
             NotificationsRow(owner: false)
             AccountSections(employeeId: me.employee.id)
         }
