@@ -2,6 +2,7 @@ import {sourceFixture} from './test-source';
 import {describe,it,expect,rs} from '@rstest/core';
 import Stripe from 'stripe';
 import {createWebhookHandler,createScheduledHandler,hostedEnvironmentBound,UNUSABLE_DATABASE_URL,observedFetch,type HostedRole} from './handlers';
+import { approvedCapabilityNames } from './capabilities';
 const secret='whsec_hosted_fixture';
 const inert={PGDATABASE:'disabled',PGHOST:'disabled.invalid',PGHOST_UNPOOLED:'disabled.invalid',PGPASSWORD:'disabled',PGUSER:'disabled',AWS_ACCESS_KEY_ID:'disabled',AWS_SECRET_ACCESS_KEY:'disabled',AWS_REGION:'us-east-1',AWS_ENDPOINT_URL_S3:'https://disabled.invalid',NEON_AI_GATEWAY_TOKEN:'disabled',NEON_AI_GATEWAY_BASE_URL:'https://disabled.invalid'};
 const env={...sourceFixture,...inert,NEVORA_NEON_HOST_ENABLED:'true',NEVORA_NEON_BRANCH_ID:'br-fictional-staging',NEON_BRANCH_ID:'br-fictional-staging',NEVORA_COMMERCE_ENVIRONMENT:'staging',NEVORA_ONBOARDING_ENVIRONMENT:'test',NEVORA_WORKSPACE_MODE:'isolated',DATABASE_URL:UNUSABLE_DATABASE_URL,DATABASE_URL_UNPOOLED:UNUSABLE_DATABASE_URL,STRIPE_WEBHOOK_SECRET:secret};
@@ -80,6 +81,10 @@ describe('explicit production signup provisioner profile',()=>{
  });
  it('permits explicitly disabled enrollment flags without granting enrollment capabilities',()=>{
   expect(hostedEnvironmentBound({...production,NEVORA_WORKFORCE_ENROLLMENT_ENABLED:'false',NEVORA_ONBOARDING_COMMERCE_ENABLED:'false'},'provisioner')).toBe(true);
+ });
+ it('accepts Neon’s Node thread pool setting at runtime without accepting it in deployment config',()=>{
+  expect(hostedEnvironmentBound({...production,UV_THREADPOOL_SIZE:'4'},'provisioner')).toBe(true);
+  expect(approvedCapabilityNames('provisioner').has('UV_THREADPOOL_SIZE')).toBe(false);
  });
  it('preserves the provisioner tenant trial binding without admitting production billing or workforce roles',()=>{
   const trial={...production,NEVORA_ONBOARDING_COMMERCE_ENABLED:'true',NEVORA_COMMERCE_BINDING_KEY:Buffer.alloc(32,11).toString('base64url'),NEVORA_COMMERCE_WORKER_BINDING_KEY:Buffer.alloc(32,12).toString('base64url'),NEVORA_COMMERCE_ENCRYPTION_KEY:Buffer.alloc(32,13).toString('base64'),NEVORA_COMMERCE_ENROLLMENT_DATABASE_URL:'postgresql://nv_commerce_enroll_aaaaaaaaaaaaaaaaaaaaaaaa:fictional@ep-fixture.us-east-1.aws.neon.tech/catalog?sslmode=verify-full'};
