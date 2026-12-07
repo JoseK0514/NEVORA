@@ -56,7 +56,7 @@ struct OwnerRequestsView: View {
                     StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await store.loadRequests() }
                 }
                 if requests.waitingCount == 0 && !hasUnavailable(requests) {
-                    StatePanel(tone: .success, title: Text("You’re all caught up"), message: Text("New requests show up here."))
+                    Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("New requests show up here."))
                         .arrive(0).accessibilityIdentifier("owner.requests.empty")
                 } else {
                     section(Text("Time off"), requests.timeOff.items.map(OwnerItem.timeOff), unavailable: requests.timeOff == .unavailable, id: "timeOff").arrive(0)

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<!-- NEVORA illustration (Increased Contrast): offline. Original SVG by Claude, Dec 7 2026. -->
+
+
+<path d="M24 146 C48 156 64 118 88 120" fill="none" stroke="#111517" stroke-width="3.4" stroke-linecap="round"/>
+<rect x="86" y="104" width="30" height="30" rx="7" fill="#FFFFFF" stroke="#111517" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M116 112 L128 112 M116 126 L128 126" fill="none" stroke="#111517" stroke-width="3" stroke-linecap="round"/>
+<rect x="150" y="96" width="46" height="46" rx="11" fill="#FFFFFF" stroke="#111517" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<rect x="164" y="108" width="5" height="9" rx="2" fill="#111517"/>
+<rect x="177" y="108" width="5" height="9" rx="2" fill="#111517"/>
+<path d="M196 132 C210 144 210 160 218 174" fill="none" stroke="#111517" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M136 100 L140 94 M139 119 L146 119 M136 138 L140 144" fill="none" stroke="#0B6E69" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M34 64 C40 56 52 56 56 62 C64 58 74 64 70 72 L36 72 C30 72 30 66 34 64 Z" fill="#FFFFFF" stroke="#111517" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+
+</svg>

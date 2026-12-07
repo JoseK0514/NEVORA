@@ -5051,6 +5051,16 @@
         }
       }
     },
+    "Every day this week is a day off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los días de esta semana son libres."
+          }
+        }
+      }
+    },
     "Everyone at %@ is signed out and can’t sign in again.": {
       "localizations": {
         "es": {

@@ -1,0 +1,8 @@
+{
+  "images" : [
+    { "filename" : "first-setup.svg", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "contrast", "value" : "high" } ], "filename" : "first-setup-contrast.svg", "idiom" : "universal" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 },
+  "properties" : { "preserves-vector-representation" : true }
+}
