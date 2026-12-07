@@ -60,5 +60,5 @@ it('issues a one-time reset code to hand over in person; a new one retires the l
   expect(await resetPasswordWithProof(body.code, 'quiet meadows under winter skies', f.db.executor)).toEqual({ state: 'invalid' });
   expect(await resetPasswordWithProof(second.code, 'quiet meadows under winter skies', f.db.executor)).toEqual({ state: 'reset' });
   expect((await issueOwnerRecovery(owner, 'c34-owner', 'Checked my own badge in person.', f.db.executor)).body).toEqual({ state: 'refused', reason: 'self' });
-  expect((await issueOwnerRecovery(employee, 'c34-b', 'Checked their badge in person.', f.db.executor)).status).toBe(503);
+  expect((await issueOwnerRecovery(employee, 'c34-b', 'Checked their badge in person.', f.db.executor))).toEqual({ status: 403, body: { state: 'denied' } });
 });

@@ -77,7 +77,7 @@ it('approves through the web\'s command: once per operation, bound to what the O
   // Open time and one's own card come back with the database's reason.
   expect((await approve(owner, person(after, 'c34-b'))).body).toEqual({ state: 'refused', reason: 'unresolved_time' });
   expect((await approve(owner, person(after, 'c34-owner'))).body).toEqual({ state: 'refused', reason: 'self_review' });
-  expect((await approve(employee, person(after, 'c34-b'))).status).toBe(503);
+  expect((await approve(employee, person(after, 'c34-b'))).body).toEqual({ state: 'denied' });
   expect(person(await read(), 'c34-b').state).toBe('draft');
 });
 
@@ -97,7 +97,7 @@ it('files "Fix time" for someone else through the web\'s delegated correction; i
   expect(avery).toMatchObject({ pendingCorrections: 1, blockedBy: 'issues', recordedMinutes: 480 });
   expect(avery.issues).toContain('pending_correction');
   expect((await fix(owner, 'c34-owner')).body).toEqual({ state: 'refused', reason: 'self_review' });
-  expect((await fix(employee, 'c34-b')).status).toBe(503);
+  expect((await fix(employee, 'c34-b'))).toEqual({ status: 403, body: { state: 'denied' } });
 });
 
 it('shows the Owner what a Clocker recorded when someone there asked for a check, and changes nothing', async () => {

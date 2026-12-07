@@ -8,6 +8,7 @@ import type { SqlExecutor } from '@/lib/notifications/types';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { submitDelegatedTimeCorrection } from '@/lib/time-corrections/service';
 import { mutateTimecard, readTimecards } from '@/lib/timecards/service';
+import { companyRefusal } from './owner-access.server';
 import { projectOwnerTimecard, weekOf, type OwnerTimecardApproval, type OwnerTimeFix } from './owner-timecards';
 import type { Reply } from './owner-schedule.server';
 
@@ -55,6 +56,8 @@ export async function readOwnerTimecards(proof: SessionMutationProof, weekStart:
  * card, open time, a missing shift outcome or a week that hasn't ended is refused with the web's reason.
  */
 export async function approveOwnerTimecard(proof: SessionMutationProof, approval: OwnerTimecardApproval, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
+  const refusal = await companyRefusal(proof, ex);
+  if (refusal) return refusal;
   const { weekStart, ...rest } = approval;
   const result = await mutateTimecard(proof, { ...rest, ...weekOf(weekStart), action: 'APPROVE' }, ex).catch(() => ({ status: 'unavailable' as const }));
   switch (result.status) {
@@ -75,6 +78,8 @@ export async function approveOwnerTimecard(proof: SessionMutationProof, approval
 export async function fixOwnerTime(proof: SessionMutationProof, fix: OwnerTimeFix, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
   // The web never lets anyone file a fix on their own time this way.
   if (fix.employeeId === proof.employee.id) return reply(422, { state: 'refused', reason: 'self_review' });
+  const refusal = await companyRefusal(proof, ex);
+  if (refusal) return refusal;
   const result = await submitDelegatedTimeCorrection(proof, fix.employeeId, fix.command, ex).catch(() => ({ status: 'unavailable' as const }));
   switch (result.status) {
     case 'pending': return reply(200, { state: 'done', id: result.requestId, requestId: result.requestId, revision: result.revision, waitsForReview: true });

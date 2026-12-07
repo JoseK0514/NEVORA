@@ -7,6 +7,7 @@ import { neonNotificationExecutor } from '@/lib/data/notification-transactions';
 import type { SqlExecutor } from '@/lib/notifications/types';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { publicWorkspaceToken } from '@/lib/workspace-routing/token-envelope.server';
+import { companyRefusal } from './owner-access.server';
 import type { ClockerPinCommand } from './owner-sign-in-help';
 import type { Reply } from './owner-schedule.server';
 import { isoInstant } from './projections';
@@ -62,6 +63,8 @@ export async function setOwnerClockerPin(proof: SessionMutationProof, employeeId
  */
 export async function issueOwnerRecovery(proof: SessionMutationProof, employeeId: string, attestation: string, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
   if (employeeId === proof.employee.id) return reply(422, { state: 'refused', reason: 'self' });
+  const refusal = await companyRefusal(proof, ex);
+  if (refusal) return refusal;
   const issued = await issueAssistedRecovery(proof, employeeId, attestation, ex);
   if (issued.state !== 'issued') return unavailable();
   try {
