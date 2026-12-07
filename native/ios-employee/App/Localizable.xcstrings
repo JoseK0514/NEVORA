@@ -2031,6 +2031,16 @@
         }
       }
     },
+    "Change the app’s language in Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia el idioma de la app en Configuración"
+          }
+        }
+      }
+    },
     "Change workplace": {
       "localizations": {
         "es": {
@@ -4841,6 +4851,16 @@
         }
       }
     },
+    "Language": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        }
+      }
+    },
     "Larger Text": {
       "localizations": {
         "es": {
@@ -6587,6 +6607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Corregir este tiempo"
+          }
+        }
+      }
+    },
+    "Opens Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Configuración"
           }
         }
       }

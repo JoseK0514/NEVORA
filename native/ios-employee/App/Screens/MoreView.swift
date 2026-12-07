@@ -265,8 +265,8 @@ struct AccountSections: View {
     }
 
     /// Help opens the person's how-to (Phase 2), or the Support page inside the app (the same words as the public page)
-    /// where there's no how-to. The address is printed, not hidden behind a tap, and copies itself when the phone has no
-    /// mail app set up.
+    /// where there's no how-to. Language opens the app's page in Settings, where iOS keeps the per-app language. The
+    /// address is printed, not hidden behind a tap, and copies itself when the phone has no mail app set up.
     private var support: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Help and support"))
@@ -288,6 +288,14 @@ struct AccountSections: View {
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("more.accessibility")
             .sheet(isPresented: $accessibility) { AccessibilityHelpView() }
+            RowDivider(inset: NV.Space.inset + 48)
+            Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
+                CardRow(leading: { RowGlyph(name: "language") }, title: Text("Language"), detail: Text("Change the app’s language in Settings"),
+                        trailing: { Icon("external", size: 15).foregroundStyle(NV.Color.chevron) })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityHint(Text("Opens Settings"))
+            .accessibilityIdentifier("more.language")
             RowDivider(inset: NV.Space.inset + 48)
             Button { emailSupport() } label: {
                 CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },

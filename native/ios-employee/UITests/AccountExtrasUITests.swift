@@ -3,7 +3,8 @@ import XCTest
 
 /// Phase 2 account extras against the local fictional stand-in (Costa Café; Luis Ortiz, Employee 2, and Ana Costa,
 /// Owner): Add shifts to your calendar (the private calendar link, created, shown once, copied, replaced and turned off,
-/// with every problem it can meet) and Help's how-to for each role. Apple's accessibility audit runs on each screen. Passwords are pasted, never typed. The calendar links are
+/// with every problem it can meet), Help's how-to for each role, and the Language row that opens the app's page in
+/// Settings. Apple's accessibility audit runs on each screen. Passwords are pasted, never typed. The calendar links are
 /// the stand-in's fictional ones; nothing reaches a real calendar.
 final class AccountExtrasUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
@@ -375,7 +376,7 @@ final class AccountExtrasUITests: XCTestCase {
     // MARK: Tests
 
     /// Puerto Rico Spanish at the largest accessibility text size, first: the calendar row on More, the link before and
-    /// after it's created, and Help's how-to with a topic open.
+    /// after it's created, Help's how-to with a topic open, and the Language row.
     func test0SpanishLargestText() throws {
         let found = Found()
         let app = launch(Self.spanish)
@@ -419,6 +420,12 @@ final class AccountExtrasUITests: XCTestCase {
         try audit(app, "ES XXXL Help, a topic open", into: found)
         topClose(app).tap()
         sleep(1)
+
+        let language = reveal(app, "more.language")
+        XCTAssertTrue(language.label.contains("Idioma"), "The Language row, in Spanish: \(language.label)")
+        checkTarget(language, "The Language row")
+        snapshot("extras-xxxl-es-07-language")
+        try audit(app, "ES XXXL More, language row", into: found)
         report(found, "extras-xxxl-es-audit")
     }
 
@@ -592,5 +599,24 @@ final class AccountExtrasUITests: XCTestCase {
         snapshot("extras-en-23-help-owner")
         try audit(owner, "EN Help, Owner", into: found)
         report(found, "extras-help-en-audit")
+    }
+
+    /// Language opens the app's own page in Settings, where iOS keeps the per-app language.
+    func test4Language() throws {
+        let app = launch()
+        try signIn(app)
+        openMore(app)
+        let row = reveal(app, "more.language")
+        checkTarget(row, "The Language row")
+        row.tap()
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 15), "Settings opened")
+        // The app hands iOS Apple's app-settings address. On the iPhone 18 Pro simulator (Dec 7, 2026) Settings opens
+        // at its main list, not NEVORA's page, so the page itself is checked on a real iPhone (HANDOVER open question).
+        XCTAssertTrue(settings.navigationBars.firstMatch.waitForExistence(timeout: 15), "Settings finished opening")
+        sleep(2)
+        snapshot("extras-en-30-language-settings")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "Back in NEVORA")
     }
 }
