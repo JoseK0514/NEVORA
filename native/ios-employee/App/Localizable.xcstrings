@@ -1141,12 +1141,32 @@
         }
       }
     },
+    "Add a phone number": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un número de teléfono"
+          }
+        }
+      }
+    },
     "Add a reason.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escribe una razón."
+          }
+        }
+      }
+    },
+    "Add an email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un correo"
           }
         }
       }
@@ -1601,6 +1621,26 @@
         }
       }
     },
+    "Avoid the company name or a predictable variation of it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evita el nombre de la empresa o una variación predecible."
+          }
+        }
+      }
+    },
+    "Avoid your Employee ID or a predictable variation of it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evita tu ID de empleado o una variación predecible."
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "es": {
@@ -1731,6 +1771,16 @@
         }
       }
     },
+    "Cancel change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar cambio"
+          }
+        }
+      }
+    },
     "Cancel invitation": {
       "localizations": {
         "es": {
@@ -1851,6 +1901,16 @@
         }
       }
     },
+    "Change password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar contraseña"
+          }
+        }
+      }
+    },
     "Change plan": {
       "localizations": {
         "es": {
@@ -1941,6 +2001,16 @@
         }
       }
     },
+    "Check the password fields and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa los campos de contraseña e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Check the start and end times.": {
       "localizations": {
         "es": {
@@ -1997,6 +2067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisa tu correo"
+          }
+        }
+      }
+    },
+    "Check your inbox at %@ and open the link to confirm.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa tu bandeja de entrada en %@ y abre el enlace para confirmar."
           }
         }
       }
@@ -2087,6 +2167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige una contraseña"
+          }
+        }
+      }
+    },
+    "Choose a password different from your current one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña diferente de la actual."
           }
         }
       }
@@ -2361,6 +2451,16 @@
         }
       }
     },
+    "Confirm new password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma la contraseña nueva"
+          }
+        }
+      }
+    },
     "Confirm schedule": {
       "localizations": {
         "es": {
@@ -2467,6 +2567,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conéctate e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Contact details saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos de contacto guardados"
+          }
+        }
+      }
+    },
+    "Contact email (optional)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo de contacto (opcional)"
           }
         }
       }
@@ -2591,6 +2711,26 @@
         }
       }
     },
+    "Couldn’t cancel the change. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos cancelar el cambio. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Couldn’t confirm the save. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Cover": {
       "localizations": {
         "es": {
@@ -2647,6 +2787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Creando %@"
+          }
+        }
+      }
+    },
+    "Current password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraseña actual"
           }
         }
       }
@@ -2981,6 +3131,16 @@
         }
       }
     },
+    "Edit contact details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar datos de contacto"
+          }
+        }
+      }
+    },
     "Edit details": {
       "localizations": {
         "es": {
@@ -3037,6 +3197,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correo (opcional)"
+          }
+        }
+      }
+    },
+    "Email change cancelled. The link no longer works.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se canceló el cambio de correo. El enlace ya no funciona."
+          }
+        }
+      }
+    },
+    "Email changes aren’t available right now. Ask your manager to update your email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios de correo no están disponibles ahora. Pídele a tu gerente que actualice tu correo."
           }
         }
       }
@@ -3201,6 +3381,16 @@
         }
       }
     },
+    "Enter a 10-digit phone number, like (787) 555-0142": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingresa un número de 10 dígitos, como (787) 555-0142"
+          }
+        }
+      }
+    },
     "Enter a name for this location": {
       "localizations": {
         "es": {
@@ -3267,6 +3457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe un ID de empleado sin espacios"
+          }
+        }
+      }
+    },
+    "Enter an email like name@example.com": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingresa un correo como nombre@ejemplo.com"
           }
         }
       }
@@ -4271,6 +4471,16 @@
         }
       }
     },
+    "Latest details loaded. Check them, then save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargamos tus datos más recientes. Revísalos y guarda otra vez."
+          }
+        }
+      }
+    },
     "Lead": {
       "localizations": {
         "es": {
@@ -4307,6 +4517,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enlace del correo"
+          }
+        }
+      }
+    },
+    "Link sent to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace enviado a %@."
+          }
+        }
+      }
+    },
+    "Load latest": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargar lo más reciente"
           }
         }
       }
@@ -4507,6 +4737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Celular"
+          }
+        }
+      }
+    },
+    "Mobile phone (optional)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celular (opcional)"
           }
         }
       }
@@ -5651,6 +5891,16 @@
         }
       }
     },
+    "Once you confirm, we’ll let your current address know your sign-in email changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando confirmes, le avisaremos a tu dirección actual que cambió tu correo para iniciar sesión."
+          }
+        }
+      }
+    },
     "One of these shifts changed. Close and open it again.": {
       "localizations": {
         "es": {
@@ -5747,6 +5997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ponche abierto desde el %@"
+          }
+        }
+      }
+    },
+    "Opens Edit contact details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Editar datos de contacto"
           }
         }
       }
@@ -6001,6 +6261,16 @@
         }
       }
     },
+    "Password reset emails still go to the email your account was set up with.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los correos para restablecer tu contraseña siguen llegando al correo con el que se creó tu cuenta."
+          }
+        }
+      }
+    },
     "Payroll for that week is approved, so its time can’t change.": {
       "localizations": {
         "es": {
@@ -6117,6 +6387,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Teléfono"
+          }
+        }
+      }
+    },
+    "Phone saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celular guardado."
+          }
+        }
+      }
+    },
+    "Phone saved. Link sent to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celular guardado. Enlace enviado a %@."
           }
         }
       }
@@ -6541,6 +6831,16 @@
         }
       }
     },
+    "Resend link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reenviar enlace"
+          }
+        }
+      }
+    },
     "Reserving %@": {
       "localizations": {
         "es": {
@@ -6627,6 +6927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
           }
         }
       }
@@ -7271,6 +7581,26 @@
         }
       }
     },
+    "Sign-in email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo para iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign-in email changes aren’t available right now. Try again later.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios del correo para iniciar sesión no están disponibles ahora. Intenta de nuevo más tarde."
+          }
+        }
+      }
+    },
     "Sign-in invitation": {
       "localizations": {
         "es": {
@@ -7387,6 +7717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alguien borró este turno mientras lo editabas."
+          }
+        }
+      }
+    },
+    "Someone else at your workplace already uses this email. Enter a different one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona de tu trabajo ya usa este correo. Ingresa uno diferente"
           }
         }
       }
@@ -8061,12 +8401,42 @@
         }
       }
     },
+    "The link works until %@. You sign in with your current email until then.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace funciona hasta el %@. Hasta entonces, inicias sesión con tu correo actual."
+          }
+        }
+      }
+    },
+    "The link works until %@. Your contact email stays the same until then.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace funciona hasta el %@. Hasta entonces, tu correo de contacto sigue igual."
+          }
+        }
+      }
+    },
     "The location isn’t active": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "La localidad no está activa"
+          }
+        }
+      }
+    },
+    "The new passwords don’t match.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las contraseñas nuevas no coinciden."
           }
         }
       }
@@ -8621,6 +8991,16 @@
         }
       }
     },
+    "This is already your sign-in email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ya es tu correo para iniciar sesión"
+          }
+        }
+      }
+    },
     "This is your account": {
       "localizations": {
         "es": {
@@ -8687,6 +9067,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta página no cargó."
+          }
+        }
+      }
+    },
+    "This password appears in a known breach. Choose a different phrase.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta contraseña aparece en una filtración conocida. Elige otra frase."
+          }
+        }
+      }
+    },
+    "This password is too common or predictable. Choose a different phrase.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta contraseña es muy común o predecible. Elige otra frase."
           }
         }
       }
@@ -9121,6 +9521,26 @@
         }
       }
     },
+    "Too many attempts. Wait before trying again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Espera antes de intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Too many attempts. Wait before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Espera antes de intentar de nuevo."
+          }
+        }
+      }
+    },
     "Too many changes for now. Try again in a minute.": {
       "localizations": {
         "es": {
@@ -9441,6 +9861,16 @@
         }
       }
     },
+    "Use no more than 1,024 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa un máximo de 1,024 caracteres."
+          }
+        }
+      }
+    },
     "Usual week": {
       "localizations": {
         "es": {
@@ -9617,6 +10047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar el cambio. Desliza hacia abajo para verificar antes de intentarlo otra vez."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the change. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Inténtalo de nuevo."
           }
         }
       }
@@ -9801,12 +10241,32 @@
         }
       }
     },
+    "We couldn’t send a link to this address. Some email services don’t accept accents or letters outside English. Try a different address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos enviar un enlace a esta dirección. Algunos servicios de correo no aceptan acentos ni letras fuera del inglés. Prueba otra dirección"
+          }
+        }
+      }
+    },
     "We couldn’t send the email. Try again in a moment.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos enviar el correo. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "We couldn’t send the link. Try again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos enviar el enlace. Inténtalo de nuevo"
           }
         }
       }
@@ -9887,6 +10347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Semana del %@"
+          }
+        }
+      }
+    },
+    "We’ll send a link to confirm a new address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te enviaremos un enlace para confirmar una dirección nueva."
           }
         }
       }
@@ -10261,6 +10731,16 @@
         }
       }
     },
+    "You sign in and get password reset emails here. We’ll send a link to confirm a new address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con este correo inicias sesión y recibes los correos para restablecer tu contraseña. Te enviaremos un enlace para confirmar una dirección nueva."
+          }
+        }
+      }
+    },
     "You sign in with this ID.": {
       "localizations": {
         "es": {
@@ -10427,6 +10907,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu compañía está lista"
+          }
+        }
+      }
+    },
+    "Your contact details changed somewhere else.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus datos de contacto cambiaron en otro lugar."
+          }
+        }
+      }
+    },
+    "Your contact details didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus datos de contacto no cargaron."
+          }
+        }
+      }
+    },
+    "Your contact details didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus datos de contacto no se actualizaron."
+          }
+        }
+      }
+    },
+    "Your current password is incorrect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu contraseña actual es incorrecta"
+          }
+        }
+      }
+    },
+    "Your current password is incorrect.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu contraseña actual es incorrecta."
           }
         }
       }
@@ -11101,6 +11631,16 @@
         }
       }
     },
+    "You’re offline. The email change wasn’t cancelled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. El cambio de correo no se canceló."
+          }
+        }
+      }
+    },
     "You’re offline. They weren’t added.": {
       "localizations": {
         "es": {
@@ -11117,6 +11657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. Inténtalo cuando vuelvas a conectarte."
+          }
+        }
+      }
+    },
+    "You’re offline. Your contact details weren’t saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Tus datos de contacto no se guardaron."
           }
         }
       }
@@ -11217,6 +11767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eres el único dueño de %@"
+          }
+        }
+      }
+    },
+    "You’ve asked for 5 links today. Try again tomorrow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya pediste 5 enlaces hoy. Inténtalo mañana"
           }
         }
       }

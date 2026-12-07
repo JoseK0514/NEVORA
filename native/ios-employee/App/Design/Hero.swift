@@ -271,8 +271,7 @@ struct RowAction: View {
     var body: some View {
         Text(title).font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).foregroundStyle(.white)
             .padding(.horizontal, 14).frame(minHeight: 36)
-            .background(Capsule().fill(NV.Color.teal))
-            .shadow(color: NV.Color.teal.opacity(0.35), radius: 7, y: 6)
+            .background(Capsule().fill(NV.Color.teal).shadow(color: NV.Color.teal.opacity(0.35), radius: 7, y: 6))
     }
 }
 

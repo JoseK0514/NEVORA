@@ -6,6 +6,8 @@ public enum SignedOutReason: Equatable, Sendable {
     case signedOut
     /// The server ended the session: signed out elsewhere, access removed, password changed, or expired.
     case sessionEnded
+    /// The person changed their password in the app; every session ended, so they sign in with the new one.
+    case passwordChanged
     /// The person asked to delete their account; the reference is what support asks for.
     case accountDeletion(DeletionRequest)
     /// The Owner closed the company; every session ended. Both references are what support asks for.
@@ -151,6 +153,25 @@ public final class AppModel {
             }
         }
         return .unknown
+    }
+
+    /// Change my password (Phase 1). A change ends every session, this phone's included, so the app goes to sign-in and
+    /// says why. Refusals keep the person signed in. A lost reply is not retried: the next try either changes it or finds
+    /// the session already ended, and sign-in then asks for the new password.
+    public func changePassword(current: String, new: String, confirmation: String) async -> Result<PasswordChangeOutcome, APIError> {
+        do {
+            let outcome = try await client.changePassword(current: current, new: new, confirmation: confirmation)
+            if outcome == .changed {
+                lastConfirmed = nil; access = nil; billingUnavailable = false
+                phase = .signedOut(.passwordChanged)
+            }
+            return .success(outcome)
+        } catch let error as APIError {
+            handle(error)
+            return .failure(error)
+        } catch {
+            return .failure(.unavailable)
+        }
     }
 
     private func finishDeletion(_ request: DeletionRequest) async {

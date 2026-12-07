@@ -12,11 +12,11 @@ export type ContactEmailDelivery = {
   confirm: (email: string, proof: string, context: AccountEmailContext) => Promise<void>;
 };
 
-/** The same channel choice as password recovery (recoveryDelivery): local capture when it is requested, never falling
- * through to live mail, otherwise the configured SMTP transport. null: this company can't send account email, so an
- * email change can't be offered. The link's bearer sits in the URL fragment; the confirm page posts it only when the
- * person presses Confirm, so a mail scanner that opens the link changes nothing. */
-export function contactEmailDelivery(env: Record<string, string | undefined> = process.env, requestHeaders?: Pick<Headers, 'get'>): ContactEmailDelivery | null {
+/** Where account email goes: local capture when it is requested (never falling through to live mail), otherwise the
+ * configured SMTP transport. null when this company can't send account email. Shared with the Owner sign-in email
+ * change (owner-email-delivery.server.ts). */
+export function accountEmailChannel(env: Record<string, string | undefined> = process.env, requestHeaders?: Pick<Headers, 'get'>):
+  {origin: string; send: (email: string, message: AccountEmail) => Promise<void>} | null {
   let channel: {origin: string; send: (email: string, message: AccountEmail) => Promise<void>} | null = null;
   if (process.env.NODE_ENV !== 'production' && developmentCapture) {
     const directory = developmentCapture.captureDirectory(env);
@@ -36,6 +36,15 @@ export function contactEmailDelivery(env: Record<string, string | undefined> = p
     if (!mail) return null;
     channel = {origin: mail.origin, async send(email, message) { await mail.sendRegistered(email, message.subject, message.text, message.html); }};
   }
+  return channel;
+}
+
+/** The contact email link, through accountEmailChannel. null: this company can't send account email, so an
+ * email change can't be offered. The link's bearer sits in the URL fragment; the confirm page posts it only when the
+ * person presses Confirm, so a mail scanner that opens the link changes nothing. */
+export function contactEmailDelivery(env: Record<string, string | undefined> = process.env, requestHeaders?: Pick<Headers, 'get'>): ContactEmailDelivery | null {
+  const channel = accountEmailChannel(env, requestHeaders);
+  if (!channel) return null;
   const {origin, send} = channel;
   return {
     async confirm(email, proof, context) {

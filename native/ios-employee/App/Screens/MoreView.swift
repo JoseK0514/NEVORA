@@ -8,13 +8,23 @@ struct MoreView: View {
     let availability: AvailabilityStore
     /// Set when a notice leads to Availability.
     @Binding var showAvailability: Bool
+    @Environment(AppModel.self) private var app
+    @State private var contact: ContactStore?
+    @State private var editing: ContactField?
+    @State private var changingPassword = false
 
     var body: some View {
-        HeroScreen(refresh: {}) {
+        HeroScreen(refresh: { await contact?.load() }) {
             HeroTopBar()
             ProfileHeader(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: role)
         } content: {
-            ProfileDetails(locations: me.profile.locations, email: me.profile.email, phone: me.profile.phone)
+            // The details as the contact read has them once it's here, so a save shows on More at once.
+            let details = contact?.contact
+            ProfileDetails(locations: me.profile.locations,
+                           email: details.map { $0.email.isEmpty ? nil : $0.email } ?? me.profile.email,
+                           phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? me.profile.phone,
+                           pendingEmail: details?.pending?.email, edit: { editing = $0 })
+            PasswordRow { changingPassword = true }
             NavigationLink { AvailabilityView(store: availability) } label: {
                 CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
                     Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
@@ -27,6 +37,12 @@ struct MoreView: View {
             AccountSections(employeeId: me.employee.id)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
+        .sheet(item: $editing) { field in if let contact { ContactSheet(store: contact, start: field) } }
+        .sheet(isPresented: $changingPassword) { ChangePasswordSheet() }
+        .task {
+            if contact == nil { contact = ContactStore(app: app) }
+            if contact?.contact == nil { await contact?.load() }
+        }
     }
 
     private var role: Text {
@@ -43,19 +59,28 @@ struct MoreView: View {
     }
 }
 
-/// Owner More: the same account screen as an Employee's, with the locations the Owner oversees and the plan.
+/// Owner More: the same account screen as an Employee's, with the locations the Owner oversees and the plan. The phone
+/// and the sign-in email are edited here too (Jose, Dec 6, 2026, option A).
 struct OwnerMoreView: View {
     let owner: OwnerMe
     @Environment(AppModel.self) private var app
+    @State private var contact: ContactStore?
+    @State private var editing: ContactField?
+    @State private var changingPassword = false
 
     var body: some View {
-        HeroScreen(refresh: {}) {
+        HeroScreen(refresh: { await contact?.load() }) {
             HeroTopBar()
             ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
                           sub: Text("Owner · \(owner.profile.workspace)"))
         } content: {
+            // The details as the account read has them once it's here, so a save shows on More at once.
+            let details = contact?.contact
             ProfileDetails(locations: owner.profile.locations, allLocations: owner.profile.locationScope == "all",
-                           email: owner.profile.email, phone: owner.profile.phone)
+                           email: details.map { $0.email.isEmpty ? nil : $0.email } ?? owner.profile.email,
+                           phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? owner.profile.phone,
+                           pendingEmail: details?.pending?.email, signInEmail: true, edit: { editing = $0 })
+            PasswordRow { changingPassword = true }
             if (app.access ?? owner.access).map({ $0.state != .unknown }) == true {
                 NavigationLink { PlanView() } label: {
                     CardRow(leading: { RowGlyph(name: "checkCircle") }, title: Text("Plan"), detail: Text("Your plan and the App Store subscription"), trailing: {
@@ -68,6 +93,12 @@ struct OwnerMoreView: View {
             }
             NotificationsRow(owner: true)
             AccountSections(employeeId: owner.employee.id)
+        }
+        .sheet(item: $editing) { field in if let contact { ContactSheet(store: contact, start: field) } }
+        .sheet(isPresented: $changingPassword) { ChangePasswordSheet() }
+        .task {
+            if contact == nil { contact = ContactStore(app: app, owner: true) }
+            if contact?.contact == nil { await contact?.load() }
         }
     }
 }
@@ -95,12 +126,18 @@ struct ProfileHeader: View {
     }
 }
 
-/// Your details: locations, email and phone, selectable for copying.
+/// Your details: locations, email and phone, selectable for copying. With `edit`, the phone and email rows open Edit
+/// contact details at their field, and show even when empty so there's a way to add them. An Owner's email row is their
+/// sign-in email and says so.
 struct ProfileDetails: View {
     let locations: [String]
     var allLocations = false
     let email: String?
     let phone: String?
+    /// A new email waiting for its link to be opened.
+    var pendingEmail: String? = nil
+    var signInEmail = false
+    var edit: ((ContactField) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -110,11 +147,45 @@ struct ProfileDetails: View {
             } else {
                 detail("Locations", Text(verbatim: ListFormatter.localizedString(byJoining: locations)))
             }
-            if let email { RowDivider(); detail("Email", Text(verbatim: email)) }
-            if let phone { RowDivider(); detail("Phone", Text(verbatim: MoreView.phone(phone))) }
+            if let edit {
+                RowDivider()
+                editable(signInEmail ? "Sign-in email" : "Email", value: email.map { Text(verbatim: $0) }, empty: Text("Add an email"),
+                         note: pendingEmail.map { Text("Link sent to \($0).") }, id: "more.email") { edit(.email) }
+                RowDivider()
+                editable("Phone", value: phone.map { Text(verbatim: MoreView.phone($0)) }, empty: Text("Add a phone number"),
+                         note: nil, id: "more.phone") { edit(.phone) }
+            } else {
+                if let email { RowDivider(); detail("Email", Text(verbatim: email)) }
+                if let phone { RowDivider(); detail("Phone", Text(verbatim: MoreView.phone(phone))) }
+            }
             Spacer().frame(height: 6)
         }
         .card(padding: 0)
+    }
+
+    /// A detail row that opens the editor: the label, the value (or how to add one), and the chevron.
+    private func editable(_ label: LocalizedStringKey, value: Text?, empty: Text, note: Text?, id: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    if let value { value.font(NV.Font.body).foregroundStyle(NV.Color.ink) }
+                    else { empty.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.teal) }
+                    if let note { note.font(NV.Font.meta).foregroundStyle(NV.Color.ink2) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron).accessibilityHidden(true)
+            }
+            .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+            .frame(minHeight: NV.target)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Opens Edit contact details"))
+        .accessibilityIdentifier(id)
     }
 
     private func detail(_ label: LocalizedStringKey, _ value: Text) -> some View {
@@ -125,6 +196,21 @@ struct ProfileDetails: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Change password, for every role: one row that opens the sheet.
+struct PasswordRow: View {
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            CardRow(leading: { RowGlyph(name: "lock") }, title: Text("Change password"), trailing: {
+                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+            })
+        }
+        .buttonStyle(RowPressStyle())
+        .card(padding: 0)
+        .accessibilityIdentifier("more.password")
     }
 }
 
