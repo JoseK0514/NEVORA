@@ -31,7 +31,7 @@ struct OwnerHistoryView: View {
         .toolbar(.visible, for: .navigationBar)
         .refreshable { await store?.load() }
         .motion(Motion.swap, value: store?.kind)
-        .navigationDestination(for: CoverRoute.self) { OwnerCoverView(calloutId: $0.calloutId) }
+        .navigationDestination(for: CoverRoute.self) { OwnerCoverView(calloutId: $0.calloutId, timeZone: $0.timeZone) }
         .task {
             if store == nil { store = HistoryStore(app: app) }
             if store?.history.value == nil { await store?.load() }
@@ -85,7 +85,7 @@ struct OwnerHistoryView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                     if HistoryText.opensCover(item, timeZone: timeZone) {
-                        NavigationLink(value: CoverRoute(calloutId: item.id)) {
+                        NavigationLink(value: CoverRoute(calloutId: item.id, timeZone: timeZone)) {
                             HistoryRow(item: item, timeZone: timeZone, opens: true)
                         }
                         .buttonStyle(RowPressStyle())
@@ -103,7 +103,7 @@ struct OwnerHistoryView: View {
     }
 }
 
-struct CoverRoute: Hashable { let calloutId: String }
+struct CoverRoute: Hashable { let calloutId: String; let timeZone: String }
 
 /// One decided request: date, who, what, and how it ended.
 struct HistoryRow: View {

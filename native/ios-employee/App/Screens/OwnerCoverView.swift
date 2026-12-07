@@ -7,6 +7,8 @@ import NevoraEmployeeKit
 /// screen refreshes every 15 seconds while the cover is open.
 struct OwnerCoverView: View {
     let calloutId: String
+    /// The company's zone: the cover's deadline is read in it, like the shift's own date and times.
+    let timeZone: String
     @Environment(AppModel.self) private var app
     @State private var store: CoverStore?
     @State private var picked: Set<String> = []
@@ -83,7 +85,7 @@ struct OwnerCoverView: View {
         switch cover.status {
         case .open:
             if let deadline = cover.deadline {
-                InsetNote(icon: "timer", title: Text("Open until \(deadline.formatted(.dateTime.weekday(.wide).hour().minute()))"))
+                InsetNote(icon: "timer", title: Text("Open until \(Self.deadline(deadline, timeZone: timeZone))"))
                     .card(padding: 0).accessibilityIdentifier("owner.cover.deadline")
             }
         case .waiting:
@@ -185,6 +187,13 @@ struct OwnerCoverView: View {
         default:
             problem = .unconfirmed(String(localized: "We couldn’t confirm it was sent. Pull down to check before sending again."))
         }
+    }
+
+    /// "Thursday 6:00 AM" in the company's zone, whatever zone the phone is in.
+    static func deadline(_ date: Date, timeZone: String) -> String {
+        var style = Date.FormatStyle(locale: Format.locale).weekday(.wide).hour().minute()
+        style.timeZone = TimeZone(identifier: timeZone) ?? .current
+        return date.formatted(style)
     }
 
     static func refusal(_ reason: String) -> String {

@@ -31,4 +31,9 @@ public final class HoursExportStore {
 
     /// Removes exported files from the phone.
     public func clear() { try? FileManager.default.removeItem(at: folder) }
+
+    /// Removes any export left from an earlier run (the app was closed while a share sheet was open). Called at launch.
+    public static func sweep(folder: URL = FileManager.default.temporaryDirectory.appending(path: "hours-export", directoryHint: .isDirectory)) {
+        try? FileManager.default.removeItem(at: folder)
+    }
 }

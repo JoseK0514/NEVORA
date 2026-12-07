@@ -63,20 +63,33 @@ public final class TimecardsStore {
         }
     }
 
-    /// Approves every clean card in turn, each with its own operation ID, and stops at the first one that doesn't go
-    /// through, as the web's batch does. Then the week reloads.
-    public func approveAllClean() async -> BatchResult {
+    /// Approves the clean cards the Owner confirmed, as they saw them, in turn, each with its own operation ID, and stops
+    /// at the first one that doesn't go through, as the web's batch does. When the view is stale it reloads first; a
+    /// confirmed card that changed since (revision, source or state) stops the batch as changed, and a card that became
+    /// clean after the confirmation is never sent. Then the week reloads.
+    public func approveAll(_ confirmed: [OwnerTimecardWeek.Person], now: Date = Date()) async -> BatchResult {
         var batch = BatchResult()
-        guard let read = week.value, approving.isEmpty else { return batch }
-        let people = read.clean
-        approving = Set(people.map(\.employeeId))
+        guard approving.isEmpty, !confirmed.isEmpty else { return batch }
+        approving = Set(confirmed.map(\.employeeId))
         defer { approving = [] }
-        for (index, person) in people.enumerated() {
-            let outcome = await send { try await self.app.client.approveTimecard(person, weekStart: read.week.startDate, operationId: $0) }
-            approving.remove(person.employeeId)
-            if case .success(.done) = outcome { batch.approved.append(person.employeeId); continue }
-            batch.stoppedAt = (person.employeeId, outcome)
-            batch.notSent = people.dropFirst(index + 1).map(\.employeeId)
+        if isStale(now: now) { await load() }
+        guard let read = week.value else {
+            batch.stoppedAt = (confirmed[0].employeeId, .failure(week.error ?? .unavailable))
+            batch.notSent = confirmed.dropFirst().map(\.employeeId)
+            return batch
+        }
+        for (index, seen) in confirmed.enumerated() {
+            let outcome: Result<CommandOutcome, APIError>
+            if let fresh = read.people.first(where: { $0.employeeId == seen.employeeId }),
+               fresh.revision == seen.revision, fresh.sourceHash == seen.sourceHash, fresh.canApprove {
+                outcome = await send { try await self.app.client.approveTimecard(fresh, weekStart: read.week.startDate, operationId: $0) }
+            } else {
+                outcome = .success(.changed(reason: "seen"))
+            }
+            approving.remove(seen.employeeId)
+            if case .success(.done) = outcome { batch.approved.append(seen.employeeId); continue }
+            batch.stoppedAt = (seen.employeeId, outcome)
+            batch.notSent = confirmed.dropFirst(index + 1).map(\.employeeId)
             break
         }
         await load()

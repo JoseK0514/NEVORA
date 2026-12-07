@@ -11,6 +11,9 @@ public final class SignInHelpStore {
     public private(set) var resetCode: ResetCode?
     public private(set) var working = false
     let app: AppModel
+    /// Bumped by `forget()`: a reply that comes back after the code was dropped (the app left the foreground while the
+    /// request was in flight) is dropped too.
+    private var generation = 0
 
     public init(app: AppModel, employeeId: String) { self.app = app; self.employeeId = employeeId }
 
@@ -52,9 +55,13 @@ public final class SignInHelpStore {
         working = true
         defer { working = false }
         resetCode = nil
+        let mine = generation
         do {
             let outcome = try await app.client.issueResetCode(employeeId: employeeId, attestation: text)
-            if case .issued(let code) = outcome { resetCode = code }
+            if case .issued(let code) = outcome {
+                guard mine == generation else { return .success(.dropped) }
+                resetCode = code
+            }
             return .success(outcome)
         } catch let error as APIError { app.handle(error); return .failure(error) }
         catch { return .failure(.unavailable) }
@@ -67,5 +74,5 @@ public final class SignInHelpStore {
     }
 
     /// Drops the code from memory.
-    public func forget() { resetCode = nil }
+    public func forget() { resetCode = nil; generation += 1 }
 }

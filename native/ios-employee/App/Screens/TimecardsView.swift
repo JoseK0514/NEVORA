@@ -10,6 +10,8 @@ struct TimecardsView: View {
     @Environment(AppModel.self) private var app
     @State private var store: TimecardsStore?
     @State private var confirmingAll = false
+    /// The clean cards as they were when Approve all clean was tapped: the confirmation names them and only they are sent.
+    @State private var confirmed: [OwnerTimecardWeek.Person] = []
     @State private var batch: (tone: Tone, text: String)?
     @State private var approvedAll = 0
 
@@ -83,17 +85,21 @@ struct TimecardsView: View {
                 Spacer(minLength: 0)
             }
             if !clean.isEmpty {
-                Button { confirmingAll = true } label: {
+                // What the confirmation names is what gets sent: the clean cards as shown now.
+                Button { confirmed = clean; confirmingAll = true } label: {
                     CommandLabel(phase: store.approving.isEmpty ? .idle : .busy) { Text("Approve all clean") }
                 }
                 .buttonStyle(PrimaryButtonStyle(busy: !store.approving.isEmpty))
                 .disabled(!store.approving.isEmpty)
                 .accessibilityIdentifier("owner.timecards.approveAll")
-                .confirmation(Text(clean.count == 1 ? "Approve 1 timecard?" : "Approve \(clean.count) timecards?"), isPresented: $confirmingAll) {
-                    Button("Approve") { Task { await runBatch(store, names: Dictionary(uniqueKeysWithValues: week.people.map { ($0.employeeId, $0.name) })) } }
+                .confirmation(Text(confirmed.count == 1 ? "Approve 1 timecard?" : "Approve \(confirmed.count) timecards?"), isPresented: $confirmingAll) {
+                    Button("Approve") {
+                        let people = confirmed
+                        Task { await runBatch(store, confirmed: people, names: Dictionary(uniqueKeysWithValues: week.people.map { ($0.employeeId, $0.name) })) }
+                    }
                     Button("Not now", role: .cancel) {}
                 } message: {
-                    Text(verbatim: ListFormatter.localizedString(byJoining: clean.map(\.name)))
+                    Text(verbatim: ListFormatter.localizedString(byJoining: confirmed.map(\.name)))
                 }
             }
         }
@@ -120,10 +126,10 @@ struct TimecardsView: View {
         .accessibilityIdentifier("owner.timecards.people")
     }
 
-    private func runBatch(_ store: TimecardsStore, names: [String: String]) async {
+    private func runBatch(_ store: TimecardsStore, confirmed: [OwnerTimecardWeek.Person], names: [String: String]) async {
         batch = nil
-        if store.isStale() { await store.load() }
-        let result = await store.approveAllClean()
+        // The store reloads a stale view first and sends only these people, as they were confirmed.
+        let result = await store.approveAll(confirmed)
         let approved = result.approved.count
         var text = approved == 1 ? String(localized: "Approved 1 timecard.") : String(localized: "Approved \(approved) timecards.")
         if let stop = result.stoppedAt {
@@ -260,11 +266,17 @@ enum TimecardText {
         }
     }
 
+    /// The reasons the server's approve sends (approve/route.ts): the web's own, plus review_on_web for a calendar
+    /// change the web has to reconcile.
     static func refusal(_ reason: String) -> String {
         switch reason {
         case "self_review": String(localized: "This is your own time, so someone else approves it.")
-        case "finalized_period", "payroll_approved": String(localized: "That week is final.")
-        case "issues", "blocked": String(localized: "Something on it needs fixing first.")
+        case "payroll_approved": String(localized: "That week is final.")
+        case "unresolved_time": String(localized: "Resolve open time, overlaps and waiting fixes first.")
+        case "missing_shift_disposition": String(localized: "A published shift needs a time review first.")
+        case "approval_required", "period_state": String(localized: "This timecard changed. Check it and approve again.")
+        case "overlapping_period": String(localized: "This week overlaps time that’s final. Reopen that week on the web first.")
+        case "review_on_web": String(localized: "Review this week on the web first.")
         default: String(localized: "It couldn’t be approved right now.")
         }
     }
@@ -543,7 +555,7 @@ struct OwnerFixTimeSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("What it should be").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
             when(target == nil ? "Clock in" : "Break start", $start, in: Date.distantPast...Date.now, id: "ownerFix.start")
-            when(target == nil ? "Clock out" : "Break end", $end, in: start...Date.distantFuture, id: "ownerFix.end")
+            when(target == nil ? "Clock out" : "Break end", $end, in: start...max(start, Date.now), id: "ownerFix.end")
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
             }
@@ -578,10 +590,12 @@ struct OwnerFixTimeSheet: View {
     }
 
     private func reset() {
+        // An open entry or break suggests an end, never one after now (as CorrectionSheet does).
+        let now = Date.now
         if let id = target, let b = entry.breaks.first(where: { $0.id == id }) {
-            start = b.startAt; end = b.endAt ?? b.startAt.addingTimeInterval(30 * 60)
+            start = b.startAt; end = b.endAt ?? max(b.startAt, min(b.startAt.addingTimeInterval(30 * 60), now))
         } else {
-            start = entry.startAt; end = entry.endAt ?? entry.startAt.addingTimeInterval(8 * 3600)
+            start = entry.startAt; end = entry.endAt ?? max(entry.startAt, min(entry.startAt.addingTimeInterval(8 * 3600), now))
         }
         problem = nil
     }
@@ -612,9 +626,11 @@ struct OwnerFixTimeSheet: View {
             reasonFocused = false
             finished = true
             sent(String(localized: "Fix sent for review. Someone other than you and \(person.name) decides it."))
-        case .success(.changed(let reason)) where reason == "conflict":
-            problem = .refused(String(localized: "A fix for this time is already waiting. Decide it in Requests."))
-        case .success(.changed): problem = .refused(String(localized: "Their time changed. Close this and check it again.")); lastDraft = nil
+        case .success(.changed):
+            // The server answers 409 "conflict" alike for a fix already waiting, a time that changed and a reused
+            // command, so the message covers each, and a new try gets a new operation ID.
+            problem = .refused(String(localized: "A fix may already be waiting, or their time changed. Close this and check the timecard."))
+            lastDraft = nil
         case .success(.refused(let reason)): problem = .refused(OwnerText.refusal(reason))
         case .success(.unknown): problem = .unconfirmed(String(localized: "We couldn’t confirm it. Send again: it won’t be filed twice."))
         case .failure(.offline): problem = .offline(String(localized: "You’re offline. Nothing was sent."))

@@ -28,6 +28,8 @@ struct SignInHelpView: View {
             .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Pulling down reads their PIN status again (the status line says to when it didn't load).
+        .refreshable { await store?.loadPin() }
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Help them sign in"))
         .navigationBarTitleDisplayMode(.inline)
@@ -50,6 +52,9 @@ struct ResetCodeCard: View {
     @State private var attestation = ""
     @State private var problem: Problem?
     @State private var copied = false
+    /// The code as text, for someone who can't scan the QR code or open the link (the web's Show code). Closed again
+    /// with each new code and whenever the code is dropped.
+    @State private var showCode = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -72,6 +77,7 @@ struct ResetCodeCard: View {
         }
         .card(padding: 18)
         .motion(Motion.arrive, value: store.resetCode)
+        .onChange(of: store.resetCode == nil) { _, gone in if gone { showCode = false } }
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
         .accessibilityElement(children: .contain)
@@ -130,7 +136,29 @@ struct ResetCodeCard: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("signInHelp.copy")
             }
-            Button("Done") { store.forget(); QRImage.forget(); copied = false; attestation = "" }
+            Button { withMotion(Motion.arrive) { showCode.toggle() } } label: {
+                Text(showCode ? "Hide code" : "Show code")
+            }
+            .buttonStyle(QuietButtonStyle())
+            .accessibilityIdentifier("signInHelp.showCode")
+            if showCode {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: code.code)
+                        .font(NV.Font.inter(17, .semibold, relativeTo: .body)).foregroundStyle(NV.Color.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.disabled)
+                        .speechSpellsOutCharacters()
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.line))
+                        .privacySensitive()
+                        .accessibilityIdentifier("signInHelp.code")
+                    Text("If they can’t scan or open the link: on the sign-in page they choose Forgot password?, then I have a reset code, and type this code.")
+                        .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                }
+                .stepIn()
+            }
+            Button("Done") { store.forget(); QRImage.forget(); copied = false; showCode = false; attestation = "" }
                 .buttonStyle(QuietButtonStyle())
                 .accessibilityIdentifier("signInHelp.done")
         }
@@ -146,10 +174,14 @@ struct ResetCodeCard: View {
     private func issue() async {
         problem = nil
         copied = false
+        showCode = false
         focused = false
         switch await store.issueResetCode(attestation: attestation) {
         case .success(.issued):
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Reset code ready"))
+        case .success(.dropped):
+            // The app left the foreground while the code was on its way; it was let go, as one on screen would be.
+            break
         case .success(.refused(let reason)):
             problem = .refused(reason == "self" ? String(localized: "For your own account, use Forgot password on the sign-in screen.")
                                                 : String(localized: "A code can’t be made for them right now."))
@@ -279,7 +311,10 @@ struct ClockerPinCard: View {
         let value = pin
         switch await store.setPin(value) {
         case .success(.done):
-            editing = false; pin = ""; shown = value
+            editing = false; pin = ""
+            // Shown only if the app is still in front: a reply that lands after it left isn't put back on screen.
+            guard scenePhase == .active else { return }
+            shown = value
             UIAccessibility.post(notification: .announcement, argument: String(localized: "PIN saved"))
         case .success(.changed):
             problem = .refused(String(localized: "Their PIN changed while you were here. Check it and try again."))

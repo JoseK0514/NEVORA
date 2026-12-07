@@ -54,4 +54,22 @@ struct SignInHelpTests {
         #expect(await store.issueResetCode(attestation: "Checked their badge in person.") == .failure(.unavailable))
         #expect(store.resetCode == nil)
     }
+
+    @Test func aCodeThatArrivesAfterTheAppLetItGoIsDropped() async throws {
+        let transport = StubTransport()
+        let store = store(transport)
+        let code = String(repeating: "B", count: 42) + "E"
+        transport.on("POST", Self.base + "/recovery", 200, #"{"apiVersion":1,"state":"done","employeeId":"6","code":"\#(code)","expiresAt":"2099-12-07T12:15:00.000Z"}"#)
+        transport.hold("POST", Self.base + "/recovery")
+        let issuing = Task { await store.issueResetCode(attestation: "Checked their badge in person.") }
+        while transport.calls(Self.base + "/recovery").isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        // The app leaves the foreground while the request is in flight.
+        store.forget()
+        transport.release("POST", Self.base + "/recovery")
+        #expect(await issuing.value == .success(.dropped))
+        #expect(store.resetCode == nil && store.currentResetCode() == nil)
+        // The next one, with the app in front, is kept.
+        guard case .success(.issued) = await store.issueResetCode(attestation: "Checked their badge in person.") else { Issue.record("expected a code"); return }
+        #expect(store.currentResetCode()?.code == code)
+    }
 }

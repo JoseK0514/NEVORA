@@ -29,7 +29,8 @@ struct TeamAvailabilityView: View {
         .problemFeedback(problem)
         .sheet(isPresented: $editing) {
             if let store, let week = store.week.value {
-                DeadlineSheet(week: week) { date in await save(date, store: store) }
+                // The sheet stays open when a save fails, so it shows the problem itself; the screen behind can't be seen.
+                DeadlineSheet(week: week, problem: problem) { date in await save(date, store: store) }
             }
         }
         .task {
@@ -198,6 +199,7 @@ enum AvailabilityText {
 /// Picks the deadline's day and time in the workplace's zone, whatever zone the phone is in.
 struct DeadlineSheet: View {
     let week: OwnerAvailabilityWeek
+    let problem: Problem?
     let save: (Date) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
@@ -219,6 +221,7 @@ struct DeadlineSheet: View {
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
             .card(padding: 18)
+            if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("deadline.problem") }
             Button {
                 Task {
                     saving = true
@@ -229,7 +232,9 @@ struct DeadlineSheet: View {
             .buttonStyle(PrimaryButtonStyle(busy: saving))
             .disabled(saving)
             .accessibilityIdentifier("deadline.save")
+            StillWorking(busy: saving)
         }
+        .motion(Motion.arrive, value: problem)
         .onAppear {
             guard !ready else { return }
             ready = true

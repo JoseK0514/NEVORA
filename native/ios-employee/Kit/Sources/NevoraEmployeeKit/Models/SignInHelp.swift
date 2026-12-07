@@ -22,6 +22,9 @@ public enum ResetCodeOutcome: Equatable, Sendable {
     case issued(ResetCode)
     /// `self`: an Owner uses Forgot password for their own account.
     case refused(reason: String)
+    /// Issued, but the reply came after the screen let the code go (the app left the foreground). It isn't kept or
+    /// shown; a new one retires it.
+    case dropped
 }
 
 /// A four-digit Clocker PIN that isn't one digit four times or a straight run up or down (1111, 1234, 4321), the web's

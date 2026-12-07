@@ -1291,22 +1291,22 @@
         }
       }
     },
-    "A fix for this time is already waiting. Decide it in Requests.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ya hay una corrección pendiente para este tiempo. Decídela en Solicitudes."
-          }
-        }
-      }
-    },
     "A fix for this time is already waiting. You’ll see the decision under Your time fixes.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ya hay una corrección pendiente para este tiempo. Verás la decisión en Tus correcciones."
+          }
+        }
+      }
+    },
+    "A fix may already be waiting, or their time changed. Close this and check the timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que ya haya una corrección pendiente, o sus horas cambiaron. Cierra esto y revisa la tarjeta."
           }
         }
       }
@@ -1351,6 +1351,16 @@
         }
       }
     },
+    "A published shift needs a time review first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero hay que revisar las horas de un turno publicado."
+          }
+        }
+      }
+    },
     "A punch photo needs review": {
       "localizations": {
         "es": {
@@ -1366,7 +1376,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un código de restablecer o su PIN del Clocker"
+            "value": "Un código para restablecer o su PIN del Clocker"
           }
         }
       }
@@ -3746,7 +3756,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crear código de restablecer"
+            "value": "Crear código para restablecer"
           }
         }
       }
@@ -5211,6 +5221,16 @@
         }
       }
     },
+    "Hide code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar código"
+          }
+        }
+      }
+    },
     "Hide password": {
       "localizations": {
         "es": {
@@ -5357,6 +5377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si los datos coinciden con una cuenta activa, te enviamos un enlace."
+          }
+        }
+      }
+    },
+    "If they can’t scan or open the link: on the sign-in page they choose Forgot password?, then I have a reset code, and type this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si no puede escanear ni abrir el enlace: en la página de inicio de sesión elige ¿Olvidaste tu contraseña?, luego Tengo un código, y escribe este código."
           }
         }
       }
@@ -8716,7 +8746,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código de restablecer"
+            "value": "Código para restablecer"
           }
         }
       }
@@ -8726,7 +8756,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Código de restablecer listo"
+            "value": "Código para restablecer listo"
           }
         }
       }
@@ -8757,6 +8787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restablece tu contraseña"
+          }
+        }
+      }
+    },
+    "Resolve open time, overlaps and waiting fixes first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero resuelve las horas abiertas, los solapamientos y las correcciones pendientes."
           }
         }
       }
@@ -8797,6 +8837,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revísalos y acéptalos otra vez para continuar."
+          }
+        }
+      }
+    },
+    "Review this week on the web first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero revisa esta semana en la web."
           }
         }
       }
@@ -9651,6 +9701,16 @@
         }
       }
     },
+    "Show code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código"
+          }
+        }
+      }
+    },
     "Show older": {
       "localizations": {
         "es": {
@@ -9997,16 +10057,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hay algo que revisar primero en la web."
-          }
-        }
-      }
-    },
-    "Something on it needs fixing first.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algo en ella hay que corregirlo primero."
           }
         }
       }
@@ -11091,16 +11141,6 @@
         }
       }
     },
-    "Their time changed. Close this and check it again.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su tiempo cambió. Cierra esto y revísalo otra vez."
-          }
-        }
-      }
-    },
     "There isn’t enough paid time off left for this request.": {
       "localizations": {
         "es": {
@@ -11897,6 +11937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta semana es un borrador"
+          }
+        }
+      }
+    },
+    "This week overlaps time that’s final. Reopen that week on the web first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana se solapa con horas finales. Primero reabre esa semana en la web."
           }
         }
       }

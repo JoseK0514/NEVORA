@@ -28,7 +28,7 @@ struct OwnerRequestsView: View {
     /// A can't-work just approved: its shift needs someone else, so Find cover stays offered until it's opened.
     @State private var needsCover: NeedsCover?
 
-    struct NeedsCover: Equatable, Hashable { let calloutId: String; let name: String; let date: String }
+    struct NeedsCover: Equatable, Hashable { let calloutId: String; let name: String; let date: String; let timeZone: String }
 
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
@@ -74,12 +74,16 @@ struct OwnerRequestsView: View {
         .task { if store.requests.value == nil { await store.loadRequests() } }
         .motion(Motion.arrive, value: store.requests.value)
         .motion(Motion.arrive, value: decided)
-        .navigationDestination(for: NeedsCover.self) { OwnerCoverView(calloutId: $0.calloutId) }
+        // Opening Find cover clears the row: from then on History has the cover.
+        .navigationDestination(for: NeedsCover.self) { route in
+            OwnerCoverView(calloutId: route.calloutId, timeZone: route.timeZone).onAppear { needsCover = nil }
+        }
         .navigationDestination(for: HistoryRoute.self) { _ in OwnerHistoryView() }
         .sheet(item: $opened) { open in
             OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, schedule: schedule,
                                initialDecision: open.intent, approvedCantWork: { change in
-                withMotion(Motion.arrive) { needsCover = NeedsCover(calloutId: change.id, name: change.employeeName, date: change.shift.date) }
+                let zone = store.requests.value?.timeZone ?? TimeZone.current.identifier
+                withMotion(Motion.arrive) { needsCover = NeedsCover(calloutId: change.id, name: change.employeeName, date: change.shift.date, timeZone: zone) }
             }) { outcome in
                 decided = outcome
                 Task { try? await Task.sleep(for: .seconds(4)); withMotion(Motion.arrive) { decided = nil } }

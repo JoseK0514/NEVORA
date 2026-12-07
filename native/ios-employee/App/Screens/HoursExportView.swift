@@ -56,6 +56,8 @@ struct HoursExportView: View {
             start = c.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
         }
         .onDisappear { store?.clear() }
+        // To never comes before From: moving From past it moves To along, so the range is always one to 31 days.
+        .onChange(of: start) { _, from in if end < from { end = from } }
         .accessibilityIdentifier("owner.export")
     }
 
