@@ -304,6 +304,26 @@ public actor APIClient {
         try await get("api/mobile/v1/owner/history")
     }
 
+    /// Team availability for a week (a Monday), or the default week the web shows.
+    public func ownerAvailability(week: String?) async throws -> OwnerAvailabilityWeek {
+        try await get(week.map { "api/mobile/v1/owner/availability/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/availability")
+    }
+
+    /// Sets or clears a week's availability deadline. `changed(time_zone)`: the workplace's zone moved; reload.
+    public func setAvailabilityDeadline(_ draft: AvailabilityDeadlineDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/availability/deadline", body: draft)
+    }
+
+    /// One person's time-off balances and ledger.
+    public func timeOffBalance(employeeId: String) async throws -> OwnerTimeOffBalance {
+        try await get("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/time-off")
+    }
+
+    /// Adds or removes time from one balance. `done(id:)` carries the ledger entry; resend the same draft on unknown.
+    public func adjustTimeOff(_ draft: TimeOffAdjustmentDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/team/\(Self.pathSegment(draft.employeeId))/time-off/adjust", body: draft)
+    }
+
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
         try await command("api/mobile/v1/employee/time-off", body: draft)
     }
