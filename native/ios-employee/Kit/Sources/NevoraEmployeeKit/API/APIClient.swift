@@ -219,7 +219,7 @@ public actor APIClient {
     /// Sends "Coverage available" to the chosen people. One operation ID per tap; a retry reuses it and sends nothing twice.
     public func offerCover(calloutId: String, employeeIds: [String], operationId: UUID) async throws -> CoverOfferOutcome {
         struct Body: Encodable { let operationId: String; let employeeIds: [String] }
-        struct Reply: Decodable { let state: String; let offered: [String]?; let skipped: [String]?; let reason: String? }
+        struct Reply: Decodable { let state: String; let offered: [String]?; let skipped: [CoverSkip]?; let reason: String? }
         let (data, status) = try await perform("api/mobile/v1/owner/cover/\(Self.pathSegment(calloutId))/offer", method: "POST",
                                                body: Body(operationId: operationId.uuidString.lowercased(), employeeIds: employeeIds), authorized: true)
         let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)

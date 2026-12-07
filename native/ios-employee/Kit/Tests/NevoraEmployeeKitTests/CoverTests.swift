@@ -36,13 +36,14 @@ struct CoverTests {
         let store = store(transport)
         transport.on("GET", Self.path, 200, Self.open)
         transport.on("POST", Self.path + "/offer", 202, #"{"apiVersion":1,"state":"unknown"}"#)
-        Task { try? await Task.sleep(for: .milliseconds(150)); transport.on("POST", Self.path + "/offer", 200, #"{"apiVersion":1,"state":"done","offered":["6"],"skipped":["9"]}"#) }
-        let result = await store.offer(["6", "9"])
-        #expect(result == .success(.offered(offered: ["6"], skipped: ["9"])))
+        Task { try? await Task.sleep(for: .milliseconds(150)); transport.on("POST", Self.path + "/offer", 200, #"{"apiVersion":1,"state":"done","offered":["6"],"skipped":[{"employeeId":"9","reason":"recently_offered"},{"employeeId":"4","reason":"left_the_company"}]}"#) }
+        let result = await store.offer(["6", "9", "4"])
+        // An unknown skip reason from a newer server reads as "can't take it".
+        #expect(result == .success(.offered(offered: ["6"], skipped: [CoverSkip(employeeId: "9", reason: .recentlyOffered), CoverSkip(employeeId: "4", reason: .notEligible)])))
         struct Sent: Decodable { let operationId: String; let employeeIds: [String] }
         let sent = try transport.calls(Self.path + "/offer").compactMap(\.body).map { try JSONDecoder().decode(Sent.self, from: $0) }
         #expect(sent.count >= 2 && Set(sent.map(\.operationId)).count == 1)
-        #expect(sent[0].employeeIds == ["6", "9"] && sent[0].operationId == sent[0].operationId.lowercased())
+        #expect(sent[0].employeeIds == ["6", "9", "4"] && sent[0].operationId == sent[0].operationId.lowercased())
         #expect(store.cover.value?.status == .open)
         #expect(!store.offering)
     }
@@ -53,6 +54,8 @@ struct CoverTests {
         transport.on("GET", Self.path, 200, Self.covered)
         transport.on("POST", Self.path + "/offer", 422, #"{"apiVersion":1,"state":"refused","reason":"taken"}"#)
         #expect(await store.offer(["6"]) == .success(.refused(reason: "taken")))
+        transport.on("POST", Self.path + "/offer", 422, #"{"apiVersion":1,"state":"refused","reason":"recently_offered"}"#)
+        #expect(await store.offer(["6"]) == .success(.refused(reason: "recently_offered")))
         transport.on("POST", Self.path + "/offer", 409, #"{"apiVersion":1,"state":"changed","reason":"conflict"}"#)
         #expect(await store.offer(["6"]) == .success(.changed))
         #expect(store.cover.value?.takenBy?.name == "Sofía Marrero")

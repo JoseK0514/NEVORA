@@ -94,13 +94,34 @@ public struct OwnerCover: Decodable, Equatable, Sendable {
     public var canOffer: Bool { status == .open && !people.isEmpty }
 }
 
+/// Someone the Owner chose who wasn't sent this offer, and why.
+public struct CoverSkip: Decodable, Equatable, Sendable {
+    public enum Reason: String, Decodable, Sendable {
+        /// Sent "Coverage available" for this shift in the last 15 minutes; they can be asked again after that.
+        case recentlyOffered = "recently_offered"
+        /// Can't take the shift any more.
+        case notEligible = "not_eligible"
+    }
+    public let employeeId: String
+    public let reason: Reason
+
+    enum CodingKeys: String, CodingKey { case employeeId, reason }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        employeeId = try c.decode(String.self, forKey: .employeeId)
+        // A reason this app doesn't know reads as "can't take it": the app never suggests resending.
+        reason = Reason(rawValue: try c.decodeIfPresent(String.self, forKey: .reason) ?? "") ?? .notEligible
+    }
+    public init(employeeId: String, reason: Reason) { self.employeeId = employeeId; self.reason = reason }
+}
+
 /// What an offer did (POST /owner/cover/{calloutId}/offer).
 public enum CoverOfferOutcome: Equatable, Sendable {
-    /// Sent to `offered`; `skipped` can no longer take it.
-    case offered(offered: [String], skipped: [String])
+    /// Sent to `offered`; each of `skipped` was asked too recently or can't take it.
+    case offered(offered: [String], skipped: [CoverSkip])
     /// The cover changed since it was read; reload and look again.
     case changed
-    /// `not_open`, `taken`, `closed` or `not_eligible`.
+    /// `not_open`, `taken`, `closed`, `not_eligible` or `recently_offered` (everyone chosen was asked in the last 15 minutes).
     case refused(reason: String)
     /// No answer yet; retrying with the same operation ID is safe.
     case unknown

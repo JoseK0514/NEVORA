@@ -59,9 +59,10 @@ it('offers to the chosen people who can still take it, once per operation, and s
   const { requestId } = await read(id);
   const op = randomUUID();
   // e1 called out, so e1 can't take it: skipped, not sent.
-  expect((await offerOwnerCover(proof('owner'), id, op, ['e2', 'e1'], db.executor, now)).body).toEqual({ state: 'done', offered: ['e2'], skipped: ['e1'] });
+  const e1Skipped = { employeeId: 'e1', reason: 'not_eligible' };
+  expect((await offerOwnerCover(proof('owner'), id, op, ['e2', 'e1'], db.executor, now)).body).toEqual({ state: 'done', offered: ['e2'], skipped: [e1Skipped] });
   // The reply was lost and the app retries the same operation: nothing more is sent.
-  expect((await offerOwnerCover(proof('owner'), id, op, ['e2', 'e1'], db.executor, now)).body).toEqual({ state: 'done', offered: ['e2'], skipped: ['e1'] });
+  expect((await offerOwnerCover(proof('owner'), id, op, ['e2', 'e1'], db.executor, now)).body).toEqual({ state: 'done', offered: ['e2'], skipped: [e1Skipped] });
   const sent = await offers(requestId);
   expect(sent.map(r => r.employee_id)).toEqual(['e2']);
   expect(String(sent[0].event_key)).toBe(`test:COVERAGE_OFFER:${requestId}:e2:${op}`);
@@ -71,10 +72,20 @@ it('offers to the chosen people who can still take it, once per operation, and s
   const after = await read(id);
   expect(after.people.find(p => p.employeeId === 'e2')?.invitedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   expect(after.people.find(p => p.employeeId === 'e3')?.invitedAt).toBeNull();
-  // A second offer is a new operation: it sends again.
-  expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e2', 'e3'], db.executor, now)).body).toMatchObject({ offered: ['e2', 'e3'] });
-  expect(await offers(requestId)).toHaveLength(3);
+  // A second offer minutes later goes only to people not asked in the last 15 minutes.
+  expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e2', 'e3'], db.executor, now)).body)
+    .toEqual({ state: 'done', offered: ['e3'], skipped: [{ employeeId: 'e2', reason: 'recently_offered' }] });
+  expect(await offers(requestId)).toHaveLength(2);
+  // Nobody left to send it to: refused, and why.
+  expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e2', 'e3'], db.executor, now)).body).toEqual({ state: 'refused', reason: 'recently_offered' });
   expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e1'], db.executor, now)).body).toMatchObject({ state: 'refused', reason: 'not_eligible' });
+  // A mix of someone too recent and someone who can't take it reads as too recent: the Owner can wait and resend.
+  expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e1', 'e2'], db.executor, now)).body).toMatchObject({ state: 'refused', reason: 'recently_offered' });
+  // Once 15 minutes have passed (the database's clock), e2 can be asked again.
+  await q("UPDATE notifications SET created_at=created_at-interval '16 minutes' WHERE source_id=$1 AND employee_id='e2'", [requestId]);
+  expect((await offerOwnerCover(proof('owner'), id, randomUUID(), ['e2', 'e3'], db.executor, now)).body)
+    .toEqual({ state: 'done', offered: ['e2'], skipped: [{ employeeId: 'e3', reason: 'recently_offered' }] });
+  expect(await offers(requestId)).toHaveLength(3);
 });
 
 it('follows the cover live: once someone takes it, it shows who, lists no one, and refuses new offers', async () => {

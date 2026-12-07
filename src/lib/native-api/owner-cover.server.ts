@@ -13,7 +13,7 @@ import { affectedWorkweeks, shiftPeriod } from '@/lib/scheduling/periods';
 import { rankShiftChangeCandidates } from '@/lib/scheduling/shift-change-evaluation';
 import { projectShiftChangeState } from '@/lib/shift-changes/maintenance';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { coverOfferEventKey, coverStatus, isCoverId, projectCoverPeople, type CoverCandidateFacts } from './owner-cover';
+import { COVER_REOFFER_COOLDOWN_MINUTES, coverOfferEventKey, coverSkipped, coverStatus, isCoverId, projectCoverPeople, type CoverCandidateFacts } from './owner-cover';
 import type { Reply } from './owner-schedule.server';
 
 /**
@@ -58,6 +58,19 @@ async function readCover(calloutId: string, ex: SqlExecutor, now: Date) {
     || snapshot.scheduling.facts.workspace.id !== workspace.id) return { kind: 'unavailable' as const };
   const effective = projectShiftChangeState(snapshot.lifecycle, new Date(snapshot.scheduling.observedAt));
   return { kind: 'ready' as const, requestId: callout.requestId, snapshot, effective, status: coverStatus(effective.status) };
+}
+
+/**
+ * Who got "Coverage available" for this request within the cooldown, by the database's clock (the clock that stamped
+ * the notifications), so a server clock that drifts can't shorten or stretch it.
+ */
+async function recentlyInvited(requestId: string, ex: SqlExecutor): Promise<Set<string>> {
+  const rows = await ex.query<{ employeeId: string }>({
+    text: `SELECT DISTINCT employee_id AS "employeeId" FROM notifications WHERE type='COVERAGE_INVITATION' AND source_kind='EXCHANGE'
+      AND source_id=$1 AND created_at > clock_timestamp() - make_interval(mins => $2::int)`,
+    values: [requestId, COVER_REOFFER_COOLDOWN_MINUTES],
+  });
+  return new Set(rows.map(r => r.employeeId));
 }
 
 type Ready = Extract<Awaited<ReturnType<typeof readCover>>, { kind: 'ready' }>;
@@ -144,7 +157,8 @@ async function offerSent(requestId: string, operationId: string, ex: SqlExecutor
 
 /**
  * POST /owner/cover/{calloutId}/offer {operationId, employeeIds}: "Coverage available" again, now, to the chosen people
- * who can still take the shift. Who may claim doesn't change: anyone eligible still can, as on the web.
+ * who can still take the shift and weren't sent it in the last COVER_REOFFER_COOLDOWN_MINUTES. Who may claim doesn't
+ * change: anyone eligible still can, as on the web.
  */
 export async function offerOwnerCover(proof: SessionMutationProof, calloutId: string, operationId: string, employeeIds: readonly string[], ex: SqlExecutor = neonNotificationExecutor(), now = new Date()): Promise<Reply> {
   if (!isCoverId(calloutId)) return invalid();
@@ -158,11 +172,14 @@ export async function offerOwnerCover(proof: SessionMutationProof, calloutId: st
     requestId = cover.requestId;
     // A retry of an offer that went through: the same answer, nothing sent twice.
     const sent = await offerSent(cover.requestId, operationId, ex);
-    if (sent.length) return done({ offered: sent, skipped: employeeIds.filter(id => !sent.includes(id)) });
+    if (sent.length) return done({ offered: sent, skipped: coverSkipped(employeeIds, sent, await recentlyInvited(cover.requestId, ex)) });
     if (cover.status !== 'open') return refused(cover.status === 'waiting' || cover.status === 'covered' ? 'taken' : 'closed');
     const can = new Set(eligible(cover).map(c => c.employeeId));
-    const chosen = employeeIds.filter(id => can.has(id));
-    if (!chosen.length) return refused('not_eligible');
+    const recent = await recentlyInvited(cover.requestId, ex);
+    const able = employeeIds.filter(id => can.has(id));
+    // Someone who got "Coverage available" for this shift a few minutes ago isn't sent it again yet.
+    const chosen = able.filter(id => !recent.has(id));
+    if (!chosen.length) return refused(able.length ? 'recently_offered' : 'not_eligible');
     const { scheduling } = cover.snapshot;
     const config = bindWorkspaceNotificationConfig(readNotificationConfig(process.env), scheduling.facts.workspace);
     const intents = buildNotificationIntents({ after: maintenanceExchangeSource(cover.snapshot), recipients: cover.snapshot.recipients, environment: config.environment, now, policy: config.policy })
@@ -173,13 +190,15 @@ export async function offerOwnerCover(proof: SessionMutationProof, calloutId: st
     // The source guards make the write fail if anything the rules read changed since: someone claimed it, the shift moved.
     await ex.transaction([...generationMutationGuards(scheduling.source, weeks), ...notificationIntentStatements(intents)]);
     const offered = intents.map(i => i.employeeId);
-    return done({ offered, skipped: employeeIds.filter(id => !offered.includes(id)) });
+    return done({ offered, skipped: coverSkipped(employeeIds, offered, recent) });
   } catch {
     if (!requestId) return unavailable();
     // The reply may be lost after a commit: read back before saying anything.
-    const sent = await offerSent(requestId, operationId, ex).catch(() => null);
-    if (sent === null) return unknown();
-    if (sent.length) return done({ offered: sent, skipped: employeeIds.filter(id => !sent.includes(id)) });
+    const id = requestId;
+    const back = await Promise.all([offerSent(id, operationId, ex), recentlyInvited(id, ex)]).catch(() => null);
+    if (back === null) return unknown();
+    const [sent, recent] = back;
+    if (sent.length) return done({ offered: sent, skipped: coverSkipped(employeeIds, sent, recent) });
     return changed();
   }
 }

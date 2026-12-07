@@ -85,3 +85,18 @@ export function parseCoverOffer(body: unknown): { operationId: string; employeeI
 export function coverOfferEventKey(environment: string, requestId: string, employeeId: string, operationId: string): string {
   return [environment, 'COVERAGE_OFFER', requestId, employeeId, operationId].map(encodeURIComponent).join(':');
 }
+
+/**
+ * How long after "Coverage available" reached someone for this shift before an Owner can send it to them again.
+ * It only limits notification noise: who may claim the shift doesn't change. An adjustable default, pending Jose.
+ */
+export const COVER_REOFFER_COOLDOWN_MINUTES = 15;
+
+export type CoverSkipReason = 'recently_offered' | 'not_eligible';
+export type CoverSkipped = { employeeId: string; reason: CoverSkipReason };
+
+/** The people asked for but not sent this offer, each with why: asked too recently, or can't take the shift. */
+export function coverSkipped(asked: readonly string[], offered: readonly string[], recent: ReadonlySet<string>): CoverSkipped[] {
+  return asked.filter(id => !offered.includes(id))
+    .map(employeeId => ({ employeeId, reason: recent.has(employeeId) ? 'recently_offered' : 'not_eligible' }));
+}

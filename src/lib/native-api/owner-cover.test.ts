@@ -1,5 +1,5 @@
 import { expect, it } from '@rstest/core';
-import { coverOfferEventKey, coverStatus, isCoverId, parseCoverOffer, projectCoverPeople, type CoverCandidateFacts } from './owner-cover';
+import { COVER_REOFFER_COOLDOWN_MINUTES, coverOfferEventKey, coverSkipped, coverStatus, isCoverId, parseCoverOffer, projectCoverPeople, type CoverCandidateFacts } from './owner-cover';
 
 const person = (over: Partial<CoverCandidateFacts> = {}): CoverCandidateFacts => ({
   employeeId: 'BEN', name: 'Ben Fictional', decision: 'ELIGIBLE',
@@ -54,4 +54,12 @@ it('keys each offered notification by request, person and operation', () => {
   const key = coverOfferEventKey('test', 'req-1', 'BEN', 'op-1');
   expect(key).toBe('test:COVERAGE_OFFER:req-1:BEN:op-1');
   expect(key.split(':')[4]).toBe('op-1');
+});
+
+it('says why each person asked for was not sent the offer', () => {
+  expect(coverSkipped(['A', 'B', 'C'], ['A'], new Set(['B']))).toEqual([
+    { employeeId: 'B', reason: 'recently_offered' }, { employeeId: 'C', reason: 'not_eligible' },
+  ]);
+  expect(coverSkipped(['A'], ['A'], new Set(['A']))).toEqual([]);
+  expect(COVER_REOFFER_COOLDOWN_MINUTES).toBe(15);
 });
