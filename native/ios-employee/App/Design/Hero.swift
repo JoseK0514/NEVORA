@@ -176,7 +176,9 @@ struct HeroScreen<Hero: View, Content: View>: View {
                         .padding(.horizontal, NV.Space.gutter).padding(.top, -40).padding(.bottom, 28)
                 }
             }
-            .refreshable { await refresh() }
+            // SwiftUI can cancel a pull's task while the screen redraws. A cancelled request reads as offline, so the
+            // screen kept what it had (a schedule's older revision) without saying so; the reload runs on its own instead.
+            .refreshable { await Task { await refresh() }.value }
             .ignoresSafeArea(edges: .top)
             .heroStatusBand(heroHeight: heroHeight, top: top)
         }

@@ -342,17 +342,17 @@ struct ShiftRow: View {
     var openable = false
     /// Added or changed since the person last looked at the week.
     var change: ShiftChange? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let callout = shift.calloutApproved == true
         HStack(spacing: 14) {
             if first { DayKey(day: day, today: today) } else { DayKey(day: day, today: today).hidden() }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
-                        .font(NV.Font.rowTitle).monospacedDigit()
-                        .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
-                        .strikethrough(callout, color: NV.Color.grey)
+                // The time is laid out first, so "Today" or "Tomorrow" beside it never cuts it short; at accessibility
+                // sizes the word moves under the time.
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))) {
+                    time.layoutPriority(1)
                     if !callout { marker }
                 }
                 Text(verbatim: Dotted.join([shift.positionName, shift.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
@@ -366,6 +366,14 @@ struct ShiftRow: View {
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
         .frame(minHeight: 60)
         .accessibilityElement(children: .combine)
+    }
+
+    private var time: some View {
+        let callout = shift.calloutApproved == true
+        return Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
+            .font(NV.Font.rowTitle).monospacedDigit()
+            .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
+            .strikethrough(callout, color: NV.Color.grey)
     }
 
     @ViewBuilder private var marker: some View {
