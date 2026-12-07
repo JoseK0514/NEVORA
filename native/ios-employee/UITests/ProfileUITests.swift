@@ -136,6 +136,12 @@ final class ProfileUITests: XCTestCase {
         from.press(forDuration: 0.05, thenDragTo: to)
     }
 
+    /// Waits until the element can be used.
+    private func enabled(_ element: XCUIElement, _ what: String, timeout: TimeInterval = 20) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: timeout), .completed, what)
+    }
+
     private func openContact(_ app: XCUIApplication, from row: String = "more.phone") {
         reveal(app, row).tap()
         XCTAssertTrue(app.textFields["contact.phone"].waitForExistence(timeout: 15), "Edit contact details opened")
@@ -191,6 +197,8 @@ final class ProfileUITests: XCTestCase {
     }
 
     final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0 }
+    /// Mid-edit only: contrast findings held until the audit ends, and where iOS's suggestion bubble sat.
+    final class Held: @unchecked Sendable { var contrast: [(frame: CGRect, line: String, detail: String)] = []; var bubbles: [CGRect] = [] }
 
     /// `editing`: the identifier of the field that has the keyboard, when the audit runs mid-edit.
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found, editing: String? = nil) throws {
@@ -216,6 +224,7 @@ final class ProfileUITests: XCTestCase {
         // The sign-in screen predates this work (Phase 0B); its own findings are listed apart for a follow-up, and only
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
+        let held = Held()
         try app.performAccessibilityAudit { @Sendable issue in
             // More's initials circle (MoreView's hero, unchanged here) keeps its letters inside a fixed circle; listed
             // apart for a follow-up.
@@ -239,6 +248,14 @@ final class ProfileUITests: XCTestCase {
                     found.lines.append("\(name) (system: SwiftUI's UIKitTextField hosting the field editor, \(editing) focused): \(issue.compactDescription)")
                     return true
                 }
+            }
+            // Mid-edit only: iOS's suggestion bubble (_UITextOption, the private view that floats under a focused field
+            // to offer text such as an address). It has no label of its own, and it's drawn over whatever sits under the
+            // field. Listed apart, and its frame is kept: our text it covers is judged after the audit, below.
+            if let editing, issue.detailedDescription.contains("_UITextOption") {
+                if let frame = issue.element?.frame { held.bubbles.append(frame) }
+                found.lines.append("\(name) (system: iOS's _UITextOption suggestion bubble under the focused \(editing) field): \(issue.compactDescription) at \(issue.element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+                return true
             }
             // A disabled control's dimmed words (WCAG 1.4.3 exempts inactive components); listed apart.
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled {
@@ -282,6 +299,12 @@ final class ProfileUITests: XCTestCase {
                 found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
                 return true
             }
+            // Mid-edit: hold a contrast finding until every finding is in, in case the suggestion bubble covers it.
+            if editing != nil, issue.auditType == .contrast, let element = issue.element {
+                held.contrast.append((element.frame, "\(issue.compactDescription) · \(element.label) at \(NSCoder.string(for: element.frame))",
+                                      issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")))
+                return true
+            }
             found.issues += 1
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
@@ -289,6 +312,16 @@ final class ProfileUITests: XCTestCase {
             found.lines.append("    detail: \(issue.detailedDescription.replacingOccurrences(of: "\n", with: " "))")
             if let element { found.lines.append("    element: \(element.debugDescription.split(separator: "\n").prefix(3).joined(separator: " | "))") }
             return true
+        }
+        // Our text counts as covered only where the bubble's frame overlaps it; anything else still counts.
+        for finding in held.contrast {
+            if held.bubbles.contains(where: { $0.intersects(finding.frame) }) {
+                found.lines.append("\(name) (measured through iOS's suggestion bubble, which overlaps it): \(finding.line)")
+            } else {
+                found.issues += 1
+                found.lines.append("\(name): \(finding.line)")
+                found.lines.append("    detail: \(finding.detail)")
+            }
         }
         found.lines.append("\(name): audited")
     }
@@ -430,6 +463,8 @@ final class ProfileUITests: XCTestCase {
 
         app.buttons["contact.resend"].tap()
         waitFor(text(app, containing: "Link sent to luis.ortiz"), "Resent")
+        // The first send already shows "Link sent", so wait for the resend to finish: both buttons stay off until then.
+        enabled(app.buttons["contact.cancelChange"], "Cancel change, once the resend is done")
         app.buttons["contact.cancelChange"].tap()
         waitFor(text(app, containing: "Email change cancelled"), "Cancelled")
         XCTAssertFalse(el(app, "contact.pending").exists, "No pending card after cancelling")
@@ -629,6 +664,8 @@ final class ProfileUITests: XCTestCase {
 
         app.buttons["contact.resend"].tap()
         waitFor(text(app, containing: "Link sent to ana.new"), "Resent")
+        // The first send already shows "Link sent", so wait for the resend to finish: both buttons stay off until then.
+        enabled(app.buttons["contact.cancelChange"], "Cancel change, once the resend is done")
         app.buttons["contact.cancelChange"].tap()
         waitFor(text(app, containing: "Email change cancelled"), "Cancelled")
         closeSheet(app)
