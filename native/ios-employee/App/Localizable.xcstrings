@@ -15901,16 +15901,6 @@
         }
       }
     },
-    "You’re all caught up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estás al día."
-          }
-        }
-      }
-    },
     "You’re already signed in.": {
       "localizations": {
         "es": {

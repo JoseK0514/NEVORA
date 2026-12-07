@@ -98,7 +98,7 @@ struct InboxSheet: View {
     private func empty(_ inbox: Inbox) -> some View {
         Group {
             if filter == .unread {
-                Moment(art: .allCaughtUp, title: Text("You’re all caught up."), message: Text("Nothing unread right now."))
+                Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("Nothing unread right now."))
             } else {
                 StatePanel(tone: .info, icon: "notifications", title: Text("No notifications yet."),
                            message: owner ? Text("Requests, missed clock-ins and team news show here.") : Text("Schedule, request and pay news shows here."))
