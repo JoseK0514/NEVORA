@@ -45,8 +45,7 @@ struct StoreKitClient: AppStoreClient {
     private static func transaction(_ result: VerificationResult<Transaction>) async -> StoreTransaction {
         let payload = result.unsafePayloadValue
         // Renewal info tells the server about Apple's billing grace period; the transaction alone still works without it.
-        var renewal: String?
-        if #available(iOS 17.2, *) { renewal = await payload.subscriptionStatus?.renewalInfo.jwsRepresentation }
+        let renewal = await payload.subscriptionStatus?.renewalInfo.jwsRepresentation
         return StoreTransaction(id: payload.id, productId: payload.productID, accountToken: payload.appAccountToken,
                                 signed: result.jwsRepresentation, renewal: renewal) {
             await payload.finish()

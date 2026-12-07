@@ -195,7 +195,7 @@ Decided by Jose on December 5, 2026:
 - **Close at the end of the paid period.** Offered next to close now. The company keeps working until then, the Owner
   can undo it, and then it closes on its own. This adds a scheduled close, which the November 16 backend contract
   left out.
-- **Minimum iOS.** Stays at iOS 17.
+- **Minimum iOS.** iOS 18 (Jose, Dec 7, 2026). Liquid Glass from iOS 26 applies only to system chrome.
 - **Plan prices (Jose, Dec 6, 2026).** The app sells the web's plans through the App Store at the same prices: Small
   $19 a month for up to 30 active employees, Team $29 for up to 50, the Owner not counted and both with the same
   features. The 30-day trial covers 50 and needs no card. Teams of 51 or more get a quote. Any Owner can buy. Details: `docs/native/pricing-and-subscription-contract.md`.
