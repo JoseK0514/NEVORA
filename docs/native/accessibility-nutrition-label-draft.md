@@ -1,6 +1,7 @@
 # iPhone app: Accessibility Nutrition Label, draft
 
-December 7, 2026. Draft only. Nothing here is entered in App Store Connect. Apple asks a developer to claim a feature only
+December 7, 2026. Draft only, kept for a later release: Jose decided the label stays blank for the first release (Dec 7,
+2026), with a VoiceOver script on TestFlight instead. Nothing here is entered in App Store Connect. Apple asks a developer to claim a feature only
 when people can complete the app's **common tasks** with it. For NEVORA that means two lists:
 
 - Employee: sign in, Home, see my schedule, clock in and out, request time off, ask for a time fix, and change my

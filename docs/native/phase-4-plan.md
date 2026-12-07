@@ -15,11 +15,11 @@ promotion or App Store submission. Local commits only. No push, PR, deploy, paid
 | Drag to move and resize shifts | A time grid (the week screen has lists only), Kit drag maths, the existing check and edit routes | Nothing | Build |
 | Undo the last schedule change | The store remembers the last edit; undo sends the same edit route with a version check | Nothing | Build |
 | Invite by QR code | The existing invitation (same token type and service) shown as a QR; one new native route, migration 0105 | Jose chose option A, 15 minutes (Dec 7) | Built, app and server |
-| AlarmKit break alarm | iOS 26 AlarmKit, `NSAlarmKitUsageDescription`, opt-in in More, availability guard | Jose: min iOS (below) | If time allows |
+| AlarmKit break alarm | iOS 26 AlarmKit, `NSAlarmKitUsageDescription`, opt-in in More, availability guard | Out of the first release (Jose, Dec 7) | Not built |
 | Owner "Today's floor" Live Activity | ActivityKit types in `Shared/`, push-to-start, the widget extension | Phase 3 (extension, push tokens, App Group) | Wait |
 | Push-updated Owner widgets | iOS 26 widget push (`apns-push-type: widgets`) on Phase 3's On now and Needs you | Phase 3, Push capability | Wait |
 | Control Center controls | `ControlWidget` (iOS 18) in the widget extension, driven by Phase 3's App Intents | Phase 3 | Wait |
-| Accessibility Nutrition Label | VoiceOver and 200% text pass on every common task | Jose's VoiceOver pass by hand | Draft only |
+| Accessibility Nutrition Label | VoiceOver and 200% text pass on every common task | Left blank for the first release (Jose, Dec 7) | Draft kept for later |
 
 Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
 
@@ -65,7 +65,7 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
       the same operation returns no link.
     - When the account is set up from a QR, the person gets an email notice (EN and ES, per voice.md), so a setup
       they didn't do is visible to them. Tests use stand-ins only.
-12. **AlarmKit break alarm** (if built): off by default, in More, only on iOS 26 or later with AlarmKit authorized; it
+12. **AlarmKit break alarm** (out of the first release, Jose, Dec 7, 2026; kept for later): off by default, in More, only on iOS 26 or later with AlarmKit authorized; it
     alarms at the end of the break the person starts on the Clocker. Its copy says the alarm is a reminder and the
     Clocker record is what counts.
 
@@ -75,10 +75,11 @@ Features the web keeps off (pay, open shifts, cover offers, Updates) stay off.
    anything looser goes back to Jose.
 2. **Apple account:** Push Notifications and App Groups (Phase 3's list) also unlock the Owner Live Activity and widget
    push here. AlarmKit needs no capability, only the usage string.
-3. **Minimum iOS:** AlarmKit and widget push need iOS 26; Control Center controls need iOS 18. With iOS 17.0 kept, each
-   sits behind an availability guard. Raising the minimum removes the guards. Not blocking.
-4. **VoiceOver by hand:** the Accessibility Nutrition Label can't be claimed until Jose (or a tester) completes every
-   common task with VoiceOver and at 200% text. The draft lists what to claim and how each was checked.
+3. **Minimum iOS:** decided Dec 7, 2026: iOS 18 (merged from `ios-nevora` at `c37f2a2b3`). Phase 4 code has no
+   availability checks below it.
+4. **VoiceOver:** decided Dec 7, 2026: the App Store accessibility label stays blank for the first release. A
+   30-minute VoiceOver script runs on TestFlight instead (written by the parent session); Phase 4 keeps its VoiceOver
+   labels and actions (Day grid blocks, Undo, the QR sheet) ready for it. The draft stays for a later release.
 
 ## Server work: invitation link (built here, Dec 7, 2026)
 
@@ -154,14 +155,17 @@ new tables, so code without the migration would fail those reads.
   stand-ins, each test alone; leak scan 0 in every run (the Owner password and every QR proof issued):
   - Phase4ScheduleUITests: test1 (EN drag, resize, undo) pass, also with Reduce Motion (set back to off and read back);
     test2 (ES) pass after the fix below; test4 (ES, largest text, list fallback) pass; test3 (refusals) **open**: the
-    refusals work, but the audit still counts one "Text clipped" with no element on the refused-check screen.
+    refusals work, but the audit still counts one "Text clipped" with no element on the refused-check screen. The
+    contrast reading on the "changed since" note was confirmed on the recheck in 1 of the 3 runs that reached that
+    screen and not in the other 2, including the last run: not real (the note was read during its arrival). Not rerun
+    with a wait-until-hittable step, since the Simulator went back first.
   - Phase4InviteCodeUITests: test1 (show and leave), test2 (not available), test3 (ES, largest text) pass. Only the
     intro and after-leaving images are kept; nothing captured while a code showed.
   - OwnerScheduleUITests 5/5 pass (on the build before the hour-column change).
   - Fixed from these runs (`3de6cc0ec`): the hour column now scales and never shrinks its labels (the audit reported
     the shrunk labels as clipped); Spanish times no longer end a sentence ("p. m.." read twice); the scheme keeps no
     automatic screenshots or screen recording; the refusal test lets the grid settle before its first hold.
-- AlarmKit break alarm: deferred, not built. It needs the minimum iOS decision and adds a new permission prompt; it
-  goes in a later phase.
+- AlarmKit break alarm: out of the first release (Jose, Dec 7, 2026); not built.
+- Accessibility Nutrition Label: left blank for the first release; the draft stays for later.
 - Release sequence: Codex deploys `0105` then the app code to a Vercel Preview for hosted QA, then Development
   acceptance, then Jose approves the exact build before any main merge, production promotion or App Store submission.
