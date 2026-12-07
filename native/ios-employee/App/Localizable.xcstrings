@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (%lld days)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%lld días)"
+          }
+        }
+      }
+    },
+    "%@ (1 day)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (1 día)"
+          }
+        }
+      }
+    },
     "%@ a month": {
       "localizations": {
         "es": {
@@ -51,12 +71,42 @@
         }
       }
     },
+    "%@ can’t take it any more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya no puede tomarlo."
+          }
+        }
+      }
+    },
+    "%@ can’t work": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no puede trabajar"
+          }
+        }
+      }
+    },
     "%@ closes on %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ cierra el %2$@"
+          }
+        }
+      }
+    },
+    "%@ doesn’t have a PIN yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ todavía no tiene PIN."
           }
         }
       }
@@ -81,6 +131,26 @@
         }
       }
     },
+    "%@ got it in the last 15 minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lo recibió en los últimos 15 minutos."
+          }
+        }
+      }
+    },
+    "%@ has %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene %@."
+          }
+        }
+      }
+    },
     "%@ has %lld shifts during this time off.": {
       "localizations": {
         "es": {
@@ -101,12 +171,32 @@
         }
       }
     },
+    "%@ has a PIN.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene un PIN."
+          }
+        }
+      }
+    },
     "%@ has another Owner now, so you can delete your own account.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ ya tiene otro dueño, así que puedes borrar tu propia cuenta."
+          }
+        }
+      }
+    },
+    "%@ has no time off balance.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no tiene balance de tiempo libre."
           }
         }
       }
@@ -131,12 +221,32 @@
         }
       }
     },
+    "%@ in breaks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ en descansos"
+          }
+        }
+      }
+    },
     "%@ is active again. They sign in again to start.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Reactivaste a %@. Ya puede iniciar sesión otra vez."
+          }
+        }
+      }
+    },
+    "%@ is covering it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lo está cubriendo"
           }
         }
       }
@@ -161,6 +271,16 @@
         }
       }
     },
+    "%@ is signed out of the Clocker and uses the new PIN from now on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sale del Clocker y usa el PIN nuevo de ahora en adelante."
+          }
+        }
+      }
+    },
     "%@ keeps running. Then you delete your account.": {
       "localizations": {
         "es": {
@@ -181,12 +301,32 @@
         }
       }
     },
+    "%@ recorded.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ registrado."
+          }
+        }
+      }
+    },
     "%@ stays open.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ sigue abierta."
+          }
+        }
+      }
+    },
+    "%@ wants to take it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere tomarlo"
           }
         }
       }
@@ -251,6 +391,16 @@
         }
       }
     },
+    "%@, not clocked out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, sin ponchar salida"
+          }
+        }
+      }
+    },
     "%@: each period needs to end after it starts.": {
       "localizations": {
         "es": {
@@ -277,6 +427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ h"
+          }
+        }
+      }
+    },
+    "%@ h this week, %@ h with this shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ h esta semana, %@ h con este turno"
           }
         }
       }
@@ -427,6 +587,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld más"
           }
         }
       }
@@ -587,6 +757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld personas por debajo de su meta semanal"
+          }
+        }
+      }
+    },
+    "%lld ready to approve": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas para aprobar"
           }
         }
       }
@@ -971,6 +1151,16 @@
         }
       }
     },
+    "1 ready to approve": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lista para aprobar"
+          }
+        }
+      }
+    },
     "1 request to answer": {
       "localizations": {
         "es": {
@@ -1071,12 +1261,42 @@
         }
       }
     },
+    "A break has no end. Use Fix time on its shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un descanso no tiene final. Usa Corregir hora en su turno."
+          }
+        }
+      }
+    },
+    "A code can’t be made for them right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se le puede crear un código en este momento."
+          }
+        }
+      }
+    },
     "A day, several days or part of a day": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Un día, varios días o parte de un día"
+          }
+        }
+      }
+    },
+    "A fix for this time is already waiting. Decide it in Requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay una corrección pendiente para este tiempo. Decídela en Solicitudes."
           }
         }
       }
@@ -1141,6 +1361,26 @@
         }
       }
     },
+    "A reset code or their Clocker PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un código de restablecer o su PIN del Clocker"
+          }
+        }
+      }
+    },
+    "A scheduled shift has no time. Settle it on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un turno programado no tiene horas. Resuélvelo en la web."
+          }
+        }
+      }
+    },
     "A scheduling rule couldn’t be checked": {
       "localizations": {
         "es": {
@@ -1167,6 +1407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se rechazó cubrir un turno"
+          }
+        }
+      }
+    },
+    "A shift has no clock-out. Use Fix time on it to add the end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un turno no tiene salida. Usa Corregir hora en él para añadir el final."
           }
         }
       }
@@ -1231,12 +1481,32 @@
         }
       }
     },
+    "A spreadsheet file to share": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo de hoja de cálculo para compartir"
+          }
+        }
+      }
+    },
     "A team update was shared with you": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Se compartió contigo un aviso del equipo"
+          }
+        }
+      }
+    },
+    "A time fix is waiting. Decide it in Requests first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay una corrección pendiente. Decídela primero en Solicitudes."
           }
         }
       }
@@ -1331,12 +1601,32 @@
         }
       }
     },
+    "Add %@ h to %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Añadir %@ h a %@?"
+          }
+        }
+      }
+    },
     "Add a few words about what happened.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Escribe unas palabras sobre lo que pasó."
+          }
+        }
+      }
+    },
+    "Add a note of up to 500 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una nota de hasta 500 caracteres."
           }
         }
       }
@@ -1431,6 +1721,16 @@
         }
       }
     },
+    "Add time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir tiempo"
+          }
+        }
+      }
+    },
     "Add to Calendar": {
       "localizations": {
         "es": {
@@ -1461,6 +1761,16 @@
         }
       }
     },
+    "Added %@ h to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadieron %@ h a %@."
+          }
+        }
+      }
+    },
     "Added to your calendar.": {
       "localizations": {
         "es": {
@@ -1487,6 +1797,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lo añade otra vez"
+          }
+        }
+      }
+    },
+    "Adjust": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar"
+          }
+        }
+      }
+    },
+    "Adjust %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustar %@"
+          }
+        }
+      }
+    },
+    "Adjustment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste"
+          }
+        }
+      }
+    },
+    "After the deadline, people can’t change this week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de la fecha límite, nadie puede cambiar esta semana."
           }
         }
       }
@@ -1601,6 +1951,16 @@
         }
       }
     },
+    "Anyone could guess that PIN. Choose another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera podría adivinar ese PIN. Escoge otro."
+          }
+        }
+      }
+    },
     "Anything the person should know": {
       "localizations": {
         "es": {
@@ -1661,12 +2021,72 @@
         }
       }
     },
+    "Approve %@’s week?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar la semana de %@?"
+          }
+        }
+      }
+    },
+    "Approve %lld timecards?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar %lld tarjetas?"
+          }
+        }
+      }
+    },
+    "Approve 1 timecard?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar 1 tarjeta?"
+          }
+        }
+      }
+    },
+    "Approve all clean": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar todas las limpias"
+          }
+        }
+      }
+    },
     "Approve this request?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "¿Aprobar esta solicitud?"
+          }
+        }
+      }
+    },
+    "Approve week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar semana"
+          }
+        }
+      }
+    },
+    "Approve weeks and fix time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprueba semanas y corrige horas"
           }
         }
       }
@@ -1687,6 +2107,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprobado"
+          }
+        }
+      }
+    },
+    "Approved %lld timecards.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aprobaron %lld tarjetas."
+          }
+        }
+      }
+    },
+    "Approved 1 timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aprobó 1 tarjeta."
           }
         }
       }
@@ -1821,6 +2261,26 @@
         }
       }
     },
+    "Availability didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La disponibilidad no cargó."
+          }
+        }
+      }
+    },
+    "Availability didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La disponibilidad no se actualizó."
+          }
+        }
+      }
+    },
     "Availability is turned off at your workplace.": {
       "localizations": {
         "es": {
@@ -1891,6 +2351,16 @@
         }
       }
     },
+    "Balances, history and adjustments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances, historial y ajustes"
+          }
+        }
+      }
+    },
     "Before you delete your account, choose what happens to %@.": {
       "localizations": {
         "es": {
@@ -1957,6 +2427,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descanso"
+          }
+        }
+      }
+    },
+    "Break end": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final del descanso"
+          }
+        }
+      }
+    },
+    "Break not ended": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descanso sin terminar"
+          }
+        }
+      }
+    },
+    "Break start": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio del descanso"
           }
         }
       }
@@ -2121,12 +2621,32 @@
         }
       }
     },
+    "Carried over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastrado"
+          }
+        }
+      }
+    },
     "Change": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar"
+          }
+        }
+      }
+    },
+    "Change deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar fecha límite"
           }
         }
       }
@@ -2167,6 +2687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiado"
+          }
+        }
+      }
+    },
+    "Changed by an approved fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado por una corrección aprobada"
           }
         }
       }
@@ -2221,6 +2751,16 @@
         }
       }
     },
+    "Check on the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar en la web"
+          }
+        }
+      }
+    },
     "Check the address with your Owner and try again.": {
       "localizations": {
         "es": {
@@ -2257,6 +2797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisa los campos de contraseña e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Check the spelling, or choose All.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa cómo está escrito, o escoge Todo."
           }
         }
       }
@@ -2367,6 +2917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revisando sus turnos para estos días"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando…"
           }
         }
       }
@@ -2551,6 +3111,16 @@
         }
       }
     },
+    "Choose up to 31 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escoge hasta 31 días."
+          }
+        }
+      }
+    },
     "Choose your password": {
       "localizations": {
         "es": {
@@ -2571,12 +3141,32 @@
         }
       }
     },
+    "Clock in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponchar entrada"
+          }
+        }
+      }
+    },
     "Clock in or out": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Entrada o salida"
+          }
+        }
+      }
+    },
+    "Clock out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponchar salida"
           }
         }
       }
@@ -2597,6 +3187,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "En turno ahora"
+          }
+        }
+      }
+    },
+    "Clocker PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN del Clocker"
+          }
+        }
+      }
+    },
+    "Clocker checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisiones del Clocker"
+          }
+        }
+      }
+    },
+    "Clocker checks didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las revisiones del Clocker no cargaron."
           }
         }
       }
@@ -2697,6 +3317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hace falta para cerrar, así que todavía no se puede cambiar nada."
+          }
+        }
+      }
+    },
+    "Code to scan with their phone’s camera": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código para escanear con la cámara de su teléfono"
           }
         }
       }
@@ -2961,6 +3591,16 @@
         }
       }
     },
+    "Copy link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar enlace"
+          }
+        }
+      }
+    },
     "Copy the link from the email and try again.": {
       "localizations": {
         "es": {
@@ -3001,12 +3641,52 @@
         }
       }
     },
+    "Couldn’t create the file. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo crear el archivo. Intenta otra vez."
+          }
+        }
+      }
+    },
+    "Couldn’t load this part of history.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar esta parte del historial."
+          }
+        }
+      }
+    },
+    "Counts from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta desde"
+          }
+        }
+      }
+    },
     "Cover": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cubrir turno"
+          }
+        }
+      }
+    },
+    "Cover isn’t open for this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cubierta no está abierta para este turno."
           }
         }
       }
@@ -3057,6 +3737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crear mi compañía"
+          }
+        }
+      }
+    },
+    "Create reset code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear código de restablecer"
           }
         }
       }
@@ -3161,6 +3851,46 @@
         }
       }
     },
+    "Deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha límite"
+          }
+        }
+      }
+    },
+    "Deadline removed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha límite eliminada."
+          }
+        }
+      }
+    },
+    "Deadline saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha límite guardada."
+          }
+        }
+      }
+    },
+    "Decide it in Requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decídelo en Solicitudes."
+          }
+        }
+      }
+    },
     "Decided": {
       "localizations": {
         "es": {
@@ -3171,12 +3901,42 @@
         }
       }
     },
-    "Decided requests": {
+    "Decided %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solicitudes decididas"
+            "value": "Decidida el %@"
+          }
+        }
+      }
+    },
+    "Decided %@ by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decidida el %@ por %@"
+          }
+        }
+      }
+    },
+    "Decided by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decidida por %@"
+          }
+        }
+      }
+    },
+    "Decided requests, by person and type": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitudes decididas, por persona y tipo"
           }
         }
       }
@@ -3407,6 +4167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Antes"
+          }
+        }
+      }
+    },
+    "Earned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acumulado"
           }
         }
       }
@@ -3771,6 +4541,16 @@
         }
       }
     },
+    "Enter the hours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe las horas."
+          }
+        }
+      }
+    },
     "Enter their first name": {
       "localizations": {
         "es": {
@@ -3891,12 +4671,32 @@
         }
       }
     },
+    "Everyone here was sent it in the last 15 minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A todos aquí se les envió en los últimos 15 minutos."
+          }
+        }
+      }
+    },
     "Everyone is active.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Todas las personas están activas."
+          }
+        }
+      }
+    },
+    "Everyone is already working, off or over their hours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos ya están trabajando, libres o pasados de horas."
           }
         }
       }
@@ -3951,6 +4751,16 @@
         }
       }
     },
+    "Everyone you picked got it in the last 15 minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los que escogiste lo recibieron en los últimos 15 minutos."
+          }
+        }
+      }
+    },
     "Everything works until then. After that, everyone is signed out and your account is deleted. Reference %@": {
       "localizations": {
         "es": {
@@ -3971,6 +4781,16 @@
         }
       }
     },
+    "Export hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar horas"
+          }
+        }
+      }
+    },
     "Family emergency": {
       "localizations": {
         "es": {
@@ -3981,12 +4801,52 @@
         }
       }
     },
+    "File language": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma del archivo"
+          }
+        }
+      }
+    },
     "Final": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Final"
+          }
+        }
+      }
+    },
+    "Find cover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar cubierta"
+          }
+        }
+      }
+    },
+    "Find cover didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar cubierta no cargó."
+          }
+        }
+      }
+    },
+    "Find cover for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar cubierta para %@"
           }
         }
       }
@@ -4061,12 +4921,32 @@
         }
       }
     },
+    "Fix before approving": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrige antes de aprobar"
+          }
+        }
+      }
+    },
     "Fix my time": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Corregir mi tiempo"
+          }
+        }
+      }
+    },
+    "Fix sent for review. Someone other than you and %@ decides it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección enviada para revisión. La decide alguien que no seas tú ni %@."
           }
         }
       }
@@ -4091,6 +4971,26 @@
         }
       }
     },
+    "Fix time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir hora"
+          }
+        }
+      }
+    },
+    "Fix time, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir hora, %@"
+          }
+        }
+      }
+    },
     "Fix waiting": {
       "localizations": {
         "es": {
@@ -4111,6 +5011,36 @@
         }
       }
     },
+    "For example, an agreed day off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, un día libre acordado"
+          }
+        }
+      }
+    },
+    "For example, forgot to clock out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, olvidó ponchar la salida"
+          }
+        }
+      }
+    },
+    "For example, in person, with their ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, en persona, con su identificación"
+          }
+        }
+      }
+    },
     "For part of a day, pick a single day.": {
       "localizations": {
         "es": {
@@ -4121,12 +5051,42 @@
         }
       }
     },
+    "For when %@ can’t sign in. They choose a new password with it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para cuando %@ no pueda entrar. Con él escoge una contraseña nueva."
+          }
+        }
+      }
+    },
+    "For your own account, use Forgot password on the sign-in screen.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para tu propia cuenta, usa Olvidé mi contraseña en la pantalla de entrada."
+          }
+        }
+      }
+    },
     "Forgot password?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "¿Olvidaste tu contraseña?"
+          }
+        }
+      }
+    },
+    "Four digits. We suggested one; you can change it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuatro dígitos. Te sugerimos uno; puedes cambiarlo."
           }
         }
       }
@@ -4157,6 +5117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparando tu cuenta de dueño"
+          }
+        }
+      }
+    },
+    "Give them this code in person. It works until %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dale este código en persona. Sirve hasta las %@."
           }
         }
       }
@@ -4221,6 +5191,16 @@
         }
       }
     },
+    "Help them sign in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayúdale a entrar"
+          }
+        }
+      }
+    },
     "Hi, %@": {
       "localizations": {
         "es": {
@@ -4261,12 +5241,22 @@
         }
       }
     },
-    "History and every request on the web": {
+    "History didn’t load.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El historial y todas las solicitudes en la web"
+            "value": "El historial no cargó."
+          }
+        }
+      }
+    },
+    "History didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial no se actualizó."
           }
         }
       }
@@ -4287,6 +5277,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicio no se actualizó."
+          }
+        }
+      }
+    },
+    "Hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horas"
+          }
+        }
+      }
+    },
+    "How did you confirm it’s them?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cómo confirmaste que es esa persona?"
           }
         }
       }
@@ -4347,6 +5357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si los datos coinciden con una cuenta activa, te enviamos un enlace."
+          }
+        }
+      }
+    },
+    "If they worked, open their timecard and use Fix time to add it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si trabajó, abre su tarjeta y usa Corregir hora para añadirlo."
           }
         }
       }
@@ -4531,6 +5551,26 @@
         }
       }
     },
+    "It couldn’t be approved right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo aprobar en este momento."
+          }
+        }
+      }
+    },
+    "It didn’t save. The balance can’t go below zero or be dated after today. Check and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se guardó. El balance no puede bajar de cero ni tener fecha después de hoy. Revisa e intenta otra vez."
+          }
+        }
+      }
+    },
     "It doesn’t end your job. Talk to your manager about that.": {
       "localizations": {
         "es": {
@@ -4547,6 +5587,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terminó el %@. Elige un plan abajo para reabrir NEVORA para tu equipo. Tus registros se conservan."
+          }
+        }
+      }
+    },
+    "It shows in %@’s history with your note.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece en el historial de %@ con tu nota."
+          }
+        }
+      }
+    },
+    "It wasn’t sent. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se envió. Intenta otra vez en un momento."
           }
         }
       }
@@ -4577,6 +5637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Su enlace ya no funciona. Envía otra a %@."
+          }
+        }
+      }
+    },
+    "It’s already on their timecard. Nothing else to do.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está en su tarjeta. No hay nada más que hacer."
           }
         }
       }
@@ -4811,6 +5881,16 @@
         }
       }
     },
+    "Link copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace copiado"
+          }
+        }
+      }
+    },
     "Link from the email": {
       "localizations": {
         "es": {
@@ -4891,6 +5971,16 @@
         }
       }
     },
+    "Locked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrada"
+          }
+        }
+      }
+    },
     "Longer than the shift length limit": {
       "localizations": {
         "es": {
@@ -4937,6 +6027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hacer dueño a otra persona"
+          }
+        }
+      }
+    },
+    "Manage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrar"
           }
         }
       }
@@ -4997,6 +6097,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Podría generar horas extra"
+          }
+        }
+      }
+    },
+    "Missed punch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponche omitido"
+          }
+        }
+      }
+    },
+    "Missed shift to settle": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno omitido por resolver"
           }
         }
       }
@@ -5281,12 +6401,32 @@
         }
       }
     },
+    "Needs your OK": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita tu aprobación"
+          }
+        }
+      }
+    },
     "Needs your answer": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Espera tu respuesta"
+          }
+        }
+      }
+    },
+    "New PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN nuevo"
           }
         }
       }
@@ -5391,6 +6531,16 @@
         }
       }
     },
+    "No Clocker checks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay revisiones del Clocker"
+          }
+        }
+      }
+    },
     "No NEVORA subscription on this Apple Account": {
       "localizations": {
         "es": {
@@ -5417,6 +6567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No choca con el horario de esta semana."
+          }
+        }
+      }
+    },
+    "No deadline for this week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay fecha límite para esta semana"
           }
         }
       }
@@ -5471,6 +6631,26 @@
         }
       }
     },
+    "No one by that name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie con ese nombre"
+          }
+        }
+      }
+    },
+    "No one else can take this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie más puede tomar este turno."
+          }
+        }
+      }
+    },
     "No one else is scheduled at %@ during this shift.": {
       "localizations": {
         "es": {
@@ -5497,6 +6677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nadie ha visto este borrador."
+          }
+        }
+      }
+    },
+    "No one has sent availability for this week yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie ha enviado su disponibilidad para esta semana todavía."
           }
         }
       }
@@ -5641,6 +6831,16 @@
         }
       }
     },
+    "No time recorded this week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay tiempo registrado esta semana"
+          }
+        }
+      }
+    },
     "No time recorded this week.": {
       "localizations": {
         "es": {
@@ -5711,6 +6911,16 @@
         }
       }
     },
+    "Not available all week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No disponible en toda la semana"
+          }
+        }
+      }
+    },
     "Not available yet": {
       "localizations": {
         "es": {
@@ -5747,6 +6957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No estás en turno. No hay tiempo registrado hoy."
+          }
+        }
+      }
+    },
+    "Not clocked out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin ponchar salida"
           }
         }
       }
@@ -5797,6 +7017,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No cumple los requisitos del puesto"
+          }
+        }
+      }
+    },
+    "Not sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No enviada"
+          }
+        }
+      }
+    },
+    "Not sent: %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No enviadas: %@."
           }
         }
       }
@@ -5871,12 +7111,32 @@
         }
       }
     },
+    "Nothing decided yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada decidido todavía"
+          }
+        }
+      }
+    },
     "Nothing is charged until you subscribe.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se cobra nada hasta que te suscribas."
+          }
+        }
+      }
+    },
+    "Nothing is emailed or texted. A new code stops the last one working.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se envía nada por correo ni por texto. Un código nuevo anula el anterior."
           }
         }
       }
@@ -5921,12 +7181,32 @@
         }
       }
     },
+    "Nothing ready to approve": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada listo para aprobar"
+          }
+        }
+      }
+    },
     "Nothing recorded": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Nada registrado"
+          }
+        }
+      }
+    },
+    "Nothing recorded yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada registrado todavía."
           }
         }
       }
@@ -6191,12 +7471,62 @@
         }
       }
     },
+    "Offer the shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ofrecer el turno"
+          }
+        }
+      }
+    },
+    "Offer to %lld people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ofrecer a %lld personas"
+          }
+        }
+      }
+    },
+    "Offer to 1 person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ofrecer a 1 persona"
+          }
+        }
+      }
+    },
     "Offline · Updated %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sin conexión · Actualizado %@"
+          }
+        }
+      }
+    },
+    "Older entries are on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las entradas anteriores están en la web."
+          }
+        }
+      }
+    },
+    "Older time off is on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tiempo libre más antiguo está en la web."
           }
         }
       }
@@ -6291,6 +7621,16 @@
         }
       }
     },
+    "Only an approved can’t-work opens it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se abre cuando apruebas un no puedo trabajar."
+          }
+        }
+      }
+    },
     "Only the Owner can add people.": {
       "localizations": {
         "es": {
@@ -6371,12 +7711,42 @@
         }
       }
     },
+    "Open until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abierto hasta el %@"
+          }
+        }
+      }
+    },
+    "Opening balance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance inicial"
+          }
+        }
+      }
+    },
     "Opens Edit contact details": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Abre Editar datos de contacto"
+          }
+        }
+      }
+    },
+    "Opens Find cover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Buscar cubierta"
           }
         }
       }
@@ -6501,12 +7871,32 @@
         }
       }
     },
+    "Over %@ h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más de %@ h"
+          }
+        }
+      }
+    },
     "Over the daily hours limit": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pasa del límite de horas por día"
+          }
+        }
+      }
+    },
+    "Over their hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasado de sus horas"
           }
         }
       }
@@ -6551,12 +7941,32 @@
         }
       }
     },
+    "PIN saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN guardado"
+          }
+        }
+      }
+    },
     "Paid time off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Días libres pagados"
+          }
+        }
+      }
+    },
+    "Paid time off isn’t set up for your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tiempo libre pagado no está configurado para tu compañía."
           }
         }
       }
@@ -6627,6 +8037,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personas"
+          }
+        }
+      }
+    },
+    "People can change this week until it starts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos pueden cambiar esta semana hasta que empiece."
+          }
+        }
+      }
+    },
+    "People can’t change this week any more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya nadie puede cambiar esta semana."
           }
         }
       }
@@ -6931,6 +8361,16 @@
         }
       }
     },
+    "Punch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponche"
+          }
+        }
+      }
+    },
     "Quick actions": {
       "localizations": {
         "es": {
@@ -6971,6 +8411,16 @@
         }
       }
     },
+    "Ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista"
+          }
+        }
+      }
+    },
     "Reason": {
       "localizations": {
         "es": {
@@ -6987,6 +8437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrado"
+          }
+        }
+      }
+    },
+    "Recorded hours from timecards, as on the web’s Reports page. Payroll is on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horas registradas de las tarjetas de tiempo, como en la página de Informes de la web. La nómina está en la web."
           }
         }
       }
@@ -7011,6 +8471,36 @@
         }
       }
     },
+    "Remove %@ h from %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar %@ h de %@?"
+          }
+        }
+      }
+    },
+    "Remove deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar fecha límite"
+          }
+        }
+      }
+    },
+    "Remove the deadline?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar la fecha límite?"
+          }
+        }
+      }
+    },
     "Remove this period": {
       "localizations": {
         "es": {
@@ -7021,12 +8511,32 @@
         }
       }
     },
+    "Remove time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar tiempo"
+          }
+        }
+      }
+    },
     "Removed": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Quitado"
+          }
+        }
+      }
+    },
+    "Removed %@ h from %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitaron %@ h de %@."
           }
         }
       }
@@ -7047,6 +8557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitado, sin publicar"
+          }
+        }
+      }
+    },
+    "Request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud"
           }
         }
       }
@@ -7191,6 +8711,26 @@
         }
       }
     },
+    "Reset code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de restablecer"
+          }
+        }
+      }
+    },
+    "Reset code ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de restablecer listo"
+          }
+        }
+      }
+    },
     "Reset link": {
       "localizations": {
         "es": {
@@ -7271,12 +8811,32 @@
         }
       }
     },
+    "Said they’re available": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dijo que está disponible"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Guardar"
+          }
+        }
+      }
+    },
+    "Save PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar PIN"
           }
         }
       }
@@ -7321,12 +8881,62 @@
         }
       }
     },
+    "Save deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar fecha límite"
+          }
+        }
+      }
+    },
+    "Save this PIN?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar este PIN?"
+          }
+        }
+      }
+    },
+    "Saved. Give %@ this PIN in person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado. Dale este PIN a %@ en persona."
+          }
+        }
+      }
+    },
     "Saved. Your manager sees these hours.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Guardado. Tu gerente ve estas horas."
+          }
+        }
+      }
+    },
+    "Say a little more: at least 10 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explica un poco más: por lo menos 10 caracteres."
+          }
+        }
+      }
+    },
+    "Say how you confirmed it’s them, in 10 to 500 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di cómo confirmaste que es esa persona, en 10 a 500 caracteres."
           }
         }
       }
@@ -7431,6 +9041,16 @@
         }
       }
     },
+    "Search by name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar por nombre"
+          }
+        }
+      }
+    },
     "Search by name, ID or location": {
       "localizations": {
         "es": {
@@ -7447,6 +9067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ve tu horario, tus horas registradas y tus días libres."
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar"
           }
         }
       }
@@ -7531,6 +9161,26 @@
         }
       }
     },
+    "Send this shift to %lld people?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar este turno a %lld personas?"
+          }
+        }
+      }
+    },
+    "Send this shift to 1 person?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar este turno a 1 persona?"
+          }
+        }
+      }
+    },
     "Send to your manager": {
       "localizations": {
         "es": {
@@ -7576,7 +9226,37 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviado"
+            "value": "Enviada"
+          }
+        }
+      }
+    },
+    "Sent %lld min ago.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado hace %lld min."
+          }
+        }
+      }
+    },
+    "Sent %lld min ago. You can ask again in %lld min.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado hace %lld min. Puedes pedirlo otra vez en %lld min."
+          }
+        }
+      }
+    },
+    "Sent at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado a las %@."
           }
         }
       }
@@ -7586,7 +9266,37 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviado para revisión"
+            "value": "Enviada para revisión"
+          }
+        }
+      }
+    },
+    "Sent less than 1 min ago.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado hace menos de 1 min."
+          }
+        }
+      }
+    },
+    "Sent less than 1 min ago. You can ask again in %lld min.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado hace menos de 1 min. Puedes pedirlo otra vez en %lld min."
+          }
+        }
+      }
+    },
+    "Sent to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado a %@."
           }
         }
       }
@@ -7597,6 +9307,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviado a tu gerente"
+          }
+        }
+      }
+    },
+    "Set a PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignar un PIN"
+          }
+        }
+      }
+    },
+    "Set a new PIN": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignar un PIN nuevo"
+          }
+        }
+      }
+    },
+    "Set deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poner fecha límite"
+          }
+        }
+      }
+    },
+    "Set it up on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configúralo en la web."
           }
         }
       }
@@ -7751,6 +9501,16 @@
         }
       }
     },
+    "Shift over 12 h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno de más de 12 h"
+          }
+        }
+      }
+    },
     "Shift pick-up": {
       "localizations": {
         "es": {
@@ -7821,6 +9581,26 @@
         }
       }
     },
+    "Shift times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horas del turno"
+          }
+        }
+      }
+    },
+    "Shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turnos"
+          }
+        }
+      }
+    },
     "Shifts for this week and next show here once they’re published.": {
       "localizations": {
         "es": {
@@ -7867,6 +9647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar"
+          }
+        }
+      }
+    },
+    "Show older": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar anteriores"
           }
         }
       }
@@ -8061,6 +9851,36 @@
         }
       }
     },
+    "Some of your company’s rules aren’t set up, so this list may leave people out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas reglas de tu compañía no están configuradas, así que esta lista puede dejar gente fuera."
+          }
+        }
+      }
+    },
+    "Someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien"
+          }
+        }
+      }
+    },
+    "Someone already took this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien ya tomó este turno."
+          }
+        }
+      }
+    },
     "Someone changed this shift after it loaded. Nothing was deleted. The schedule now shows their change.": {
       "localizations": {
         "es": {
@@ -8101,6 +9921,16 @@
         }
       }
     },
+    "Someone else already uses that PIN.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona ya usa ese PIN."
+          }
+        }
+      }
+    },
     "Someone else at your workplace already uses this email. Enter a different one": {
       "localizations": {
         "es": {
@@ -8117,6 +9947,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alguien no ha ponchado entrada"
+          }
+        }
+      }
+    },
+    "Someone other than you and %@ reviews it. Nothing changes on the timecard until then.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La revisa alguien que no seas tú ni %@. Nada cambia en la tarjeta hasta entonces."
           }
         }
       }
@@ -8147,6 +9987,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Algo te dificulta usar NEVORA?"
+          }
+        }
+      }
+    },
+    "Something needs a look on the web first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay algo que revisar primero en la web."
+          }
+        }
+      }
+    },
+    "Something on it needs fixing first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo en ella hay que corregirlo primero."
           }
         }
       }
@@ -8231,6 +10091,16 @@
         }
       }
     },
+    "Still owe availability": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía deben su disponibilidad"
+          }
+        }
+      }
+    },
     "Still to review": {
       "localizations": {
         "es": {
@@ -8247,6 +10117,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seguimos en eso. No tienes que tocar otra vez."
+          }
+        }
+      }
+    },
+    "Stopped at %@: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se detuvo en %@: %@"
+          }
+        }
+      }
+    },
+    "Stopped at %@: their time changed. Check it and approve again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se detuvo en %@: su tiempo cambió. Revísalo y aprueba otra vez."
+          }
+        }
+      }
+    },
+    "Stopped at %@: we couldn’t confirm it. Pull down to check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se detuvo en %@: no pudimos confirmarlo. Desliza hacia abajo para revisar."
+          }
+        }
+      }
+    },
+    "Stopped at %@: you’re offline.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se detuvo en %@: no tienes conexión."
           }
         }
       }
@@ -8337,6 +10247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar con %@"
+          }
+        }
+      }
+    },
+    "Swaps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios"
           }
         }
       }
@@ -8451,12 +10371,32 @@
         }
       }
     },
+    "That PIN can’t be used. Choose another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese PIN no se puede usar. Escoge otro."
+          }
+        }
+      }
+    },
     "That address is in use. Try another.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Esa dirección ya está en uso. Prueba otra."
+          }
+        }
+      }
+    },
+    "That deadline can’t be used. Choose another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa fecha límite no se puede usar. Escoge otra."
           }
         }
       }
@@ -8631,6 +10571,46 @@
         }
       }
     },
+    "That week is final.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa semana es final."
+          }
+        }
+      }
+    },
+    "The Clocker didn’t know which punch it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Clocker no supo cuál ponche era."
+          }
+        }
+      }
+    },
+    "The Clocker recorded nothing for this punch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Clocker no registró nada para este ponche."
+          }
+        }
+      }
+    },
+    "The balance didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El balance no cargó."
+          }
+        }
+      }
+    },
     "The bell on Home keeps all your notifications either way. Signing out turns them off for this iPhone.": {
       "localizations": {
         "es": {
@@ -8677,6 +10657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La vista previa de la copia no cargó."
+          }
+        }
+      }
+    },
+    "The cover changed. Check the list and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cubierta cambió. Revisa la lista e intenta otra vez."
           }
         }
       }
@@ -8831,6 +10821,16 @@
         }
       }
     },
+    "The people you picked can’t take it any more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las personas que escogiste ya no pueden tomarlo."
+          }
+        }
+      }
+    },
     "The person isn’t active": {
       "localizations": {
         "es": {
@@ -8921,6 +10921,16 @@
         }
       }
     },
+    "The time clock isn’t set up yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El reloj de ponchar no está configurado todavía."
+          }
+        }
+      }
+    },
     "The time doesn’t exist that day (clock change)": {
       "localizations": {
         "es": {
@@ -8937,6 +10947,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "La semana cambió después de abrir esta revisión. No se publicó nada. Revisa la versión actualizada y publica otra vez."
+          }
+        }
+      }
+    },
+    "The week isn’t over yet. Approve it once it ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La semana no ha terminado. Apruébala cuando termine."
+          }
+        }
+      }
+    },
+    "The workplace’s time zone changed. Check the deadline and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La zona horaria del lugar de trabajo cambió. Revisa la fecha límite y guarda otra vez."
+          }
+        }
+      }
+    },
+    "Their PIN changed while you were here. Check it and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su PIN cambió mientras estabas aquí. Revísalo e intenta otra vez."
+          }
+        }
+      }
+    },
+    "Their PIN status didn’t load. Pull down to try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El estado de su PIN no cargó. Desliza hacia abajo para intentar otra vez."
           }
         }
       }
@@ -9041,6 +11091,16 @@
         }
       }
     },
+    "Their time changed. Close this and check it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su tiempo cambió. Cierra esto y revísalo otra vez."
+          }
+        }
+      }
+    },
     "There isn’t enough paid time off left for this request.": {
       "localizations": {
         "es": {
@@ -9131,6 +11191,16 @@
         }
       }
     },
+    "They get a notification. Whoever takes it first gets the shift, unless it needs your OK.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reciben una notificación. Quien lo tome primero se queda con el turno, a menos que necesite tu aprobación."
+          }
+        }
+      }
+    },
     "They get full access to %@, including the team and billing. You stay an Owner until you delete your account.": {
       "localizations": {
         "es": {
@@ -9147,6 +11217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entrará como empleado y usará esta app con su propio ID de empleado."
+          }
+        }
+      }
+    },
+    "They scan it with their phone’s camera.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo escanea con la cámara de su teléfono."
           }
         }
       }
@@ -9261,12 +11341,32 @@
         }
       }
     },
+    "This PIN is shown once.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este PIN se muestra una sola vez."
+          }
+        }
+      }
+    },
     "This account is being deleted": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Esta cuenta se está borrando"
+          }
+        }
+      }
+    },
+    "This adjustment can’t be made from the phone. Use the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ajuste no se puede hacer desde el teléfono. Usa la web."
           }
         }
       }
@@ -9317,6 +11417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo decidir ahora mismo. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "This cover request is closed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud de cubierta está cerrada."
           }
         }
       }
@@ -9411,6 +11521,16 @@
         }
       }
     },
+    "This is your own time, so someone else approves it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este es tu propio tiempo, así que otra persona lo aprueba."
+          }
+        }
+      }
+    },
     "This link expired or was already used.": {
       "localizations": {
         "es": {
@@ -9497,6 +11617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta persona no está en tu compañía."
+          }
+        }
+      }
+    },
+    "This policy changed. Adjust it on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta política cambió. Ajústala en la web."
           }
         }
       }
@@ -9671,6 +11801,26 @@
         }
       }
     },
+    "This timecard changed. Check it and approve again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarjeta cambió. Revísala y aprueba otra vez."
+          }
+        }
+      }
+    },
+    "This timecard isn’t in the week shown.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarjeta no está en la semana que se muestra."
+          }
+        }
+      }
+    },
     "This week": {
       "localizations": {
         "es": {
@@ -9697,6 +11847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta semana ya no se puede cambiar. Pregúntale a tu gerente."
+          }
+        }
+      }
+    },
+    "This week changed. Check it and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana cambió. Revísala y guarda otra vez."
           }
         }
       }
@@ -9801,6 +11961,16 @@
         }
       }
     },
+    "Time fix waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección pendiente"
+          }
+        }
+      }
+    },
     "Time fixes": {
       "localizations": {
         "es": {
@@ -9811,12 +11981,32 @@
         }
       }
     },
+    "Time left: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiempo restante: %@"
+          }
+        }
+      }
+    },
     "Time off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Días libres"
+          }
+        }
+      }
+    },
+    "Time off balance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance de tiempo libre"
           }
         }
       }
@@ -9847,6 +12037,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Las solicitudes de días libres están desactivadas en tu trabajo."
+          }
+        }
+      }
+    },
+    "Timecards": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarjetas de tiempo"
+          }
+        }
+      }
+    },
+    "Timecards didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tarjetas de tiempo no cargaron."
+          }
+        }
+      }
+    },
+    "Timecards didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tarjetas de tiempo no se actualizaron."
+          }
+        }
+      }
+    },
+    "Timecards fill in once people clock in. Set it up on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tarjetas se llenan cuando la gente poncha. Configúralo en la web."
+          }
+        }
+      }
+    },
+    "Times are %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las horas son en %@."
+          }
+        }
+      }
+    },
+    "Times overlap": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horas que se solapan"
           }
         }
       }
@@ -10141,6 +12391,16 @@
         }
       }
     },
+    "Two times overlap. Fix one of them first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos horas se solapan. Corrige una primero."
+          }
+        }
+      }
+    },
     "Type it again": {
       "localizations": {
         "es": {
@@ -10157,6 +12417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿No disponible toda la semana?"
+          }
+        }
+      }
+    },
+    "Under their target hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por debajo de sus horas meta"
           }
         }
       }
@@ -10197,6 +12467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hasta %1$lld empleados · %2$@"
+          }
+        }
+      }
+    },
+    "Up to 31 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta 31 días."
           }
         }
       }
@@ -10267,6 +12547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa un máximo de 1,024 caracteres."
+          }
+        }
+      }
+    },
+    "Used": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usado"
           }
         }
       }
@@ -10391,6 +12681,36 @@
         }
       }
     },
+    "We couldn’t confirm it was saved. Pull down to check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Desliza hacia abajo para revisar."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it was saved. Try again: it won’t be added twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Intenta otra vez: no se añadirá dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it was saved. Try again: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Intenta otra vez: no se guardará dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm it was sent. Pull down to check before sending again.": {
       "localizations": {
         "es": {
@@ -10407,6 +12727,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar que se envió. Envía de nuevo: no se enviará dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it. Pull down to check before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmarlo. Desliza hacia abajo para revisar antes de intentar otra vez."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it. Send again: it won’t be filed twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmarlo. Envíalo otra vez: no se registrará dos veces."
           }
         }
       }
@@ -10611,6 +12951,16 @@
         }
       }
     },
+    "We couldn’t make a code. Try again: a new code replaces any earlier one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos crear un código. Intenta otra vez: un código nuevo reemplaza cualquier anterior."
+          }
+        }
+      }
+    },
     "We couldn’t reach billing, so nothing changed. Try again in a moment.": {
       "localizations": {
         "es": {
@@ -10741,6 +13091,16 @@
         }
       }
     },
+    "Week not over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana sin terminar"
+          }
+        }
+      }
+    },
     "Week of %@": {
       "localizations": {
         "es": {
@@ -10801,12 +13161,32 @@
         }
       }
     },
+    "What to fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué corregir"
+          }
+        }
+      }
+    },
     "When": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cuándo"
+          }
+        }
+      }
+    },
+    "When a shared Clocker lost its answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando un Clocker compartido perdió su respuesta"
           }
         }
       }
@@ -10887,6 +13267,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quién será dueño"
+          }
+        }
+      }
+    },
+    "Who can take it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién puede tomarlo"
+          }
+        }
+      }
+    },
+    "Who has sent theirs, and the deadline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién envió la suya, y la fecha límite"
           }
         }
       }
@@ -11021,12 +13421,32 @@
         }
       }
     },
+    "Works at this location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabaja en esta localidad"
+          }
+        }
+      }
+    },
     "Yesterday": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ayer"
+          }
+        }
+      }
+    },
+    "You can ask again at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes pedirlo otra vez a las %@."
           }
         }
       }
@@ -11881,6 +14301,16 @@
         }
       }
     },
+    "Yours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuya"
+          }
+        }
+      }
+    },
     "You’d give": {
       "localizations": {
         "es": {
@@ -12031,6 +14461,26 @@
         }
       }
     },
+    "You’re offline. No code was made.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se creó ningún código."
+          }
+        }
+      }
+    },
+    "You’re offline. No file was made.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se creó ningún archivo."
+          }
+        }
+      }
+    },
     "You’re offline. Nothing changed.": {
       "localizations": {
         "es": {
@@ -12057,6 +14507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. No se envió nada."
+          }
+        }
+      }
+    },
+    "You’re offline. The PIN wasn’t saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. El PIN no se guardó."
           }
         }
       }
@@ -12217,6 +14677,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "h"
+          }
+        }
+      }
+    },
+    "limit %@ h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "límite %@ h"
+          }
+        }
+      }
+    },
+    "no end": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sin final"
+          }
+        }
+      }
+    },
+    "not clocked out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sin ponchar salida"
           }
         }
       }

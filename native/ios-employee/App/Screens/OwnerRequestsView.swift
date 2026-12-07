@@ -22,11 +22,13 @@ struct OwnerRequestsView: View {
     let store: OwnerStore
     /// Read for the shifts a time-off request lands on, shown before Approve.
     let schedule: OwnerScheduleStore
-    @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
     @State private var opened: Opened?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var decided: LocalizedStringKey?
+    /// A can't-work just approved: its shift needs someone else, so Find cover stays offered until it's opened.
+    @State private var needsCover: NeedsCover?
+
+    struct NeedsCover: Equatable, Hashable { let calloutId: String; let name: String; let date: String }
 
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
@@ -37,6 +39,17 @@ struct OwnerRequestsView: View {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(decided), trailing: { EmptyView() })
                     .card(padding: 0).accessibilityElement(children: .combine).dropIn()
                     .accessibilityIdentifier("owner.requests.decided")
+            }
+            if let needsCover {
+                NavigationLink(value: needsCover) {
+                    CardRow(leading: { RowGlyph(name: "pickUp", tone: .warning) }, title: Text("Find cover for \(needsCover.name)"),
+                            detail: Text(verbatim: Format.longDay(needsCover.date)), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .card(padding: 0).dropIn()
+                .accessibilityIdentifier("owner.requests.findCover")
             }
             if let requests = store.requests.value {
                 if let error = store.requests.error {
@@ -61,9 +74,13 @@ struct OwnerRequestsView: View {
         .task { if store.requests.value == nil { await store.loadRequests() } }
         .motion(Motion.arrive, value: store.requests.value)
         .motion(Motion.arrive, value: decided)
+        .navigationDestination(for: NeedsCover.self) { OwnerCoverView(calloutId: $0.calloutId) }
+        .navigationDestination(for: HistoryRoute.self) { _ in OwnerHistoryView() }
         .sheet(item: $opened) { open in
             OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, schedule: schedule,
-                               initialDecision: open.intent) { outcome in
+                               initialDecision: open.intent, approvedCantWork: { change in
+                withMotion(Motion.arrive) { needsCover = NeedsCover(calloutId: change.id, name: change.employeeName, date: change.shift.date) }
+            }) { outcome in
                 decided = outcome
                 Task { try? await Task.sleep(for: .seconds(4)); withMotion(Motion.arrive) { decided = nil } }
             }
@@ -149,15 +166,14 @@ struct OwnerRequestsView: View {
     }
 
     private var history: some View {
-        Button { openURL(app.client.webOrigin.endpoint("/app/requests/hub")) } label: {
-            CardRow(leading: { RowGlyph(name: "requests") }, title: Text("Decided requests"), detail: Text("History and every request on the web"), trailing: {
-                Icon("external", size: 15).foregroundStyle(NV.Color.chevron)
+        NavigationLink(value: HistoryRoute.history) {
+            CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
+                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
             })
         }
         .buttonStyle(RowPressStyle())
         .card(padding: 0)
-        .accessibilityHint(Text("Opens in Safari"))
-        .accessibilityIdentifier("owner.web.requests")
+        .accessibilityIdentifier("owner.requests.history")
     }
 }
 
@@ -199,6 +215,8 @@ struct OwnerDecisionSheet: View {
     var schedule: OwnerScheduleStore? = nil
     /// Opened by a swipe: go straight to Approve (true) or Decline (false).
     var initialDecision: Bool? = nil
+    /// Called once a can't-work is approved, so the screen behind can offer Find cover.
+    var approvedCantWork: ((OwnerShiftChange) -> Void)? = nil
     let decided: (LocalizedStringKey) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming: Bool?
@@ -476,6 +494,7 @@ struct OwnerDecisionSheet: View {
         switch await store.decide(decision) {
         case .success(.done):
             finished = approve
+            if approve, case .change(let c) = item, c.isCantWork { approvedCantWork?(c) }
             UIAccessibility.post(notification: .announcement, argument: approve ? String(localized: "Approved") : String(localized: "Declined"))
             try? await Task.sleep(for: .milliseconds(650))
             if approve, let other = swapPartner {
