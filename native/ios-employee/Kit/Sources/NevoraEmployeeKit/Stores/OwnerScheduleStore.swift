@@ -15,6 +15,10 @@ public final class OwnerScheduleStore {
 
     public enum Write: Equatable, Sendable { case saving, deleting(String), copying, publishing }
 
+    /// The last edit to an existing shift, which Undo can take back (docs/native/phase-4-plan.md, decisions 7 and 8).
+    /// Another write, a publish, or leaving the week ends it.
+    public private(set) var undo: ScheduleUndo?
+
     /// Kept while the request stays the same, so a second tap after a lost reply replays the first request.
     private var createOperation: (week: String, draft: ShiftDraft, id: UUID)?
     private var copyOperation: (week: String, id: UUID)?
@@ -66,8 +70,12 @@ public final class OwnerScheduleStore {
         catch { return .failure(.unavailable) }
     }
 
-    /// Adds a shift, or saves an edit against the version the editor opened with.
+    /// Adds a shift, or saves an edit against the version the editor opened with. A saved edit can be undone.
     public func save(_ draft: ShiftDraft, week: String, editing shift: OwnerShift?) async -> Result<ShiftWriteOutcome, APIError> {
+        await save(draft, week: week, editing: shift, undoable: true)
+    }
+
+    private func save(_ draft: ShiftDraft, week: String, editing shift: OwnerShift?, undoable: Bool) async -> Result<ShiftWriteOutcome, APIError> {
         guard writing == nil else { return .failure(.invalid) }
         writing = .saving
         defer { writing = nil }
@@ -80,6 +88,9 @@ public final class OwnerScheduleStore {
             result = await retryingWrite { [client = app.client] in try await client.createShift(week: week, draft, operationId: operationId) }
             if case .success(.saved) = result { createOperation = nil }
         }
+        if case .success(.saved) = result {
+            undo = undoable ? shift.map { ScheduleUndo(shiftId: $0.id, week: week, before: $0.draft, after: draft) } : nil
+        }
         if case .success(let outcome) = result, outcome != .unknown {
             await load(week)
             // A shift moved to another week shows up there too.
@@ -91,11 +102,31 @@ public final class OwnerScheduleStore {
     /// The editor closed without saving; the next one starts a new operation.
     public func discardDraft() { createOperation = nil }
 
+    /// Takes back the last edit: the shift's previous values, sent through the same edit route against the version the
+    /// edit produced. If anyone changed the shift since, nothing is written and the answer is `.changed`.
+    public func undoLast() async -> Result<ShiftWriteOutcome, APIError> {
+        guard let undo, writing == nil else { return .failure(.invalid) }
+        guard let current = weeks[undo.week]?.value?.shifts.first(where: { $0.id == undo.shiftId }), undo.matches(current) else {
+            self.undo = nil
+            return .success(.changed)
+        }
+        let result = await save(undo.before, week: undo.week, editing: current, undoable: false)
+        switch result {
+        case .success(.saved), .success(.changed), .success(.refused): self.undo = nil
+        case .success(.unknown), .failure: self.undo = undo
+        }
+        return result
+    }
+
+    /// Ends Undo: the Owner left the week or the Schedule.
+    public func forgetUndo() { undo = nil }
+
     public func delete(_ shift: OwnerShift, week: String) async -> Result<ShiftWriteOutcome, APIError> {
         guard writing == nil else { return .failure(.invalid) }
         writing = .deleting(shift.id)
         defer { writing = nil }
         let result = await retryingWrite { [client = app.client] in try await client.deleteShift(shift.id, expectedVersion: shift.version) }
+        if case .success(.saved) = result { undo = nil }
         if case .success(let outcome) = result, outcome != .unknown { await load(week) }
         return result
     }
@@ -115,7 +146,7 @@ public final class OwnerScheduleStore {
         if copyOperation?.week != week { copyOperation = (week, UUID()) }
         let operationId = copyOperation!.id
         let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in try await client.copyLastWeek(into: week, operationId: operationId) }
-        if case .success(.copied) = result { copyOperation = nil; await load(week) }
+        if case .success(.copied) = result { copyOperation = nil; undo = nil; await load(week) }
         return result
     }
 
@@ -137,7 +168,8 @@ public final class OwnerScheduleStore {
         let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in
             try await client.publish(week: week, expectedVersion: review.version, operationId: operationId)
         }
-        if case .success(.published) = result { publishOperation = nil }
+        // People have seen the week now, so an edit before it can't be taken back quietly.
+        if case .success(.published) = result { publishOperation = nil; undo = nil }
         if case .success(let outcome) = result, outcome != .unknown { await load(week) }
         return result
     }
@@ -177,5 +209,22 @@ public final class OwnerScheduleStore {
 
     private func retryingWrite(_ attempt: @escaping @Sendable () async throws -> ShiftWriteOutcome) async -> Result<ShiftWriteOutcome, APIError> {
         await retrying(until: { $0 != .unknown }, attempt)
+    }
+}
+
+
+/// An edit Undo can take back: the shift's values before and after.
+public struct ScheduleUndo: Equatable, Sendable {
+    public let shiftId: String
+    public let week: String
+    public let before: ShiftDraft
+    public let after: ShiftDraft
+
+    /// The shift on screen still has what the edit saved: same person, place, day, times, position and lead.
+    func matches(_ shift: OwnerShift) -> Bool {
+        let now = shift.draft
+        return now.employeeId == after.employeeId && now.locationId == after.locationId && now.date == after.date
+            && now.startTime.prefix(5) == after.startTime.prefix(5) && now.endTime.prefix(5) == after.endTime.prefix(5)
+            && now.positionId == after.positionId && now.isLead == after.isLead
     }
 }

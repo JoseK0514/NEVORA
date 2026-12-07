@@ -22,7 +22,7 @@ export const invitationProofDigest = (proof: string) => sha256('NEVORA invitatio
 /** Must stay byte-compatible with the SQL fingerprint used during claim checks. */
 export const invitationEmailFingerprint = (email: string) => sha256('NEVORA invitation email v1\0'+email.trim().toLowerCase());
 const unavailable = (): InvitationResult => ({state:'unavailable',reason:'source_unavailable'});
-const bucket = "date_bin(interval '15 minutes',clock_timestamp(),timestamptz '2000-01-01 00:00:00Z')";
+export const bucket = "date_bin(interval '15 minutes',clock_timestamp(),timestamptz '2000-01-01 00:00:00Z')";
 
 function parseCommand(value: unknown): InvitationCommand | null {
  if(!value || typeof value!=='object' || Array.isArray(value)) return null;
@@ -41,8 +41,8 @@ function commandHash(employeeId: string, command: InvitationCommand) {
  return sha256(JSON.stringify({employeeId,command}));
 }
 /** Serialize workspace/employee lifecycle before the live Owner session and
- * adoption checks. Reuse this order for receipt reads as well as commands. */
-function ownerGuards(proof: SessionMutationProof, workspace: Workspace, employeeIds: readonly string[]=[]): SqlStatement[] {
+ * adoption checks. Also used by invite by QR code (qr.server.ts). Reuse this order for receipt reads as well as commands. */
+export function ownerGuards(proof: SessionMutationProof, workspace: Workspace, employeeIds: readonly string[]=[]): SqlStatement[] {
  assertManagementProof(proof,proof?.employee?.id);
  return [
   {text:'SELECT id FROM workspaces WHERE singleton=true ORDER BY id FOR NO KEY UPDATE',values:[]},
@@ -54,7 +54,7 @@ function ownerGuards(proof: SessionMutationProof, workspace: Workspace, employee
  ];
 }
 
-type Target = {
+export type Target = {
  employeeId:string;firstName:string;employeeVersion:string;email:string|null;active:boolean;credentialed:boolean;self:boolean;
  invitationRevision:number;invitationId:string|null;issuedAt:string|null;expiresAt:string|null;issuerName:string|null;
  invitationState:'ISSUED'|'CONSUMED'|'REVOKED'|'EXPIRED'|'INVALIDATED'|null;delivery:DeliveryState|null;
@@ -70,7 +70,8 @@ function targetStatement(workspaceId: string, employeeId: string, actorId: strin
    WHEN NOT e.active OR i.target_version<>e.updated_at::text OR NOT issuer.active OR issuer.role<>'OWNER' OR v.generation IS DISTINCT FROM i.issuer_generation
     OR i.email_fingerprint IS DISTINCT FROM encode(sha256(convert_to('NEVORA invitation email v1','UTF8')||decode('00','hex')||convert_to(lower(trim(e.email)),'UTF8')),'hex')
     OR EXISTS(SELECT 1 FROM employee_credentials c WHERE c.employee_id=e.id) THEN 'INVALIDATED' ELSE 'ISSUED' END AS "invitationState",
-  CASE WHEN d.state='PREPARED' AND d.occurred_at<clock_timestamp()-interval '10 seconds' THEN 'UNKNOWN' ELSE d.state END AS delivery
+  CASE WHEN EXISTS(SELECT 1 FROM company_invitation_qr_issues q WHERE q.workspace_id=$1 AND q.invitation_id=i.id) THEN 'SHOWN_IN_PERSON'
+   WHEN d.state='PREPARED' AND d.occurred_at<clock_timestamp()-interval '10 seconds' THEN 'UNKNOWN' ELSE d.state END AS delivery
   FROM employees e JOIN locations l ON l.id=e.primary_location_id
   LEFT JOIN LATERAL(SELECT * FROM company_invitations x WHERE x.workspace_id=$1 AND x.employee_id=e.id ORDER BY revision DESC LIMIT 1)i ON true
   LEFT JOIN employees issuer ON issuer.id=i.issuer_employee_id
@@ -78,7 +79,7 @@ function targetStatement(workspaceId: string, employeeId: string, actorId: strin
   LEFT JOIN LATERAL(SELECT state,occurred_at FROM company_invitation_delivery_events d WHERE d.workspace_id=$1 AND d.invitation_id=i.id ORDER BY occurred_at DESC,id DESC LIMIT 1)d ON true
   WHERE e.id=$2 AND l.workspace_id=$1`,values:[workspaceId,employeeId,actorId]};
 }
-async function targetRead(proof: SessionMutationProof, workspace: Workspace, employeeId: string, executor: SqlExecutor): Promise<Target|null> {
+export async function targetRead(proof: SessionMutationProof, workspace: Workspace, employeeId: string, executor: SqlExecutor): Promise<Target|null> {
  const statements=[...ownerGuards(proof,workspace,[employeeId]),targetStatement(workspace.id,employeeId,proof.employee.id),...managementSessionStatements(proof,proof.employee.id,['OWNER'])];
  const rows=await executor.transaction(statements);
  return rows[statements.length-3]?.[0] as Target|undefined ?? null;
@@ -99,7 +100,7 @@ async function statusTargetRead(proof:SessionMutationProof,workspace:Workspace,e
  const result=await executor.transaction([...guards,statement,...operationalScopeStatements(proof,workspace,footprint,access.authority)]);
  return result[guards.length]?.[0] as Target|undefined??null;
 }
-function eligibility(target: Target): Extract<InvitationStatusResult,{state:'ready'}>['eligibility'] {
+export function eligibility(target: Target): Extract<InvitationStatusResult,{state:'ready'}>['eligibility'] {
  return target.self?'SELF_ISSUE_DENIED':!target.active?'INACTIVE':target.credentialed?'ALREADY_ACTIVATED':!emailValid(target.email)?'NO_EMAIL':'INVITABLE';
 }
 function maskedEmail(email: string|null): string|null {
@@ -112,15 +113,16 @@ function receipt(value: unknown, delivery?: DeliveryState): InvitationReceipt|nu
  const v=value as Record<string,unknown>;
  if(!uuid(v.operationId)||!uuid(v.invitationId)||!safeId(v.employeeId)||typeof v.revision!=='number'||!Number.isInteger(v.revision)||v.revision<1
   ||!['ISSUE','REVOKE'].includes(String(v.action))||typeof v.committedAt!=='string'||!(v.expiresAt===null||typeof v.expiresAt==='string')
-  ||!['PREPARED','PROVIDER_ACCEPTED','UNKNOWN','FAILED'].includes(String(delivery??v.delivery))) return null;
+  ||!['PREPARED','PROVIDER_ACCEPTED','UNKNOWN','FAILED','SHOWN_IN_PERSON'].includes(String(delivery??v.delivery))) return null;
  return {operationId:v.operationId,invitationId:v.invitationId,employeeId:v.employeeId,revision:v.revision,action:v.action as 'ISSUE'|'REVOKE',
   committedAt:v.committedAt,expiresAt:v.expiresAt as string|null,delivery:(delivery??v.delivery) as DeliveryState};
 }
-type StoredOperation = {commandHash:string;receipt:InvitationReceipt;delivery:DeliveryState|null};
-async function operationRead(proof: SessionMutationProof, workspace: Workspace, operationId: string, executor: SqlExecutor): Promise<StoredOperation|null> {
+export type StoredOperation = {commandHash:string;receipt:InvitationReceipt;delivery:DeliveryState|null};
+export async function operationRead(proof: SessionMutationProof, workspace: Workspace, operationId: string, executor: SqlExecutor): Promise<StoredOperation|null> {
  const guards=ownerGuards(proof,workspace);
  const results=await executor.transaction([...guards,{text:`SELECT o.command_hash AS "commandHash",o.receipt,
-  CASE WHEN d.state='PREPARED' AND d.occurred_at<clock_timestamp()-interval '10 seconds' THEN 'UNKNOWN' ELSE d.state END AS delivery
+  CASE WHEN EXISTS(SELECT 1 FROM company_invitation_qr_issues q WHERE q.workspace_id=o.workspace_id AND q.invitation_id=(o.receipt->>'invitationId')::uuid) THEN 'SHOWN_IN_PERSON'
+   WHEN d.state='PREPARED' AND d.occurred_at<clock_timestamp()-interval '10 seconds' THEN 'UNKNOWN' ELSE d.state END AS delivery
   FROM company_access_operations o LEFT JOIN LATERAL(SELECT d.state,d.occurred_at FROM company_invitation_delivery_events d
     WHERE d.workspace_id=o.workspace_id AND d.invitation_id=(o.receipt->>'invitationId')::uuid ORDER BY d.occurred_at DESC,d.id DESC LIMIT 1)d ON true
   WHERE o.workspace_id=$1 AND o.actor_employee_id=$2 AND o.operation_id=$3 AND o.kind='INVITATION'`,values:[workspace.id,proof.employee.id,operationId]},
@@ -153,7 +155,7 @@ export async function readInvitationOperation(proof: SessionMutationProof, opera
  try {const workspace=await getWorkspace(executor),row=await operationRead(proof,workspace,operationId,executor);return row?{state:'saved',receipt:row.receipt}:unavailable();}
  catch {return unavailable();}
 }
-function assertion(text: string, values: readonly unknown[], reason: string): SqlStatement {
+export function assertion(text: string, values: readonly unknown[], reason: string): SqlStatement {
  return {text:`SELECT(CASE WHEN ${text} THEN '1' ELSE '${reason}' END)::integer`,values};
 }
 /** Commit a versioned Owner command and actor-scoped idempotency receipt before

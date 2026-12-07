@@ -10,6 +10,7 @@ import {passwordRejection} from '../password-policy';
 import {hashPassword} from '@/lib/auth/password';
 import {invitationProofDigest} from './service.server';
 import {tryAcquireInvitationPasswordWork} from './admission.server';
+import {sendQrActivationNotices} from './qr-notice.server';
 import type {ActivationResult} from './model';
 
 const bucket="date_bin(interval '15 minutes',clock_timestamp(),timestamptz '2000-01-01 00:00:00Z')";
@@ -93,8 +94,14 @@ export async function claimInvitation(proof:string,password:string,executor:SqlE
    {text:'UPDATE company_invitations SET consumed_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2 AND consumed_at IS NULL AND retired_at IS NULL RETURNING id',values:[row.workspaceId,row.id]},
    {text:"UPDATE company_invitations SET retired_at=clock_timestamp(),retired_reason='INVALIDATED' WHERE workspace_id=$1 AND employee_id=$2 AND id<>$3 AND consumed_at IS NULL AND retired_at IS NULL",values:[row.workspaceId,row.employeeId,row.id]},
    {text:"INSERT INTO company_invitation_events(workspace_id,id,invitation_id,action,actor_employee_id) VALUES($1,$2,$3,'CONSUME',$4)",values:[row.workspaceId,randomUUID(),row.id,row.employeeId]},
+   // Invite by QR code (migration 0105): using a QR invitation queues a notice to the person's registered email.
+   {text:`INSERT INTO company_invitation_qr_notices(workspace_id,invitation_id,employee_id)
+    SELECT workspace_id,invitation_id,employee_id FROM company_invitation_qr_issues WHERE workspace_id=$1 AND invitation_id=$2 ON CONFLICT DO NOTHING`,values:[row.workspaceId,row.id]},
    current(digest,row,passwordHash)];
   commitAttempted=true;await executor.transaction(statements,signal);
+  // Invite by QR code: send the notice queued above now, after the
+  // commit and best effort: a notice that doesn't go out stays queued for a later attempt.
+  await sendQrActivationNotices({invitationId:row.id,limit:1,executor}).catch(()=>0);
   return {state:'activated',employeeId:row.employeeId};
  }catch(error){return failure(error,commitAttempted,signal?.aborted??false);}
  finally{release?.();}

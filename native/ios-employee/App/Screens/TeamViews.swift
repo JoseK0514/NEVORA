@@ -470,6 +470,8 @@ struct PersonView: View {
     @State private var sent = 0
     @State private var editing: EditTarget?
     @State private var savedNote = false
+    /// Invite by QR code (docs/native/phase-4-plan.md, decision 11).
+    @State private var showingCode = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The edit sheet, opened from the toolbar or from "Add their email".
@@ -616,6 +618,22 @@ struct PersonView: View {
                         .inviteStyle(primary: !resend || status.deliveryFailed, busy: busy)
                         .disabled(busy)
                         .accessibilityIdentifier("person.invite")
+                    }
+                    if status.canSend {
+                        // For setting someone up in person. Teal words on the card, the quiet way beside the email.
+                        Button { showingCode = true } label: {
+                            HStack(spacing: 8) { Icon("qrCode", size: 18); status.deliveryAvailable ? Text("Show a QR code instead") : Text("Show a QR code") }
+                                .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                                .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .disabled(busy)
+                        .accessibilityHint(Text("Shows a code they scan with their phone to set up their account"))
+                        .accessibilityIdentifier("person.inviteCode")
+                        .sheet(isPresented: $showingCode) {
+                            InviteCodeSheet(personId: id, firstName: detail.person.firstName,
+                                            replacesEmail: status.current?.isOpen == true, store: store)
+                        }
                     }
                     if status.canCancel {
                         // The frame sits inside the label so the whole 44 pt row takes the tap, not only the words.

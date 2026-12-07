@@ -331,6 +331,16 @@
         }
       }
     },
+    "%@ scans the code with their phone’s camera, then chooses a password in NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ escanea el código con la cámara de su teléfono y luego escoge una contraseña en NEVORA."
+          }
+        }
+      }
+    },
     "%@ stays open.": {
       "localizations": {
         "es": {
@@ -391,6 +401,16 @@
         }
       }
     },
+    "%@ · %@ h · next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ h · termina al otro día"
+          }
+        }
+      }
+    },
     "%@ · Your plan": {
       "localizations": {
         "es": {
@@ -417,6 +437,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, sin ponchar salida"
+          }
+        }
+      }
+    },
+    "%@. The change wasn’t undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. No se deshizo el cambio."
+          }
+        }
+      }
+    },
+    "%@. The shift wasn’t changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. El turno no cambió."
           }
         }
       }
@@ -3001,6 +3041,16 @@
         }
       }
     },
+    "Change undone. The shift is back to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambio deshecho. El turno vuelve a su horario anterior (%@)."
+          }
+        }
+      }
+    },
     "Change workplace": {
       "localizations": {
         "es": {
@@ -3237,6 +3287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si no está, revisa la carpeta de correo no deseado."
+          }
+        }
+      }
+    },
+    "Check: %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa: %@."
           }
         }
       }
@@ -5521,6 +5581,16 @@
         }
       }
     },
+    "For %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para %@"
+          }
+        }
+      }
+    },
     "For a shift that crosses midnight": {
       "localizations": {
         "es": {
@@ -5791,6 +5861,16 @@
         }
       }
     },
+    "Hidden while your screen is shared or NEVORA isn’t in front.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculto mientras compartes la pantalla o NEVORA no está al frente."
+          }
+        }
+      }
+    },
     "Hide code": {
       "localizations": {
         "es": {
@@ -5847,6 +5927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El historial no se actualizó."
+          }
+        }
+      }
+    },
+    "Hold a shift, then drag it to move it. Drag its top or bottom edge to change its times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén presionado un turno y arrástralo para moverlo. Arrastra su borde de arriba o de abajo para cambiar sus horas."
           }
         }
       }
@@ -6181,6 +6271,26 @@
         }
       }
     },
+    "Invite by QR code isn’t available right now. Send the invitation by email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitar con código QR no está disponible ahora. Envía la invitación por correo."
+          }
+        }
+      }
+    },
+    "Invite with a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitar con código QR"
+          }
+        }
+      }
+    },
     "It can’t sign in. For help, email support@thevelani.com with your reference.": {
       "localizations": {
         "es": {
@@ -6257,6 +6367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Funciona por tiempo limitado. Si venció, pídele al dueño que te envíe otra."
+          }
+        }
+      }
+    },
+    "It works once, for 15 minutes. NEVORA emails %@ when the account is set up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona una vez, por 15 minutos. NEVORA le envía un correo a %@ cuando se crea la cuenta."
           }
         }
       }
@@ -6831,6 +6951,16 @@
         }
       }
     },
+    "Midnight": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medianoche"
+          }
+        }
+      }
+    },
     "Missed punch": {
       "localizations": {
         "es": {
@@ -7007,6 +7137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no pudo hacer esto ahora. %@ Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t make the code right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo crear el código ahora. Intenta de nuevo en un momento."
           }
         }
       }
@@ -8021,6 +8161,16 @@
         }
       }
     },
+    "Nothing was changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se cambió nada."
+          }
+        }
+      }
+    },
     "Nothing was copied.": {
       "localizations": {
         "es": {
@@ -8057,6 +8207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se guardó nada."
+          }
+        }
+      }
+    },
+    "Nothing was undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se deshizo nada."
           }
         }
       }
@@ -9311,6 +9471,16 @@
         }
       }
     },
+    "QR code to set up %@’s account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código QR para crear la cuenta de %@"
+          }
+        }
+      }
+    },
     "Quick actions": {
       "localizations": {
         "es": {
@@ -10521,6 +10691,26 @@
         }
       }
     },
+    "Shift changed to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno cambiado (%@)."
+          }
+        }
+      }
+    },
+    "Shift changed to %@. People see it after you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno cambiado (%@). Las personas lo ven cuando publiques."
+          }
+        }
+      }
+    },
     "Shift changes": {
       "localizations": {
         "es": {
@@ -10721,12 +10911,42 @@
         }
       }
     },
+    "Show a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código QR"
+          }
+        }
+      }
+    },
+    "Show a QR code instead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código QR en su lugar"
+          }
+        }
+      }
+    },
     "Show code": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar código"
+          }
+        }
+      }
+    },
+    "Show it only to %@. Anyone who scans it can set up this account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muéstraselo solo a %@. Cualquiera que lo escanee puede crear esta cuenta."
           }
         }
       }
@@ -10781,6 +11001,16 @@
         }
       }
     },
+    "Show the code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar el código"
+          }
+        }
+      }
+    },
     "Shown": {
       "localizations": {
         "es": {
@@ -10797,6 +11027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se muestra una sola vez. Cópialo ahora. Si lo pierdes, obtén un enlace nuevo."
+          }
+        }
+      }
+    },
+    "Shows a code they scan with their phone to set up their account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra un código que escanean con su teléfono para crear su cuenta"
           }
         }
       }
@@ -11051,12 +11291,32 @@
         }
       }
     },
+    "Someone changed this shift after it loaded. Nothing was changed. The schedule now shows their change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno después de que cargó. No se cambió nada. El horario ya muestra su cambio."
+          }
+        }
+      }
+    },
     "Someone changed this shift after it loaded. Nothing was deleted. The schedule now shows their change.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Alguien cambió este turno después de que cargó. No se borró nada. El horario ya muestra su cambio."
+          }
+        }
+      }
+    },
+    "Someone changed this shift after your change, so it wasn’t undone. The schedule shows their version.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió este turno después de tu cambio, así que no se deshizo. El horario muestra su versión."
           }
         }
       }
@@ -11841,6 +12101,36 @@
         }
       }
     },
+    "The code expired. Show a new one if %@ still needs it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código venció. Muestra uno nuevo si %@ todavía lo necesita."
+          }
+        }
+      }
+    },
+    "The code is ready for %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código está listo para %@."
+          }
+        }
+      }
+    },
+    "The code was made, but it didn’t reach this phone. Show a new one: it replaces that one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código se creó, pero no llegó a este teléfono. Muestra uno nuevo: reemplaza ese."
+          }
+        }
+      }
+    },
     "The copy preview didn’t load.": {
       "localizations": {
         "es": {
@@ -11947,6 +12237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "El enlace del correo deja de funcionar. Puedes enviar otra más tarde."
+          }
+        }
+      }
+    },
+    "The link in the invitation email stops working.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El enlace del correo de invitación deja de funcionar."
           }
         }
       }
@@ -12257,6 +12557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sus datos cambiaron. Escoge a esa persona otra vez."
+          }
+        }
+      }
+    },
+    "Their details changed. Close this, check them, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus datos cambiaron. Cierra esto, revísalos y vuelve a intentar."
           }
         }
       }
@@ -13821,6 +14131,26 @@
         }
       }
     },
+    "Undo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshacer"
+          }
+        }
+      }
+    },
+    "Undoing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshaciendo"
+          }
+        }
+      }
+    },
     "Unread": {
       "localizations": {
         "es": {
@@ -14201,6 +14531,16 @@
         }
       }
     },
+    "We couldn’t confirm the change. Pull to refresh to see the shift’s times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el cambio. Desliza hacia abajo para actualizar y ver las horas del turno."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the change. Try again.": {
       "localizations": {
         "es": {
@@ -14251,6 +14591,16 @@
         }
       }
     },
+    "We couldn’t confirm the code was made. Close this and check their invitation before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se creó el código. Cierra esto y revisa su invitación antes de intentar de nuevo."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the copy. Copying again is safe: it never adds a shift twice.": {
       "localizations": {
         "es": {
@@ -14287,6 +14637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar que se guardó. Puedes guardar otra vez sin problema: nunca añade el turno dos veces."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the undo. Pull to refresh to check the shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se deshizo. Desliza hacia abajo para actualizar y revisar el turno."
           }
         }
       }
@@ -14857,6 +15217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trabaja en esta localidad"
+          }
+        }
+      }
+    },
+    "Works once, until %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona una vez (hasta las %@)."
           }
         }
       }
@@ -15997,6 +16367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No tienes conexión. No se creó ningún código."
+          }
+        }
+      }
+    },
+    "You’re offline. No code was made. Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se creó ningún código. Conéctate y vuelve a intentar."
           }
         }
       }

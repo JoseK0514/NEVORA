@@ -100,6 +100,21 @@ public final class TeamStore {
         await invitationWrite(id) { client, status, operationId in try await client.cancelInvitation(of: id, status: status, operationId: operationId) }
     }
 
+    /// A new invitation whose link comes back to show as a QR code (docs/native/phase-4-plan.md, decision 11). The
+    /// link is returned to the caller only; the store keeps nothing of it. A lost reply is sent again with the same
+    /// operation, and the server's replay has no link, so the screen offers a new code instead.
+    public func makeInvitationCode(for id: String) async -> Result<InvitationCodeOutcome, APIError> {
+        guard inviting == nil, let status = people[id]?.value?.invitation else { return .failure(.invalid) }
+        inviting = id
+        defer { inviting = nil }
+        let operationId = UUID()
+        let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in
+            try await client.invitationCode(for: id, status: status, operationId: operationId)
+        }
+        await loadPerson(id)
+        return result
+    }
+
     private func invitationWrite(_ id: String, _ send: @escaping @Sendable (APIClient, InvitationStatus, UUID) async throws -> InvitationOutcome) async -> Result<InvitationOutcome, APIError> {
         guard inviting == nil, let status = people[id]?.value?.invitation else { return .failure(.invalid) }
         inviting = id
