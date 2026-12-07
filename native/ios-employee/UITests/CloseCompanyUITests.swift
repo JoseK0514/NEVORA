@@ -58,7 +58,7 @@ final class CloseCompanyUITests: XCTestCase {
     }
 
     private func signIn(_ app: XCUIApplication, expectHome: Bool = true) throws {
-        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.company")
+        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists }, evaluatedWith: nil)], timeout: 30)
         if home.exists && expectHome { return } // Still signed in from an earlier run on this simulator.
         XCTAssertTrue(id.exists, "Sign-in")
@@ -71,11 +71,13 @@ final class CloseCompanyUITests: XCTestCase {
         id.typeText("ANA")
         try pastePassword(app, into: app.secureTextFields["signIn.password"])
         el(app, "signIn.submit").tap()
-        if expectHome { XCTAssertTrue(el(app, "owner.company").waitForExistence(timeout: 30), "Owner Home") }
+        if expectHome { XCTAssertTrue(el(app, "owner.today.strip").waitForExistence(timeout: 30), "Owner Home") }
     }
 
     private func openDelete(_ app: XCUIApplication) {
-        app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
+        // Owner Home's strip shows as the tabs swap in; let the tab bar settle before counting its buttons.
+        sleep(1)
+        app.tabBars.firstMatch.buttons.element(boundBy: app.tabBars.firstMatch.buttons.count - 1).tap()
         let delete = el(app, "more.deleteAccount")
         XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete my account in More")
         reveal(app, delete)
@@ -202,7 +204,7 @@ final class CloseCompanyUITests: XCTestCase {
         try audit(app, "1-closed-signed-out", into: found)
         try signIn(app, expectHome: false)
         XCTAssertTrue(text(app, containing: "closed its NEVORA account").waitForExistence(timeout: 15), "Sign-in refused")
-        XCTAssertFalse(el(app, "owner.company").exists)
+        XCTAssertFalse(el(app, "owner.today.strip").exists)
         try audit(app, "2-sign-in-refused", into: found)
         report(found, "close-now-en")
     }

@@ -56,16 +56,7 @@ struct OwnerMoreView: View {
         } content: {
             ProfileDetails(locations: owner.profile.locations, allLocations: owner.profile.locationScope == "all",
                            email: owner.profile.email, phone: owner.profile.phone)
-            if (app.access ?? owner.access).map({ $0.state != .unknown }) == true {
-                NavigationLink { PlanView() } label: {
-                    CardRow(leading: { RowGlyph(name: "checkCircle") }, title: Text("Plan"), detail: Text("Your plan and the App Store subscription"), trailing: {
-                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                    })
-                }
-                .buttonStyle(RowPressStyle())
-                .card(padding: 0)
-                .accessibilityIdentifier("more.plan")
-            }
+            OwnerCompanyCard(owner: owner)
             NotificationsRow(owner: true)
             AccountSections(employeeId: owner.employee.id)
         }

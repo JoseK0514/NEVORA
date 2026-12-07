@@ -36,7 +36,7 @@ final class TeamAccessibilityUITests: XCTestCase {
     }
 
     private func signInAsOwner(_ app: XCUIApplication) throws {
-        let id = app.textFields["signIn.employeeId"], team = el(app, "owner.company")
+        let id = app.textFields["signIn.employeeId"], team = el(app, "owner.today.strip")
         let appeared = NSPredicate { _, _ in id.exists || team.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }

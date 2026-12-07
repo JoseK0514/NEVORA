@@ -58,7 +58,7 @@ final class OwnerScheduleUITests: XCTestCase {
     }
 
     private func signIn(_ app: XCUIApplication) throws {
-        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.company")
+        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
         let appeared = NSPredicate { _, _ in id.exists || home.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }

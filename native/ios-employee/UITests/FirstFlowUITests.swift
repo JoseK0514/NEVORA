@@ -399,7 +399,7 @@ final class FirstFlowUITests: XCTestCase {
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText(env["NEVORA_PASSWORD"]!)
         app.buttons["signIn.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner home")
+        XCTAssertTrue(app.descendants(matching: .any)["owner.today.strip"].waitForExistence(timeout: 30), "Owner home")
         // Owner tabs (Jose, Dec 6, 2026: "Add a Team tab"): Home · Schedule · Requests · Team · More, and no Time tab.
         XCTAssertEqual(app.tabBars.buttons.count, 5, "Five Owner tabs")
         XCTAssertTrue(app.tabBars.buttons["Team"].exists && !app.tabBars.buttons["Time"].exists, "Owner tabs, not Employee tabs")
@@ -407,7 +407,7 @@ final class FirstFlowUITests: XCTestCase {
 
         app.terminate()
         let relaunched = launch(reset: false)
-        XCTAssertTrue(relaunched.descendants(matching: .any)["owner.company"].waitForExistence(timeout: 30), "Owner session survives a relaunch")
+        XCTAssertTrue(relaunched.descendants(matching: .any)["owner.today.strip"].waitForExistence(timeout: 30), "Owner session survives a relaunch")
         relaunched.tabBars.buttons.element(boundBy: relaunched.tabBars.buttons.count - 1).tap()
         XCTAssertTrue(relaunched.descendants(matching: .any)["more.profile"].waitForExistence(timeout: 10))
         snapshot("14c-owner-more")
@@ -490,10 +490,10 @@ final class FirstFlowUITests: XCTestCase {
 
         let app = launch(reset: true)
         signIn(app, as: ownerId)
-        XCTAssertTrue(app.descendants(matching: .any)["owner.today.working"].waitForExistence(timeout: 30), "Today loaded")
-        XCTAssertTrue(app.descendants(matching: .any)["owner.today.figures"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["owner.needs"].waitForExistence(timeout: 30), "Today loaded")
+        XCTAssertTrue(app.descendants(matching: .any)["owner.today.strip"].exists)
         snapshot("15a-owner-today")
-        if app.descendants(matching: .any)["owner.today.missed"].exists {
+        if app.descendants(matching: .any)["owner.needs.missed"].exists {
             app.swipeUp()
             snapshot("15b-owner-today-missed")
         }

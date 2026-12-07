@@ -29,7 +29,7 @@ final class OwnerRequestsUITests: XCTestCase {
     }
 
     private func signInAsOwner(_ app: XCUIApplication) throws {
-        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.company")
+        let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists }, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
         id.tap(); id.typeText("ANA")
