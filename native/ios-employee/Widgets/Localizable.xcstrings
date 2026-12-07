@@ -1,16 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@"
-          }
-        }
-      }
-    },
     "%@ · since %@": {
       "localizations": {
         "es": {
@@ -27,6 +17,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ – %@"
+          }
+        }
+      }
+    },
+    "%@, of %lld scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, de %lld en el horario"
           }
         }
       }
@@ -161,12 +161,12 @@
         }
       }
     },
-    "Clocked out at %@": {
+    "Clocked out": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ponchaste salida en %@"
+            "value": "Ponchaste salida"
           }
         }
       }
@@ -271,6 +271,16 @@
         }
       }
     },
+    "On break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En descanso"
+          }
+        }
+      }
+    },
     "On break at %@. On shift since %@": {
       "localizations": {
         "es": {
@@ -307,16 +317,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "En turno"
-          }
-        }
-      }
-    },
-    "On shift at %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En turno en %@"
           }
         }
       }
@@ -487,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quién está en turno en tu empresa."
+          }
+        }
+      }
+    },
+    "of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de %lld"
           }
         }
       }

@@ -15,7 +15,11 @@ enum GlanceWriter {
         // The same facts read again only move "Updated" forward; the widgets redraw that on their own timeline.
         if let old = store.read(), old.employeeId == snapshot.employeeId, old.employee == snapshot.employee, old.owner == snapshot.owner,
            snapshot.observedAt.timeIntervalSince(old.observedAt) < 5 * 60 { return }
+        let roleChanged = store.read()?.role != snapshot.role
         try? store.save(snapshot)
+        // A new person or role: every widget redraws, so the other role's widgets say who they are for instead of
+        // asking to open NEVORA. Otherwise only the kinds that show this role's facts.
+        if roleChanged { WidgetCenter.shared.reloadAllTimelines(); return }
         for kind in snapshot.role == .owner ? ownerKinds : employeeKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 

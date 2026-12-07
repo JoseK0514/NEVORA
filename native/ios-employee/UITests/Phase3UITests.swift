@@ -169,6 +169,106 @@ final class Phase3UITests: XCTestCase {
         snapshot("owner-review-opens-requests")
     }
 
+    // MARK: Evidence (screenshots for Jose; no assertions beyond reaching each state)
+
+    /// The system chrome (tab bar, toolbars, sheets) for the Liquid Glass before and after: run once on the build as it
+    /// is and once on a scratch copy with `UIDesignRequiresCompatibility` in its Info.plist.
+    @MainActor func testChromeTour() throws {
+        for (role, id, file) in [("employee", "2", "NEVORA_EMPLOYEE_PASSWORD_FILE"), ("owner", "ANA", "NEVORA_OWNER_PASSWORD_FILE")] {
+            for spanish in [false, true] {
+                let tag = "\(role)-\(spanish ? "es-xxxl" : "en")"
+                let app = launch(faceID: "none", spanishLargest: spanish)
+                try signIn(app, as: id, file: file)
+                XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+                sleep(3)
+                snapshot("chrome-\(tag)-home")
+                if !spanish {
+                    tab(app, ["Requests"])
+                    sleep(3)
+                    snapshot("chrome-\(tag)-requests")
+                    tab(app, ["Home"])
+                }
+                let bell = el(app, "inbox.bell")
+                if bell.waitForExistence(timeout: 5) {
+                    bell.tap()
+                    sleep(3)
+                    snapshot("chrome-\(tag)-sheet")
+                }
+                app.terminate()
+            }
+        }
+    }
+
+    /// Next shift, On now and Needs you on the Home Screen, added through iOS's widget gallery, with the On shift Live
+    /// Activity on the Lock Screen.
+    @MainActor func testWidgetsOnHomeScreen() throws {
+        var app = launch(faceID: "none")
+        try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+        sleep(5) // Home and Hours load; the app writes the snapshot and starts the On shift activity.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        addWidget(named: "Next shift")
+        addWidget(named: "Next shift", medium: true)
+        snapshot("widgets-employee-home-screen")
+        // Notification Center (a swipe down from the top-left edge) shows the Lock Screen with the On shift activity.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.002))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.7)))
+        sleep(3)
+        snapshot("widgets-employee-lock-screen-live-activity")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app = launch(faceID: "none")
+        try signIn(app, as: "ANA", file: "NEVORA_OWNER_PASSWORD_FILE")
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
+        sleep(5)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        // Two adds: a third long press lands on a widget once the page is this full. The small On now is checked in
+        // the gallery shot, which draws it from the fictional sample.
+        addWidget(named: "Needs you")
+        addWidget(named: "On now", medium: true)
+        snapshot("widgets-owner-home-screen")
+    }
+
+    /// Long press the Home Screen, Edit, Add Widget, search NEVORA, page to `name` (its medium size is the next page),
+    /// add it, and leave edit mode.
+    @MainActor private func addWidget(named name: String, medium: Bool = false) {
+        let board = springboard
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 1.6)
+        let edit = board.buttons.matching(NSPredicate(format: "label IN {'Edit', 'Editar'}")).firstMatch
+        if edit.waitForExistence(timeout: 4) {
+            edit.tap()
+            let add = board.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget' OR label CONTAINS[c] 'Widget'")).firstMatch
+            if add.waitForExistence(timeout: 4) { add.tap() }
+        } else {
+            let add = board.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
+            if add.waitForExistence(timeout: 4) { add.tap() }
+        }
+        let search = board.searchFields.firstMatch
+        if search.waitForExistence(timeout: 6) {
+            search.tap()
+            search.typeText("NEVORA")
+        }
+        let result = board.cells.matching(NSPredicate(format: "label CONTAINS 'NEVORA'")).firstMatch
+        let resultText = board.staticTexts.matching(NSPredicate(format: "label == 'NEVORA'")).element(boundBy: 1)
+        if result.waitForExistence(timeout: 6) { result.tap() } else if resultText.waitForExistence(timeout: 2) { resultText.tap() }
+        sleep(2)
+        snapshot("widget-gallery-\(name)\(medium ? "-medium" : "")")
+        var pages = 0
+        while !board.staticTexts[name].isHittable && pages < 12 {
+            board.swipeLeft(); pages += 1; usleep(600_000)
+        }
+        if medium { board.swipeLeft(); usleep(800_000) }
+        snapshot("widget-gallery-\(name)\(medium ? "-medium" : "")-chosen")
+        let addButton = board.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget' OR label CONTAINS[c] 'Agregar widget' OR label CONTAINS[c] 'Añadir widget'")).firstMatch
+        if addButton.waitForExistence(timeout: 5) { addButton.tap() } else { add(XCTAttachment(string: board.debugDescription)); XCTFail("No Add Widget for \(name)") }
+        sleep(2)
+        let done = board.buttons.matching(NSPredicate(format: "label IN {'Done', 'Listo', 'OK'}")).firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
+        sleep(2)
+    }
+
     // MARK: Helpers
 
     private func post(_ path: String, _ body: String) {

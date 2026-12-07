@@ -9,8 +9,8 @@ struct OnShiftLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: OnShiftAttributes.self) { context in
             OnShiftBanner(location: context.attributes.locationName, state: context.state)
-                .activityBackgroundTint(GlanceStyle.card)
-                .activitySystemActionForegroundColor(GlanceStyle.teal)
+                .activityBackgroundTint(GlanceStyle.teal)
+                .activitySystemActionForegroundColor(.white)
                 .widgetURL(GlanceLink.time.url)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -26,11 +26,11 @@ struct OnShiftLiveActivity: Widget {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                GlanceIcon(name: context.state.phase == .onBreak ? "timer" : "clock", size: 16).foregroundStyle(GlanceStyle.teal50)
+                GlanceIcon(name: context.state.phase == .onBreak ? "timer" : "clock", size: 16).foregroundStyle(GlanceStyle.glow)
             } compactTrailing: {
                 OnShiftTimer(state: context.state).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: 56)
             } minimal: {
-                GlanceIcon(name: "clock", size: 14).foregroundStyle(GlanceStyle.teal50)
+                GlanceIcon(name: "clock", size: 14).foregroundStyle(GlanceStyle.glow)
             }
             .widgetURL(GlanceLink.time.url)
             .keylineTint(GlanceStyle.teal)
@@ -38,31 +38,34 @@ struct OnShiftLiveActivity: Widget {
     }
 }
 
-/// The Lock Screen banner: where, since when, the shift timer, and the break timer during a break.
+/// The Lock Screen banner, on the app's hero: the live dot and what is running, the place on its own line (so a long
+/// name is never cut behind a prefix), since when, and the timer as the one large figure.
 struct OnShiftBanner: View {
     let location: String
     let state: OnShiftState
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            GlanceIcon(name: state.phase == .onBreak ? "timer" : "clock", size: 20).foregroundStyle(GlanceStyle.teal)
-                .frame(width: 40, height: 40).background(Circle().fill(GlanceStyle.teal50))
-            VStack(alignment: .leading, spacing: 2) {
-                title.font(GlanceStyle.bodyStrong).foregroundStyle(GlanceStyle.ink).lineLimit(1)
-                OnShiftDetail(state: state).font(GlanceStyle.meta).foregroundStyle(GlanceStyle.grey).lineLimit(2)
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                GlanceEyebrow(live: state.phase != .ended, title: eyebrow)
+                Text(verbatim: location).font(GlanceStyle.title).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.85)
+                OnShiftDetail(state: state).font(GlanceStyle.meta).foregroundStyle(.white).lineLimit(2)
             }
             Spacer(minLength: 8)
-            OnShiftTimer(state: state).font(GlanceStyle.title).foregroundStyle(GlanceStyle.ink).multilineTextAlignment(.trailing)
+            OnShiftTimer(state: state).font(GlanceStyle.heroTimer).tracking(-1.2).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.trailing)
         }
-        .padding(16)
+        .padding(.horizontal, 20).padding(.vertical, 18)
+        .background(GlanceHero())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
 
-    var title: Text {
+    var eyebrow: LocalizedStringResource {
         switch state.phase {
-        case .working, .onBreak: Text("On shift at \(location)")
-        case .ended: Text("Clocked out at \(location)")
+        case .working: "On shift"
+        case .onBreak: "On break"
+        case .ended: "Clocked out"
         }
     }
 
