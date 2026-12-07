@@ -63,12 +63,17 @@ struct ResetCodeCard: View {
                 Text("Reset code").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
                 Text("For when \(name) can’t sign in. They choose a new password with it.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
             }
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                if let code = store.currentResetCode(now: context.date) {
-                    issued(code, now: context.date)
-                } else {
-                    request
+            // The clock ticks only while a code exists, to expire it; the form doesn't redraw every second.
+            if store.resetCode != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    if let code = store.currentResetCode(now: context.date) {
+                        issued(code, now: context.date)
+                    } else {
+                        request
+                    }
                 }
+            } else {
+                request
             }
             if let problem { ProblemNote(problem: problem).dropIn() }
         }
