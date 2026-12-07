@@ -232,6 +232,44 @@ public actor APIClient {
         }
     }
 
+    // MARK: Help someone sign in
+
+    /// Whether the person has a Clocker PIN, and the version a change must name.
+    public func clockerPin(employeeId: String) async throws -> ClockerPinStatus {
+        try await get("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/clocker-pin")
+    }
+
+    /// Sets or replaces the person's Clocker PIN. `done` means saved; the reply never carries the PIN.
+    public func setClockerPin(employeeId: String, pin: String, expectedVersion: Int, operationId: UUID) async throws -> CommandOutcome {
+        struct Body: Encodable { let pin: String; let expectedVersion: Int; let operationId: String }
+        return try await command("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/clocker-pin",
+                                 body: Body(pin: pin, expectedVersion: expectedVersion, operationId: operationId.uuidString.lowercased()))
+    }
+
+    /// A one-time reset code for someone who can't sign in. Refusals come back as `.refused`; anything else throws.
+    public func issueResetCode(employeeId: String, attestation: String) async throws -> ResetCodeOutcome {
+        struct Body: Encodable { let attestation: String }
+        struct Reply: Decodable { let state: String; let code: String?; let expiresAt: Date?; let reason: String? }
+        let (data, status) = try await perform("api/mobile/v1/owner/team/\(Self.pathSegment(employeeId))/recovery", method: "POST",
+                                               body: Body(attestation: attestation), authorized: true)
+        let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
+        switch (status, reply?.state) {
+        case (200, "done"):
+            guard let code = reply?.code, let expiresAt = reply?.expiresAt else { throw APIError.unreadable }
+            return .issued(ResetCode(employeeId: employeeId, code: code, expiresAt: expiresAt, link: resetLink(code)))
+        case (422, "refused"): return .refused(reason: reply?.reason ?? "")
+        default: throw Self.error(status: status, data: data)
+        }
+    }
+
+    /// The company's reset page with the code in the fragment, which never reaches a server: the same link the web hands over.
+    func resetLink(_ code: String) -> URL? {
+        var components = URLComponents(url: base(.company, authorized: true).url, resolvingAgainstBaseURL: false)
+        components?.path = "/reset-access"
+        components?.fragment = "proof=\(code)"
+        return components?.url
+    }
+
     // MARK: Owner timecards
 
     /// One Monday–Sunday week of timecards; nil is this week in the company's time zone.
