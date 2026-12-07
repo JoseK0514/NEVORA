@@ -75,12 +75,8 @@ struct ApproveRequestIntent: AppIntent {
             return .result(dialog: IntentDialog(stringLiteral: String(localized: "Sign in to NEVORA as the Owner first.")))
         }
         let question = IntentDialog(stringLiteral: String(localized: "Approve \(request.kindName.lowercased()) for \(request.name), \(request.dates)?"))
-        if #available(iOS 18, *) {
-            try await requestConfirmation(actionName: .custom(acceptLabel: "Approve", acceptAlternatives: [], denyLabel: "Cancel", denyAlternatives: []),
-                                          dialog: question)
-        } else {
-            try await requestConfirmation() // iOS 17 asks without the summary; the parameter summary names the request.
-        }
+        try await requestConfirmation(actionName: .custom(acceptLabel: "Approve", acceptAlternatives: [], denyLabel: "Cancel", denyAlternatives: []),
+                                      dialog: question)
 
         let outcome = await OutsideApprover(client: client).approve(request.id, seenRevision: request.revision)
         if case .approved = outcome { _ = await IntentServices.refreshOwner(client) }

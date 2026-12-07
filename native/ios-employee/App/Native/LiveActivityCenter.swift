@@ -112,9 +112,7 @@ final class LiveActivityCenter {
         let follow: @Sendable (String, String) async -> Void = { [weak self] id, entry in await self?.follow(id, entryId: entry) }
         for (id, entry) in Self.running() { self.follow(id, entryId: entry) }
         await withTaskGroup(of: Void.self) { group in
-            if #available(iOS 17.2, *) {
-                group.addTask { await Self.startTokens(report) }
-            }
+            group.addTask { await Self.startTokens(report) }
             group.addTask { await Self.newActivities(follow) }
         }
     }
@@ -123,7 +121,6 @@ final class LiveActivityCenter {
         Activity<OnShiftAttributes>.activities.map { ($0.id, $0.attributes.entryId) }
     }
 
-    @available(iOS 17.2, *)
     nonisolated private static func startTokens(_ report: @Sendable (LiveActivityToken) async -> Void) async {
         for await data in Activity<OnShiftAttributes>.pushToStartTokenUpdates {
             if Task.isCancelled { return }
