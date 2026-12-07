@@ -130,7 +130,7 @@ struct PlanContent: View {
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: offer == .subscribed ? Text("Change plan") : Text("Choose a plan"))
             if case .opensOn(let day) = offer {
-                Notice(icon: "calendar", text: Text("You can subscribe from \(Self.day(day)), 7 days before your trial ends. Apple charges the day you subscribe."))
+                Notice(icon: "calendar", text: Text("You can subscribe from \(Self.day(day)), 7 days before your trial ends. Subscribing before the trial ends starts billing that day."))
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 4)
                     .accessibilityIdentifier("plan.opens")
             }
@@ -142,6 +142,12 @@ struct PlanContent: View {
             }
             if open {
                 Group {
+                    // In the trial's last 7 days Apple still charges on the day of purchase, so say so before the button.
+                    if offer == .open, value.source == nil, let ends = value.trialEndsAt, ends > .now {
+                        Notice(icon: "calendar", text: Text("Your trial ends \(Self.day(ends)). If you subscribe now, billing starts today: Apple charges you today and your first month starts today. The trial days left aren’t added on."))
+                            .padding(.bottom, 10)
+                            .accessibilityIdentifier("plan.early")
+                    }
                     if let choice {
                         Button { Task { await billing.buy(choice) } } label: {
                             CommandLabel(phase: billing.buying == nil ? .idle : .busy) {

@@ -11081,12 +11081,12 @@
         }
       }
     },
-    "You can subscribe from %@, 7 days before your trial ends. Apple charges the day you subscribe.": {
+    "You can subscribe from %@, 7 days before your trial ends. Subscribing before the trial ends starts billing that day.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puedes suscribirte desde el %@, 7 días antes de que termine tu prueba. Apple cobra el día que te suscribas."
+            "value": "Puedes suscribirte desde el %@, 7 días antes de que termine tu prueba. Si te suscribes antes de que termine, el cobro empieza ese día."
           }
         }
       }
@@ -11827,6 +11827,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu solicitud de días libres fue respondida"
+          }
+        }
+      }
+    },
+    "Your trial ends %@. If you subscribe now, billing starts today: Apple charges you today and your first month starts today. The trial days left aren’t added on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu prueba termina el %@. Si te suscribes ahora, el cobro empieza hoy: Apple te cobra hoy y tu primer mes empieza hoy. Los días de prueba que quedan no se suman."
           }
         }
       }

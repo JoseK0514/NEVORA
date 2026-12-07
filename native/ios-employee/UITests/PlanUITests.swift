@@ -189,6 +189,8 @@ final class PlanUITests: XCTestCase {
         XCTAssertFalse(el(app, "plan.subscribe").exists, "No Subscribe before the window")
         XCTAssertTrue(text(app, containing: "Free trial").exists)
         XCTAssertTrue(text(app, containing: "Covers up to 50 employees").exists, "The trial covers 50")
+        XCTAssertTrue(text(app, containing: "Subscribing before the trial ends starts billing that day").exists, "Early billing said up front")
+        XCTAssertFalse(el(app, "plan.early").exists)
         try audit(app, "1-trial-window", into: found)
         report(found, "plan-trial-en")
     }
@@ -257,5 +259,36 @@ final class PlanUITests: XCTestCase {
         tap(app, "plan.subscribe")
         XCTAssertTrue(el(app, "owner.today.strip").waitForExistence(timeout: 20), "Abierto")
         report(found, "plan-es-xxxl")
+    }
+
+    /// The trial's last 7 days: Subscribe is open, and the screen says that subscribing now starts billing today.
+    func test7TrialLastWeekSaysBillingStartsToday() throws {
+        scenario("trialopen")
+        let app = launch(), found = Found()
+        try signIn(app, landing: "owner.team")
+        tap(app, "owner.trial")
+        let early = el(app, "plan.early")
+        XCTAssertTrue(early.waitForExistence(timeout: 15), "The early-billing notice")
+        reveal(app, el(app, "plan.subscribe"))
+        XCTAssertTrue(text(app, containing: "billing starts today").exists, early.label)
+        XCTAssertTrue(text(app, containing: "The trial days left aren’t added on").exists, early.label)
+        XCTAssertTrue(el(app, "plan.subscribe").exists, "Subscribe is open in the last week")
+        XCTAssertLessThan(early.frame.maxY, el(app, "plan.subscribe").frame.minY, "The notice comes before the button")
+        try audit(app, "1-trial-last-week", into: found)
+        report(found, "plan-trial-last-week-en")
+    }
+
+    /// The same notice in Puerto Rico Spanish at the largest accessibility text size.
+    func test8TrialLastWeekSpanishLargest() throws {
+        scenario("trialopen")
+        let app = launch(spanishLargest: true), found = Found()
+        try signIn(app, landing: "owner.team")
+        tap(app, "owner.trial")
+        let early = el(app, "plan.early")
+        XCTAssertTrue(early.waitForExistence(timeout: 15))
+        reveal(app, early)
+        XCTAssertTrue(text(app, containing: "el cobro empieza hoy").exists, early.label)
+        try audit(app, "1-es-trial-last-week", into: found)
+        report(found, "plan-trial-last-week-es-xxxl")
     }
 }
