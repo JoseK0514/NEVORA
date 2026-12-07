@@ -18,8 +18,8 @@ the app: widgets, Siri answers, Spotlight and Shortcuts. The app writes it whene
 Time, and the server wakes the app with a silent push when something the snapshot shows has changed. The Employee's
 "On shift" Live Activity starts from a server push when the Clocker records the clock-in, so it works without the app
 open and without location permission. Owners can approve a request from the notification banner after unlocking.
-Face ID reopens the app; the NEVORA password stays the fallback. The Liquid Glass chrome is built behind a switch for
-Jose to judge from screenshots.
+Face ID reopens the app; the NEVORA password stays the fallback. Jose judges the Liquid Glass chrome from before and
+after screenshots.
 
 ## Targets
 
@@ -173,12 +173,19 @@ branch is merged into `claude/ios-phase1`.
 
 ### 6. Liquid Glass chrome pass
 
-Behind a switch (`nevora.design.glass`, Debug launch argument `-nevora-glass`), off by default. The pass: the system tab
-bar's iOS 26 material instead of the current custom background, glass on floating toolbars and sheet grabbers.
 Jose's direction (December 7): Liquid Glass only on system chrome (tab bar, toolbars, sheets), never custom glass on
-cards or tiles. Teal stays in content; the band stays as it is. Output:
-before and after screenshots of Home, Schedule, Requests and one sheet for each role, in English and Spanish, at default
-and largest text. Jose decides whether it ships. If it doesn't, the switch and its code are removed in the same phase.
+cards or tiles. Teal stays in content; the band stays as it is.
+
+What the code shows (December 7): NEVORA already uses only system chrome (`TabView`, `.toolbar`, `.sheet`), with no
+custom tab bar background and no `UIDesignRequiresCompatibility` opt-out. Built with the iOS 26 SDK, that chrome is
+already Liquid Glass, as the Phase 3 screenshots show, and no card or tile has custom glass. So no runtime switch and no
+glass code are needed. The decision is whether to ship the system look or opt out with `UIDesignRequiresCompatibility`,
+which Apple describes as temporary. Recommendation: ship the system look.
+
+Output: before (a scratch build with `UIDesignRequiresCompatibility` set in its Info.plist only) and after (the build as
+it is) screenshots of Home, Schedule, Requests and one sheet for each role, in English and Spanish, at default and
+largest text, with Reduce Transparency checked once. Jose decides. Nothing in the repository changes unless he opts out,
+in which case the generator adds the key.
 
 ## Entitlements and Info.plist
 
@@ -360,7 +367,7 @@ push-to-start on a device (needs Jose's push setup), the Liquid Glass before/aft
 7. Live Activity alert text only on start; break updates are silent.
 8. Short names ("Ana R.") on the Owner's surfaces, first surname initial for two-surname names.
 9. Minimum iOS 18 (Jose's decision); only iOS 26 checks remain.
-10. Liquid Glass switch removed if Jose says no, rather than kept dormant.
+10. No Liquid Glass switch in code: the system chrome already has it; an opt-out is one Info.plist key if Jose says no.
 11. Shared `Shared/` folder for the font and Live Activity type, instead of duplicating them.
 12. Server work is specified for Codex, behind flags that are off by default.
 13. App Shortcut tiles use SF Symbol names, because iOS draws them and takes only system symbols. Everywhere we draw,
