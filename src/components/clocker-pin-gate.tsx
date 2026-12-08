@@ -257,9 +257,10 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,of
  useEffect(()=>{if(offline)employeeId.current='';},[offline]);
  const signIn=!identity&&(!blocked||capturing)&&(!offline||capturing)&&visible&&!offlinePerson&&!offlineStop;
  const rosterKey=signIn?(capturing?'offline':'online'):null,[rosterFor,setRosterFor]=useState(rosterKey);
- if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);selection.current=null;}
+ if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);}
  useEffect(()=>{
   const generation=++rosterGen.current;let live=true;
+  selection.current=null;
   if(rosterKey===null)return;
   const get=async():Promise<RosterState>=>{
    if(rosterKey==='offline'){

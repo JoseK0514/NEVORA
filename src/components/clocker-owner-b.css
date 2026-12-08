@@ -369,6 +369,6 @@ html:not(.nv-any-lang) :is(#c-root, body) .app-shell[data-nv-b] .ck-pin .ck-pinb
 /* Every word of a held punch matters (when, where, which tablet), so its lines are never cut short with an ellipsis. */
 :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery #clocker-offline-review :is(.b-row__s, .b-row__tt) { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; white-space: normal; }
 
-.ck-offline-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--b-space-4); }
+.ck-offline-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--b-space-8); }
 .ck-offline-history { padding: var(--b-space-16) var(--b-inset); }
 .ck-offline-history > summary { cursor: pointer; }

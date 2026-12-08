@@ -51,7 +51,8 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
  const [read,setRead]=useState<Read|null>(initial??null),[loading,setLoading]=useState(!initial);
  const sequence=useRef(0);
  const [writing,setWriting]=useState(false),[notice,setNotice]=useState<'failed'|'unknown'|null>(null);
- const command=useRef<OfflineReviewCommand|null>(null),busy=useRef(false),refreshButton=useRef<HTMLButtonElement>(null);
+ const [command,setCommand]=useState<OfflineReviewCommand|null>(null);
+ const busy=useRef(false),refreshButton=useRef<HTMLButtonElement>(null),returnFocus=useRef(false);
  // Drops any read still on its way (leaving the window, or the card going away), so a late answer never reappears.
  const forget=useCallback(()=>{sequence.current++;},[]);
  const load=useCallback(async()=>{
@@ -75,26 +76,29 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
 
  async function decide(selection: OfflineReviewCommand) {
   if(busy.current)return;
-  busy.current=true;command.current=selection;setWriting(true);setNotice(null);
+  busy.current=true;setCommand(selection);setWriting(true);setNotice(null);
   const generation=sequence.current;
   try{
    const response=await fetch('/api/owner/clocker-recovery/offline',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'x-nevora-clocker-recovery':'1','content-type':'application/json'},body:JSON.stringify(selection)});
    if(response.status===200||response.status===409||response.status===404){
-    command.current=null;
-    if(generation===sequence.current){await load();refreshButton.current?.focus();}
+    setCommand(null);
+    if(generation===sequence.current){returnFocus.current=true;await load();}
    }else if(response.status===202||response.status>=500){
     if(generation===sequence.current)setNotice('unknown');
    }else{
-    command.current=null;
+    setCommand(null);
     if(generation===sequence.current)setNotice('failed');
    }
   }catch{if(generation===sequence.current)setNotice('unknown');}
   finally{busy.current=false;setWriting(false);}
  }
  function choose(item:OfflineReviewItem,decision:OfflineReviewCommand['decision']){
-  if(item.deviceId&&!command.current)void decide({deviceId:item.deviceId,commandId:item.commandId,operationId:crypto.randomUUID(),decision});
+  if(item.deviceId&&!command)void decide({deviceId:item.deviceId,commandId:item.commandId,operationId:crypto.randomUUID(),decision});
  }
+ useEffect(()=>{
+  if(!loading&&returnFocus.current){returnFocus.current=false;refreshButton.current?.focus();}
+ },[loading]);
  const ready=read?.state==='ready'?read:null;
  const row=(item:OfflineReviewItem)=>{
   const action=actions[item.action]??t.actionOther;
@@ -107,17 +111,17 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
     <Link className="b-btn b-btn--quiet ck-text" href={offlineFixHref(item,timeZone)} aria-label={t.offlineFixFor(item.employeeName,action)}>{t.fixInTimecards}</Link>
     {item.deviceId ? <>
      <button type="button" className="b-btn b-btn--quiet ck-text" aria-label={`${t.offlineResolve}: ${item.employeeName}`}
-      disabled={writing||command.current!==null} onClick={()=>choose(item,'RESOLVED')}>{t.offlineResolve}</button>
+      disabled={writing||command!==null} onClick={()=>choose(item,'RESOLVED')}>{t.offlineResolve}</button>
      <button type="button" className="b-btn b-btn--quiet ck-text" aria-label={`${t.offlineDismiss}: ${item.employeeName}`}
-      disabled={writing||command.current!==null} onClick={()=>choose(item,'DISMISSED')}>{t.offlineDismiss}</button>
+      disabled={writing||command!==null} onClick={()=>choose(item,'DISMISSED')}>{t.offlineDismiss}</button>
     </> : null}
    </div>}/>;
  };
  return <BCard id="clocker-offline-review" title={t.offlinePunchesTitle} count={ready?.items.length?ready.items.length:undefined}
   chip={<button ref={refreshButton} type="button" className="b-btn b-btn--quiet ck-text" disabled={loading} onClick={()=>void load()}>{t.refresh}</button>}>
-  {notice||command.current&&!writing?<p className="b-note" role="status">{notice==='failed'?t.offlineReviewFailed:t.offlineUnknown}
-    {command.current?<button className="b-btn b-btn--quiet" type="button" disabled={writing}
-      onClick={()=>{if(command.current)void decide(command.current);}}>{t.offlineRetry}</button>:null}</p>:null}
+  {notice||command&&!writing?<p className="b-note" role="status">{notice==='failed'?t.offlineReviewFailed:t.offlineUnknown}
+    {command?<button className="b-btn b-btn--quiet" type="button" disabled={writing}
+      onClick={()=>{if(command)void decide(command);}}>{t.offlineRetry}</button>:null}</p>:null}
   {loading?<BState kind="loading" title={t.offlineLoading}/>
    :ready?ready.items.length?<><p className="b-note ck-offline-intro">{t.offlineIntro}</p><BList label={t.offlineList}>{ready.items.map(row)}</BList>{ready.more?<p className="b-note ck-offline-more">{t.offlineMore}</p>:null}</>
     :<BState kind="empty" title={t.offlineEmptyTitle} line={t.offlineEmptyBody}/>

@@ -27,7 +27,8 @@ export default async function ClockerPage({
 }) {
   const { location: key } = await params;
   const location = await findActiveLocationByClockerKey(key);
-  if (!location) notFound();
+  if (!location) notFound(); // Uses this route’s localized not-found.tsx and preserves the HTTP 404.
+  // A failed workspace read goes to the kiosk’s retry screen in this route’s error.tsx.
   const workspace = await getWorkspace();
 
   let pinEnabled = false;

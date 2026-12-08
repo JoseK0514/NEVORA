@@ -14,14 +14,16 @@ export function ClockerOfflineShell() {
   const [tablet, setTablet] = useState<Tablet | null | undefined>();
   useEffect(() => {
     let live = true;
-    const locationKey = /^\/clocker\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(location.pathname)?.[1];
-    if (!locationKey) { setTablet(null); return; }
-    void openOfflineClockerJournal(locationKey).then(async journal => {
+    const restore = async () => {
+      const locationKey = /^\/clocker\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(location.pathname)?.[1];
+      if (!locationKey) return null;
+      const journal = await openOfflineClockerJournal(locationKey);
       try {
         const settings = await journal.tabletSettings();
-        if (live) setTablet(settings ? { locationKey, ...settings } : null);
+        return settings ? { locationKey, ...settings } : null;
       } finally { journal.close(); }
-    }).catch(() => { if (live) setTablet(null); });
+    };
+    void restore().then(settings => { if (live) setTablet(settings); }, () => { if (live) setTablet(null); });
     return () => { live = false; };
   }, []);
 

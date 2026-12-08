@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { expect, it } from '@rstest/core';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -11,7 +12,8 @@ import { startOwnedTlsProxy } from './owned-tls-proxy';
 
 const runtime = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'))('playwright');
 const pinKey = Buffer.alloc(32, 61);
-const owner = { employeeId: 'offline-browser-owner', sessionTokenHash: 'e'.repeat(64) };
+const ownerToken = randomBytes(32).toString('base64url');
+const owner = { employeeId: 'offline-browser-owner', sessionTokenHash: createHash('sha256').update(ownerToken).digest('hex') };
 
 async function initialize(executor: SqlExecutor) {
   const query = (text: string, values: unknown[] = []) => executor.query({ text, values });
@@ -141,7 +143,41 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         await expect.poll(() => app.database.executor.query({text:
           "SELECT action,outcome FROM clocker_offline_punches WHERE device_id=$1 ORDER BY tablet_recorded_at",values:[active.device.id]}),
         {timeout:30000,interval:150}).toEqual([{action:'CLOCK_IN',outcome:'review_required'},{action:'CLOCK_OUT',outcome:'review_required'}]);
-        checks.push({ engine, reload: true, newPage: true, picker: true, durablePunches: 2 });
+        if(engine==='chromium'){
+          const ownerContext=await browser.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:390,height:844}});
+          try{
+            await ownerContext.addCookies([{name:'fuel_session',value:ownerToken,url:OWNED_COLLAB_ORIGIN,secure:true,httpOnly:true}]);
+            const ownerPage=await ownerContext.newPage();
+            await ownerPage.goto(OWNED_COLLAB_ORIGIN+'/app/clocker-recovery');
+            const review=ownerPage.locator('#clocker-offline-review');
+            const resolve=review.getByRole('button',{name:'Mark resolved: Avery Fictional'});
+            await resolve.first().waitFor();
+            expect(await resolve.count()).toBe(2);
+            await resolve.first().click();
+            const dismiss=review.getByRole('button',{name:'Dismiss: Avery Fictional'});
+            await expect.poll(()=>dismiss.count(),{timeout:8000,interval:100}).toBe(1);
+            await dismiss.click();
+            await review.getByText('Nothing to check',{exact:true}).waitFor();
+            await review.getByText('Reviewed offline punches',{exact:true}).click();
+            await review.getByText('Resolved · Fictional Owner',{exact:true}).waitFor();
+            await review.getByText('Dismissed · Fictional Owner',{exact:true}).waitFor();
+            expect(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+            await ownerPage.screenshot({path:join(evidence,'owner-reviewed-punches-phone.png')});
+          } finally { await ownerContext.close(); }
+          const native=await runtime.request.newContext({proxy:{server:proxy.server},ignoreHTTPSErrors:true});
+          try{
+            const response=await native.get(OWNED_COLLAB_ORIGIN+'/api/mobile/v1/owner/clocker-recovery/offline',{
+              headers:{authorization:'Bearer '+ownerToken},
+            });
+            expect(response.status()).toBe(200);
+            const iso=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+            expect(await response.json()).toMatchObject({state:'ready',items:[],history:expect.arrayContaining([
+              expect.objectContaining({decision:'RESOLVED',resolvedAt:expect.stringMatching(iso),tabletRecordedAt:expect.stringMatching(iso)}),
+              expect.objectContaining({decision:'DISMISSED',receivedAt:expect.stringMatching(iso)}),
+            ])});
+          } finally { await native.dispose(); }
+        }
+        checks.push({ engine, reload:true, newPage:true, picker:true, durablePunches:2, ownerReview:engine==='chromium' });
         await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
       } finally { await browser.close(); }
     }

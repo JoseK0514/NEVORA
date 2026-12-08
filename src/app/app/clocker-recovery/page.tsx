@@ -18,11 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ClockerRecoveryPage({searchParams}: {searchParams?: Promise<{from?: string}>} = {}) {
   const actor = await requireRoles(['OWNER']);
   const lang = await readPageLang();
-  const access = await withOperationalCompany(await requireSessionMutationProof(), async () => null);
+  const access = await withOperationalCompany(await requireSessionMutationProof(), () => getWorkspace());
   if (access.state === 'unavailable') {
     return <OperationalUnavailable lang={lang} title={ROUTE_PAGES_COPY[lang].clockerRecovery.unavailable} reason={access.reason} />;
   }
-  const workspace = await getWorkspace();
+  const workspace = access.data;
   // Settings is Owner-only, so only an Owner's Back returns there.
   const from = (await searchParams)?.from === 'settings' && actor.role === 'OWNER' ? 'settings' : undefined;
   return <ClockerRecoveryReview lang={lang} key={access.authority} actorId={actor.id} timeZone={workspace.timeZone} from={from} observation={scopedObservation(access)} offlineReview={readFeatureFlags(process.env).clockerOffline}/>;

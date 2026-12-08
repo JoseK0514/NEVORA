@@ -96,8 +96,8 @@ it('wires the roster lifecycle: read on sign-in and start over, cleared on leavi
  // The sign-in roster switches between the live list and the eligible encrypted names, and clears when hidden.
  expect(gate).toContain('const signIn=!identity&&(!blocked||capturing)&&(!offline||capturing)&&visible&&!offlinePerson&&!offlineStop;');
  expect(gate).toContain("const rosterKey=signIn?(capturing?'offline':'online'):null");
- expect(gate).toContain("if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);selection.current=null;}");
- expect(gate).toContain('if(rosterKey===null)return;');
+ expect(gate).toContain("if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);}");
+ expect(gate).toMatch(/selection\.current=null;\s*if\(rosterKey===null\)return;/);
  expect(gate).toContain('const people=await (await openJournal()).pickerEntries();');
  expect(gate).toContain('},[rosterKey,rosterTick,locationKey,openJournal,offlineEnabled]);');
  expect(gate).toContain('setVisible(!document.hidden)');
