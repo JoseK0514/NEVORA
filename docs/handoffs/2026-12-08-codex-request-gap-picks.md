@@ -160,22 +160,18 @@ accounts remained in place.
 
 ### Hosted acceptance
 
-1. Confirm the final GitHub checks. Update the existing Render build command to
-   pin the verified source SHA. The current service is pinned to its December 7 build.
-2. Preserve a snapshot of the fictional Development database. Apply the rehearsed
-   canonical upgrades before starting the new backend. Confirm the app principal
-   can use the new tables with its existing restricted access.
-3. Deploy the matching backend and test the web flows with fictional accounts.
-   On the signed iPhone build, check the Owner and Employee flows against the
-   same service. On the physical iPad, redeem a one-use setup code, then exercise
-   Safari and the installed web app through an outage, offline restart, reconnect,
-   and Owner review.
-4. Configure the dedicated Development scheduler to call the authenticated
-   checklist maintenance and native dispatch endpoints. Verify the next set of
-   checklist days appears. With the APNs Sandbox key and the fictional-account
-   allowlist, verify due/late checklist alerts and both Open shifts alerts on the
-   physical iPhone.
+The dedicated service was upgraded from its December 7 build. A database
+snapshot was preserved, the rehearsed migrations were applied to the
+fictional database, and the app role retained restricted access.
 
-The hosted service requires Render access to change its build pin. Real alert
-verification requires the Apple Sandbox key and consent on the test device.
-Physical iPad acceptance requires the paired iPad.
+Hosted web acceptance covered Open shifts claim and publication, Fill the
+week with a persisted Undo receipt and replay, checklist creation through
+archival, and Clocker setup, offline browser restart, reconnect, and Owner
+review. Desktop and phone web checks used fictional accounts. The signed
+Development app installed and launched on an iPhone.
+
+The release also includes the allowlisted Sandbox checklist reminder path.
+Verify scheduler top-up, APNs Sandbox delivery for both Open shifts alerts and
+due/late checklist alerts, signed-in Owner and Employee flows on the iPhone,
+and the Clocker outage flow on a physical iPad in Safari and the installed
+web app against the same Development service.
