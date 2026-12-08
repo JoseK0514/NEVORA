@@ -92,7 +92,9 @@ final class ProfileUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || app.tabBars.firstMatch.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText(who)
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText(who)
         paste(app, app.secureTextFields["signIn.password"], try password(who))
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Tabs")

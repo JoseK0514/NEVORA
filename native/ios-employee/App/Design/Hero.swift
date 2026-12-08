@@ -48,6 +48,8 @@ extension View {
             HeroBackground().frame(height: max(heroHeight, top)).frame(height: top, alignment: .top).clipped()
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .top)
+                // Paint only: the clipped frame around the hidden hero still showed up as an unlabeled element.
+                .accessibilityHidden(true)
         }
     }
 }

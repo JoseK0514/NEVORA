@@ -49,6 +49,7 @@ final class PushUITests: XCTestCase {
     /// Pastes the fictional password, so it never reaches the test log.
     private func pastePassword(_ app: XCUIApplication, into field: XCUIElement, file: String) throws {
         UIPasteboard.general.string = try String(contentsOfFile: env[file]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
         defer { UIPasteboard.general.string = "" }
         reveal(app, field)
         field.tap()
@@ -65,6 +66,8 @@ final class PushUITests: XCTestCase {
         let id = app.textFields["signIn.employeeId"]
         XCTAssertTrue(id.waitForExistence(timeout: 30), "Sign-in")
         id.tap()
+        // A tap that lands while the screen is still arriving leaves no focus, and typing then fails.
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() }
         id.typeText(person)
         try pastePassword(app, into: app.secureTextFields["signIn.password"], file: file)
         el(app, "signIn.submit").tap()

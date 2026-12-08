@@ -68,7 +68,9 @@ final class ScheduleUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || app.tabBars.firstMatch.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("2")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("2")
         let field = app.secureTextFields["signIn.password"]
         let password = try String(contentsOfFile: env["NEVORA_EMPLOYEE_PASSWORD_FILE"]!, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         UIPasteboard.general.string = password

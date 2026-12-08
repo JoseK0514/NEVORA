@@ -339,7 +339,9 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["signIn.forgot"].tap()
         let id = app.textFields["forgot.employeeId"]
         XCTAssertTrue(id.waitForExistence(timeout: 10))
-        id.tap(); id.typeText(person)
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText(person)
         app.textFields["forgot.email"].tap(); app.textFields["forgot.email"].typeText(email)
         snapshot("12a-forgot")
         app.buttons["forgot.send"].tap()

@@ -16,7 +16,6 @@ struct RequestsView: View {
     @State private var sentNote: LocalizedStringKey?
     @State private var pickUpProblem: String?
     @State private var successes = 0
-    @Namespace private var switcher
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Filter: Hashable { case waiting, decided }
@@ -125,14 +124,40 @@ struct RequestsView: View {
             segment(.decided, title: Text("Decided"), count: nil)
         }
         .padding(4)
+        // One white pill that slides under the segments. Inserting a new pill on each side made it fade in grey
+        // while it moved; this one stays solid the whole way. Under Reduce Motion nothing travels (DESIGN.MD): a pill
+        // sits under each side and the chosen one fades in.
+        .background(alignment: .leading) {
+            GeometryReader { box in
+                let width = max((box.size.width - 12) / 2, 0)
+                if reduceMotion {
+                    ForEach([Filter.waiting, .decided], id: \.self) { side in
+                        pill(width: width, height: box.size.height)
+                            .offset(x: 4 + (side == .decided ? width + 4 : 0), y: 4)
+                            .opacity(filter == side ? 1 : 0)
+                    }
+                } else {
+                    pill(width: width, height: box.size.height)
+                        .offset(x: 4 + (filter == .decided ? width + 4 : 0), y: 4)
+                }
+            }
+            .accessibilityHidden(true)
+        }
         .heroGlass(Capsule())
         .accessibilityElement(children: .contain)
+        .feedback(.selection, trigger: filter) // Once for the switch, not once per segment.
+    }
+
+    private func pill(width: CGFloat, height: CGFloat) -> some View {
+        Capsule().fill(.white).shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .frame(width: width, height: max(height - 8, 0))
     }
 
     private func segment(_ value: Filter, title: Text, count: Int?) -> some View {
         let selected = filter == value
         return Button {
-            if reduceMotion { filter = value } else { withAnimation(.snappy(duration: 0.28)) { filter = value } }
+            guard filter != value else { return }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.page) { filter = value }
         } label: {
             HStack(spacing: 6) {
                 title.lineLimit(1).minimumScaleFactor(0.6) // Never splits a word across lines.
@@ -146,15 +171,20 @@ struct RequestsView: View {
             .font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline))
             .foregroundStyle(selected ? NV.Color.teal : .white)
             .frame(maxWidth: .infinity, minHeight: 40)
-            .background {
-                if selected { Capsule().fill(.white).matchedGeometryEffect(id: "segment", in: switcher).shadow(color: .black.opacity(0.12), radius: 6, y: 2) }
-            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(value == .waiting ? "requests.waiting" : "requests.decided")
-        .feedback(.selection, trigger: filter)
+    }
+
+    /// Switching lists keeps the card and lets its height follow the rows. The old rows are gone in 0.1 s and the new
+    /// ones start a beat later from the side their segment sits on (Decided from the right, Waiting from the left), so
+    /// the two lists never show on top of each other and the list moves with the pill. A fade only under Reduce Motion.
+    private var listSwap: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(insertion: .offset(x: filter == .decided ? 28 : -28).combined(with: .opacity).animation(Motion.page.delay(0.06)),
+                           removal: .opacity.animation(.easeOut(duration: 0.1)))
     }
 
     /// Swaps a teammate asked you about. These come first: someone is waiting on your answer.
@@ -214,6 +244,18 @@ struct RequestsView: View {
     @ViewBuilder private func listCard(_ rows: [Item]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text(filter == .waiting ? "Waiting" : "Decided"))
+            listBody(rows)
+                .id(filter)
+                .transition(listSwap)
+        }
+        // Rows sliding in stay inside the card's corners; the clip sits under the card, so its shadow isn't cut.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipShape(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous))
+        .card(padding: 0)
+    }
+
+    @ViewBuilder private func listBody(_ rows: [Item]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             if rows.isEmpty {
                 VStack(spacing: 6) {
                     // The drawing only when nothing at all waits on the Employee, not beside a coworker's swap request.
@@ -241,9 +283,6 @@ struct RequestsView: View {
                 Spacer().frame(height: 4)
             }
         }
-        .card(padding: 0)
-        .id(filter)
-        .transition(.opacity)
     }
 
     private func find(_ id: String, in list: TimeOffList) -> TimeOffRequest? {
