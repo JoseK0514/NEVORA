@@ -18,6 +18,8 @@ import { readReports } from "@/lib/reports/service";
 import type { SessionMutationProof } from "@/lib/shift-changes/types";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
+import { ListChecksIcon } from "@phosphor-icons/react/dist/ssr/ListChecks";
+import { CHECKLISTS_COPY } from "../checklists/checklists-copy";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
 import { ChatsCircleIcon } from "@phosphor-icons/react/dist/ssr/ChatsCircle";
@@ -77,6 +79,7 @@ async function EmployeeMoreCorp({ firstName, lastName, workspaceName }: { firstN
         {has.has("/app/availability") ? <li><CorpRow href="/app/availability" title={L("Availability")} one value={availability ?? undefined} valueTone="soft" chevron /></li> : null}
         {has.has("/app/notifications") ? <li><CorpRow href="/app/notifications" title={L("Notifications")} one value={count} /></li> : null}
         {has.has("/app/updates") ? <li><CorpRow href="/app/updates" title={L("Updates")} one /></li> : null}
+        <li><CorpRow href="/app/checklists" title={CHECKLISTS_COPY[lang].title} one /></li>
         <li><CorpRow href="/app/profile/calendar" title={W.addToCalendar} one /></li>
       </CorpRows>
     </CorpCard>
@@ -133,7 +136,7 @@ export default async function MorePage() {
   // do) and ends with its chevron; a row may end in a grey value before the chevron ("24 h this week").
   const rowIcons: Record<string, ReactNode> = { "/app/payroll": <WalletIcon weight="bold" />, "/app/reports": <ChartBarIcon weight="bold" />, "/app/updates": <MegaphoneIcon weight="bold" />,
     "/app/my-pay": <ReceiptIcon weight="bold" />, "/app/ai-manager": <ChatsCircleIcon weight="bold" />, "/app/settings": <GearSixIcon weight="bold" />,
-    "/app/schedule/settings": <SlidersHorizontalIcon weight="bold" />, "/app/help": <QuestionIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
+    "/app/schedule/settings": <SlidersHorizontalIcon weight="bold" />, "/app/checklists": <ListChecksIcon weight="bold" />, "/app/help": <QuestionIcon weight="bold" />, "/app/billing": <CreditCardIcon weight="bold" /> };
   const row = (href: string, title: string, value?: ReactNode) =>
     <li key={href}><CorpRow href={href} title={title} value={value} valueTone="soft" icon={rowIcons[href]} one chevron /></li>;
   const settings = owner && pathEnabled("/app/settings", brand.modules);
@@ -157,16 +160,18 @@ export default async function MorePage() {
         avatar={<CorpAvatar initials={initialsOf(name)} name={name} />} chevron /></li></CorpRows>
     </CorpCard></CorpSection>
     {/* Owner premium R5: each group is a section, 32px from the next (12px inside one); More's groups need no visible label. */}
-    {(owner && has("/app/payroll")) || has("/app/reports") || has("/app/updates") || has("/app/my-pay") || has("/app/ai-manager") ? <CorpSection ariaLabel={W.work}><CorpCard as="div">
+    {/* Checklists (Dec 8, 2026): every Owner and Manager has them, so Work always shows. */}
+    <CorpSection ariaLabel={W.work}><CorpCard as="div">
       <CorpRows label={W.work}>
         {owner && has("/app/payroll") ? row("/app/payroll", label("/app/payroll", "Payroll")) : null}
         {has("/app/reports") ? row("/app/reports", label("/app/reports", "Insights"), <Suspense fallback={null}><WeekHours proof={proof} timeZone={workspace.timeZone} lang={lang} /></Suspense>) : null}
         {has("/app/updates") ? row("/app/updates", label("/app/updates", "Updates")) : null}
+        {row("/app/checklists", CHECKLISTS_COPY[lang].title)}
         {/* Your own pay: on a phone More is the only way to it (desktop has it in the account menu too). */}
         {has("/app/my-pay") ? row("/app/my-pay", W.myPay) : null}
         {has("/app/ai-manager") ? row("/app/ai-manager", label("/app/ai-manager", "Rondo AI")) : null}
       </CorpRows>
-    </CorpCard></CorpSection> : null}
+    </CorpCard></CorpSection>
     <CorpSection ariaLabel={W.settingsAndHelp}><CorpCard as="div">
       <CorpRows label={W.settingsAndHelp}>
         {settings ? row("/app/settings", L("Settings")) : null}

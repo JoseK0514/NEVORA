@@ -12,13 +12,13 @@
 .c-own-off .c-own-off__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-space-12); }
 .c-own-off .c-own-off__opt { font-weight: 400; color: var(--b-grey); }
 .c-own-off .c-own-off__actions { display: flex; flex-wrap: wrap; gap: var(--b-space-12); }
-.c-own-off .c-own-off__meta { margin: 0; font: var(--b-type-meta); color: var(--b-grey); }
+.c-own-off .c-own-off__meta { margin: 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
 .c-own-off .c-own-off__note > span { white-space: normal; overflow-wrap: anywhere; }
 .c-own-off .c-own-off__done { display: grid; justify-items: start; gap: var(--b-space-8); padding: var(--b-space-4) 0; }
 .c-own-off .c-own-off__done-t { margin: 0; font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); font-weight: 600; color: var(--b-ink); }
 .c-own-off .c-own-off__done-t:focus { outline: none; }
 .c-own-off .c-own-off__done-t:focus-visible { outline: 2px solid var(--b-teal); outline-offset: 2px; border-radius: 4px; }
-.c-own-off .c-own-off__done-s { margin: 0; font: var(--b-type-body-sm); color: var(--b-ink2); }
+.c-own-off .c-own-off__done-s { margin: 0; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
 @media (max-width: 420px) {
   /* Phones: the two dates stack so each picker keeps its full label and value; the actions fill the row. */
   .c-own-off .c-own-off__pair { grid-template-columns: minmax(0, 1fr); }
