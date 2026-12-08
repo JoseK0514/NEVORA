@@ -40,7 +40,7 @@ export default async function ClockerPage({
   // The sign-in layout hint ('picker' | 'id', a path-scoped cookie the kiosk writes): presentation only, so the first
   // paint of a tablet already in use has the sign-in card's shape. Outside a request there is none.
   const layoutHint = await readLayoutHint();
-  return <ClockerSetup layoutHint={layoutHint} initialLocale={await readAuthLang()} workspaceName={workspace.name} brand={{ style: clockerBrandStyle(brand.tokens), logoUrl: brand.logoUrl }} punchEnabled={readFeatureFlags(process.env).clockerPunch} pinEnabled={pinEnabled} locationKey={key} locationLabel={location.name} timeZone={workspace.timeZone} />;
+  return <ClockerSetup layoutHint={layoutHint} initialLocale={await readAuthLang()} workspaceName={workspace.name} brand={{ style: clockerBrandStyle(brand.tokens), logoUrl: brand.logoUrl }} punchEnabled={readFeatureFlags(process.env).clockerPunch} offlineEnabled={readFeatureFlags(process.env).clockerOffline} pinEnabled={pinEnabled} locationKey={key} locationLabel={location.name} timeZone={workspace.timeZone} />;
 }
 
 async function readLayoutHint() {

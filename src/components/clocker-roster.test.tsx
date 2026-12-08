@@ -87,7 +87,7 @@ it('waits for the roster in a reserved area, with no form to tap, then shows the
  const css=readFileSync(new URL('./clocker-name-picker.css',import.meta.url),'utf8');
  expect(css).toContain('h1[data-waiting] { visibility: hidden; }');expect(css).toMatch(/\.np-wait \{[^}]*min-height: var\(--ck-roster-wait, /);
  // The waiting line appears only past 1s; the form returns on a reply or a failure (6s timeout).
- expect(gate).toContain('window.setTimeout(()=>setSlowRoster(true),1000)');expect(gate).toContain("{entry&&step==='id'&&!pickerOn&&!rosterLoading?<form");
+ expect(gate).toContain('window.setTimeout(()=>setSlowRoster(true),1000)');expect(gate).toContain("{entry&&step==='id'&&(capturing||!pickerOn&&!rosterLoading)?<form");
  expect(CLOCKER_ROSTER_COPY.en.waiting).toBe('Getting names…');expect(CLOCKER_ROSTER_COPY.es.waiting).toBe('Buscando nombres…');
  const id=renderToStaticMarkup(<ClockerPinGate locationKey="main" initialRoster={{kind:'id'}}/>);expect(id).toContain('name="employeeId"');expect(id).not.toContain('data-clocker-roster-wait');
  const names=renderToStaticMarkup(<ClockerPinGate locationKey="main" initialRoster={{kind:'picker',people:twelve}}/>);expect(names).toContain('data-clocker-names');expect(names).toContain('Choose your name');

@@ -382,6 +382,13 @@
 @media (forced-colors: active) { .doneMark { forced-color-adjust: none; background: CanvasText; color: Canvas; box-shadow: none; } }
 .face { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 1.375rem; font-weight: 700; }
 .strow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8) var(--b-space-12); margin: var(--b-space-8) 0 0 66px; }
+/* Offline (Dec 8, 2026) there is no face beside the title, so the state row starts at the title's edge. */
+.strow[data-offline] { margin-left: 0; }
+/* When the state and its start time wrap onto two lines on a phone, they stay one pair: no browser paragraph margin between them. */
+@media (max-width: 599px) {
+  .strow[data-offline] { margin-top: var(--b-space-16); row-gap: var(--b-space-4); }
+  .strow[data-offline] .chip { margin-block: 0; }
+}
 /* Premium pass (Nov 21, 2026): the state is a dot and its words, no pill: grey Off clock, green Clocked in, amber On
  * break. The words are ink; the colour is the dot. */
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 0; font-size: .9375rem; font-weight: 700; color: var(--ck-ink2); }
