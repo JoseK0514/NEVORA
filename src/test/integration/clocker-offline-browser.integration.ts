@@ -47,19 +47,30 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en-US' });
         await context.addCookies([{ name: 'nevora_clocker', value: active.credential, url: app.url, httpOnly: true, sameSite: 'Strict' }]);
         let page = await context.newPage();
+        const pageErrors: string[] = [];
+        const observe = () => page.on('pageerror', (error: Error) => pageErrors.push(error.message));
+        observe();
         const path = app.url + '/clocker/2';
         const cacheReady = async () => page.waitForFunction(async () => {
           if (!navigator.serviceWorker.controller) return false;
           return Boolean(await (await caches.open('nevora-clocker-shell-v1')).match('/clocker-offline-shell'));
         }, undefined, { timeout: 30000 });
-        const select = async (name: string) => page.getByRole('button', { name: new RegExp(name + '\\b') }).click();
+        const select = async (name: string, stage: string) => {
+          try { await page.getByRole('button', { name: new RegExp(name + '\\b') }).click({timeout: 15000}); }
+          catch (error) {
+            await writeFile(join(evidence, engine+'-'+stage+'.json'),JSON.stringify({
+              pathname: new URL(page.url()).pathname, text: (await page.locator('body').innerText()).slice(0,1400), pageErrors,
+            },null,2));
+            throw error;
+          }
+        };
         const enterPin = async () => {
           for (const digit of pin) await page.getByRole('button', { name: 'Number ' + digit, exact: true }).click();
           await page.getByRole('button', { name: 'Continue', exact: true }).click();
         };
         await page.goto(path);
         await cacheReady();
-        await select(givenName);
+        await select(givenName,'online');
         const grant = page.waitForResponse(async (response: { url(): string; ok(): boolean; request(): { postDataJSON(): unknown } }) =>
           response.url().endsWith('/offline') && response.ok() && (response.request().postDataJSON() as { operation?: string })?.operation === 'grant');
         await enterPin();
@@ -89,15 +100,16 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         await context.setOffline(true);
         await page.reload({ waitUntil: 'load' });
         await page.locator('[data-clocker-public-shell]').waitFor();
-        await select(givenName);
+        await select(givenName,'reload');
         expect(await page.getByRole('button', { name: /Casey/ }).count()).toBe(0);
         await enterPin();
         await page.getByRole('button',{name:'Clock in',exact:true}).click();
         await page.getByRole('heading', { name: 'Clock in saved on this tablet' }).waitFor();
         await page.close();
         page = await context.newPage();
+        observe();
         await page.goto(path,{waitUntil:'load'});
-        await select(givenName);
+        await select(givenName,'new-page');
         await enterPin();
         await page.getByRole('button',{name:'Clock out',exact:true}).click();
         await page.getByRole('button',{name:'Confirm clock out'}).click();

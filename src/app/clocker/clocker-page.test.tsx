@@ -3,9 +3,15 @@ import { beforeEach, expect, it, rs } from '@rstest/core';
 import ClockerPage from './[location]/page';
 import type { Location } from '../../lib/domain';
 
-const state = rs.hoisted(() => ({ failed: false, locations: [] as Location[], lang: 'en' as 'en' | 'es' }));
+const state = rs.hoisted(() => ({ failed: false, locations: [] as Location[], lang: 'en' as 'en' | 'es',unexpectedPinFailure:false }));
 rs.mock('@/lib/auth-lang.server', () => ({ readAuthLang: async () => state.lang }));
-rs.mock('@/lib/clocker/pin-crypto.server', () => ({ readPinKey: () => { throw Error('PIN not configured'); } }));
+rs.mock('@/lib/clocker/pin-crypto.server', () => {
+  class ClockerPinConfigurationError extends Error {}
+  return { ClockerPinConfigurationError, readPinKey: () => {
+    if(state.unexpectedPinFailure)throw Error('Unexpected PIN runtime failure');
+    throw new ClockerPinConfigurationError('PIN not configured');
+  } };
+});
 rs.mock('@/lib/data/locations', () => ({
   findActiveLocationByClockerKey: async (key: string) => {
     if (state.failed) throw Error('Location configuration is unavailable.');
@@ -17,6 +23,7 @@ rs.mock('@/lib/data/workspaces', () => ({ getWorkspace: async () => ({id:'north'
 rs.mock('next/navigation', () => ({ notFound: () => { throw Error('NOT_FOUND'); } }));
 beforeEach(() => {
   state.failed = false;
+  state.unexpectedPinFailure = false;
   state.lang = 'en';
   state.locations = [{id:'main',workspaceId:'north',name:'Main Office',shortName:'Main',clockerKey:'main-office',active:true},
     {id:'fuel2',workspaceId:'north',name:'FUEL – 2',shortName:'FUEL – 2',clockerKey:'2',active:true},
@@ -49,6 +56,11 @@ it('returns not-found for inactive and unknown keys', async () => {
 it('keeps a database failure unavailable instead of treating it as not-found', async () => {
   state.failed = true;
   await expect(render('main-office')).rejects.toThrow('Location configuration is unavailable.');
+});
+
+it('does not mask an unexpected PIN runtime failure as a missing configuration',async()=>{
+  state.unexpectedPinFailure=true;
+  await expect(render('main-office')).rejects.toThrow('Unexpected PIN runtime failure');
 });
 
 // Phase 6 (RA-13): a tablet with no saved choice starts in the language the page was served in (the browser's
