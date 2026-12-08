@@ -3121,6 +3121,16 @@
         }
       }
     },
+    "Changes made after it was saved don’t show here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios hechos después de guardarlo no aparecen aquí."
+          }
+        }
+      }
+    },
     "Changes to it are made there too. Your team and records stay the same in the app.": {
       "localizations": {
         "es": {
@@ -8471,6 +8481,16 @@
         }
       }
     },
+    "Offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
+          }
+        }
+      }
+    },
     "Offline · Updated %@": {
       "localizations": {
         "es": {
@@ -10137,6 +10157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Guardar este PIN?"
+          }
+        }
+      }
+    },
+    "Saved %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado el %@"
           }
         }
       }
@@ -16037,6 +16067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus horas guardadas cambiaron en otro lugar. Revísalas y guarda de nuevo."
+          }
+        }
+      }
+    },
+    "Your schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu horario"
           }
         }
       }

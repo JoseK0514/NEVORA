@@ -60,7 +60,8 @@ public final class AppLock {
     public private(set) var working = false
     let gate: BiometricGate
     let memory: LockMemory
-    private var person: String?
+    /// Whose screens the cover protects: the signed-in person, or the Employee whose saved schedule is showing.
+    public private(set) var person: String?
     /// True until the first signed-in or signed-out state of this launch, so only a resumed session locks at launch.
     private var launching = true
     private var backgroundedAt: Date?

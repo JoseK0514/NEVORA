@@ -51,6 +51,9 @@ extension View {
                 // Paint only: the clipped frame around the hidden hero still showed up as an unlabeled element.
                 .accessibilityHidden(true)
         }
+        // Outside the tab bar (sign-in, paused, the saved schedule) the hidden band still showed up as an unlabeled
+        // element; as a container the screen lists only its real elements.
+        .accessibilityElement(children: .contain)
     }
 }
 
