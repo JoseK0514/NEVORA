@@ -3,6 +3,7 @@
 import { leaveWithDiscardGuard } from "./kit/use-discard-guard";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { finderJourney } from "@/lib/finder-journey";
+import { OFFLINE_LINK_EVENT } from "./navigation-link";
 import { PRIVATE_SESSION_ENDED } from "@/lib/private-snapshot-client";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -180,6 +181,9 @@ export function CommandFinder({ role, payroll, context }: { role: UserRole; payr
     if (!item) return;
     const href = finderItemHref(item, pathname ?? "", search ?? "");
     close();
+    // Offline clicks (Dec 8, 2026): offline, the finder stays on this page like every other link, and the shell's offline
+    // line asks to reconnect and open it again (app-shell.tsx, holdOfflineLinks). Focus returns to what opened the finder.
+    if (navigator.onLine === false) { window.dispatchEvent(new CustomEvent(OFFLINE_LINK_EVENT)); return; }
     // A form with edits that are not saved asks "Discard changes?" first (kit/use-discard-guard.ts); otherwise at once.
     leaveWithDiscardGuard(() => {
       finderJourney.begin(window.location.pathname + window.location.search + window.location.hash, href, query, window.history);
