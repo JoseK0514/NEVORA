@@ -922,7 +922,10 @@ it('undo restores an empty draft and repeated receipt is harmless',async()=>{
  await Promise.all([undoWeekGeneration(input,database.executor),undoWeekGeneration(input,database.executor)]);
  expect(await rows()).toEqual([]);expect(await schedules()).toEqual([]);
  await undoWeekGeneration(input,database.executor);
- expect(await q('SELECT count(*)::integer n FROM schedule_generation_undos')).toEqual([{n:1}]);
+ const reopened=new Client({connectionString:database.connectionString});
+ await reopened.connect();
+ try {expect((await reopened.query('SELECT count(*)::integer n FROM schedule_generation_undos')).rows).toEqual([{n:1}]);}
+ finally {await reopened.end();}
 });
 it('undo refuses an edit, publication, and a different actor without changing rows',async()=>{
  const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
