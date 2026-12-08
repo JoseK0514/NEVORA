@@ -5,7 +5,7 @@
  * teal information. Touch targets 56px+ (Phase 6, Nov 17, 2026; they were 48px+); keypad keys 56px (a small landscape
  * tablet) to 96px (portrait). A company brand (B1) may set the
  * four --clocker-* accent tokens; the band stays NEVORA teal. */
-@font-face { font-family: 'Nevora Clocker'; src: url('/fonts/clocker/inter-variable.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Nevora Clocker'; src: url('/fonts/typeface/inter/variable.woff2') format('woff2'), url('/fonts/clocker/inter-variable.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 
 .page {
   --ck-accent: var(--clocker-accent, #0C726C);

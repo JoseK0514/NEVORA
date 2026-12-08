@@ -18,6 +18,7 @@ async function initialize(executor: SqlExecutor) {
     ('offline-browser-chromium','Avery','Fictional','5550102','EMPLOYEE','loc-1'),
     ('offline-browser-webkit','Blair','Fictional','5550103','EMPLOYEE','loc-1'),
     ('offline-browser-unseen','Casey','Fictional','5550104','EMPLOYEE','loc-1')`);
+  await query("INSERT INTO employee_location_eligibility SELECT id,'loc-1' FROM employees WHERE id LIKE 'offline-browser-%'");
   await query("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,$2,now()+interval '1 day')",
     [owner.sessionTokenHash, owner.employeeId]);
   for (const file of ['0031_native_payroll.sql', '0032_company_access_invitations.sql']) {

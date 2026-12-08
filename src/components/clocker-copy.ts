@@ -279,6 +279,8 @@ export const CLOCKER_COPY:Record<string,string>={
  "Don’t know your Employee ID? Ask your manager.": "¿No sabes tu ID de empleado? Pregúntale a tu gerente.",
  "Employee ID or PIN not recognized. Check your Employee ID and PIN, or ask your manager.": "ID de empleado o PIN no reconocido. Revisa tu ID de empleado y tu PIN, o pide ayuda a tu gerente.",
  "Time can’t be recorded": "No se puede registrar el tiempo",
+ "Pause automatic opening": "Pausar la apertura automática",
+ "Opens in {seconds} s": "Abre en {seconds} s",
  "This tablet is offline.": "Esta tableta está sin conexión.",
  // Clocker during outages (Dec 8, 2026; Codex contract §2): punches saved on the tablet, never called recorded.
  "NEVORA can’t be reached right now.": "No se puede conectar con NEVORA en este momento.",
