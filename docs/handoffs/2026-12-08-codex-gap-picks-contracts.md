@@ -44,6 +44,9 @@ Proposed contract for the first Development pass. Use distinct UI states for a c
 
 - Owner `POST /api/mobile/v1/owner/clocker-devices` accepts `{operationId,locationId,name}`. A newly registered tablet returns `200 {state:"done",device,setup:{code,expiresAt,clockerKey}}`. Use the same ticket URL construction and code input as web Clocker setup. The code expires in ten minutes and can be redeemed once.
 - Repeat the same operation ID for a lost response. A changed name/site under an existing ID, a used ticket, or expiry returns `changed` (409). There are separate `invalid` (400), `denied` (403), and `unknown` (202) responses.
+- Owner `GET /api/mobile/v1/owner/clocker-devices` returns `200 {apiVersion:1,state:"ready",devices}`. Each tablet includes its name, location ID and name, version, sign-in mode, lifecycle state, last-seen time, and setup expiry. The list contains no setup codes or device credentials.
+- Owner `POST /api/mobile/v1/owner/clocker-devices/{deviceId}/rotate` takes exactly `{operationId,expectedVersion}` and returns the same ticket shape as create. The version comes from the current list or creation response. Repeat both fields after an uncertain response. The same operation reuses the underlying code and original expiry while usable. A stale version, conflicting operation, or unusable ticket returns `changed` (409).
+- Owner Today counts active tablets and tablets with a usable pending setup code at an active location. The checklist can advance before the tablet redeems its code.
 
 ## 3. Native push
 

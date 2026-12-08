@@ -50,7 +50,9 @@ it('serves first-profile deferred API refusals and retained workforce admission 
    ['GET','/api/mobile/v1/employee/open-shifts'],
    ['GET','/api/mobile/v1/employee/staff-tasks/today'],
    ['GET','/api/mobile/v1/owner/updates/context'],
+   ['GET','/api/mobile/v1/owner/clocker-devices'],
    ['POST','/api/mobile/v1/owner/clocker-devices'],
+   ['POST','/api/mobile/v1/owner/clocker-devices/fictional-tablet/rotate'],
    ['POST','/api/mobile/v1/owner/schedule/weeks/2026-12-07/generate'],
    ['POST','/api/mobile/v1/employee/calendar/authenticated'],
   ] as const){

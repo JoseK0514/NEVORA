@@ -129,6 +129,53 @@ it('rotates by invalidating the old tablet immediately, while preserving device 
   expect(await authenticateClockerDevice({ credential: active.credential, locationKey: '2' }, db.executor)).toBeNull();
   expect((await authenticateClockerDevice({ credential: replacement.credential, locationKey: '2' }, db.executor))?.device.id).toBe(active.device.id);
 });
+
+it('replays concurrent native rotation once with the original expiry, then refuses it after redemption', async () => {
+  const { active } = await enrolled();
+  const command = { deviceId: active.device.id, expectedVersion: active.device.version,
+    operationId: '79a945fe-3ce2-4891-814c-8edd0e10e15c' };
+  const [first, retry] = await Promise.all([
+    rotateClockerDevice(owner, command, db.executor),
+    rotateClockerDevice(owner, command, db.executor),
+  ]);
+  expect(retry.device).toEqual(first.device);
+  expect(retry.enrollmentToken === first.enrollmentToken).toBe(true);
+  expect(first.device).toMatchObject({ id: active.device.id, state: 'PENDING', version: 3 });
+  expect(await q("SELECT device_version FROM clocker_device_events WHERE kind='ROTATION_REQUESTED'")).toEqual([{ device_version: 3 }]);
+  expect(await authenticateClockerDevice({ credential: active.credential, locationKey: '2' }, db.executor)).toBeNull();
+  await expect(rotateClockerDevice(owner, { ...command, expectedVersion: 3 }, db.executor)).rejects.toMatchObject({ code: 'STALE' });
+  const replacement = await redeemClockerEnrollment({ enrollmentToken: first.enrollmentToken, locationKey: '2' }, db.executor);
+  await expect(rotateClockerDevice(owner, command, db.executor)).rejects.toMatchObject({ code: 'STALE' });
+  expect((await authenticateClockerDevice({ credential: replacement.credential, locationKey: '2' }, db.executor))?.device.version).toBe(4);
+});
+
+it('binds a rotation operation to one tablet even when two tablets use the same operation concurrently', async () => {
+  const devices = await Promise.all([register(), register()]);
+  const results = await Promise.allSettled(devices.map(({ device }) => rotateClockerDevice(owner, {
+    deviceId: device.id, expectedVersion: device.version, operationId: 'd3d9ffec-4413-489f-ad54-4357e7ff1949',
+  }, db.executor)));
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  expect(results.filter(result => result.status === 'rejected')).toMatchObject([
+    { reason: { code: 'STALE' } },
+  ]);
+  expect(await q('SELECT version FROM clocker_devices ORDER BY version')).toEqual([{ version: 1 }, { version: 2 }]);
+  expect(await q("SELECT kind FROM clocker_device_events WHERE kind='ROTATION_REQUESTED'")).toEqual([{ kind: 'ROTATION_REQUESTED' }]);
+});
+
+it('rolls back the native rotation receipt if preparing the replacement fails', async () => {
+  const { active } = await enrolled();
+  const command = { deviceId: active.device.id, expectedVersion: active.device.version,
+    operationId: '4f5682f0-1b0b-4e87-8bef-78252d0d806c' };
+  await q(`CREATE FUNCTION c1_fail_rotation() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'injected rotation failure'; END; $$;
+    CREATE TRIGGER c1_fail_rotation BEFORE UPDATE OF enrollment_hash ON clocker_devices
+      FOR EACH ROW EXECUTE FUNCTION c1_fail_rotation();`);
+  await expect(rotateClockerDevice(owner, command, db.executor)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+  expect(await q("SELECT kind FROM clocker_device_events WHERE kind='ROTATION_REQUESTED'")).toEqual([]);
+  expect((await authenticateClockerDevice({ credential: active.credential, locationKey: '2' }, db.executor))?.device.version).toBe(active.device.version);
+  await q('DROP TRIGGER c1_fail_rotation ON clocker_devices');
+  expect((await rotateClockerDevice(owner, command, db.executor)).device.state).toBe('PENDING');
+});
 it('invalidates a previous setup link when a replacement link is issued', async () => {
   const first = await register();
   const next = await rotateClockerDevice(owner, { deviceId: first.device.id, expectedVersion: 1 }, db.executor);
@@ -164,8 +211,12 @@ it('denies a device when its workspace is inactive and never permits location re
 import { Client } from 'pg';
 import type { SqlExecutor, SqlStatement } from '../../lib/notifications/types';
 
-it.each(['owner-demotion','session-revocation','device-revocation','location-deactivation'] as const)(
-  'rechecks authority after a real PostgreSQL lock wait: %s', async kind => {
+it.each([
+  ['owner-demotion', 'web'], ['session-revocation', 'web'],
+  ['owner-demotion', 'native'], ['session-expiry', 'native'],
+  ['device-revocation', 'tablet'], ['location-deactivation', 'tablet'],
+] as const)(
+  'rechecks authority after a real PostgreSQL lock wait: %s (%s)', async (kind, transport) => {
     const { active } = await enrolled();
     const blocker = new Client({ connectionString: db.connectionString });
     const worker = new Client({ connectionString: db.connectionString });
@@ -186,12 +237,15 @@ it.each(['owner-demotion','session-revocation','device-revocation','location-dea
     try {
       await blocker.query('BEGIN');
       if (kind === 'owner-demotion') await blocker.query("SELECT id FROM employees WHERE id='c1-owner' FOR UPDATE");
-      if (kind === 'session-revocation') await blocker.query("SELECT token_hash FROM employee_sessions WHERE token_hash=repeat('a',64) FOR UPDATE");
+      if (kind === 'session-revocation' || kind === 'session-expiry') await blocker.query("SELECT token_hash FROM employee_sessions WHERE token_hash=repeat('a',64) FOR UPDATE");
       if (kind === 'device-revocation') await blocker.query('SELECT id FROM clocker_devices WHERE id=$1 FOR UPDATE',[active.device.id]);
       if (kind === 'location-deactivation') await blocker.query("SELECT id FROM locations WHERE id='loc-1' FOR UPDATE");
-      const operation = kind === 'owner-demotion' || kind === 'session-revocation'
-        ? rotateClockerDevice(owner,{deviceId:active.device.id,expectedVersion:2},executor)
-        : authenticateClockerDevice({credential:active.credential,locationKey:'2'},executor);
+      const operation = transport === 'tablet'
+        ? authenticateClockerDevice({credential:active.credential,locationKey:'2'},executor)
+        : rotateClockerDevice(owner, {
+          deviceId: active.device.id, expectedVersion: 2,
+          ...(transport === 'native' ? { operationId: '8dd3c2dc-85f1-4993-9ffc-6f722ad38ca4' } : {}),
+        }, executor);
       const outcome = operation.then(value => ({value}), error => ({error})); pending = outcome;
       let observedBlocked = false;
       for (let i=0;i<200;i++) {
@@ -202,11 +256,12 @@ it.each(['owner-demotion','session-revocation','device-revocation','location-dea
       expect(observedBlocked,'the competing operation must reach the held database lock').toBe(true);
       if (kind === 'owner-demotion') await blocker.query("UPDATE employees SET role='MANAGER' WHERE id='c1-owner'");
       if (kind === 'session-revocation') await blocker.query("DELETE FROM employee_sessions WHERE token_hash=repeat('a',64)");
+      if (kind === 'session-expiry') await blocker.query("UPDATE employee_sessions SET expires_at=clock_timestamp() WHERE token_hash=repeat('a',64)");
       if (kind === 'device-revocation') await blocker.query('UPDATE clocker_devices SET active=false,credential_hash=NULL,revoked_at=clock_timestamp(),version=version+1 WHERE id=$1',[active.device.id]);
       if (kind === 'location-deactivation') await blocker.query("UPDATE locations SET active=false WHERE id='loc-1'");
       await blocker.query('COMMIT');
       const settled = await outcome;
-      if (kind === 'owner-demotion' || kind === 'session-revocation') {
+      if (transport !== 'tablet') {
         expect('error' in settled).toBe(true);
         if ('error' in settled) expect(settled.error).toMatchObject({code:'OWNER_REQUIRED'});
         expect(await q("SELECT kind FROM clocker_device_events WHERE kind='ROTATION_REQUESTED'")).toEqual([]);

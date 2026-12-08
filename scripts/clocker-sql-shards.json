@@ -39,6 +39,7 @@
       "src/test/integration/clocker-inherited-transport.integration.ts",
       "src/test/integration/clocker-manager-scope.integration.ts",
       "src/test/integration/clocker-missing-time-supersession.integration.ts",
+      "src/test/integration/clocker-native-setup-contract.integration.ts",
       "src/test/integration/clocker-photo-owner-policy.integration.ts",
       "src/test/integration/clocker-punch-schema.integration.ts",
       "src/test/integration/clocker-schedule-boundaries.integration.ts"

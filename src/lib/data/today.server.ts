@@ -13,10 +13,16 @@ import { managerLocationsSql, managerScopeStatements, readManagerScopeStorage, t
 // assignments), so the list matches what employees were shown. Approved
 // callouts are excluded. Punches are read as recorded; nothing is inferred.
 // Shifts and punches are limited to the locations the actor manages.
+// A live pending setup code counts as registered before a tablet connects.
 const todaySql = (storage: ManagerScopeStorage) => `WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at),
 scope AS MATERIALIZED (
  SELECT id FROM (${managerLocationsSql(storage, '$1', '$4')}) authorized
  WHERE $5::text[] IS NULL OR id=ANY($5)
+),
+registered_clocks AS (
+ SELECT count(*) AS total FROM clocker_devices cd CROSS JOIN observed o
+ WHERE cd.location_id IN (SELECT id FROM scope) AND cd.active AND cd.revoked_at IS NULL
+  AND (cd.credential_hash IS NOT NULL OR (cd.enrollment_hash IS NOT NULL AND cd.enrollment_expires_at>o.at))
 ),
 day AS (SELECT (o.at AT TIME ZONE $3)::date AS today FROM observed o),
 latest AS (
@@ -54,17 +60,17 @@ entry_rows AS (
   WHERE s."employeeId"=t.employee_id AND s."locationId"=t.location_id AND t.clock_in_at<s.end_at AND t.clock_out_at>s.start_at))
 )
 SELECT jsonb_build_object('observedAt',o.at,'expiresAt',(SELECT expires_at FROM employee_sessions WHERE token_hash=$2),'timeZone',$3::text,'today',d.today::text,
- 'clockerRegistered',EXISTS(SELECT 1 FROM clocker_devices cd WHERE cd.location_id IN(SELECT id FROM scope) AND cd.active AND cd.credential_hash IS NOT NULL AND cd.revoked_at IS NULL),
+ 'clockerRegistered',rc.total>0,
  'setupProgress',jsonb_build_object(
   'teamSize',(SELECT count(*) FROM employees e WHERE e.active AND e.primary_location_id IN(SELECT id FROM scope)),
   'publishedSchedule',EXISTS(SELECT 1 FROM schedule_publication_revision_shifts sh WHERE sh.location_id IN(SELECT id FROM scope)),
-  'registeredClocks',(SELECT count(*) FROM clocker_devices cd WHERE cd.location_id IN(SELECT id FROM scope) AND cd.active AND cd.credential_hash IS NOT NULL AND cd.revoked_at IS NULL),
+  'registeredClocks',rc.total,
   'peopleWithPins',(SELECT count(*) FROM employees e JOIN employee_clocker_pins p ON p.employee_id=e.id AND p.workspace_id=$1 WHERE e.active AND e.primary_location_id IN(SELECT id FROM scope)),
   'paySchedule',$5::text[] IS NULL AND EXISTS(SELECT 1 FROM payroll_setting_revisions ps WHERE ps.workspace_id=$1 AND ps.effective_from<=d.today)),
  'shifts',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'employeeId',s."employeeId",'employeeName',s."employeeName",'locationId',s."locationId",
    'locationName',s."locationName",'positionName',s."positionName",'positionId',s.position_id,'date',s.date,'startAt',s.start_at,'endAt',s.end_at) ORDER BY s.start_at,s.id) FROM shift_rows s),'[]'::jsonb),
  'entries',COALESCE((SELECT jsonb_agg(x ORDER BY x."clockInAt",x.id) FROM entry_rows x),'[]'::jsonb)) AS snapshot
-FROM observed o CROSS JOIN day d`;
+FROM observed o CROSS JOIN day d CROSS JOIN registered_clocks rc`;
 
 /** Owner and manager view of today's shifts against recorded punches (B4). */
 export async function readToday(proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor(), access?: Awaited<ReturnType<typeof assertOperationalAccess>>): Promise<Today> {
