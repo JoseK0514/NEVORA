@@ -188,7 +188,7 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         await enterPin();
         const status = page.locator('[data-clocker-status][data-state=on]');
         await status.waitFor();
-        expect(await status.evaluate(el => {
+        expect(await status.evaluate((el: HTMLElement) => {
           const row = el.parentElement!;
           const detail = row.querySelector('time')?.parentElement;
           const style = getComputedStyle(el);
