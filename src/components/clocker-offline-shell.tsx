@@ -15,7 +15,6 @@ export function ClockerOfflineShell() {
   useEffect(() => {
     let live = true;
     const locationKey = /^\/clocker\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(location.pathname)?.[1];
-    const reconnect = () => location.reload();
     if (!locationKey) { setTablet(null); return; }
     void openOfflineClockerJournal(locationKey).then(async journal => {
       try {
@@ -23,8 +22,7 @@ export function ClockerOfflineShell() {
         if (live) setTablet(settings ? { locationKey, ...settings } : null);
       } finally { journal.close(); }
     }).catch(() => { if (live) setTablet(null); });
-    window.addEventListener('online', reconnect);
-    return () => { live = false; window.removeEventListener('online', reconnect); };
+    return () => { live = false; };
   }, []);
 
   return <ClockerPresentation initialLocale={tablet?.locale}>

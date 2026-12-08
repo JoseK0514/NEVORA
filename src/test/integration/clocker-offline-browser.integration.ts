@@ -6,6 +6,8 @@ import { registerClockerDevice, redeemClockerEnrollment, setClockerDeviceSignInM
 import { setEmployeeClockerPin } from '../../lib/clocker/pins.server';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import { createOwnedNextApp } from './owned-next-app';
+import { OWNED_COLLAB_ORIGIN } from './owned-collab-origin';
+import { startOwnedTlsProxy } from './owned-tls-proxy';
 
 const runtime = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'))('playwright');
 const pinKey = Buffer.alloc(32, 61);
@@ -33,8 +35,12 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
   const evidence = process.env.NEVORA_CLOCKER_OFFLINE_EVIDENCE;
   if (!evidence) throw Error('Select external Clocker browser evidence');
   const app = await createOwnedNextApp(evidence, {
-    releaseProfile: 'first', clockerPinKey: pinKey.toString('hex'),
+    production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN, releaseProfile: 'first', clockerPinKey: pinKey.toString('hex'),
     clockerPunchEnabled: true, clockerOfflineEnabled: true, initializeDatabase: ({ executor }) => initialize(executor),
+  });
+  const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url}).catch(async error=>{
+    await app.close();
+    throw error;
   });
   const checks = [];
   try {
@@ -42,15 +48,19 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
       const tablet = await registerClockerDevice(owner, { locationId: 'loc-1', name: 'Fictional ' + engine }, app.database.executor);
       const active = await redeemClockerEnrollment({ locationKey: '2', enrollmentToken: tablet.enrollmentToken }, app.database.executor);
       await setClockerDeviceSignInMode(owner, { deviceId: active.device.id, expectedVersion: active.device.version, signInMode: 'NAME_PICKER' }, app.database.executor);
-      const browser = await runtime[engine].launch();
+      const browser = await runtime[engine].launch(engine==='chromium'?{args:['--ignore-certificate-errors']}:{});
       try {
-        const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en-US' });
-        await context.addCookies([{ name: 'nevora_clocker', value: active.credential, url: app.url, httpOnly: true, sameSite: 'Strict' }]);
+        const context = await browser.newContext({
+          proxy:{server:proxy.server},ignoreHTTPSErrors:true,viewport:{width:engine==='webkit'?390:1024,height:844},
+          hasTouch:true,locale:'en-US',reducedMotion:'reduce',
+        });
+        await context.addCookies([{ name: '__Host-nevora_clocker', value: active.credential, url: OWNED_COLLAB_ORIGIN,
+          httpOnly: true, secure: true, sameSite: 'Strict' }]);
         let page = await context.newPage();
         const pageErrors: string[] = [];
         const observe = () => page.on('pageerror', (error: Error) => pageErrors.push(error.message));
         observe();
-        const path = app.url + '/clocker/2';
+        const path = OWNED_COLLAB_ORIGIN + '/clocker/2';
         const cacheReady = async () => page.waitForFunction(async () => {
           if (!navigator.serviceWorker.controller) return false;
           return Boolean(await (await caches.open('nevora-clocker-shell-v1')).match('/clocker-offline-shell'));
@@ -120,6 +130,7 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         });
         expect(stored).toContain('data-clocker-public-shell');
         expect(stored).not.toMatch(/Avery|Blair|Casey|nev_dev_|offline-browser-owner/);
+        await page.getByRole('button',{name:'Done',exact:true}).click();
         await context.setOffline(false);
         await expect.poll(() => app.database.executor.query({text:
           "SELECT action,outcome FROM clocker_offline_punches WHERE device_id=$1 ORDER BY tablet_recorded_at",values:[active.device.id]}),
@@ -128,5 +139,5 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
       } finally { await browser.close(); }
     }
     await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
-  } finally { await app.close(); }
+  } finally { try { await proxy.close(); } finally { await app.close(); } }
 });

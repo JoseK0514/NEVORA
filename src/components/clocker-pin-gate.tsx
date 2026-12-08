@@ -289,7 +289,16 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,of
  useEffect(()=>{if(blocked&&tone==='device')clearRosterHint(locationKey);},[blocked,tone,locationKey]);
  useEffect(()=>{if(!rosterLoading)return;const timer=window.setTimeout(()=>setSlowRoster(true),1000);return()=>{clearTimeout(timer);setSlowRoster(false);};},[rosterLoading]);
  useWhenBackOnline(!identity&&!offlinePerson&&!offlineStop&&!(error&&blocked&&tone!=='stop'),()=>{if(unreachable)void recheck();else void reset();});
- useWhenBackOnline(offlineEnabled,()=>void syncNow());
+ const [reconnectRequested,setReconnectRequested]=useState(false);
+ useWhenBackOnline(offlineEnabled,()=>{
+  void syncNow();
+  if(offlineShell)setReconnectRequested(true);
+ });
+ useEffect(()=>{
+  if(offlineShell&&reconnectRequested&&connected&&!holding&&!pending&&!offlinePerson&&!offlineStop){
+   window.location.reload();
+  }
+ },[offlineShell,reconnectRequested,connected,holding,pending,offlinePerson,offlineStop]);
  useEffect(()=>{
   if(!unreachable)return;
   const timer=window.setInterval(()=>{if(!document.hidden)void recheck();},20000);return()=>clearInterval(timer);
