@@ -27,6 +27,8 @@ export const ICONS = {
   undo: ['ArrowCounterClockwise'], qrCode: ['QrCode'], copy: ['Copy'], share: ['Export'],
   // Dec 8, 2026: Fill the week (the planner drafts the week)
   fillWeek: ['CalendarCheck'], tablet: ['DeviceTablet'],
+  // Dec 8, 2026: opening and closing checklists
+  checklist: ['ListChecks'], minus: ['Minus'], arrowUp: ['ArrowUp'], arrowDown: ['ArrowDown'],
 };
 
 // A notice's mark sits in a tinted circle, so it is Phosphor's duotone cut (DESIGN.MD premium pass, "Icons in

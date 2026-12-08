@@ -147,7 +147,19 @@ final class HomeUITests: XCTestCase {
             if let tree = try? app.snapshot() { walk(tree) }
             return shown
         }
+        // Quick actions: ink words on the white card (18.4:1) under a teal icon on its pale circle (5.4:1). Apple's audit
+        // can read a tile's words against that circle (1.13:1, a decorative shape behind no text), so those four are
+        // listed apart with the measured ratios. Any other contrast issue on a tile still counts.
+        let quickTiles: [CGRect] = MainActor.assumeIsolated {
+            (0..<4).map { app.buttons["home.quick.\($0)"] }.filter { $0.exists }.map { $0.frame }
+        }
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
+               ["Time off", "Can’t work", "Swap shift", "Change my hours"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
+                found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             // A disabled control's dimmed words (WCAG 1.4.3 exempts inactive components); listed apart.
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled {
                 found.lines.append("\(name) (disabled control, exempt): \(issue.compactDescription) · \(element.identifier) \(element.label)")

@@ -3,7 +3,7 @@ import Foundation
 
 final class StubTransport: HTTPTransport, @unchecked Sendable {
     struct Call {
-        let method: String; let path: String; let headers: [String: String]; let body: Data?; var host: String = ""
+        let method: String; let path: String; let headers: [String: String]; let body: Data?; var host: String = ""; var query: String? = nil
         var json: [String: Any] { body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
     }
     private let lock = NSLock()
@@ -29,7 +29,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         let key = "\(request.httpMethod ?? "GET") \(request.url!.path)"
         let reply: (Int, String)? = lock.withLock {
             let host = (request.url!.host ?? "") + (request.url!.port.map { ":\($0)" } ?? "")
-            calls.append(Call(method: request.httpMethod ?? "GET", path: request.url!.path, headers: request.allHTTPHeaderFields ?? [:], body: request.httpBody, host: host))
+            calls.append(Call(method: request.httpMethod ?? "GET", path: request.url!.path, headers: request.allHTTPHeaderFields ?? [:], body: request.httpBody, host: host, query: request.url!.query))
             if let left = drops[key], left > 0 { drops[key] = left - 1; return nil }
             if var list = queued[key], !list.isEmpty { let first = list.removeFirst(); queued[key] = list; return first }
             return routes[key] ?? (404, #"{"state":"not_found"}"#)

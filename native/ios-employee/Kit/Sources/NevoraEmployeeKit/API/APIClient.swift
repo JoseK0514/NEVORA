@@ -525,8 +525,8 @@ public actor APIClient {
 
     // MARK: Plumbing
 
-    public func get<T: Decodable>(_ path: String) async throws -> T {
-        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true)
+    public func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true, query: query)
         guard status == 200 else { throw Self.error(status: status, data: data) }
         do { return try JSONDecoder.nevora.decode(T.self, from: data) } catch { throw APIError.unreadable }
     }
@@ -552,8 +552,10 @@ public actor APIClient {
     }
 
     func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil,
-                               to target: Target = .company, headers: [String: String] = [:]) async throws -> (Data, Int) {
-        var request = URLRequest(url: base(target, authorized: authorized).endpoint(path))
+                               to target: Target = .company, headers: [String: String] = [:], query: [URLQueryItem] = []) async throws -> (Data, Int) {
+        var url = base(target, authorized: authorized).endpoint(path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")

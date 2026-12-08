@@ -190,6 +190,13 @@ final class TimeUITests: XCTestCase {
                 found.lines.append("\(name) (system time wheel, open (stepper replaces it at accessibility sizes)): \(issue.compactDescription)")
                 return true
             }
+            // A disabled control (Mark as done before every item is checked) uses the design's disabled colours on purpose.
+            // WCAG 1.4.3 exempts inactive components, so it's listed apart, as OwnerScheduleUITests does; an enabled
+            // control's contrast still counts.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled {
+                found.lines.append("\(name) (disabled control, exempt from contrast): \(issue.compactDescription) · \(element.identifier) \(element.label)")
+                return true
+            }
             if issue.auditType == .dynamicType, let frame = issue.element?.frame, !stripFrame.isNull, stripFrame.contains(frame) {
                 found.lines.append("\(name) (week strip, capped on purpose): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
@@ -508,5 +515,129 @@ final class TimeUITests: XCTestCase {
         snapshot("eos-es-03-reserved")
         try audit(app, "ES XXXL Open shifts, reserved", into: found)
         report(found, "employee-open-shifts-es-xxxl-audit")
+    }
+
+    // MARK: Checklists (Dec 8, 2026)
+
+    /// Every command the stand-in received for checklists, as sent.
+    private func checklistsSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "checklists sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__checklists")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
+    /// Home's row for a checklist, found by its title (the order follows the server's).
+    private func checklistRow(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home.checklist.' AND label CONTAINS %@", title)).firstMatch
+    }
+
+    private func openChecklist(_ app: XCUIApplication, _ title: String) {
+        let row = checklistRow(app, title)
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Home lists \(title)")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(el(app, "checklist.items").waitForExistence(timeout: 10), "\(title) opens")
+        sleep(1)
+    }
+
+    private func item(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
+        let row = el(app, "checklist.item.\(index)")
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        return row
+    }
+
+    /// Home's card (both pages of today), a late checklist checked and marked done, then a change, a lost answer the
+    /// app looks up, and offline.
+    func test6Checklists() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let card = el(app, "home.checklists")
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "Today's checklists on Home")
+        XCTAssertTrue(checklistRow(app, "Opening").exists && checklistRow(app, "Restock the cooler").exists, "Both pages of today")
+        XCTAssertTrue(checklistRow(app, "Restock the cooler").label.contains("Late"), checklistRow(app, "Restock the cooler").label)
+        snapshot("eck-01-home")
+        try audit(app, "Home with checklists", into: found)
+
+        openChecklist(app, "Restock the cooler")
+        XCTAssertTrue(app.staticTexts["Late"].exists, "The late chip")
+        XCTAssertFalse(el(app, "checklist.complete").isEnabled, "Mark as done waits for every item")
+        XCTAssertTrue(app.staticTexts["Check every item to mark it done."].exists)
+        snapshot("eck-02-late")
+        try audit(app, "A late checklist", into: found)
+        for i in 0..<3 { item(app, i).tap() }
+        XCTAssertEqual(item(app, 2).value as? String, "Checked", "A tap shows at once")
+        let complete = el(app, "checklist.complete")
+        for _ in 0..<4 where !complete.isHittable { app.swipeUp() }
+        XCTAssertTrue(until(complete, "isEnabled == true", 10), "Every item checked")
+        complete.tap()
+        XCTAssertTrue(el(app, "checklist.done").waitForExistence(timeout: 15), "Done")
+        XCTAssertTrue(app.staticTexts["The owner sees it’s done."].exists)
+        let kinds = checklistsSent().map { $0["kind"] as? String ?? "" }
+        XCTAssertEqual(kinds, ["CHECK_ITEM", "CHECK_ITEM", "CHECK_ITEM", "COMPLETE"], "Three checks, one after another, then done")
+        let revisions = checklistsSent().compactMap { $0["expectedRevision"] as? Int }
+        XCTAssertEqual(revisions, [1, 2, 3, 4], "Each write sends the revision the last one returned")
+        snapshot("eck-03-done")
+        try audit(app, "A checklist done", into: found)
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap(); sleep(1)
+        XCTAssertTrue(checklistRow(app, "Restock the cooler").label.contains("Done"), "Home shows it done")
+
+        // Someone changed it since: the box goes back as the server has it, and the note says so.
+        openChecklist(app, "Opening")
+        XCTAssertTrue(el(app, "checklist.note").exists, "The owner's note")
+        stub("/__mode", ["mode": "checklists-conflict"])
+        item(app, 1).tap()
+        XCTAssertTrue(el(app, "checklist.problem").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["This checklist changed. It’s up to date now."].exists)
+        XCTAssertTrue(until(item(app, 1), "value == 'Not checked'", 10), "Back as the server has it")
+        snapshot("eck-04-changed")
+        try audit(app, "A checklist that changed", into: found)
+
+        // The answer is lost: the app looks the write up and keeps the check.
+        stub("/__mode", ["mode": "checklists-lost"])
+        item(app, 1).tap()
+        sleep(4)
+        XCTAssertEqual(item(app, 1).value as? String, "Checked", "Kept once the lookup finds it")
+        XCTAssertFalse(el(app, "checklist.problem").exists, "No problem to show")
+
+        // Offline: the note says so.
+        stub("/__mode", ["mode": "checklists-offline"])
+        item(app, 2).tap()
+        XCTAssertTrue(el(app, "checklist.problem").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["You’re offline. Connect to Wi‑Fi or cellular data, then try again."].exists)
+        snapshot("eck-05-offline")
+        try audit(app, "A checklist offline", into: found)
+        report(found, "employee-checklists-audit")
+    }
+
+    func test7ChecklistsSpanishLargest() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        let card = el(app, "home.checklists")
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !card.isHittable { app.swipeUp() }
+        snapshot("eck-es-01-home")
+        try audit(app, "ES XXXL Home with checklists", into: found)
+        openChecklist(app, "Restock the cooler")
+        XCTAssertTrue(app.staticTexts["Atrasada"].exists)
+        snapshot("eck-es-02-late")
+        try audit(app, "ES XXXL A late checklist", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("eck-es-02-late-\(step)") }
+        try audit(app, "ES XXXL A late checklist, scrolled", into: found)
+        for i in 0..<3 { item(app, i).tap() }
+        let complete = el(app, "checklist.complete")
+        for _ in 0..<4 where !complete.isHittable { app.swipeUp() }
+        XCTAssertTrue(until(complete, "isEnabled == true", 10))
+        complete.tap()
+        XCTAssertTrue(el(app, "checklist.done").waitForExistence(timeout: 15))
+        snapshot("eck-es-03-done")
+        try audit(app, "ES XXXL A checklist done", into: found)
+        report(found, "employee-checklists-es-xxxl-audit")
     }
 }

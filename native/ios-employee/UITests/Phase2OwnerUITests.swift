@@ -1529,4 +1529,252 @@ final class Phase2OwnerUITests: XCTestCase {
         try audit(app, "Approve all after a stale reload", into: found)
         report(found, "p2-approve-all-stale-audit")
     }
+
+    // MARK: Checklists (Dec 8, 2026)
+
+    /// What the stand-in received for checklists: each command body as sent (kinds, IDs, drafts; nothing secret).
+    private func checklistsSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "checklists sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__p2/checklists")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
+    private func pick(_ app: XCUIApplication, _ field: String, _ option: String) {
+        let menu = el(app, field)
+        for _ in 0..<4 where !menu.isHittable { app.swipeUp() }
+        menu.tap()
+        let button = app.buttons[option]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(field) offers \(option)")
+        button.tap(); sleep(1)
+    }
+
+    /// Home's late flag, the day list, a new checklist through the editor (errors, starter, some days), skip and reopen
+    /// a day, add the next days, stop a checklist, and the conflict and offline notes.
+    func test18Checklists() throws {
+        let found = Found()
+        knob(["checklists": "needs"])
+        let app = launch()
+        try signIn(app)
+
+        // Home: Needs you names the late checklist.
+        let late = el(app, "owner.needs.checklists")
+        XCTAssertTrue(late.waitForExistence(timeout: 20), "Needs you flags the late checklist")
+        XCTAssertTrue(text(app, "1 checklist is late").exists)
+        XCTAssertTrue(text(app, "Restock the cooler").exists)
+        snapshot("ck-01-home-late")
+        try audit(app, "Home, a late checklist", into: found)
+        tapInView(app, late, "1 checklist is late")
+
+        // The day: grouped by place, a late count, each person's progress; the checklists below.
+        let day = el(app, "checklists.dayCard")
+        XCTAssertTrue(day.waitForExistence(timeout: 15), "Today's checklists")
+        XCTAssertTrue(text(app, "Today’s checklists").exists)
+        XCTAssertTrue(text(app, "1 late").exists, "The late count on the card")
+        for title in ["Opening", "Restock the cooler", "Closing", "Plaza opening"] {
+            XCTAssertTrue(el(app, "checklists.task.\(title)").exists, title)
+        }
+        XCTAssertTrue(el(app, "checklists.needsDays").exists, "Closing needs its next days")
+        XCTAssertTrue(text(app, "1 checklist needs its next days").exists)
+        snapshot("ck-02-day")
+        try audit(app, "Checklists, today", into: found)
+        for step in 1...2 { app.swipeUp(); usleep(500_000); snapshot("ck-02-day-\(step)") }
+        try audit(app, "Checklists, scrolled", into: found)
+        for _ in 0..<3 { app.swipeDown() }
+
+        // Add the next days.
+        let needs = el(app, "checklists.needsDays")
+        let add = app.buttons["Add the next days"] // The panel's ID lands on its parts; the button is one of them.
+        XCTAssertTrue(add.exists, "Add the next days")
+        add.tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Next days added.").exists)
+        XCTAssertTrue(until(needs, "exists == false", 10), "Nothing more to add")
+        XCTAssertEqual(checklistsSent().last?["kind"] as? String, "SYNC_TEMPLATE")
+        snapshot("ck-03-days-added")
+
+        // A done day: who did it and when; then reopen it.
+        tapInView(app, el(app, "checklists.task.Plaza opening"), "Plaza opening")
+        XCTAssertTrue(el(app, "checklistTask.header").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done at' AND label ENDSWITH 'by Rosa'")).firstMatch.exists, "Done at … by Rosa")
+        XCTAssertTrue(text(app, "4 of 4 checked").exists, "Every item checked")
+        snapshot("ck-04-done-day")
+        try audit(app, "A done checklist", into: found)
+        tapInView(app, el(app, "checklistTask.reopen"), "Reopen")
+        let reopen = app.alerts.firstMatch
+        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+        XCTAssertTrue(reopen.staticTexts["Every item is unchecked, and Rosa checks them again."].exists)
+        snapshot("ck-05-reopen-ask")
+        reopen.buttons["Reopen"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15), "Back on the list with the result")
+        XCTAssertTrue(text(app, "Checklist reopened. Rosa can check it again.").exists)
+
+        // Skip the late one today; the first try meets a change, the second goes through.
+        knob(["checklists": "conflict"])
+        tapInView(app, el(app, "checklists.task.Restock the cooler"), "Restock the cooler")
+        XCTAssertTrue(text(app, "Late").waitForExistence(timeout: 10), "The late chip")
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today")
+        let skip = app.alerts.firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        XCTAssertTrue(skip.staticTexts["Luis won’t need to do it today. Other days don’t change."].exists)
+        snapshot("ck-06-skip-ask")
+        skip.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklistTask.problem").waitForExistence(timeout: 15), "A change since the screen read it")
+        XCTAssertTrue(text(app, "This checklist changed. It’s up to date now.").exists)
+        snapshot("ck-07-skip-changed")
+        try audit(app, "Skip met a change", into: found)
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today, again")
+        app.alerts.firstMatch.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Checklist skipped today.").exists)
+        // Plaza opening was reopened after its due time, so it's the one late now; Restock reads Skipped.
+        XCTAssertTrue(until(el(app, "checklists.task.Restock the cooler"), "label CONTAINS 'Skipped'", 10), "Skipped isn't late")
+        XCTAssertTrue(el(app, "checklists.task.Plaza opening").label.contains("Late"), "A reopened day past its time is late")
+
+        // New checklist: nothing is sent until it's complete.
+        let before = checklistsSent().count
+        el(app, "checklists.new").tap()
+        let save = el(app, "checklistEditor.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "The editor")
+        XCTAssertTrue(el(app, "checklistEditor.place").waitForExistence(timeout: 10), "Two places to choose from")
+        snapshot("ck-08-editor")
+        try audit(app, "New checklist", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklistEditor.name.error").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "checklistEditor.items.error").exists)
+        XCTAssertEqual(checklistsSent().count, before, "Nothing sent")
+        snapshot("ck-09-editor-errors")
+        try audit(app, "New checklist, errors", into: found)
+        for _ in 0..<6 { app.swipeDown(velocity: .slow) }
+
+        let closing = el(app, "checklistEditor.starter.closing")
+        for _ in 0..<3 where !closing.isHittable { app.swipeDown(velocity: .slow) }
+        closing.tap(); sleep(1)
+        XCTAssertEqual(el(app, "checklistEditor.name").value as? String, "Closing", "The starter fills the name")
+        XCTAssertEqual(el(app, "checklistEditor.item.3").value as? String, "Lock the doors and set the alarm")
+        pick(app, "checklistEditor.place", "Plaza Las Américas")
+        pick(app, "checklistEditor.person", "Marisol Díaz")
+        let some = el(app, "checklistEditor.repeat.weekly")
+        for _ in 0..<4 where !some.isHittable { app.swipeUp() }
+        some.tap(); sleep(1)
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklistEditor.days.error").waitForExistence(timeout: 5), "Some days needs a day")
+        for d in [5, 6] {
+            let chip = el(app, "checklistEditor.day.\(d)")
+            for _ in 0..<4 where !chip.isHittable { app.swipeDown(velocity: .slow) }
+            chip.tap()
+        }
+        XCTAssertTrue(until(el(app, "checklistEditor.days.error"), "exists == false", 5))
+        snapshot("ck-10-editor-filled")
+        try audit(app, "New checklist, filled", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 30), "Created, and the sheet closes")
+        XCTAssertTrue(text(app, "Checklist created. Marisol sees it on the days it’s due.").exists)
+        let sent = checklistsSent()
+        let create = try XCTUnwrap(sent.first { $0["kind"] as? String == "CREATE_TEMPLATE" })
+        let draft = try XCTUnwrap(create["draft"] as? [String: Any])
+        XCTAssertEqual(Set(draft.keys), ["title", "description", "locationId", "assigneeId", "checklist", "schedule", "reminderMinutesBefore"])
+        XCTAssertEqual(draft["locationId"] as? String, "loc-2")
+        XCTAssertEqual(draft["assigneeId"] as? String, "4")
+        let schedule = try XCTUnwrap(draft["schedule"] as? [String: Any])
+        XCTAssertEqual(schedule["frequency"] as? String, "WEEKLY")
+        XCTAssertEqual(schedule["weekdays"] as? [Int], [5, 6], "Friday and Saturday, Sunday counted as 0")
+        XCTAssertEqual(schedule["dueTime"] as? String, "21:00")
+        XCTAssertTrue(sent.contains { $0["kind"] as? String == "SYNC_TEMPLATE" && ($0["templateId"] as? String) == (create["templateId"] as? String) },
+                      "The days are planned right after")
+        let made = el(app, "checklists.template.Closing")
+        XCTAssertTrue(made.exists)
+        snapshot("ck-11-created")
+        try audit(app, "Checklist created", into: found)
+
+        // Stop a checklist.
+        tapInView(app, el(app, "checklists.template.Plaza opening"), "Plaza opening, the checklist")
+        XCTAssertTrue(el(app, "checklistTemplate.facts").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Rosa Vega").exists && text(app, "Every day").exists)
+        snapshot("ck-12-template")
+        try audit(app, "A checklist", into: found)
+        tapInView(app, el(app, "checklistTemplate.stop"), "Stop this checklist")
+        let stop = app.alerts.firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.staticTexts["NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need."].exists)
+        snapshot("ck-13-stop-ask")
+        stop.buttons["Stop checklist"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(until(el(app, "checklists.template.Plaza opening"), "exists == false", 10), "Stopped checklists leave the list")
+        XCTAssertEqual(checklistsSent().last?["kind"] as? String, "ARCHIVE_TEMPLATE")
+
+        // Offline: the day says so and nothing changes.
+        knob(["checklists": "offline"])
+        tapInView(app, el(app, "checklists.task.Opening"), "Opening")
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today, offline")
+        app.alerts.firstMatch.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklistTask.problem").waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "You’re offline. Connect to Wi‑Fi or cellular data, then try again.").exists)
+        snapshot("ck-14-offline")
+        try audit(app, "Skip while offline", into: found)
+        report(found, "checklists-audit")
+    }
+
+    /// The empty list and an older backend, then the day and the editor in Spanish at the largest text size.
+    func test19ChecklistsStatesAndSpanishLargest() throws {
+        let found = Found()
+        knob(["checklists": "empty"])
+        var app = launch()
+        try signIn(app)
+        openManage(app, "checklists")
+        XCTAssertTrue(el(app, "checklists.empty").waitForExistence(timeout: 15), "No checklists yet")
+        snapshot("ck-20-empty")
+        try audit(app, "Checklists, none yet", into: found)
+        knob(["checklists": "unsupported"])
+        pullToRefresh(app)
+        XCTAssertTrue(el(app, "checklists.unsupported").waitForExistence(timeout: 15), "An older backend")
+        XCTAssertFalse(el(app, "checklists.new").isEnabled, "New checklist is off")
+        snapshot("ck-21-unsupported")
+        try audit(app, "Checklists, not ready", into: found)
+        app.terminate()
+
+        post("/__p2", ["reset": true])
+        app = launch(Self.spanishLargest)
+        try signIn(app)
+        openManage(app, "checklists")
+        XCTAssertTrue(el(app, "checklists.dayCard").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "1 atrasada").exists, "The late count in Spanish")
+        snapshot("ck-es-01-day")
+        try audit(app, "ES XXXL Checklists, today", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("ck-es-01-day-\(step)") }
+        try audit(app, "ES XXXL Checklists, scrolled", into: found)
+        tapInView(app, el(app, "checklists.task.Restock the cooler"), "Restock the cooler")
+        XCTAssertTrue(el(app, "checklistTask.header").waitForExistence(timeout: 10))
+        snapshot("ck-es-02-task")
+        try audit(app, "ES XXXL A late checklist", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("ck-es-02-task-\(step)") }
+        back(app)
+        for _ in 0..<6 { app.swipeDown() }
+        el(app, "checklists.new").tap()
+        let save = el(app, "checklistEditor.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        snapshot("ck-es-03-editor")
+        try audit(app, "ES XXXL New checklist", into: found)
+        let opening = el(app, "checklistEditor.starter.opening")
+        opening.tap(); sleep(1)
+        XCTAssertEqual(el(app, "checklistEditor.name").value as? String, "Apertura")
+        let some = el(app, "checklistEditor.repeat.weekly")
+        for _ in 0..<6 where !some.isHittable { app.swipeUp() }
+        some.tap(); sleep(1)
+        for step in 1...8 { app.swipeUp(); usleep(500_000); snapshot("ck-es-03-editor-\(step)") }
+        try audit(app, "ES XXXL New checklist, scrolled", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label IN {'Elige quién la hace.', 'Elige dónde se hace.', 'Elige al menos un día.'}")).firstMatch.waitForExistence(timeout: 5), "Field errors in Spanish")
+        snapshot("ck-es-04-editor-errors")
+        try audit(app, "ES XXXL New checklist, errors", into: found)
+        report(found, "checklists-states-es-xxxl-audit")
+    }
 }

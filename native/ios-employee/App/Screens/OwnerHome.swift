@@ -9,6 +9,7 @@ struct OwnerHomeView: View {
     let store: OwnerStore
     let schedule: OwnerScheduleStore
     let team: TeamStore
+    let checklists: OwnerChecklistsStore
     @Binding var tab: OwnerTab
     let inbox: InboxStore
     let openInbox: () -> Void
@@ -64,8 +65,9 @@ struct OwnerHomeView: View {
         async let n: Void = inbox.load()
         async let p: Void = team.load()
         async let w: String? = schedule.loadCurrent()
+        async let c: Void = checklists.load(date: OwnerChecklistsStore.today(in: owner.profile.timeZone))
         if !initial { await app.confirm() }
-        let (_, _, _, _, week) = await (t, r, n, p, w)
+        let (_, _, _, _, week, _) = await (t, r, n, p, w, c)
         if let week { thisWeek = week }
     }
 
@@ -245,6 +247,19 @@ struct OwnerHomeView: View {
         if t.clockerRegistered == false, let setup, !showsSetup(setup) {
             asks.append(Ask(id: "clocker", view: AnyView(
                 step("Set up the Clocker", icon: "clock", done: false, id: "owner.today.noClocker") { addingTablet = true })))
+        }
+        let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
+        let late = checklists.date == today ? checklists.tasks.filter { $0.isOverdue() } : []
+        if !late.isEmpty {
+            asks.append(Ask(id: "checklists", view: AnyView(
+                NavigationLink { OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone) } label: {
+                    CardRow(leading: { RowGlyph(name: "checklist", tone: .warning) },
+                            title: late.count == 1 ? Text("1 checklist is late") : Text("\(late.count) checklists are late"),
+                            detail: Text(verbatim: late.prefix(3).map(\.title).joined(separator: ", ")),
+                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.needs.checklists"))))
         }
         for shift in t.missed {
             asks.append(Ask(id: "missed.\(shift.id)", view: AnyView(

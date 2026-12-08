@@ -19211,6 +19211,1146 @@
           }
         }
       }
+    },
+    "Due by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora límite: %@"
+          }
+        }
+      }
+    },
+    "%lld of %lld checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld marcadas"
+          }
+        }
+      }
+    },
+    "Done at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %@"
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitida"
+          }
+        }
+      }
+    },
+    "Late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atrasada"
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin empezar"
+          }
+        }
+      }
+    },
+    "You’re offline. Connect to Wi‑Fi or cellular data, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Conéctate a Wi‑Fi o datos móviles e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This checklist changed. It’s up to date now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista cambió. Ya está al día."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm that change. The checklist shows what was saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar ese cambio. La lista muestra lo que se guardó."
+          }
+        }
+      }
+    },
+    "You can’t change this checklist.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes cambiar esta lista."
+          }
+        }
+      }
+    },
+    "This checklist isn’t assigned to you anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista ya no está asignada a ti."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t save that. Check the checklist, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo guardarlo. Revisa la lista e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t save that right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo guardarlo ahora. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los días"
+          }
+        }
+      }
+    },
+    "Weekdays": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De lunes a viernes"
+          }
+        }
+      }
+    },
+    "Weekends": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fines de semana"
+          }
+        }
+      }
+    },
+    "Once, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una vez, %@"
+          }
+        }
+      }
+    },
+    "Checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de tareas"
+          }
+        }
+      }
+    },
+    "Skipped today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitida hoy"
+          }
+        }
+      }
+    },
+    "Checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de tareas"
+          }
+        }
+      }
+    },
+    "This checklist isn’t on your list today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista no te toca hoy."
+          }
+        }
+      }
+    },
+    "It may have been reassigned or skipped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que se la hayan asignado a otra persona o que la hayan omitido."
+          }
+        }
+      }
+    },
+    "This checklist didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista no cargó."
+          }
+        }
+      }
+    },
+    "The owner sees it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño ve que está terminada."
+          }
+        }
+      }
+    },
+    "The owner skipped this checklist today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño omitió esta lista hoy."
+          }
+        }
+      }
+    },
+    "Done at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %@."
+          }
+        }
+      }
+    },
+    "Done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada."
+          }
+        }
+      }
+    },
+    "Mark as done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar como terminada"
+          }
+        }
+      }
+    },
+    "Check every item to mark it done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca cada tarea para terminarla."
+          }
+        }
+      }
+    },
+    "Saving": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando"
+          }
+        }
+      }
+    },
+    "Checklists aren’t ready yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas aún no están listas"
+          }
+        }
+      }
+    },
+    "Your company’s NEVORA doesn’t have checklists yet. They’ll show here once it does.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El NEVORA de tu compañía aún no tiene listas de tareas. Aparecerán aquí cuando las tenga."
+          }
+        }
+      }
+    },
+    "Checklists didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas no se actualizaron."
+          }
+        }
+      }
+    },
+    "No checklists yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay listas"
+          }
+        }
+      }
+    },
+    "Make an opening or closing checklist. The person you choose checks each item on their phone, and you see when it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una lista de apertura o de cierre. La persona que escojas marca cada tarea en su teléfono, y tú ves cuándo la termina."
+          }
+        }
+      }
+    },
+    "Checklists didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas no cargaron."
+          }
+        }
+      }
+    },
+    "New checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva lista"
+          }
+        }
+      }
+    },
+    "1 checklist needs its next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lista necesita sus próximos días"
+          }
+        }
+      }
+    },
+    "%lld checklists need their next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas necesitan sus próximos días"
+          }
+        }
+      }
+    },
+    "NEVORA plans 30 days at a time. Add the next days so people keep seeing them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA planifica 30 días a la vez. Añade los próximos días para que el equipo las siga viendo."
+          }
+        }
+      }
+    },
+    "Add the next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir los próximos días"
+          }
+        }
+      }
+    },
+    "Previous day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día anterior"
+          }
+        }
+      }
+    },
+    "Next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día siguiente"
+          }
+        }
+      }
+    },
+    "Today’s checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de hoy"
+          }
+        }
+      }
+    },
+    "Checklists this day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de este día"
+          }
+        }
+      }
+    },
+    "No checklists are due this day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna lista vence este día."
+          }
+        }
+      }
+    },
+    "1 late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 atrasada"
+          }
+        }
+      }
+    },
+    "%lld late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld atrasadas"
+          }
+        }
+      }
+    },
+    "Your checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus listas"
+          }
+        }
+      }
+    },
+    "Opening, closing or any routine": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura, cierre o cualquier rutina"
+          }
+        }
+      }
+    },
+    "by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hasta las %@"
+          }
+        }
+      }
+    },
+    "Next days added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximos días añadidos."
+          }
+        }
+      }
+    },
+    "Reopen this checklist?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reabrir esta lista?"
+          }
+        }
+      }
+    },
+    "Skip this checklist today?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Omitir esta lista hoy?"
+          }
+        }
+      }
+    },
+    "This checklist isn’t on this day anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista ya no está en este día."
+          }
+        }
+      }
+    },
+    "Reopen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reabrir"
+          }
+        }
+      }
+    },
+    "Checklist reopened. %@ can check it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista reabierta. %@ puede marcarla otra vez."
+          }
+        }
+      }
+    },
+    "Checklist skipped today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista omitida hoy."
+          }
+        }
+      }
+    },
+    "Every item is unchecked, and %@ checks them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las tareas quedan sin marcar, y %@ las marca otra vez."
+          }
+        }
+      }
+    },
+    "Skip today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir hoy"
+          }
+        }
+      }
+    },
+    "%@ won’t need to do it today. Other days don’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no tendrá que hacerla hoy. Los otros días no cambian."
+          }
+        }
+      }
+    },
+    "They": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La persona"
+          }
+        }
+      }
+    },
+    "This person isn’t active anymore. Skip today’s checklist, or stop the checklist.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona ya no está activa. Omite la lista de hoy o detén la lista."
+          }
+        }
+      }
+    },
+    "Done at %@ by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %1$@ por %2$@"
+          }
+        }
+      }
+    },
+    "Stop this checklist?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Detener esta lista?"
+          }
+        }
+      }
+    },
+    "This checklist was stopped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista se detuvo."
+          }
+        }
+      }
+    },
+    "1 item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 tarea"
+          }
+        }
+      }
+    },
+    "%lld items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tareas"
+          }
+        }
+      }
+    },
+    "Stop this checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener esta lista"
+          }
+        }
+      }
+    },
+    "Stop checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener lista"
+          }
+        }
+      }
+    },
+    "Checklist stopped. Days already planned stay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista detenida. Los días ya planificados se quedan."
+          }
+        }
+      }
+    },
+    "NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no planificará más días. Los días ya planificados, hasta 30 días adelante, se quedan. Omite los que no necesites."
+          }
+        }
+      }
+    },
+    "Your locations and team didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus localidades y tu equipo no cargaron."
+          }
+        }
+      }
+    },
+    "Planning the next 30 days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificando los próximos 30 días"
+          }
+        }
+      }
+    },
+    "Checklist created.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista creada."
+          }
+        }
+      }
+    },
+    "Checklist created. %@ sees it on the days it’s due.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista creada. %@ la ve los días que le toca."
+          }
+        }
+      }
+    },
+    "Create checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear lista"
+          }
+        }
+      }
+    },
+    "Start from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar con"
+          }
+        }
+      }
+    },
+    "Opening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura"
+          }
+        }
+      }
+    },
+    "Closing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierre"
+          }
+        }
+      }
+    },
+    "Unlock and turn on the lights": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir y encender las luces"
+          }
+        }
+      }
+    },
+    "Turn on the equipment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encender los equipos"
+          }
+        }
+      }
+    },
+    "Count the cash drawer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar la caja"
+          }
+        }
+      }
+    },
+    "Check today’s schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar el horario de hoy"
+          }
+        }
+      }
+    },
+    "Clean and restock": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpiar y reponer"
+          }
+        }
+      }
+    },
+    "Turn off the equipment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar los equipos"
+          }
+        }
+      }
+    },
+    "Lock the doors and set the alarm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar las puertas y activar la alarma"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        }
+      }
+    },
+    "e.g. Opening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej., Apertura"
+          }
+        }
+      }
+    },
+    "Give the checklist a name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la lista."
+          }
+        }
+      }
+    },
+    "Choose where it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige dónde se hace."
+          }
+        }
+      }
+    },
+    "Choose who does it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige quién la hace."
+          }
+        }
+      }
+    },
+    "It shows on their phone on the days they’re on the published schedule at this location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le aparece en su teléfono los días que tiene turno publicado en esta localidad."
+          }
+        }
+      }
+    },
+    "Choose a location first": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero elige una localidad"
+          }
+        }
+      }
+    },
+    "No one works here yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía nadie trabaja aquí"
+          }
+        }
+      }
+    },
+    "Who does it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién la hace"
+          }
+        }
+      }
+    },
+    "Pick at least one day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige al menos un día."
+          }
+        }
+      }
+    },
+    "Some days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos días"
+          }
+        }
+      }
+    },
+    "Once": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una vez"
+          }
+        }
+      }
+    },
+    "Due by": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora límite"
+          }
+        }
+      }
+    },
+    "Add at least one item.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade al menos una tarea."
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tareas"
+          }
+        }
+      }
+    },
+    "%lld of 30 items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de 30 tareas"
+          }
+        }
+      }
+    },
+    "Add an item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una tarea"
+          }
+        }
+      }
+    },
+    "Item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea"
+          }
+        }
+      }
+    },
+    "Remove item %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la tarea %lld"
+          }
+        }
+      }
+    },
+    "Item %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea %lld"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subir"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajar"
+          }
+        }
+      }
+    },
+    "Anything they should know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que deba saber"
+          }
+        }
+      }
+    },
+    "1 checklist is late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lista está atrasada"
+          }
+        }
+      }
+    },
+    "%lld checklists are late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas están atrasadas"
+          }
+        }
+      }
+    },
+    "Opening, closing and other routines": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura, cierre y otras rutinas"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

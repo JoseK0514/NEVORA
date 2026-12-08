@@ -9,6 +9,7 @@ struct HomeView: View {
     let schedule: ScheduleStore
     @Binding var tab: AppTab
     let inbox: InboxStore
+    let checklists: ChecklistsStore
     let openInbox: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: RequestsView.PickMode?
@@ -32,7 +33,8 @@ struct HomeView: View {
             async let home: Void = store.home == .idle ? store.load() : ()
             async let week: Void = schedule.currentWeekStart == nil ? schedule.start() : ()
             async let notices: Void = inbox.inbox == .idle ? inbox.load() : ()
-            _ = await (home, week, notices)
+            async let lists: Void = checklists.today == .idle ? checklists.load() : ()
+            _ = await (home, week, notices, lists)
         }
         .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
     }
@@ -41,7 +43,8 @@ struct HomeView: View {
         async let home: Void = store.load()
         async let week: Void = schedule.refresh()
         async let notices: Void = inbox.load()
-        _ = await (home, week, notices)
+        async let lists: Void = checklists.load()
+        _ = await (home, week, notices, lists)
     }
 
     // MARK: Hero
@@ -75,6 +78,7 @@ struct HomeView: View {
                 StaleNote(error: error, stale: Text("Home didn’t refresh.")) { await store.load() }
             }
             NextShiftCard(home: home, store: store, open: { tab = .schedule }).arrive(2)
+            ChecklistsCard(store: checklists).arrive(2)
             AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } }).arrive(3)
         } else if let error = store.home.error {
             LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }
