@@ -128,7 +128,7 @@ struct ChecklistEditorSheet: View {
     private func apply(_ starter: Starter) {
         let (name, time, labels): (String, String, [String]) = switch starter {
         case .opening: (String(localized: "Opening"), "09:00", [
-            String(localized: "Unlock and turn on the lights"), String(localized: "Turn on the equipment"),
+            String(localized: "Open the doors and turn on the lights"), String(localized: "Turn on the equipment"),
             String(localized: "Count the cash drawer"), String(localized: "Check today’s schedule")])
         case .closing: (String(localized: "Closing"), "21:00", [
             String(localized: "Clean and restock"), String(localized: "Count the cash drawer"),
@@ -144,7 +144,7 @@ struct ChecklistEditorSheet: View {
     }
 
     private var startersLabels: [[String]] {
-        [[String(localized: "Unlock and turn on the lights"), String(localized: "Turn on the equipment"),
+        [[String(localized: "Open the doors and turn on the lights"), String(localized: "Turn on the equipment"),
           String(localized: "Count the cash drawer"), String(localized: "Check today’s schedule")],
          [String(localized: "Clean and restock"), String(localized: "Count the cash drawer"),
           String(localized: "Turn off the equipment"), String(localized: "Lock the doors and set the alarm")]]

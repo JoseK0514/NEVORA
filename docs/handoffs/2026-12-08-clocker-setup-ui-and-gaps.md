@@ -25,7 +25,7 @@ iPhone (branch `ios-nevora`, source commit `aebaf9011`):
 - After leaving NEVORA, the sheet says the code left the screen and offers "Show the code again": the same request
   (same operation ID, name and place) replays the same code while it's good.
 - Expired, or used (409 changed): the sheet says so, and "Open Clocker tablets" opens the web page, where the tablet's
-  row has New code. A used code says "If the tablet connected, you're all set."
+  row has New code. A used code says "If the tablet connected, you can use it now."
 - One operation ID per name and place. An unknown answer (202), a dropped connection or 503 is sent again up to three
   times with the same ID; a changed name or place, or a 409, starts a new ID. Offline, denied, invalid and unavailable
   each have their own words; "We couldn't confirm the tablet was added. Try again: it won't add a second one."

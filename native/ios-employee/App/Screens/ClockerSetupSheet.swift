@@ -268,7 +268,7 @@ struct ClockerSetupSheet: View {
         VStack(spacing: 8) {
             if showsCode {
                 Text(verbatim: ticket.code)
-                    .font(.system(.title3, design: .monospaced).weight(.semibold)).foregroundStyle(NV.Color.ink)
+                    .font(.title3.monospaced().weight(.semibold)).foregroundStyle(NV.Color.ink)
                     .textSelection(.disabled)
                     .multilineTextAlignment(.center)
                     .privacySensitive()
@@ -335,7 +335,7 @@ struct ClockerSetupSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             StatePanel(tone: .warning, icon: "timer",
                        title: ended == .expired ? Text("The setup code expired.") : Text("This setup code was already used or has expired."),
-                       message: ended == .usedOrExpired ? Text("If the tablet connected, you’re all set.") : nil)
+                       message: ended == .usedOrExpired ? Text("If the tablet connected, you can use it now.") : nil)
             if let problem { ProblemNote(problem: problem).accessibilityIdentifier("clocker.problem") }
             VStack(spacing: 10) {
                 if let id = deviceId ?? replacement?.id {

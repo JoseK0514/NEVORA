@@ -19072,12 +19072,12 @@
         }
       }
     },
-    "If the tablet connected, you’re all set.": {
+    "If the tablet connected, you can use it now.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si la tableta se conectó, ya está lista."
+            "value": "Si la tableta se conectó, ya puedes usarla."
           }
         }
       }
@@ -20242,12 +20242,12 @@
         }
       }
     },
-    "Unlock and turn on the lights": {
+    "Open the doors and turn on the lights": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir y encender las luces"
+            "value": "Abrir las puertas y encender las luces"
           }
         }
       }

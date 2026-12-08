@@ -133,7 +133,7 @@ const en = {
     unavailable: 'NEVORA couldn’t save that right now. Try again in a moment.',
   },
   starters: {
-    opening: ['Unlock and turn on the lights', 'Turn on the equipment', 'Count the cash drawer', 'Check today’s schedule'],
+    opening: ['Open the doors and turn on the lights', 'Turn on the equipment', 'Count the cash drawer', 'Check today’s schedule'],
     closing: ['Clean and restock', 'Count the cash drawer', 'Turn off the equipment', 'Lock the doors and set the alarm'],
   },
 };
@@ -267,7 +267,7 @@ const es: ChecklistsCopy = {
     unavailable: 'NEVORA no pudo guardarlo ahora. Inténtalo de nuevo en un momento.',
   },
   starters: {
-    opening: ['Abrir y encender las luces', 'Encender los equipos', 'Contar la caja', 'Revisar el horario de hoy'],
+    opening: ['Abrir las puertas y encender las luces', 'Encender los equipos', 'Contar la caja', 'Revisar el horario de hoy'],
     closing: ['Limpiar y reponer', 'Contar la caja', 'Apagar los equipos', 'Cerrar las puertas y activar la alarma'],
   },
 };
