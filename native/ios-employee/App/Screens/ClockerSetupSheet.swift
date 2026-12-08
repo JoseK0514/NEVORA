@@ -6,10 +6,10 @@ import UIKit
 /// the tablet and picks its location; NEVORA shows a one-use setup code the tablet's camera opens, the same code and
 /// link the web's Clocker tablets page shows. The code is a credential, so it follows the QR invite's rules: it lives
 /// only in this sheet, with no Share or Copy, hides while the screen is shared or NEVORA isn't in front, and leaving
-/// NEVORA, closing the sheet or its expiry drops it. There's no mobile route for a new code on an existing tablet yet,
-/// so once a code expires or is used, a new one comes from the tablet's row on the web.
+/// NEVORA, closing the sheet or its expiry drops it. Replacement codes use the same protected view.
 struct ClockerSetupSheet: View {
     let team: TeamStore
+    var replacement: ClockerTablet? = nil
     /// After the sheet closes having added a tablet, so Home can read Today again.
     var added: () -> Void = {}
     @Environment(AppModel.self) private var app
@@ -20,6 +20,10 @@ struct ClockerSetupSheet: View {
     @State private var name = ""
     @State private var locationId: String?
     @State private var ticket: ClockerTicket?
+    @State private var deviceId: String?
+    @State private var rotating: ClockerTablet?
+    @State private var confirmedTablet: ClockerTablet?
+    @State private var confirmReplacement = false
     /// Name and location of the last code shown, so the button can say it shows the same code again.
     @State private var shown: (name: String, locationId: String)?
     @State private var showsCode = false
@@ -31,6 +35,7 @@ struct ClockerSetupSheet: View {
     @State private var placeError: String?
     @State private var shared = ClockerSetupSheet.screenShared
     @State private var madeOne = false
+    @State private var reportedChange = false
     @FocusState private var naming: Bool
 
     enum Ended: Equatable { case expired, usedOrExpired }
@@ -51,6 +56,8 @@ struct ClockerSetupSheet: View {
                 ticketView(ticket).dropIn()
             } else if let ended {
                 endedView(ended).dropIn()
+            } else if let tablet = rotating ?? replacement {
+                replacementForm(tablet)
             } else {
                 form
             }
@@ -59,32 +66,47 @@ struct ClockerSetupSheet: View {
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .interactiveDismissDisabled(phase == .busy)
+        .confirmationDialog("Replace this tablet’s code?", isPresented: $confirmReplacement, titleVisibility: .visible) {
+            Button("Get a new code", role: .destructive) {
+                if let tablet = confirmedTablet { Task { await getReplacement(for: tablet) } }
+            }
+        } message: { Text("This disconnects the tablet until it’s set up again.") }
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in shared = Self.screenShared }
         // Leaving NEVORA drops the code. The same name and place show the same code again while it's good.
         .onChange(of: scenePhase) { _, now in
             if now == .background, ticket != nil { ticket = nil; showsCode = false; dropped = true }
         }
-        .onDisappear { ticket = nil }
+        .onDisappear { ticket = nil; reportChange() }
         .task(id: ticket?.expiresAt) { await expire() }
         .task {
             if store == nil { store = ClockerSetupStore(app: app) }
-            if team.team.value == nil { await team.load() }
+            if replacement == nil && team.team.value == nil { await team.load() }
             if locationId == nil, let only = locations, only.count == 1 { locationId = only[0].id }
         }
     }
 
     private var title: Text {
         if let ticket { return Text("Connect \(ticket.deviceName)") }
+        if replacement != nil { return Text("Get a new code") }
         return Text("Add a Clocker tablet")
     }
 
     private var locations: [NamedItem]? { team.team.value?.locations }
-    private func place(_ id: String?) -> String? { locations?.first { $0.id == id }?.name }
+    private func place(_ id: String?) -> String? {
+        if let tablet = rotating ?? replacement, tablet.locationId == id { return tablet.locationName }
+        return locations?.first { $0.id == id }?.name
+    }
 
     private func close() {
         ticket = nil
+        reportChange()
         dismiss()
-        if madeOne { added() }
+    }
+
+    private func reportChange() {
+        guard madeOne, !reportedChange else { return }
+        reportedChange = true
+        added()
     }
 
     // MARK: Name and place
@@ -285,20 +307,52 @@ struct ClockerSetupSheet: View {
 
     // MARK: After the code
 
+    private func replacementForm(_ tablet: ClockerTablet) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: tablet.name).font(NV.Font.bodyStrong)
+            Text(verbatim: tablet.locationName).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+            if dropped {
+                Notice(tone: .info, icon: "eyeSlash", text: Text("The code left the screen when you left NEVORA. Show it again: it’s the same code until it’s used or expires."))
+                    .accessibilityIdentifier("clocker.dropped")
+            }
+            if let problem { ProblemNote(problem: problem).accessibilityIdentifier("clocker.problem") }
+            Button {
+                Task {
+                    if let rotating { await getReplacement(for: rotating) }
+                    else { await reviewReplacement(id: tablet.id) }
+                }
+            } label: {
+                CommandLabel(phase: phase) { dropped ? Text("Show the code again") : Text("Get a new code") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
+            .disabled(phase != .idle || store == nil)
+            .accessibilityIdentifier("clocker.replace")
+            StillWorking(busy: phase == .busy)
+        }
+    }
+
     private func endedView(_ ended: Ended) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             StatePanel(tone: .warning, icon: "timer",
                        title: ended == .expired ? Text("The setup code expired.") : Text("This setup code was already used or has expired."),
-                       message: ended == .expired
-                           ? Text("The tablet stays on your list. Get a new code from its row on the web, under Clocker tablets.")
-                           : Text("If the tablet connected, you’re all set. If not, get a new code from its row on the web, under Clocker tablets."))
+                       message: ended == .usedOrExpired ? Text("If the tablet connected, you’re all set.") : nil)
+            if let problem { ProblemNote(problem: problem).accessibilityIdentifier("clocker.problem") }
             VStack(spacing: 10) {
-                Button { openURL(app.client.webOrigin.endpoint("/app/settings/clocker")) } label: {
-                    HStack(spacing: 8) { Text("Open Clocker tablets"); Icon("external", size: 16) }
+                if let id = deviceId ?? replacement?.id {
+                    Button { Task { await reviewReplacement(id: id) } } label: {
+                        CommandLabel(phase: phase) { Text("Get a new code") }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
+                    .disabled(phase != .idle || store == nil)
+                    .accessibilityIdentifier("clocker.replace")
+                } else {
+                    Button { openURL(app.client.webOrigin.endpoint("/app/settings/clocker")) } label: {
+                        HStack(spacing: 8) { Text("Open Clocker tablets"); Icon("external", size: 16) }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityHint(Text("Opens in Safari"))
+                    .accessibilityIdentifier("clocker.web")
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityHint(Text("Opens in Safari"))
-                .accessibilityIdentifier("clocker.web")
                 Button { close() } label: { Text("Done") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("clocker.done")
@@ -322,12 +376,8 @@ struct ClockerSetupSheet: View {
         let result = await store.register(name: trimmed, locationId: locationId)
         switch result {
         case .success(.ready(let made)):
-            madeOne = true
-            phase = .done
-            try? await Task.sleep(for: .milliseconds(500))
-            phase = .idle
-            withMotion { dropped = false; showsCode = false; shown = (trimmed, locationId); ticket = made }
-            UIAccessibility.post(notification: .announcement, argument: String(localized: "The setup code is ready."))
+            shown = (trimmed, locationId)
+            await show(made)
             return
         case .success(.notShown):
             madeOne = true
@@ -348,6 +398,69 @@ struct ClockerSetupSheet: View {
             problem = .unavailable(String(localized: "NEVORA couldn’t add the tablet right now. Try again in a moment."))
         }
         phase = .idle
+    }
+
+    private func reviewReplacement(id: String) async {
+        guard let store else { return }
+        phase = .busy
+        problem = nil
+        await store.loadTablets()
+        phase = .idle
+        guard let tablet = store.tablets.value?.first(where: { $0.id == id }) else {
+            problem = replacementProblem(store.tablets.error ?? .unavailable)
+            return
+        }
+        if tablet.state == .active {
+            confirmedTablet = tablet
+            confirmReplacement = true
+        } else {
+            await getReplacement(for: tablet)
+        }
+    }
+
+    private func getReplacement(for tablet: ClockerTablet) async {
+        guard let store else { return }
+        phase = .busy
+        ended = nil
+        problem = nil
+        deviceId = tablet.id
+        rotating = tablet
+        switch await store.replaceCode(for: tablet) {
+        case .success(.ready(let made)):
+            await show(made)
+            return
+        case .success(.changed):
+            rotating = nil
+            ended = .usedOrExpired
+        case .success(.notShown), .success(.unknown):
+            problem = .unconfirmed(String(localized: "We couldn’t confirm the new code. Try again."))
+        case .failure(let error):
+            problem = replacementProblem(error)
+        }
+        phase = .idle
+    }
+
+    private func replacementProblem(_ error: APIError) -> Problem {
+        switch error {
+        case .offline: .offline(String(localized: "You’re offline. Connect, then try again."))
+        case .denied: .refused(String(localized: "You can’t get a new code for this tablet."))
+        default: .unavailable(String(localized: "NEVORA couldn’t get a new code. Try again."))
+        }
+    }
+
+    private func show(_ made: ClockerTicket) async {
+        madeOne = true
+        deviceId = made.deviceId ?? deviceId
+        phase = .done
+        try? await Task.sleep(for: .milliseconds(500))
+        phase = .idle
+        guard !Task.isCancelled else { return }
+        withMotion {
+            showsCode = false
+            dropped = scenePhase == .background
+            ticket = dropped ? nil : made
+        }
+        if !dropped { UIAccessibility.post(notification: .announcement, argument: String(localized: "The setup code is ready.")) }
     }
 
     /// After ten minutes the code no longer works, so it leaves the screen.

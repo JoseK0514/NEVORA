@@ -18862,6 +18862,186 @@
         }
       }
     },
+    "Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Tablet status and setup codes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado y códigos de configuración"
+          }
+        }
+      }
+    },
+    "Get a new code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener un código nuevo"
+          }
+        }
+      }
+    },
+    "Replace this tablet’s code?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reemplazar el código de esta tableta?"
+          }
+        }
+      }
+    },
+    "This disconnects the tablet until it’s set up again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta se desconectará hasta que vuelvas a configurarla."
+          }
+        }
+      }
+    },
+    "No Clocker tablets yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Clocker tablets didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "Loading Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando las tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Waiting for setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En espera de configuración"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectada"
+          }
+        }
+      }
+    },
+    "Code expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código vencido"
+          }
+        }
+      }
+    },
+    "Access removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceso revocado"
+          }
+        }
+      }
+    },
+    "Setup needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere configuración"
+          }
+        }
+      }
+    },
+    "%@ · %@\nLast seen %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@\nÚltima conexión: %@"
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the new code. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el código nuevo. Vuelve a intentar."
+          }
+        }
+      }
+    },
+    "You can’t get a new code for this tablet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes obtener un código nuevo para esta tableta."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t get a new code. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo obtener un código nuevo. Vuelve a intentar."
+          }
+        }
+      }
+    },
+    "If the tablet connected, you’re all set.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la tableta se conectó, ya está lista."
+          }
+        }
+      }
+    },
     "A setup code the tablet scans": {
       "localizations": {
         "es": {

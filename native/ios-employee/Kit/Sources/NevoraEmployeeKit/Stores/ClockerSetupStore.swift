@@ -7,7 +7,12 @@ import Observation
 @MainActor @Observable
 public final class ClockerSetupStore {
     public private(set) var adding = false
-    private var operation: (name: String, locationId: String, id: UUID)?
+    public private(set) var tablets: Loadable<[ClockerTablet]> = .idle
+    private enum SetupRequest: Equatable {
+        case create(name: String, locationId: String)
+        case replace(deviceId: String, version: Int)
+    }
+    private var operation: (request: SetupRequest, id: UUID)?
     let app: AppModel
     let pause: @Sendable (Duration) async -> Void
 
@@ -22,19 +27,44 @@ public final class ClockerSetupStore {
         return !trimmed.isEmpty && trimmed.count <= 80
     }
 
+    public func loadTablets() async {
+        guard !tablets.isLoading else { return }
+        let previous = tablets.value
+        tablets = .loading(previous: previous)
+        do { tablets = .loaded(try await app.client.clockerTablets()) }
+        catch let error as APIError {
+            app.handle(error)
+            tablets = .failed(error, previous: nil)
+        } catch { tablets = .failed(.unavailable, previous: nil) }
+    }
+
     public func register(name: String, locationId: String) async -> Result<ClockerSetupOutcome, APIError> {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !adding, Self.validName(name), !locationId.isEmpty else { return .failure(.invalid) }
+        guard Self.validName(name), !locationId.isEmpty else { return .failure(.invalid) }
+        return await issue(.create(name: name, locationId: locationId)) { id in
+            try await app.client.registerClockerTablet(operationId: id, name: name, locationId: locationId)
+        }
+    }
+
+    public func replaceCode(for tablet: ClockerTablet) async -> Result<ClockerSetupOutcome, APIError> {
+        await issue(.replace(deviceId: tablet.id, version: tablet.version)) { id in
+            try await app.client.replaceClockerCode(operationId: id, tablet: tablet)
+        }
+    }
+
+    private func issue(_ request: SetupRequest, submit: (UUID) async throws -> ClockerSetupOutcome) async -> Result<ClockerSetupOutcome, APIError> {
+        guard !adding else { return .failure(.invalid) }
         adding = true
         defer { adding = false }
-        if operation?.name != name || operation?.locationId != locationId { operation = (name, locationId, UUID()) }
-        let id = operation!.id
+        let id = operation?.request == request ? operation?.id ?? UUID() : UUID()
+        operation = (request, id)
         var result: Result<ClockerSetupOutcome, APIError> = .failure(.unavailable)
         // An unknown answer or a dropped connection is sent again with the same ID: the server replays it.
         for retry in 0..<3 {
             if retry > 0 { await pause(.milliseconds(400 * retry)) }
+            if Task.isCancelled { break }
             do {
-                let value = try await app.client.registerClockerTablet(operationId: id, name: name, locationId: locationId)
+                let value = try await submit(id)
                 result = .success(value)
                 if value != .unknown { break }
             } catch let error as APIError {
@@ -43,7 +73,7 @@ public final class ClockerSetupStore {
                 if error != .offline && error != .unavailable { break }
             } catch { result = .failure(.unavailable) }
         }
-        // A used or expired code can't be repeated: the next tap registers a new tablet.
+        // A stale operation cannot produce a code. A later reviewed request needs a new ID.
         if case .success(.changed) = result { operation = nil }
         return result
     }

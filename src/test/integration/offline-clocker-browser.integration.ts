@@ -177,7 +177,25 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
             ])});
           } finally { await native.dispose(); }
         }
-        checks.push({ engine, reload:true, newPage:true, picker:true, durablePunches:2, ownerReview:engine==='chromium' });
+        await page.setViewportSize({width:390,height:844});
+        await page.goto(path);
+        await select(givenName,'online-spacing');
+        await enterPin();
+        await page.getByRole('button',{name:'Clock in',exact:true}).click();
+        await page.getByRole('heading',{name:'Clock in recorded'}).waitFor();
+        await page.getByRole('button',{name:'Done',exact:true}).click();
+        await select(givenName,'online-spacing-active');
+        await enterPin();
+        const status = page.locator('[data-clocker-status][data-state=on]');
+        await status.waitFor();
+        expect(await status.evaluate(el => {
+          const row = el.parentElement!;
+          const detail = row.querySelector('time')?.parentElement;
+          const style = getComputedStyle(el);
+          return { online: !row.hasAttribute('data-offline'), since: Boolean(detail),
+            margin: [style.marginBlockStart, style.marginBlockEnd], rowGap: getComputedStyle(row).rowGap };
+        })).toEqual({ online: true, since: true, margin: ['0px', '0px'], rowGap: '4px' });
+        checks.push({ engine, reload:true, newPage:true, picker:true, durablePunches:2, ownerReview:engine==='chromium', onlinePhoneSpacing:true });
         await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
       } finally { await browser.close(); }
     }

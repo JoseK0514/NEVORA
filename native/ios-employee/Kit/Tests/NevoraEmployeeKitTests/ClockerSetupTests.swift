@@ -7,6 +7,8 @@ import Testing
 struct ClockerSetupTests {
     let origin = BackendOrigin("http://127.0.0.1:4000", allowDevelopmentHTTP: true)!
     static let path = "/api/mobile/v1/owner/clocker-devices"
+    static let rotatePath = path + "/dev-1/rotate"
+    static let list = #"{"apiVersion":1,"state":"ready","devices":[{"id":"dev-1","name":"Front counter","locationId":"loc-1","locationName":"Santurce","version":1,"state":"ACTIVE","lastSeenAt":"2026-12-08T15:10:00.000Z"}]}"#
     static let done = #"{"apiVersion":1,"state":"done","device":{"id":"dev-1","name":"Front counter","locationId":"loc-1","version":1,"signInMode":"PIN","state":"PENDING","lastSeenAt":null,"enrollmentExpiresAt":"2026-12-08T15:10:00.000Z"},"setup":{"code":"FAKE CODE+1","clockerKey":"loc key/1","expiresAt":"2026-12-08T15:10:00.000Z"}}"#
 
     func signedIn() -> (ClockerSetupStore, StubTransport) {
@@ -31,6 +33,7 @@ struct ClockerSetupTests {
         let id = try #require(body["operationId"] as? String)
         #expect(id == id.lowercased() && UUID(uuidString: id) != nil)
         #expect(ticket.deviceName == "Front counter" && ticket.locationId == "loc-1")
+        #expect(ticket.deviceId == "dev-1")
         #expect(ticket.expiresAt == ISO8601DateFormatter().date(from: "2026-12-08T15:10:00Z"))
         #expect(store.adding == false)
     }
@@ -55,6 +58,29 @@ struct ClockerSetupTests {
         guard case .success(.ready) = await store.register(name: "Front counter", locationId: "loc-1") else { Issue.record("not ready"); return }
         let ids = posts(transport).compactMap { $0.json["operationId"] as? String }
         #expect(ids.count == 3 && Set(ids).count == 1)
+    }
+
+    @Test func readsTheOwnerInventoryAndRepeatsAReplacementWithTheSameReviewedVersion() async throws {
+        let (store, transport) = signedIn()
+        transport.on("GET", Self.path, 200, Self.list)
+        await store.loadTablets()
+        let tablet = try #require(store.tablets.value?.first)
+        #expect(tablet.locationName == "Santurce" && tablet.state == .active)
+        #expect(tablet.lastSeenAt == ISO8601DateFormatter().date(from: "2026-12-08T15:10:00Z"))
+        transport.then("POST", Self.rotatePath, 202, #"{"state":"unknown"}"#)
+        transport.on("POST", Self.rotatePath, 200, Self.done)
+        guard case .success(.ready(let ticket)) = await store.replaceCode(for: tablet) else {
+            Issue.record("no replacement ticket"); return
+        }
+        #expect(ticket.deviceId == tablet.id)
+        let attempts = transport.calls(Self.rotatePath)
+        #expect(attempts.count == 2)
+        #expect(attempts.allSatisfy { Set($0.json.keys) == ["operationId", "expectedVersion"] && $0.json["expectedVersion"] as? Int == 1 })
+        #expect(Set(attempts.compactMap { $0.json["operationId"] as? String }).count == 1)
+        // Losing the read authority must not leave a previous company's device list on the screen.
+        transport.on("GET", Self.path, 403, #"{"state":"denied"}"#)
+        await store.loadTablets()
+        #expect(store.tablets.value == nil && store.tablets.error == .denied)
     }
 
     @Test func aSecondTapKeepsTheIdUntilTheNameOrPlaceChanges() async throws {

@@ -386,8 +386,9 @@
 .strow[data-offline] { margin-left: 0; }
 /* When the state and its start time wrap onto two lines on a phone, they stay one pair: no browser paragraph margin between them. */
 @media (max-width: 599px) {
-  .strow[data-offline] { margin-top: var(--b-space-16); row-gap: var(--b-space-4); }
-  .strow[data-offline] .chip { margin-block: 0; }
+  .strow { row-gap: var(--b-space-4); }
+  .strow .chip { margin-block: 0; }
+  .strow[data-offline] { margin-top: var(--b-space-16); }
 }
 /* Premium pass (Nov 21, 2026): the state is a dot and its words, no pill: grey Off clock, green Clocked in, amber On
  * break. The words are ink; the colour is the dot. */
