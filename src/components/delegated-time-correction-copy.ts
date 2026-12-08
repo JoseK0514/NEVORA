@@ -60,6 +60,11 @@ const en = {
   send: 'Send correction request',
   retry: 'Retry same request',
   refresh: 'Refresh correction information',
+  // Owner's own time changes (Codex contract, Dec 8, 2026): an Owner's fix to their own hours is approved as it's saved.
+  fixingYours: 'Fixing your own time',
+  ownSaves: 'It’s approved when you save it. Your timecard shows the new hours.',
+  saveFix: 'Save fix', savingFix: 'Saving fix…',
+  ownSaved: 'Fix saved', ownSavedLine: 'Your timecard shows the new hours.', backToTimecard: 'Back to your timecard',
 };
 const es: typeof en = {
   shiftDate: (date:string) => `Turno publicado · ${dateLabel(date,'es')}`,
@@ -117,5 +122,9 @@ const es: typeof en = {
   send: approvedDelegatedTimeCorrectionForm.es.sendCorrectionRequest,
   retry: approvedDelegatedTimeCorrectionForm.es.retrySameRequest,
   refresh: approvedDelegatedTimeCorrectionForm.es.refreshCorrectionInformation,
+  fixingYours: 'Corriges tu propio tiempo',
+  ownSaves: 'Se aprueba cuando la guardas. Tu tarjeta de tiempo muestra las horas nuevas.',
+  saveFix: 'Guardar corrección', savingFix: 'Guardando corrección…',
+  ownSaved: 'Corrección guardada', ownSavedLine: 'Tu tarjeta de tiempo muestra las horas nuevas.', backToTimecard: 'Volver a tu tarjeta de tiempo',
 };
 export const DELEGATED_TIME_CORRECTION_COPY = { en, es };

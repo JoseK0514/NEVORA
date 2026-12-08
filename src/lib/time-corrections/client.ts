@@ -101,6 +101,9 @@ export async function fetchDelegatedTimeCorrections(employeeId:string,actorId:st
 }
 export async function submitDelegatedTimeCorrection(employeeId:string,command:CorrectionRequestCommand,actorId:string,authority:string,signal:AbortSignal):Promise<CorrectionActionResponse>{
  const result=await post('/api/manager/time-corrections/delegated/'+encodeURIComponent(employeeId),command,actorId,authority,signal);
+ // An Owner fixing their own hours is the recorded decision maker (Codex contract, Dec 8, 2026): the server approves it in
+ // the same step, so an approved receipt for this exact request, marked as their own change, is the outcome.
+ if(result.state==='approved'&&result.ownChange===true&&employeeId===actorId&&result.requestId===command.operationId)return result;
  if(result.state==='approved'||result.state==='rejected'||(result.state==='pending'&&(result.requestId!==command.operationId||result.revision!==1)))return {state:'outcome_unknown',operationId:command.operationId};
  return result;
 }

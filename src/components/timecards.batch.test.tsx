@@ -87,8 +87,9 @@ it('renders all mixed employee issue reasons without changing their order or exp
  expect(positions).toEqual([...positions].sort((a,b)=>a-b));
  expect(rendered).not.toMatch(/Approve timecard|Approve with no hours|Finalize period|Reopen period|Selected timecard review/);
 });
+// A Manager's own card still needs another reviewer; an Owner's is theirs to approve (Dec 8, 2026; tests below).
 it('requires explicit selection, a rendered reviewed set and fresh confirmation before approval',async()=>{
- transport();await mount();enterSelect();expect(control(n=>n.type==='button'&&n.props.children==='Review selected timecards').disabled).toBe(true);
+ viewerIsOwner=false;transport();await mount();enterSelect();expect(control(n=>n.type==='button'&&n.props.children==='Review selected timecards').disabled).toBe(true);
  expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(true);
  check('Select PRIVATE E1');click('Review selected timecards');expect(html()).toMatch(/Approve \d+ timecards?\?/);expect(html()).not.toContain('Revision 0');
  expect(control(n=>isCommit(n)).disabled).toBe(true);
@@ -477,13 +478,13 @@ it('wide: the selected set is the kit card with kit buttons',async()=>{
  expect(reviewed).toMatch(/class="b-btn b-btn--teal"[^>]*>Approve 1 timecard</);
 });
 it('phone: the independent review explanation has a wrapping status hook',async()=>{
- phoneWindow();transport();await mountAll();
+ viewerIsOwner=false;phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-tc-sub c-tc-sub--independent');
  (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
  expect(html()).toContain('c-tc-sheet__state c-tc-sheet__state--independent');
 });
 it('phone: Select in the top bar opens eligible cards; self-review stays excluded with its reason',async()=>{
- phoneWindow();transport();await mountAll();
+ viewerIsOwner=false;phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-page c-tc"');expect(html()).not.toContain('Selected timecard review');
  click('Select');const page=html();
  expect(page).toContain('Selected timecard review');expect(page).toContain('2 ready · 1 can’t be approved yet');
@@ -547,7 +548,7 @@ it('says how many ready cards have no time and shows each reviewed card’s reco
  await mount();const mixed=html();
  expect(mixed).toContain('Approve 1 ready');
  expect(mixed).toContain('1 ready');
- expect(mixed).toContain('1 timecard has no recorded time');
+ expect(mixed).toContain('2 timecards have no recorded time');
  expect(mixed).toContain(' · 4 h recorded');
  enterSelect();check('Select all eligible timecards');click('Review selected timecards');
  const reviewed=html();
@@ -555,11 +556,11 @@ it('says how many ready cards have no time and shows each reviewed card’s reco
  expect(reviewed).not.toContain('<span class="c-tc-flow__n">PRIVATE E2</span>');
  expect(commands).toEqual([]);
 });
-it('separates the empty-time path when no card has recorded hours',async()=>{
+it('separates the empty-time path when no card has recorded hours (an Owner counts their own card)',async()=>{
  rs.stubGlobal('fetch',async(path:string)=>{if(path==='/api/timecards')return Response.json({...ready(),cards:[card('E1'),card('E2'),card('OWNER')]});throw Error('No command expected');});
  await mount();const rendered=html();
  expect(rendered).toContain('No recorded hours to approve');
- expect(rendered).toContain('2 timecards have no recorded time');
+ expect(rendered).toContain('3 timecards have no recorded time');
 
 });
 
@@ -947,4 +948,32 @@ it.each(['recorded','corrected','mixed','break','open'] as const)('counts one re
  const stats=control(n=>n.type===CorpStats).items as {label:string,value:unknown}[];
  expect(stats.find(x=>x.label==='Clock-ins')?.value).toBe(1);
  expect(commands).toEqual([]);
+});
+
+// Owner's own time changes (Codex contract, Dec 8, 2026): an Owner approves their own timecard with the rest; finalizing it
+// stays with another authorized reviewer.
+it('Owner: their own card joins an approval set and is approved like the others',async()=>{
+ transport();await mount();enterSelect();
+ expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(false);
+ check('Select all eligible timecards');click('Review selected timecards');check('I checked these hours');commit();await flush();
+ expect(commands.map(c=>c.employeeId).sort()).toEqual(['E1','E2','OWNER']);expect(commands.every(c=>c.action==='APPROVE')).toBe(true);
+});
+it('Owner: their own card stays out of a finalize set, with the reason',async()=>{
+ transport();await mount();enterSelect();
+ (control(n=>n.type==='select').onChange as (e:unknown)=>void)({target:{value:'FINALIZE'}});
+ expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(true);
+});
+it('Owner: their own open card offers Approve your timecard and Fix your time, in English and Spanish',async()=>{
+ phoneWindow();transport();await mountAll();
+ (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
+ const sheet=html();
+ expect(sheet).toContain('>Approve your timecard<');expect(sheet).toContain('Fix your time');
+ expect(sheet).not.toContain('Another authorized reviewer approves your timecard.');
+ host.lang='es';
+ const es=html();expect(es).toContain('Aprobar tu tarjeta de tiempo');expect(es).toContain('Corregir tu tiempo');
+});
+it('Manager: their own card still says who approves it and offers no approval',async()=>{
+ viewerIsOwner=false;phoneWindow();transport();await mountAll();
+ (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
+ const sheet=html();expect(sheet).not.toContain('>Approve your timecard<');expect(sheet).not.toContain('Fix your time');
 });

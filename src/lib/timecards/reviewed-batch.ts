@@ -12,21 +12,21 @@ export function batchExclusion(item:TimecardItem,actorId:string,action:BatchActi
  return null;
 }
 /** Only command references are retained: private rows stay in the protected view. */
-export function reviewTimecards(period:Period,actorId:string,cards:readonly TimecardItem[],selected:readonly string[],action:BatchAction,uuid:()=>string):ReviewedBatch{
+export function reviewTimecards(period:Period,actorId:string,cards:readonly TimecardItem[],selected:readonly string[],action:BatchAction,uuid:()=>string,allowOwnApproval=false):ReviewedBatch{
  if(!selected.length||selected.length>100||new Set(selected).size!==selected.length)throw Error('Select 1 to 100 current timecards.');
  const commands=selected.map(employeeId=>{
   const item=cards.find(c=>c.card.employeeId===employeeId);
-  if(!item||batchExclusion(item,actorId,action)||item.card.startDate!==period.startDate||item.card.endDate!==period.endDate)throw Error('The selected source is not eligible. Refresh and review again.');
+  if(!item||batchExclusion(item,actorId,action,allowOwnApproval)||item.card.startDate!==period.startDate||item.card.endDate!==period.endDate)throw Error('The selected source is not eligible. Refresh and review again.');
   return Object.freeze({...period,employeeId,expectedRevision:item.revision,expectedSourceHash:item.sourceHash,operationId:uuid(),action});
  });
  if(new Set(commands.map(c=>c.operationId)).size!==commands.length)throw Error('Each card requires its own operation identity.');
  return Object.freeze({period:Object.freeze({...period}),actorId,commands:Object.freeze(commands)});
 }
-export function reviewIsCurrent(review:ReviewedBatch,period:Period,actorId:string,cards:readonly TimecardItem[]):boolean{
+export function reviewIsCurrent(review:ReviewedBatch,period:Period,actorId:string,cards:readonly TimecardItem[],allowOwnApproval=false):boolean{
  if(review.actorId!==actorId||review.period.startDate!==period.startDate||review.period.endDate!==period.endDate)return false;
  return review.commands.every(c=>{
   const item=cards.find(item=>item.card.employeeId===c.employeeId);
-  return !!item&&!batchExclusion(item,actorId,c.action as BatchAction)&&item.revision===c.expectedRevision&&item.sourceHash===c.expectedSourceHash&&item.card.startDate===period.startDate&&item.card.endDate===period.endDate;
+  return !!item&&!batchExclusion(item,actorId,c.action as BatchAction,allowOwnApproval)&&item.revision===c.expectedRevision&&item.sourceHash===c.expectedSourceHash&&item.card.startDate===period.startDate&&item.card.endDate===period.endDate;
  });
 }
 /** Per-card atomicity only. Never continue a halted set or invent a retry ID. */

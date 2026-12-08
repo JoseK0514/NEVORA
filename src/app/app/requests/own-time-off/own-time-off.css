@@ -1,0 +1,32 @@
+/* The Owner's own time off (Dec 8, 2026). Kit parts only (CorpCard, c-field, c-seg, c-btn, BState); this file
+ * spaces them. Buttons keep the kit's 10px corners; the segment is the kit's two-choice control. */
+.c-own-off .c-own-off__add { display: flex; flex-wrap: wrap; gap: var(--b-space-8); }
+/* On a phone the page's subtitle is hidden (CorpNav shows the title), so what saving means is said under Add, as on the iPhone. */
+.c-own-off .c-own-off__add .c-own-off__phone-note { flex: 1 1 100%; color: var(--b-ink2); }
+@media (min-width: 768px) { .c-own-off .c-own-off__phone-note { display: none; } }
+.c-own-off .c-own-off__add .c-btn { display: inline-flex; align-items: center; gap: var(--b-space-8); }
+.c-own-off .c-own-off__add .c-btn svg { width: 18px; height: 18px; flex: none; }
+.c-own-off .c-own-off__form { display: grid; gap: var(--b-space-16); }
+.c-own-off .c-own-off__fields { display: grid; gap: var(--b-space-16); margin: 0; padding: 0; border: 0; min-width: 0; }
+.c-own-off .c-own-off__seg { max-width: 360px; }
+.c-own-off .c-own-off__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-space-12); }
+.c-own-off .c-own-off__opt { font-weight: 400; color: var(--b-grey); }
+.c-own-off .c-own-off__actions { display: flex; flex-wrap: wrap; gap: var(--b-space-12); }
+.c-own-off .c-own-off__meta { margin: 0; font: var(--b-type-meta); color: var(--b-grey); }
+.c-own-off .c-own-off__note > span { white-space: normal; overflow-wrap: anywhere; }
+.c-own-off .c-own-off__done { display: grid; justify-items: start; gap: var(--b-space-8); padding: var(--b-space-4) 0; }
+.c-own-off .c-own-off__done-t { margin: 0; font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); font-weight: 600; color: var(--b-ink); }
+.c-own-off .c-own-off__done-t:focus { outline: none; }
+.c-own-off .c-own-off__done-t:focus-visible { outline: 2px solid var(--b-teal); outline-offset: 2px; border-radius: 4px; }
+.c-own-off .c-own-off__done-s { margin: 0; font: var(--b-type-body-sm); color: var(--b-ink2); }
+@media (max-width: 420px) {
+  /* Phones: the two dates stack so each picker keeps its full label and value; the actions fill the row. */
+  .c-own-off .c-own-off__pair { grid-template-columns: minmax(0, 1fr); }
+  .c-own-off .c-own-off__actions > .c-btn, .c-own-off .c-own-off__add .c-btn { flex: 1 1 100%; justify-content: center; }
+}
+/* A save the server didn't answer: amber, the same inline line as a field's error (no icon tile), so it reads as "try again". */
+.c-own-off .c-own-off__problem { margin: 0; }
+.c-own-off .c-own-off__problem[data-tone="amber"] { color: var(--b-amber); }
+/* Time off turned off for the company: said in words, with no icon tile. */
+.c-own-off .c-own-off__off { display: grid; gap: var(--b-space-4); }
+.c-own-off .c-own-off__off .c-own-off__done-t { font-size: var(--b-fs-body); line-height: var(--b-lh-body); }
