@@ -120,7 +120,7 @@ struct OwnerCoverView: View {
             } else {
                 if let wait = Cooldown.allWaiting(cover.people, now: now) {
                     InsetNote(icon: "wait", title: Text("Everyone here was sent it in the last 15 minutes."),
-                              detail: Text("You can ask again at \(wait.formatted(.dateTime.hour().minute()))."))
+                              detail: Text("You can ask again at \(Format.sentenceEnd(wait.formatted(.dateTime.hour().minute())))."))
                         .padding(.horizontal, 4)
                         .accessibilityIdentifier("owner.cover.allWaiting")
                 }
@@ -277,7 +277,7 @@ struct CoverPersonRow: View {
     private func sentLine(_ sentAt: Date, wait: Date?) -> Text {
         let ago = max(0, Int(now.timeIntervalSince(sentAt) / 60))
         let sent = ago == 0 ? Text("Sent less than 1 min ago.") : ago < 60 ? Text("Sent \(ago) min ago.")
-            : Text("Sent at \(sentAt.formatted(.dateTime.hour().minute())).")
+            : Text("Sent at \(Format.sentenceEnd(sentAt.formatted(.dateTime.hour().minute()))).")
         guard let wait, !noteSaysWhen else { return sent }
         let left = max(1, Int((wait.timeIntervalSince(now) / 60).rounded(.up)))
         return ago == 0 ? Text("Sent less than 1 min ago. You can ask again in \(left) min.")

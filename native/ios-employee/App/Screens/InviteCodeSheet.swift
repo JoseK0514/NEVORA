@@ -97,7 +97,7 @@ struct InviteCodeSheet: View {
                         .accessibilityIdentifier("invite.code.image")
                 }
             }
-            .frame(width: 248, height: 248)
+            .frame(width: 248).frame(minHeight: 248) // The hidden note grows at large text sizes instead of spilling out.
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
             VStack(spacing: 4) {

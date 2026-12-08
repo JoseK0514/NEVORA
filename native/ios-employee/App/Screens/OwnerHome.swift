@@ -17,12 +17,12 @@ struct OwnerHomeView: View {
     /// Opens the Schedule tab on a week.
     let openWeek: (String) -> Void
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Companies (by host and Owner) whose setup checklist the Owner put away.
     @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
     @State private var thisWeek: String?
     @State private var showingPlan = false
+    @State private var addingTablet = false
 
     var body: some View {
         #if DEBUG
@@ -45,6 +45,7 @@ struct OwnerHomeView: View {
             }
         }
         .navigationDestination(isPresented: $showingPlan) { PlanView() }
+        .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) { Task { await store.loadToday() } } }
         .task { await refresh(initial: true) }
     }
 
@@ -140,9 +141,7 @@ struct OwnerHomeView: View {
             }
             step("Add your people", icon: "team", done: setup.people, id: "owner.setup.people") { addPerson() }
             RowDivider(inset: NV.Space.inset + 48)
-            step("Set up the Clocker", icon: "clock", done: setup.clocker, external: true, id: "owner.setup.clocker") {
-                openURL(app.client.webOrigin.endpoint("/app/settings/clocker"))
-            }
+            step("Set up the Clocker", icon: "clock", done: setup.clocker, id: "owner.setup.clocker") { addingTablet = true }
             RowDivider(inset: NV.Space.inset + 48)
             step("Publish your first week", icon: "calendar", done: setup.published, id: "owner.setup.publish") { tab = .schedule }
             RowDivider(inset: NV.Space.inset + 48)
@@ -245,9 +244,7 @@ struct OwnerHomeView: View {
         }
         if t.clockerRegistered == false, let setup, !showsSetup(setup) {
             asks.append(Ask(id: "clocker", view: AnyView(
-                step("Set up the Clocker", icon: "clock", done: false, external: true, id: "owner.today.noClocker") {
-                    openURL(app.client.webOrigin.endpoint("/app/settings/clocker"))
-                })))
+                step("Set up the Clocker", icon: "clock", done: false, id: "owner.today.noClocker") { addingTablet = true })))
         }
         for shift in t.missed {
             asks.append(Ask(id: "missed.\(shift.id)", view: AnyView(

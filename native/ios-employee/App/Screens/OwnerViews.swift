@@ -42,7 +42,7 @@ struct OwnerTabs: View {
             NavigationStack { if let team { TeamView(store: team, addRequests: teamAdds) } }
                 .tabItem { tabLabel("Team", icon: "team", selected: tab == .team) }
                 .tag(OwnerTab.team)
-            NavigationStack { OwnerMoreView(owner: owner) }
+            NavigationStack { OwnerMoreView(owner: owner, team: team) }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
         }

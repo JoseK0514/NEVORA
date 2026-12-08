@@ -44,6 +44,18 @@ final class Phase2OwnerUITests: XCTestCase {
     /// Sets the stand-in's Phase 2 knobs: slow, fail, offline, refuse, deny, age.
     private func knob(_ body: [String: Any]) { post("/__p2", body) }
 
+    /// What the stand-in received for Clocker setup: each request's operation ID, name and location (never a code).
+    private func clockerSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "clocker sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__p2/clocker")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
     private func launch(_ extra: [String] = english) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session"] + extra
@@ -1274,6 +1286,224 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 10), "Still an empty week: nothing changed, nothing reported")
         XCTAssertFalse(el(app, "owner.schedule.outcome").exists)
         report(found, "fill-week-es-xxxl-audit")
+    }
+
+    /// Clocker setup from Home's checklist, with a real (fictional) code: checked while it shows, then the app goes to
+    /// the background, which drops it, before any assertion, screenshot or audit. Then the code shown again, a used code,
+    /// Home's step done, and from More: problems, and a code that expires on screen.
+    func test15ClockerSetup() throws {
+        let found = Found()
+        knob(["clocker": "unknown1"])
+        let app = launch(Self.english + ["-nevora-reset-setup"])
+        try signIn(app)
+        let step = el(app, "owner.setup.clocker")
+        XCTAssertTrue(step.waitForExistence(timeout: 20), "Home's checklist offers the Clocker")
+        XCTAssertNotEqual(step.value as? String, "Done")
+        tapInView(app, step, "Set up the Clocker")
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10), "The sheet, in the app")
+        XCTAssertTrue(text(app, "Add a Clocker tablet").exists)
+        XCTAssertTrue(el(app, "clocker.location").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "clocker.location").value as? String, "Choose a location", "Two places: the Owner picks one")
+        XCTAssertEqual(get.label, "Get setup code")
+        snapshot("cs-01-form")
+        try audit(app, "Add a Clocker tablet", into: found)
+
+        // Nothing leaves the phone until there's a name and a place.
+        get.tap()
+        XCTAssertTrue(text(app, "Give the tablet a name.").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, "Choose where the tablet will be.").exists)
+        XCTAssertTrue(clockerSent().isEmpty, "Nothing sent")
+        snapshot("cs-02-errors")
+        try audit(app, "Add a Clocker tablet, errors", into: found)
+
+        let name = el(app, "clocker.name")
+        name.tap(); name.typeText("Front counter tablet\n")
+        XCTAssertFalse(text(app, "Give the tablet a name.").exists, "Typing clears the note")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        XCTAssertEqual(el(app, "clocker.location").value as? String, "Calle Loíza")
+        XCTAssertFalse(text(app, "Choose where the tablet will be.").exists)
+
+        // The first answer is unknown; the app asks again with the same ID, and the code comes back. While it shows,
+        // only read; nothing is asserted, captured or audited until the app has left the foreground.
+        knob(["clocker": "unknown1", "slow": 2])
+        get.tap()
+        let busy = until(get, "isEnabled == false", 3)
+        let image = el(app, "clocker.code.image")
+        let showed = image.waitForExistence(timeout: 20)
+        let titled = text(app, "Connect Front counter tablet").exists && text(app, "For Calle Loíza").exists
+        let expiryLine = el(app, "clocker.code.expiry")
+        let expiry = expiryLine.exists && expiryLine.label.hasSuffix("It works one time.")
+        let steps = el(app, "clocker.steps").exists && text(app, "Tap the link, then tap Connect tablet.").exists
+        let toggle = el(app, "clocker.code.toggle"), codeText = el(app, "clocker.code.text")
+        if toggle.exists { toggle.tap(); sleep(1) }
+        let toggleFound = toggle.exists, textShown = codeText.exists
+        let typed = textShown && codeText.label.range(of: #"^QA\d{6}$"#, options: .regularExpression) != nil
+        let toggleLabel = toggle.exists ? toggle.label : "(none)"
+        leaveAndReturn(app)
+        XCTAssertTrue(busy, "One tap, one request")
+        XCTAssertTrue(showed && titled && expiry && steps, "The code, its tablet, place, expiry and steps")
+        // Never the code itself in a message: only whether it showed, in the expected form, and the toggle's words.
+        XCTAssertTrue(toggleFound, "Show code is offered")
+        XCTAssertTrue(textShown, "Show code reveals the code as text")
+        XCTAssertTrue(typed, "The code reads as the stand-in's form")
+        XCTAssertEqual(toggleLabel, "Hide code")
+        XCTAssertFalse(image.exists || el(app, "clocker.code.text").exists, "Leaving NEVORA drops the code")
+        XCTAssertTrue(el(app, "clocker.dropped").waitForExistence(timeout: 5), "It says why the code left")
+        XCTAssertEqual(get.label, "Show the code again")
+        var sent = clockerSent()
+        XCTAssertEqual(sent.count, 2, "Unknown, then the same request again")
+        XCTAssertEqual(Set(sent.compactMap { $0["operationId"] as? String }).count, 1, "Same operation ID")
+        XCTAssertEqual(sent.first?["name"] as? String, "Front counter tablet")
+        XCTAssertEqual(sent.first?["locationId"] as? String, "loc-1")
+        snapshot("cs-03-dropped")
+        try audit(app, "Clocker code dropped", into: found)
+
+        // Shown again: the same request replays the same tablet and code.
+        knob(["clocker": NSNull(), "slow": false])
+        get.tap()
+        let again = image.waitForExistence(timeout: 15)
+        leaveAndReturn(app)
+        XCTAssertTrue(again, "The same code, shown again")
+        sent = clockerSent()
+        XCTAssertEqual(sent.count, 3); XCTAssertEqual(Set(sent.compactMap { $0["operationId"] as? String }).count, 1, "Still one tablet")
+
+        // The tablet used it in the meantime: the code can't come back, and the web has a new one.
+        knob(["clocker": "used"])
+        get.tap()
+        let ended = el(app, "clocker.ended")
+        XCTAssertTrue(ended.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "This setup code was already used or has expired.").exists)
+        XCTAssertTrue(el(app, "clocker.web").exists)
+        snapshot("cs-04-used")
+        try audit(app, "Clocker code used", into: found)
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(ended, "exists == false", 10), "The sheet closes")
+        // Home reads Today again: a Clocker is registered now.
+        XCTAssertTrue(until(step, "value == 'Done'", 15), "The checklist's Clocker step is done")
+        snapshot("cs-05-home-done")
+        try audit(app, "Home after a tablet was added", into: found)
+
+        // More: problems first. Offline sends nothing it can confirm; denied and a code that didn't arrive each say so.
+        knob(["clocker": NSNull(), "offline": "clocker-devices"])
+        openManage(app, "clocker")
+        XCTAssertTrue(get.waitForExistence(timeout: 10), "The sheet, from More")
+        name.tap(); name.typeText("Back office\n")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Plaza Las Américas"].waitForExistence(timeout: 5)); app.buttons["Plaza Las Américas"].tap(); sleep(1)
+        get.tap()
+        let problem = el(app, "clocker.problem")
+        XCTAssertTrue(problem.waitForExistence(timeout: 20))
+        XCTAssertTrue(problem.label.contains("You’re offline. No tablet was added."), problem.label)
+        snapshot("cs-06-offline")
+        try audit(app, "Clocker setup offline", into: found)
+        knob(["offline": NSNull(), "deny": "clocker-devices"])
+        sleep(1)
+        get.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'You can’t add a tablet'", 15), problem.label)
+        knob(["deny": NSNull(), "clocker": "noshow"])
+        sleep(1)
+        get.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'didn’t reach this phone'", 15), problem.label)
+        XCTAssertEqual(get.label, "Show the code again")
+        snapshot("cs-07-not-shown")
+        try audit(app, "Clocker code not shown", into: found)
+
+        // A code that expires while it shows leaves the screen and says where to get a new one.
+        knob(["clocker": "short"])
+        el(app, "clocker.name").tap(); el(app, "clocker.name").typeText(" 2\n")
+        sleep(1)
+        get.tap()
+        let shortShowed = image.waitForExistence(timeout: 15)
+        let expired = el(app, "clocker.ended").waitForExistence(timeout: 30)
+        XCTAssertTrue(shortShowed, "The short code showed")
+        XCTAssertTrue(expired && !image.exists, "Expired: the code left the screen")
+        XCTAssertTrue(text(app, "The setup code expired.").exists)
+        snapshot("cs-08-expired")
+        try audit(app, "Clocker code expired", into: found)
+        el(app, "clocker.done").tap()
+        XCTAssertTrue(until(el(app, "clocker.ended"), "exists == false", 10))
+        report(found, "clocker-setup-audit")
+    }
+
+    /// The ticket's layout, with the code kept hidden (-nevora-hide-codes) so it can be captured and audited.
+    func test16ClockerTicketLayout() throws {
+        let found = Found()
+        let app = launch(Self.english + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        el(app, "clocker.name").tap(); el(app, "clocker.name").typeText("Front counter tablet\n")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        get.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15), "The ticket, with the code hidden")
+        XCTAssertFalse(el(app, "clocker.code.image").exists || el(app, "clocker.code.text").exists || el(app, "clocker.code.toggle").exists)
+        XCTAssertTrue(text(app, "Connect Front counter tablet").exists && text(app, "For Calle Loíza").exists)
+        snapshot("cs-10-ticket")
+        try audit(app, "Clocker ticket", into: found)
+        for step in 1...2 { app.swipeUp(); usleep(500_000); snapshot("cs-10-ticket-\(step)") }
+        try audit(app, "Clocker ticket, scrolled", into: found)
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(hidden, "exists == false", 10))
+        report(found, "clocker-ticket-audit")
+    }
+
+    func test17SpanishLargestClockerSetup() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        XCTAssertEqual(el(app, "owner.manage.clocker").label.contains("Añadir una tableta de Clocker"), true, el(app, "owner.manage.clocker").label)
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        XCTAssertEqual(get.label, "Obtener código")
+        snapshot("cs-es-01-form")
+        try audit(app, "ES XXXL Add a Clocker tablet", into: found)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        XCTAssertTrue(text(app, "Ponle un nombre a la tableta.").waitForExistence(timeout: 5))
+        snapshot("cs-es-02-errors")
+        try audit(app, "ES XXXL Add a Clocker tablet, errors", into: found)
+        let name = el(app, "clocker.name")
+        for _ in 0..<3 where !name.isHittable { app.swipeDown() }
+        name.tap(); name.typeText("Mostrador\n")
+        let place = el(app, "clocker.location")
+        for _ in 0..<3 where !place.isHittable { app.swipeUp() }
+        place.tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Conectar Mostrador").exists && text(app, "Para Calle Loíza").exists)
+        XCTAssertTrue(el(app, "clocker.code.expiry").label.hasSuffix("Sirve una sola vez."), el(app, "clocker.code.expiry").label)
+        XCTAssertFalse(el(app, "clocker.code.expiry").label.contains(".."), "A Spanish time's \"p. m.\" closes the sentence: never \"p. m..\"")
+        snapshot("cs-es-03-ticket")
+        try audit(app, "ES XXXL Clocker ticket", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("cs-es-03-ticket-\(step)") }
+        try audit(app, "ES XXXL Clocker ticket, scrolled", into: found)
+        tapInView(app, el(app, "clocker.done"), "Listo")
+        XCTAssertTrue(until(hidden, "exists == false", 10))
+        // A used code, in Spanish.
+        knob(["clocker": "changed"])
+        openManage(app, "clocker")
+        name.tap(); name.typeText("Caja\n")
+        for _ in 0..<3 where !place.isHittable { app.swipeUp() }
+        place.tap()
+        XCTAssertTrue(app.buttons["Plaza Las Américas"].waitForExistence(timeout: 5)); app.buttons["Plaza Las Américas"].tap(); sleep(1)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        XCTAssertTrue(el(app, "clocker.ended").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Este código de configuración ya se usó o venció.").exists)
+        snapshot("cs-es-04-used")
+        try audit(app, "ES XXXL Clocker code used", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("cs-es-04-used-\(step)") }
+        try audit(app, "ES XXXL Clocker code used, scrolled", into: found)
+        report(found, "clocker-setup-es-xxxl-audit")
     }
 
     func test8ApproveAllAfterStaleReload() throws {

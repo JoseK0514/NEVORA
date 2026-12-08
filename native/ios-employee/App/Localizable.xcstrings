@@ -18861,6 +18861,356 @@
           }
         }
       }
+    },
+    "A setup code the tablet scans": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un código que la tableta escanea"
+          }
+        }
+      }
+    },
+    "Add a Clocker tablet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una tableta de Clocker"
+          }
+        }
+      }
+    },
+    "Add a location on the web first, under Settings. A tablet belongs to one location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero añade una localidad en la web, en Configuración. Una tableta pertenece a una sola localidad."
+          }
+        }
+      }
+    },
+    "Anyone with this code can connect a tablet to this location. Close it when you’re done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquier persona con este código puede conectar una tableta en esta localidad. Ciérralo cuando termines."
+          }
+        }
+      }
+    },
+    "Check the name and location, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa el nombre y la localidad, y vuelve a intentar."
+          }
+        }
+      }
+    },
+    "Choose where the tablet will be.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige dónde estará la tableta."
+          }
+        }
+      }
+    },
+    "Connect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        }
+      }
+    },
+    "Get setup code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener código"
+          }
+        }
+      }
+    },
+    "Give the tablet a name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la tableta."
+          }
+        }
+      }
+    },
+    "Good until %@. It works one time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Válido hasta %@. Sirve una sola vez."
+          }
+        }
+      }
+    },
+    "If the tablet connected, you’re all set. If not, get a new code from its row on the web, under Clocker tablets.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la tableta se conectó, ya está todo listo. Si no, obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "Loading your locations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando tus localidades"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t add the tablet right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo añadir la tableta ahora. Intenta de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Name the tablet and choose where it will be. A tablet can’t change location later.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la tableta y elige dónde estará. Una tableta no puede cambiar de localidad después."
+          }
+        }
+      }
+    },
+    "No camera? On the tablet, open the %@ Clocker and type this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Sin cámara? En la tableta, abre el Clocker de %@ y escribe este código."
+          }
+        }
+      }
+    },
+    "No camera? On the tablet, open this location’s Clocker and type this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Sin cámara? En la tableta, abre el Clocker de esta localidad y escribe este código."
+          }
+        }
+      }
+    },
+    "On the tablet, open the camera.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la tableta, abre la cámara."
+          }
+        }
+      }
+    },
+    "Only you see this name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú ves este nombre."
+          }
+        }
+      }
+    },
+    "Open Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Point it at this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apúntala a este código."
+          }
+        }
+      }
+    },
+    "Setup code for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de configuración para %@"
+          }
+        }
+      }
+    },
+    "Show the code again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar el código otra vez"
+          }
+        }
+      }
+    },
+    "Tablet name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de la tableta"
+          }
+        }
+      }
+    },
+    "Tap the link, then tap Connect tablet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el enlace y luego toca Conectar tableta."
+          }
+        }
+      }
+    },
+    "The code left the screen when you left NEVORA. Show it again: it’s the same code until it’s used or expires.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código se quitó de la pantalla cuando saliste de NEVORA. Muéstralo otra vez: es el mismo código hasta que se use o venza."
+          }
+        }
+      }
+    },
+    "The setup code expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de configuración venció."
+          }
+        }
+      }
+    },
+    "The setup code is ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de configuración está listo."
+          }
+        }
+      }
+    },
+    "The tablet stays on your list. Get a new code from its row on the web, under Clocker tablets.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta sigue en tu lista. Obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "The tablet was added, but its code didn’t reach this phone. Tap Show the code again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta se añadió, pero su código no llegó a este teléfono. Toca Mostrar el código otra vez."
+          }
+        }
+      }
+    },
+    "This setup code was already used or has expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código de configuración ya se usó o venció."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the tablet was added. Try again: it won’t add a second one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se añadió la tableta. Intenta de nuevo: no se añadirá una segunda."
+          }
+        }
+      }
+    },
+    "You can’t add a tablet to this location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes añadir una tableta en esta localidad."
+          }
+        }
+      }
+    },
+    "Your locations didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus localidades no cargaron."
+          }
+        }
+      }
+    },
+    "You’re offline. No tablet was added. Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se añadió ninguna tableta. Conéctate y vuelve a intentar."
+          }
+        }
+      }
+    },
+    "e.g. Front counter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej., Mostrador"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

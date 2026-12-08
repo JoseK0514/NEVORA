@@ -22,6 +22,10 @@ enum Format {
     /// A time keeps its parts on one line ("5:00 p. m." never leaves "p. m." on the next line).
     static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
 
+    /// A time that ends a sentence. Spanish times end in "p. m.", whose period also closes the sentence, so the sentence's
+    /// own period would make "p. m.."; this drops the time's last period. English times are unchanged.
+    static func sentenceEnd(_ time: String) -> String { time.hasSuffix(".") ? String(time.dropLast()) : time }
+
     static func timeRange(_ start: String, _ end: String) -> String { "\(time(start))\(rangeDash)\(time(end))" }
 
     static func weekday(_ iso: String, style: Date.FormatStyle.Symbol.Weekday = .wide) -> String {
