@@ -1,6 +1,7 @@
 import type { BreakType } from './break-types';
 import { OFFLINE_CAPTURE_MS, parseOfflineInput, type OfflinePunchCommand } from './offline-contract';
 import type { PunchAction, PunchSnapshot } from './punch-types';
+import { parsePunchSnapshot } from './punch-client';
 import { journalCompleted, journalRequest, openClockerJournalDatabase } from './recovery-journal.browser';
 
 export type OfflineCaptureGrant = {
@@ -10,14 +11,22 @@ export type OfflineCaptureGrant = {
 
 type Keys = { encryption: CryptoKey; verifier: CryptoKey };
 type Envelope = { version: string; iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer };
-type Admission = { principal: string; verifier: Uint8Array<ArrayBuffer>; capture: OfflineCaptureGrant; localAnchor: number; latestTabletAt: number; tail: string | null };
+export type OfflinePickerEntry = { displayName: string; selection: string };
+export const offlinePickerPrincipal = (selection: string) => 'picker:' + selection;
+type Admission = {
+  principal: string; verifier: Uint8Array<ArrayBuffer>; capture: OfflineCaptureGrant;
+  localAnchor: number; latestTabletAt: number; tail: string | null;
+  picker?: OfflinePickerEntry; verifierVersion?: 2;
+  settledThrough?: string; needsVerification?: true;
+};
+export type OfflineTabletSettings = { timeZone: string; locationLabel: string; locale: 'en' | 'es' };
 type Queued = { grant: string; command: OfflinePunchCommand };
-type Vault = { attempts: number; latestAttempt: string | null; admissions: Admission[]; queue: Queued[] };
+type Vault = { attempts: number; latestAttempt: string | null; admissions: Admission[]; queue: Queued[]; settings?: OfflineTabletSettings; pickerMode?: boolean };
 type StoredVault = Omit<Vault, 'admissions'> & { admissions: (Omit<Admission, 'verifier'> & { verifier: number[] })[] };
 
 type Verification =
   | { state: 'verified'; subject: string; capture: OfflineCaptureGrant; pending: OfflinePunchCommand[] }
-  | { state: 'denied' | 'locked' | 'expired' | 'identity_required' };
+  | { state: 'denied' | 'locked' | 'expired' | 'identity_required' | 'reconnect_required' };
 type OfflineFetch = typeof fetch;
 
 const lockoutLimit = 5;
@@ -114,8 +123,27 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
   });
 
   return {
-    async rememberVerifiedPin(principal: string, pin: string, expectedSubject: string) {
+    async tabletSettings() {
+      return (await read()).vault.settings ?? null;
+    },
+    async rememberTabletSettings(settings: OfflineTabletSettings) {
+      new Intl.DateTimeFormat('en', { timeZone: settings.timeZone });
+      await mutate(vault => { vault.settings = settings; });
+    },
+    async rememberPickerMode(pickerMode: boolean) {
+      await mutate(vault => { vault.pickerMode = pickerMode; });
+    },
+    async pickerEntries() {
+      const { vault } = await read();
+      if (vault.pickerMode === false) return [];
+      return vault.admissions.flatMap(entry => entry.picker && elapsed(entry) !== null && !entry.needsVerification
+        ? [entry.picker] : []);
+    },
+
+    async rememberVerifiedPin(principal: string, pin: string, expectedSubject: string, picker?: OfflinePickerEntry) {
       verifyInput(principal, pin);
+      if (picker && (!/^[a-f0-9]{64}$/.test(picker.selection) || principal !== offlinePickerPrincipal(picker.selection)
+        || !picker.displayName.trim() || picker.displayName.length > 160 || /[\u0000-\u001f\u007f]/.test(picker.displayName))) throw failure();
       const before = performance.now();
       const response = await send({ operation: 'grant' });
       if (!response.ok) throw failure();
@@ -124,9 +152,10 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
           capture.subject !== expectedSubject || typeof capture.grant !== 'string' || !capture.grant ||
           !(Date.parse(capture.expiresAt) > Date.parse(capture.serverNow)) ||
           Date.parse(capture.expiresAt) - Date.parse(capture.serverNow) > OFFLINE_CAPTURE_MS) throw failure();
+      capture.snapshot = parsePunchSnapshot(capture.snapshot);
       const localAnchor = Date.now();
       const verifier = new Uint8Array(await crypto.subtle.sign('HMAC', keys.verifier,
-        pinProof(location, principal, capture.subject, pin)));
+        pinProof(location, capture.subject, capture.subject, pin)));
       await mutate(vault => {
         // An older grant remains inside any already-saved command. Refreshing
         // the verifier must not discard or rebind that command.
@@ -134,7 +163,10 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
         if (prior && vault.queue.some(entry => entry.grant === prior.capture.grant)) throw failure();
         vault.admissions = vault.admissions.filter(entry => entry.principal !== principal && entry.capture.subject !== capture.subject
           && entry.localAnchor + OFFLINE_CAPTURE_MS > localAnchor);
-        vault.admissions.push({ principal, capture, verifier, localAnchor, latestTabletAt: localAnchor, tail: null });
+        const typedPrincipal = picker && prior && !prior.principal.startsWith('picker:') ? prior.principal : principal;
+        const pickerEntry = picker ?? prior?.picker;
+        vault.admissions.push({ principal: typedPrincipal, capture, verifier, verifierVersion: 2,
+          localAnchor, latestTabletAt: localAnchor, tail: null, ...(pickerEntry ? { picker: pickerEntry } : {}) });
         vault.attempts = 0;
         vault.latestAttempt = null;
       });
@@ -149,13 +181,14 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
         if (vault.attempts >= lockoutLimit) return { state: 'locked' } as const;
         vault.attempts++;
         vault.latestAttempt = attemptId;
-        return { state: 'testing', admission: vault.admissions.find(entry => entry.principal === principal) } as const;
+        return { state: 'testing', admission: vault.admissions.find(entry => entry.principal === principal ||
+          (entry.picker && offlinePickerPrincipal(entry.picker.selection) === principal)) } as const;
       });
       if (observation.state === 'locked') return observation;
       const admission = observation.admission;
       if (!admission) return { state: 'identity_required' };
       const okay = await crypto.subtle.verify('HMAC', keys.verifier, admission.verifier,
-        pinProof(location, principal, admission.capture.subject, pin));
+        pinProof(location, admission.verifierVersion === 2 ? admission.capture.subject : principal, admission.capture.subject, pin));
       if (!okay) return { state: 'denied' };
       const result = await mutate<Verification>(vault => {
         if (vault.latestAttempt !== attemptId) return { state: 'denied' };
@@ -164,8 +197,12 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
         current.latestTabletAt = Date.now();
         vault.attempts = 0;
         vault.latestAttempt = null;
-        return { state: 'verified', subject: current.capture.subject, capture: current.capture,
-          pending: vault.queue.filter(entry => entry.grant === current.capture.grant).map(entry => entry.command) };
+        const pending = vault.queue.filter(entry => entry.grant === current.capture.grant).map(entry => entry.command);
+        if (current.needsVerification || (pending[0] && pending[0].expected.revision !== current.capture.snapshot.revision)
+          || (!pending.length && current.tail && current.settledThrough !== current.tail)) {
+          return { state: 'reconnect_required' };
+        }
+        return { state: 'verified', subject: current.capture.subject, capture: current.capture, pending };
       });
       if (result.state === 'verified') verified.set(result, admission.capture.grant);
       return result;
@@ -177,7 +214,7 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
       return mutate(vault => {
         const admission = vault.admissions.find(entry => entry.capture.grant === grant);
         const passed = admission ? elapsed(admission) : null;
-        if (!admission || passed === null || vault.attempts >= lockoutLimit || vault.queue.length >= 600) throw failure();
+        if (!admission || passed === null || admission.needsVerification || vault.attempts >= lockoutLimit || vault.queue.length >= 600) throw failure();
         const duplicate = vault.queue.find(entry => entry.command.commandId === action.commandId);
         if (duplicate) {
           const parsed = parseOfflineInput({ operation: 'sync', grant, command: { ...action,
@@ -187,6 +224,8 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
               JSON.stringify(parsed.command) !== JSON.stringify(duplicate.command)) throw failure();
           return { state: 'saved_on_tablet' as const, command: duplicate.command };
         }
+        const pendingCount = vault.queue.filter(entry => entry.grant === grant).length;
+        if (action.expected.revision !== admission.capture.snapshot.revision + pendingCount) throw failure();
         const command = { ...action, previousCommandId: admission.tail, tabletRecordedAt: new Date().toISOString(),
           elapsedSinceGrantMs: anchors.has(grant) ? passed : null };
         const parsed = parseOfflineInput({ operation: 'sync', grant, command });
@@ -211,7 +250,23 @@ export async function openOfflineClockerJournal(location: string, fetcher: Offli
           paused.add(entry.grant);
           continue;
         }
+        let snapshot: PunchSnapshot | null = null;
+        if (value.state === 'recorded') {
+          try {
+            snapshot = parsePunchSnapshot(value.receipt.snapshot);
+            if (snapshot.revision !== entry.command.expected.revision + 1) throw failure();
+          } catch { paused.add(entry.grant); continue; }
+        }
         await mutate(current => {
+          if (!current.queue.some(candidate => candidate.grant === entry.grant &&
+            candidate.command.commandId === entry.command.commandId)) return;
+          const admission = current.admissions.find(item => item.capture.grant === entry.grant);
+          if (admission && !admission.needsVerification) {
+            if (snapshot && entry.command.expected.revision === admission.capture.snapshot.revision) {
+              admission.capture.snapshot = snapshot;
+              admission.settledThrough = entry.command.commandId;
+            } else admission.needsVerification = true;
+          }
           current.queue = current.queue.filter(candidate => candidate.grant !== entry.grant ||
             candidate.command.commandId !== entry.command.commandId);
         });

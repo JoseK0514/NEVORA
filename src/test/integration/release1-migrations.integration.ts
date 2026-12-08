@@ -41,6 +41,7 @@ const migrationsAfter0084 = [
  '0106_owner_own_time_changes.sql',
  '0107_clocker_offline_receipts.sql',
  '0108_company_team_updates.sql',
+ '0109_offline_clocker_review_and_owner_finalization.sql',
 ] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
 
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{

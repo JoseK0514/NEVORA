@@ -141,7 +141,7 @@ function timecardSourceKey(cards:readonly TimecardItem[]){
 /* ---------- Clean Manager and Owner (v3): presentation helpers for the manager view only ---------- */
 // Review counts share the Action Center predicate for the same authorized population and period.
 // Empty cards remain individually certifiable, but never join recorded-hours bulk approval.
-const batchExclusion=(item:TimecardItem,actorId:string,action:BatchAction)=>policyBatchExclusion(item,actorId,action)??(action==='APPROVE'&&item.card.recordedNanoseconds==='0'?'zero':null);
+const batchExclusion=(item:TimecardItem,actorId:string,action:BatchAction,allowOwnerSelf=false)=>policyBatchExclusion(item,actorId,action,allowOwnerSelf)??(action==='APPROVE'&&item.card.recordedNanoseconds==='0'?'zero':null);
 const needsReview=(item:TimecardItem)=>{const review=classifyTimecardReview(item);return review==='awaiting_approval'||review==='awaiting_finalization';};
 const isApproved=(item:TimecardItem)=>item.state==='APPROVED'||item.state==='FINALIZED';
 // A row says why it needs review in a few words; the detail keeps every reason in full.
@@ -363,13 +363,13 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     if(!current)return;
     if(performance.now()>=validUntil.current){expireProtected();return;}
     if(pending||outcomes)return;
-    try{setReview(reviewTimecards(period,actorId,current.cards,selected,batchAction,()=>crypto.randomUUID()));setConfirmed(false);}
+    try{setReview(reviewTimecards(period,actorId,current.cards,selected,batchAction,()=>crypto.randomUUID(),viewerIsOwner===true));setConfirmed(false);}
     catch(error){setReview(null);setConfirmed(false);setMessage(error instanceof Error?error.message:T.refreshAndReview);}
   }
   async function submitBatch(){
     if(!review||!confirmed||busy||running.current||pending||commandRef.current||outcomes)return;
     const own=generation.current;
-    const isCurrent=()=>{const current=source.current;return own===generation.current&&performance.now()<validUntil.current&&!!current&&current.actorId===actorId&&reviewIsCurrent(review,period,actorId,current.cards);};
+    const isCurrent=()=>{const current=source.current;return own===generation.current&&performance.now()<validUntil.current&&!!current&&current.actorId===actorId&&reviewIsCurrent(review,period,actorId,current.cards,viewerIsOwner===true);};
     if(!isCurrent()){if(performance.now()>=validUntil.current)expireProtected();else{clearBatch();setMessage(T.someChanged);}return;}
     cancelRead();running.current=true;setBusy(true);setConfirmed(false);setMessage(T.savingOneAtATime);
     const result=await runReviewedBatch(review,isCurrent,async command=>{
@@ -392,8 +392,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     :paused?(typeof navigator!=='undefined'&&!navigator.onLine?T.offlineTitle:T.pausedTitle):T.notShowing;
   usePrivateFragmentFocus('timecard-',currentActor&&data?.state==='ready');
   const cards=currentActor&&data?.state==='ready'?[...data.cards].sort((a,b)=>Number(needsAttention(b.card))-Number(needsAttention(a.card))||a.card.employeeName.localeCompare(b.card.employeeName)):[];
-  const eligible=cards.filter(item=>!batchExclusion(item,actorId,batchAction));
-  const approvalEligible=cards.filter(item=>!batchExclusion(item,actorId,'APPROVE'));
+  const eligible=cards.filter(item=>!batchExclusion(item,actorId,batchAction,viewerIsOwner===true));
+  const approvalEligible=cards.filter(item=>!batchExclusion(item,actorId,'APPROVE',viewerIsOwner===true));
   const zeroEligible=cards.filter(item=>!policyBatchExclusion(item,actorId,'APPROVE')&&item.card.recordedNanoseconds==='0');
   const [zeroChecked,setZeroChecked]=useState<string|null>(null);
   // Clean Manager and Owner (v3) state. Hooks stay unconditional; the employee view below never reads them.
@@ -549,7 +549,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       try{const url=new URL(window.location.href);url.searchParams.set('start',next.startDate);url.searchParams.set('end',next.endDate);url.searchParams.delete('shift');url.hash='';window.history.replaceState(window.history.state,'',url);}catch{/* No address to update. */}
     };
     const select=(id:string,checked:boolean)=>{setSelected(ids=>checked?ids.length<100&&!ids.includes(id)?[...ids,id]:ids:ids.filter(value=>value!==id));setReview(null);setConfirmed(false);};
-    const pickDisabled=(item:TimecardItem)=>locked||!!batchExclusion(item,actorId,batchAction)||(!selected.includes(item.card.employeeId)&&selected.length>=100);
+    const pickDisabled=(item:TimecardItem)=>locked||!!batchExclusion(item,actorId,batchAction,viewerIsOwner===true)||(!selected.includes(item.card.employeeId)&&selected.length>=100);
     // Owner premium (A5/A8): a row's state is plain text. It is amber only when someone can act on it now (an issue, or a
     // period that has ended); the normal waiting state stays grey. No pills on rows.
     const justSaved=(item:TimecardItem)=>!!done&&done.employeeId===item.card.employeeId&&done.revision===item.revision&&item.state!==(done.action==='approved'?'APPROVED':'FINALIZED');
@@ -557,7 +557,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // does (never "Ready to approve"), and it is left out of the count of cards to approve.
     const isOwn=(item:TimecardItem)=>item.card.employeeId===actorId;
     const approver=ownApprover(viewerIsOwner??true,owners??[],T);
-    const ownWaits=(item:TimecardItem)=>isOwn(item)&&!open&&!justSaved(item)&&rowStatus(item).text==='Ready to approve';
+    const ownWaits=(item:TimecardItem)=>isOwn(item)&&viewerIsOwner!==true&&!open&&!justSaved(item)&&rowStatus(item).text==='Ready to approve';
     const setSaved=(item:TimecardItem)=>(kept??outcomes)?.find(outcome=>outcome.command.employeeId===item.card.employeeId&&outcome.command.expectedRevision===item.revision&&(outcome.status==='approved'||outcome.status==='finalized')&&item.state!==(outcome.status==='approved'?'APPROVED':'FINALIZED'));
     const statusOf=(item:TimecardItem):{text:string;tone:RowTone}=>setSaved(item)?{text:setSaved(item)?.status==='finalized'?'Finalized':'Ready to finalize',tone:'done'}:justSaved(item)?{text:done?.action==='finalized'?'Finalized':'Ready to finalize',tone:'done'}:ownWaits(item)?{text:approver.row,tone:'neutral'}:rowStatus(item);
     // Final polish (Nov 20, 2026): "You" is a fact about the row, not an exception, so it is grey meta beside the name (the
@@ -587,7 +587,8 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     // clock-out"). "Ready to approve" and "Ready to finalize" are the two normal steps, so they are quiet text (BStatusText).
     const toneOf=(item:TimecardItem)=>{const row=statusOf(item);return row.tone==='review'&&row.text!=='Ready to approve'&&rowCue(item).act?'amber' as const:null;};
     const status=openItem?statusOf(openItem):null,own=openItem?.card.employeeId===actorId;
-    const tone=openItem?employeeTimecardPresentation(openItem.card.issues).tone:'neutral',waiting=!!openItem&&!own&&tone==='neutral'&&openItem.card.issues.length>0;
+    const selfReviewBlocked=own&&viewerIsOwner!==true;
+    const tone=openItem?employeeTimecardPresentation(openItem.card.issues).tone:'neutral',waiting=!!openItem&&!selfReviewBlocked&&tone==='neutral'&&openItem.card.issues.length>0;
     // Corporate (Release 1, board O-TimecardDetail): the timecard as the kit's sheet (grabber, swipe down, page locked
     // behind): who and the period's figures, anything that needs attention, the days, then the one decision. Same
     // actions, history and wording.
@@ -619,14 +620,14 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     };
     // The question shows only where its button would be live: this card, approved, nothing in flight, no open issue.
     const finalizeFirst=openItem?.card.employeeName.trim().split(/\s+/)[0]??'';
-    const finalizeAsk=openItem&&askFinalize===openItem.card.employeeId&&openItem.state==='APPROVED'&&!locked&&!own&&!openItem.card.issues.length
+    const finalizeAsk=openItem&&askFinalize===openItem.card.employeeId&&openItem.state==='APPROVED'&&!locked&&!selfReviewBlocked&&!openItem.card.issues.length
       ?<DecisionAsk className="c-tc-ask" tone="commit" titleRef={finalizeTitle} groupLabel={M.finalizeAsk(finalizeFirst)} question={M.finalizeAsk(finalizeFirst)} consequence={M.finalizeAskLine}
         keep={M.notYet} onKeep={keepFinalize} go={M.finalizeTimecard} onGo={()=>{setAskFinalize(null);void act(openItem,'FINALIZE');}}/>:null;
     // Jose's review (Nov 23, 2026): why an open timecard can't be approved (or finalized) yet, in one line, in place of a dead
     // button. Only real issues block; a period still running keeps its own sentence above.
     const payrollLocked=openItem?.state==='FINALIZED'&&payrollLock?.employeeId===openItem.card.employeeId&&
       payrollLock.expectedRevision===openItem.revision&&payrollLock.expectedSourceHash===openItem.sourceHash;
-    const blockedWhy=openItem&&!own&&!locked&&!justSaved(openItem)&&!lost&&openItem.state!=='FINALIZED'&&openItem.card.issues.length&&tone!=='neutral'
+    const blockedWhy=openItem&&!selfReviewBlocked&&!locked&&!justSaved(openItem)&&!lost&&openItem.state!=='FINALIZED'&&openItem.card.issues.length&&tone!=='neutral'
       ?T.blockedWhy(openItem.state==='APPROVED'?T.finalizeVerb:T.approveVerb,openItem.card.issues.includes('pending_correction')?'correction'
         :openItem.card.issues.some(issue=>issue==='open_entry'||issue==='open_break')?'open'
         :openItem.card.issues.includes('overlapping_time')?'overlap':'other'):null;
@@ -640,7 +641,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     const isEmptyShiftReview = hasMissingShift && openEmpty;
     const showDays = !isEmptyShiftReview || !!openItem?.card.corrections.length || !!openItem?.card.periodBoundaries?.some(boundary => boundary.transition);
     const requestLink=openItem&&!hasMissingShift&&!own&&!locked&&!openItem.card.issues.includes('pending_correction')?<DelegatedTimeCorrectionLink className={btn('secondary')} employeeId={openItem.card.employeeId} period={period} origin="timecards">{T.requestCorrection}</DelegatedTimeCorrectionLink>:null;
-    const approveFoot=!!openItem&&!(justSaved(openItem)||(doneHere&&nextUp))&&!(lost&&pending)&&!(openItem.state==='FINALIZED'||own||(waiting&&!pending&&!outcomes)||blockedWhy)
+    const approveFoot=!!openItem&&!(justSaved(openItem)||(doneHere&&nextUp))&&!(lost&&pending)&&!(openItem.state==='FINALIZED'||selfReviewBlocked||(waiting&&!pending&&!outcomes)||blockedWhy)
       &&(openItem.state!=='APPROVED'||allApproved);
     // Bind the handoff to the captured FINALIZE operation, including older receipts after reopening.
     // Require explicit Owner identity; never infer it from payroll capability or an omitted presentation prop.
@@ -707,12 +708,12 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
               openItem.state==='FINALIZED'?own?null:payrollLocked?<p role="status" className="c-tc-sheet__note">{T.blocked.payroll_approved}</p>:reopenFor===openItem.card.employeeId||flies('REOPEN')?<><label className="c-field"><span className="c-field__label">{M.reopenReason}</span><input className="c-in" value={notes[openItem.card.employeeId]??''} maxLength={500} enterKeyHint="done" autoComplete="off" readOnly={locked} onChange={e=>setNotes({...notes,[openItem.card.employeeId]:e.target.value})}/></label>
                 <button type="button" className={btn('secondary')} disabled={locked||own||!notes[openItem.card.employeeId]?.trim()} aria-busy={flies('REOPEN')||undefined} onClick={()=>void act(openItem,'REOPEN')}>{busyLabel(flies('REOPEN'),M.reopenTimecard)}</button></>
                 :<button type="button" className="c-link c-tc-sheet__quiet" disabled={locked} onClick={()=>setReopenFor(openItem.card.employeeId)}>{M.reopen}</button>:
-              own?<p className="c-tc-sheet__note">{approver.card}</p>:null}
-            {!justSaved(openItem)&&!lost&&!own&&!blockedWhy&&openItem.state==='APPROVED'&&!allApproved&&!(waiting&&!pending&&!outcomes)?finalizeAsk??<button ref={finalizeOpener} type="button" className="c-link c-tc-sheet__quiet" disabled={locked||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>:null}
+              selfReviewBlocked?<p className="c-tc-sheet__note">{approver.card}</p>:null}
+            {!justSaved(openItem)&&!lost&&!selfReviewBlocked&&!blockedWhy&&openItem.state==='APPROVED'&&!allApproved&&!(waiting&&!pending&&!outcomes)?finalizeAsk??<button ref={finalizeOpener} type="button" className="c-link c-tc-sheet__quiet" disabled={locked||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>:null}
             {/* Jose's review (Nov 23, 2026): an open issue blocks approval, so the sheet says why in one line instead of a grey
               * button with no reason; the steps line steps aside for it. */}
             {blockedWhy?(hasMissingShift?null:<p className="c-tc-sheet__note c-tc-sheet__why">{blockedWhy}</p>)
-              :!own&&openItem.state!=='FINALIZED'&&!(waiting&&!pending&&!outcomes)&&done?.employeeId!==openItem.card.employeeId?<p className="c-tc-sheet__note">{stepsLine}</p>:null}
+              :!selfReviewBlocked&&openItem.state!=='FINALIZED'&&!(waiting&&!pending&&!outcomes)&&done?.employeeId!==openItem.card.employeeId?<p className="c-tc-sheet__note">{stepsLine}</p>:null}
           </div>
           {/* OW-039: the one decision is the sheet's footer. On a phone it stays at the bottom of the sheet, above the safe
             * area, while the days scroll under it. Review B #2, #16: while the save is in flight the button keeps its own
@@ -721,11 +722,11 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           {justSaved(openItem)||(doneHere&&nextUp)?nextUp?<div className="c-tc-sheet__foot"><button type="button" className={`${btn('primary')} c-tc-sheet__next`} aria-label={`${M.nextTimecard}: ${nextUp.card.employeeName}`} onClick={()=>openNext(nextUp)}>{M.nextTimecard}</button></div>:null:
             lost&&pending?<div className="c-tc-sheet__foot" data-note=""><BCallout tone="amber" icon="unknown" role="status" title={M.unknownTitle[pending.action]}
               action={<button type="button" className="c-btn c-btn--secondary c-btn--md" onClick={()=>void act(openItem,pending.action)}>{M.checkAgain}</button>}>{M.unknownLine}</BCallout></div>:
-            openItem.state==='FINALIZED'||own||(waiting&&!pending&&!outcomes)||blockedWhy?null:
+            openItem.state==='FINALIZED'||selfReviewBlocked||(waiting&&!pending&&!outcomes)||blockedWhy?null:
             // Round 4: an approved card offers its next step only (Finalize), not Approve again. It is the footer's filled
             // button only once every card is approved; until then it is a quiet line among the actions above.
-            openItem.state==='APPROVED'?allApproved?<div className="c-tc-sheet__foot" data-ask={finalizeAsk?'':undefined}>{finalizeAsk?null:requestLink}{finalizeAsk??<button ref={finalizeOpener} type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>}</div>:null:
-            <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className={styles.zeroAcknowledgement}><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||own||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
+            openItem.state==='APPROVED'?allApproved?<div className="c-tc-sheet__foot" data-ask={finalizeAsk?'':undefined}>{finalizeAsk?null:requestLink}{finalizeAsk??<button ref={finalizeOpener} type="button" className={btn('primary')} disabled={locked||selfReviewBlocked||!!openItem.card.issues.length} aria-busy={flies('FINALIZE')||undefined} onClick={()=>setAskFinalize(openItem.card.employeeId)}>{busyLabel(flies('FINALIZE'),M.finalizeTimecard)}</button>}</div>:null:
+            <div className="c-tc-sheet__foot">{requestLink}{openEmpty?<label className={styles.zeroAcknowledgement}><input type="checkbox" aria-label={T.zeroConfirm} checked={zeroChecked===zeroKey} disabled={locked} onChange={e=>setZeroChecked(e.target.checked?zeroKey:null)}/><span>{T.zeroConfirm}</span></label>:null}<button type="button" className={btn('primary')} disabled={locked||selfReviewBlocked||!!openItem.card.issues.length||(openEmpty&&zeroChecked!==zeroKey)} aria-busy={flies('APPROVE')||undefined} onClick={()=>void act(openItem,'APPROVE')}>{busyLabel(flies('APPROVE'),openEmpty?T.approveNoHours:T.approveTimecard)}</button></div>}
           {openItem.history.length?<details className="c-tc-sheet__more c-tc-sheet__history"><summary>{M.earlierVersions(openItem.revision)}</summary>
             {renderHistory(openItem,history=>history.map(h=><div key={h.operationId}><h3>{h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stampShort(h.occurredAt,openItem.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
@@ -753,14 +754,14 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       action={{label:T.firstRunAction,href:'/app/settings/clocker'}}/>:null;
     // The set's result replaces the select panel, so the checkboxes leave with it until Done.
     const picking=selecting&&!result;
-    const exclusionShort=(item:TimecardItem)=>{const exclusion=batchExclusion(item,actorId,batchAction);return exclusion?{zero:T.zeroIndividual,self:T.differentManager,issues:T.resolveFirst,state:item.state==='FINALIZED'?M.alreadyFinalized:batchAction==='APPROVE'?M.alreadyApproved:M.approveFirst}[exclusion]:null;};
+    const exclusionShort=(item:TimecardItem)=>{const exclusion=batchExclusion(item,actorId,batchAction,viewerIsOwner===true);return exclusion?{zero:T.zeroIndividual,self:T.differentManager,issues:T.resolveFirst,state:item.state==='FINALIZED'?M.alreadyFinalized:batchAction==='APPROVE'?M.alreadyApproved:M.approveFirst}[exclusion]:null;};
     const allEligible=eligible.length>0&&eligible.slice(0,100).every(item=>selected.includes(item.card.employeeId));
     const selectAll=(checked:boolean)=>{setSelected(checked?eligible.slice(0,100).map(item=>item.card.employeeId):[]);setReview(null);setConfirmed(false);};
     const nameOf=(employeeId:string)=>cards.find(item=>item.card.employeeId===employeeId)?.card.employeeName;
     // The reviewed set shows each person's recorded time, so a card with no time is visible before it's approved.
     const timeOf=(employeeId:string)=>{const item=cards.find(card=>card.card.employeeId===employeeId);return !item||item.card.recordedNanoseconds==='0'?M.batchNoTime:compactHours(item.card.recordedNanoseconds);};
     // Owner premium (A8): Select shows only once a card can be approved or finalized (or a selection is already under way).
-    const canSelect=ready&&cards.length>0&&(showBulk||cards.some(item=>!batchExclusion(item,actorId,'APPROVE')||!batchExclusion(item,actorId,'FINALIZE')));
+    const canSelect=ready&&cards.length>0&&(showBulk||cards.some(item=>!batchExclusion(item,actorId,'APPROVE',viewerIsOwner===true)||!batchExclusion(item,actorId,'FINALIZE',viewerIsOwner===true)));
     const selectButton=canSelect&&!review&&!result?<button type="button" className="c-tc-select" aria-pressed={selecting} onClick={toggleSelecting}>{selecting?T.done:T.select}</button>:undefined;
     // Review B #3, #4, #9, #10: one panel on every width, one stage at a time. Select (how many are ready, the step, Review),
     // then the decision ("Approve 7 timecards?": the rows, one checkbox, Cancel and the commit), then the result, which
@@ -1195,8 +1196,9 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
     </div>
     {cards.map(item=>{
       // D2: one row per person (Gusto/Square pattern). Same controls and names; entries and history open under Details.
-      const id=item.card.employeeId,name=item.card.employeeName,exclusion=batchExclusion(item,actorId,batchAction),own=actorId===id;
-      const tone=employeeTimecardPresentation(item.card.issues).tone,waiting=!own&&tone==='neutral'&&item.card.issues.length>0;
+      const id=item.card.employeeId,name=item.card.employeeName,exclusion=batchExclusion(item,actorId,batchAction,viewerIsOwner===true),own=actorId===id;
+      const selfReviewBlocked=own&&viewerIsOwner!==true;
+      const tone=employeeTimecardPresentation(item.card.issues).tone,waiting=!selfReviewBlocked&&tone==='neutral'&&item.card.issues.length>0;
       return <article key={id} className={styles.row} tabIndex={-1} id={`timecard-${id}`} data-attention={tone==='warning'||undefined}>
         <div className={styles.rowMain}>
           <label className={styles.rowSelect}><input type="checkbox" aria-label={T.selectPerson(name)} checked={selected.includes(id)} disabled={busy||!!pending||!!outcomes||!!exclusion||(!selected.includes(id)&&selected.length>=100)} onChange={e=>{setSelected(ids=>e.target.checked?ids.length<100?[...ids,id]:ids:ids.filter(value=>value!==id));setReview(null);setConfirmed(false);}}/></label>
@@ -1208,10 +1210,10 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           <div className={styles.rowActions}>
             {pending?.employeeId===id?<button type="button" className="button primary" disabled={busy} onClick={()=>void act(item,pending.action)}>{T.retryPending}</button>:
               item.state==='FINALIZED'?<span className={styles.rowQuiet}>{T.reopenInDetails}</span>:
-              own?<span className={styles.rowQuiet}>{T.needsDifferentManager}</span>:
+              selfReviewBlocked?<span className={styles.rowQuiet}>{T.needsDifferentManager}</span>:
               waiting&&!pending&&!outcomes?<span className={styles.rowQuiet}>{T.approveAfter(shortDate(period.endDate,T.locale))}</span>:
-              <><button type="button" className="button primary" disabled={busy||!!pending||!!outcomes||own||!!item.card.issues.length} onClick={()=>void act(item,'APPROVE')}>{T.approveTimecard}</button>
-                <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||own||item.state!=='APPROVED'||!!item.card.issues.length} onClick={()=>void act(item,'FINALIZE')}>{T.finalizePeriod}</button></>}
+              <><button type="button" className="button primary" disabled={busy||!!pending||!!outcomes||selfReviewBlocked||!!item.card.issues.length} onClick={()=>void act(item,'APPROVE')}>{T.approveTimecard}</button>
+                <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||selfReviewBlocked||item.state!=='APPROVED'||!!item.card.issues.length} onClick={()=>void act(item,'FINALIZE')}>{T.finalizePeriod}</button></>}
           </div>
         </div>
         <details className={styles.rowDetails}><summary>{T.details}<span className="sr-only">{T.detailsFor(name)}</span><NavIcon name="chevronRight" size={16}/></summary>
@@ -1220,7 +1222,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
           <Details card={item.card} T={T}/>
           {item.state==='FINALIZED'&&pending?.employeeId!==id?<div className={styles.actions}><label htmlFor={`reopen-reason-${id}`}>{T.reopenReason}<input id={`reopen-reason-${id}`} value={notes[id]??''} maxLength={500} onChange={e=>setNotes({...notes,[id]:e.target.value})}/></label>
             <button type="button" className="button secondary" disabled={busy||!!pending||!!outcomes||own||!notes[id]?.trim()} onClick={()=>void act(item,'REOPEN')}>{T.reopenPeriod}</button></div>:null}
-          {own?<p className={styles.note}>{T.anotherApprovesCard}</p>:null}
+          {selfReviewBlocked?<p className={styles.note}>{T.anotherApprovesCard}</p>:null}
           {item.history.length?<details className={styles.history}><summary>{T.historicalRevisions(item.revision)}</summary>
             {renderHistory(item,history=>history.map(h=><div key={h.operationId}><h3>{T.revision(h.revision)} · {h.action==='APPROVE'?T.historyApproved:h.action==='FINALIZE'?T.historyFinalized:T.historyReopened}</h3>
               <p>{stamp(h.occurredAt,item.card.timeZone,T)} · {h.actorName}{h.note?` · ${h.note}`:''}</p>
@@ -1240,7 +1242,7 @@ export function Timecards({initialPeriod,manager,actorId,locations=[],employeeCo
       <MobileHomeDisclosure id={`mobile-timecard-${item.card.employeeId}`} label={T.reviewTimecard} expandedLabel={T.closeTimecardReview}
         available={!busy && pending?.employeeId !== item.card.employeeId && !outcomes && !review}>
       <Details card={item.card} T={T}/>
-      {manager?<label className={styles.selection}><input type="checkbox" aria-label={T.selectPerson(item.card.employeeName)} checked={selected.includes(item.card.employeeId)} disabled={busy||!!pending||!!outcomes||!!batchExclusion(item,actorId,batchAction)||(!selected.includes(item.card.employeeId)&&selected.length>=100)} onChange={e=>{setSelected(ids=>e.target.checked?ids.length<100?[...ids,item.card.employeeId]:ids:ids.filter(id=>id!==item.card.employeeId));setReview(null);setConfirmed(false);}}/>{T.selectFor(batchAction)}{batchExclusion(item,actorId,batchAction)?T.excludedSuffix(T.excluded[batchExclusion(item,actorId,batchAction)!]):''}</label>:null}
+      {manager?<label className={styles.selection}><input type="checkbox" aria-label={T.selectPerson(item.card.employeeName)} checked={selected.includes(item.card.employeeId)} disabled={busy||!!pending||!!outcomes||!!batchExclusion(item,actorId,batchAction,viewerIsOwner===true)||(!selected.includes(item.card.employeeId)&&selected.length>=100)} onChange={e=>{setSelected(ids=>e.target.checked?ids.length<100?[...ids,item.card.employeeId]:ids:ids.filter(id=>id!==item.card.employeeId));setReview(null);setConfirmed(false);}}/>{T.selectFor(batchAction)}{batchExclusion(item,actorId,batchAction,viewerIsOwner===true)?T.excludedSuffix(T.excluded[batchExclusion(item,actorId,batchAction,viewerIsOwner===true)!]):''}</label>:null}
       {manager?<div className={styles.actions}>
         {pending?.employeeId===item.card.employeeId?<button type="button" className="button primary" disabled={busy} onClick={()=>void act(item,pending.action)}>{T.retryPending}</button>:
           item.state==='FINALIZED'?<><label htmlFor={`mobile-reopen-reason-${item.card.employeeId}`}>{T.reopenReason}<input id={`mobile-reopen-reason-${item.card.employeeId}`} value={notes[item.card.employeeId]??''} maxLength={500} onChange={e=>setNotes({...notes,[item.card.employeeId]:e.target.value})}/></label>

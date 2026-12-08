@@ -40,7 +40,7 @@ it('has a Spanish line for every offline line, including the saved titles, stops
  const gate=await readFile(new URL('./clocker-pin-gate.tsx',import.meta.url),'utf8');
  const stops=[...gate.matchAll(/(?:title|line):'([^']+)'/g)].map(m=>m[1]);
  const counts=[...gate.matchAll(/'((?:1|\{count\}) punch[^']+)'/g)].map(m=>m[1]);
- expect(stops.length).toBe(8);expect(counts.length).toBe(4);
+ expect(stops.length).toBe(10);expect(counts.length).toBe(4);
  const all=[...Object.values(OFFLINE_SAVED_TITLES),...stops,...counts,'NEVORA can’t be reached right now.','You can still clock in and out. Punches are saved on this tablet and sent when the connection returns.'];
  expect(all.filter(line=>!(line in CLOCKER_COPY))).toEqual([]);
  expect(clockerText('es','{count} punches are saved on this tablet.',{count:3})).toBe('3 ponches están guardados en esta tableta.');

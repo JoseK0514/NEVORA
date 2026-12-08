@@ -848,8 +848,25 @@ describe('D3 owned timecard protocol', () => {
     expect((await f.q("SELECT employee_id FROM time_entries WHERE id='D3-T'"))[0].employee_id).toBe('c34-a');
     expect((await f.q("SELECT time_entry_id FROM break_entries WHERE id='D8-B'"))[0].time_entry_id).toBe('D3-T');
   });
-  it('keeps finalization separate from Owner own approval and refuses open periods and entries', async () => {
-    expect(await act('FINALIZE',{employeeId:'c34-owner'})).toEqual({status:'blocked',reason:'self_review'});
+  it('lets the sole Owner finalize their approved card with immutable own-change provenance', async () => {
+    const own = {employeeId:'c34-owner'};
+    expect(await act('FINALIZE',own)).toEqual({status:'blocked',reason:'approval_required'});
+    expect(await act('APPROVE',own)).toMatchObject({status:'approved',ownChange:true,revision:1});
+    const approved = await readTimecards(owner,period,f.db.executor);
+    if(approved.state!=='ready')throw Error('Expected approved period');
+    const current=approved.cards.find(item=>item.card.employeeId===own.employeeId)!;
+    const command={...own,...period,action:'FINALIZE',operationId:randomUUID(),
+      expectedRevision:current.revision,expectedSourceHash:current.sourceHash};
+    const outcomes=await Promise.all([mutateTimecard(owner,command,f.db.executor),mutateTimecard(owner,command,f.db.executor)]);
+    expect(outcomes[0]).toMatchObject({status:'finalized',ownChange:true,revision:2});
+    expect(outcomes[1]).toEqual(outcomes[0]);
+    expect(await f.q("SELECT action,own_change,actor_employee_id FROM timecard_revisions WHERE employee_id='c34-owner' ORDER BY revision")).toEqual([
+      {action:'APPROVE',own_change:true,actor_employee_id:'c34-owner'},
+      {action:'FINALIZE',own_change:true,actor_employee_id:'c34-owner'},
+    ]);
+    expect(await act('REOPEN',own)).toEqual({status:'blocked',reason:'self_review'});
+  });
+  it('continues to refuse open periods and entries', async () => {
     const today = Temporal.Now.zonedDateTimeISO('America/Puerto_Rico').toPlainDate().toString();
     expect((await act('APPROVE',{startDate:today,endDate:today})).status).toBe('blocked');
     await f.q("UPDATE time_entries SET clock_out_at=NULL,status='CLOCKED_IN' WHERE id='D3-T'");

@@ -1,0 +1,119 @@
+import { expect, it } from '@rstest/core';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { registerClockerDevice, redeemClockerEnrollment, setClockerDeviceSignInMode } from '../../lib/clocker/devices.server';
+import { setEmployeeClockerPin } from '../../lib/clocker/pins.server';
+import type { SqlExecutor } from '../../lib/notifications/types';
+import { createOwnedNextApp } from './owned-next-app';
+
+const runtime = createRequire(process.env.NEVORA_PLAYWRIGHT_RUNTIME_PACKAGE ?? resolve('tools/ci-browser-runtime/package.json'))('playwright');
+const pinKey = Buffer.alloc(32, 61);
+const owner = { employeeId: 'offline-browser-owner', sessionTokenHash: 'e'.repeat(64) };
+
+async function initialize(executor: SqlExecutor) {
+  const query = (text: string, values: unknown[] = []) => executor.query({ text, values });
+  await query(`INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES
+    ('offline-browser-owner','Fictional','Owner','5550101','OWNER','loc-1'),
+    ('offline-browser-chromium','Avery','Fictional','5550102','EMPLOYEE','loc-1'),
+    ('offline-browser-webkit','Blair','Fictional','5550103','EMPLOYEE','loc-1'),
+    ('offline-browser-unseen','Casey','Fictional','5550104','EMPLOYEE','loc-1')`);
+  await query("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES($1,$2,now()+interval '1 day')",
+    [owner.sessionTokenHash, owner.employeeId]);
+  for (const file of ['0031_native_payroll.sql', '0032_company_access_invitations.sql']) {
+    await query(await readFile('db/migrations/' + file, 'utf8'));
+  }
+  for (const employeeId of ['offline-browser-chromium', 'offline-browser-webkit', 'offline-browser-unseen']) {
+    await setEmployeeClockerPin(owner, { employeeId, pin: employeeId.endsWith('unseen') ? '4567' : employeeId.endsWith('webkit') ? '6789' : '0123', expectedVersion: 0 }, pinKey, executor);
+  }
+}
+
+it('reloads and opens a fresh offline kiosk page, then verifies the enrolled picker and saves through IndexedDB', async () => {
+  const evidence = process.env.NEVORA_CLOCKER_OFFLINE_EVIDENCE;
+  if (!evidence) throw Error('Select external Clocker browser evidence');
+  const app = await createOwnedNextApp(evidence, {
+    releaseProfile: 'first', clockerPinKey: pinKey.toString('hex'),
+    clockerPunchEnabled: true, clockerOfflineEnabled: true, initializeDatabase: ({ executor }) => initialize(executor),
+  });
+  const checks = [];
+  try {
+    for (const [engine, givenName, pin] of [['chromium', 'Avery', '0123'], ['webkit', 'Blair', '6789']]) {
+      const tablet = await registerClockerDevice(owner, { locationId: 'loc-1', name: 'Fictional ' + engine }, app.database.executor);
+      const active = await redeemClockerEnrollment({ locationKey: '2', enrollmentToken: tablet.enrollmentToken }, app.database.executor);
+      await setClockerDeviceSignInMode(owner, { deviceId: active.device.id, expectedVersion: active.device.version, signInMode: 'NAME_PICKER' }, app.database.executor);
+      const browser = await runtime[engine].launch();
+      try {
+        const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en-US' });
+        await context.addCookies([{ name: 'nevora_clocker', value: active.credential, url: app.url, httpOnly: true, sameSite: 'Strict' }]);
+        let page = await context.newPage();
+        const path = app.url + '/clocker/2';
+        const cacheReady = async () => page.waitForFunction(async () => {
+          if (!navigator.serviceWorker.controller) return false;
+          return Boolean(await (await caches.open('nevora-clocker-shell-v1')).match('/clocker-offline-shell'));
+        }, undefined, { timeout: 30000 });
+        const select = async (name: string) => page.getByRole('button', { name: new RegExp(name + '\\b') }).click();
+        const enterPin = async () => {
+          for (const digit of pin) await page.getByRole('button', { name: 'Number ' + digit, exact: true }).click();
+          await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        };
+        await page.goto(path);
+        await cacheReady();
+        await select(givenName);
+        const grant = page.waitForResponse(async (response: { url(): string; ok(): boolean; request(): { postDataJSON(): unknown } }) =>
+          response.url().endsWith('/offline') && response.ok() && (response.request().postDataJSON() as { operation?: string })?.operation === 'grant');
+        await enterPin();
+        await grant;
+        await page.getByRole('button', { name: 'Clock in', exact: true }).waitFor();
+        // Waiting for the cached grant in IndexedDB, independent of the UI's online PIN state.
+        await page.waitForFunction(async () => {
+          const db = await new Promise<IDBDatabase>((done,reject)=>{
+            const request = indexedDB.open('nevora.clocker.recovery');
+            request.onsuccess = () => done(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          try {
+            const read = (key: string): Promise<unknown> => new Promise((done,reject)=>{
+              const request = db.transaction('offline').objectStore('offline').get(key);
+              request.onsuccess = () => done(request.result);
+              request.onerror = () => reject(request.error);
+            });
+            const envelope = await read('vault:2') as {iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer};
+            const keys = await read('keys:2') as {encryption: CryptoKey};
+            if (!envelope || !keys) return false;
+            const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:envelope.iv,
+              additionalData:new TextEncoder().encode('nevora-clocker-offline:2')},keys.encryption,envelope.ciphertext);
+            return JSON.parse(new TextDecoder().decode(bytes)).admissions.some((entry: { picker?: unknown }) => !!entry.picker);
+          } finally{db.close();}
+        }, undefined, {timeout:5000});
+        await context.setOffline(true);
+        await page.reload({ waitUntil: 'load' });
+        await page.locator('[data-clocker-public-shell]').waitFor();
+        await select(givenName);
+        expect(await page.getByRole('button', { name: /Casey/ }).count()).toBe(0);
+        await enterPin();
+        await page.getByRole('button',{name:'Clock in',exact:true}).click();
+        await page.getByRole('heading', { name: 'Clock in saved on this tablet' }).waitFor();
+        await page.close();
+        page = await context.newPage();
+        await page.goto(path,{waitUntil:'load'});
+        await select(givenName);
+        await enterPin();
+        await page.getByRole('button',{name:'Clock out',exact:true}).click();
+        await page.getByRole('button',{name:'Confirm clock out'}).click();
+        await page.getByRole('heading',{name:'Clock out saved on this tablet'}).waitFor();
+        const stored = await page.evaluate(async () => {
+          const found = await (await caches.open('nevora-clocker-shell-v1')).match('/clocker-offline-shell');
+          return found?.text();
+        });
+        expect(stored).toContain('data-clocker-public-shell');
+        expect(stored).not.toMatch(/Avery|Blair|Casey|nev_dev_|offline-browser-owner/);
+        await context.setOffline(false);
+        await expect.poll(() => app.database.executor.query({text:
+          "SELECT action,outcome FROM clocker_offline_punches WHERE device_id=$1 ORDER BY tablet_recorded_at",values:[active.device.id]}),
+        {timeout:15000,interval:150}).toEqual([{action:'CLOCK_IN',outcome:'review_required'},{action:'CLOCK_OUT',outcome:'review_required'}]);
+        checks.push({ engine, reload: true, newPage: true, picker: true, durablePunches: 2 });
+      } finally { await browser.close(); }
+    }
+    await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
+  } finally { await app.close(); }
+});

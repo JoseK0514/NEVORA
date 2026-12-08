@@ -7,6 +7,7 @@ import {clockerErrorText,type ClockerLocale} from './clocker-copy';
 import styles from './clocker.module.css';
 import setup from './clocker-tablet-setup.module.css';
 import { ClockerPinGate } from './clocker-pin-gate';
+import { openOfflineClockerJournal } from '@/lib/clocker/offline-journal.browser';
 import { clearRosterHint, type RosterHint } from './clocker-roster';
 import { ClockerShell } from './clocker-shell';
 import { ClockerIcon } from './clocker-icon';
@@ -176,6 +177,17 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
     finally { busy.current = false; setPending(false); setConnecting(false); }
   }
   function typeInstead() { forget(); setFeedback(null); setMode('type'); }
+
+  const enrolled = state.state === 'connected';
+  useEffect(() => {
+    if (!enrolled || !offlineEnabled || !punchEnabled || !pinEnabled || !('serviceWorker' in navigator)) return;
+    void openOfflineClockerJournal(locationKey).then(async journal => {
+      try { await journal.rememberTabletSettings({ locationLabel, timeZone, locale }); }
+      finally { journal.close(); }
+      const registration = await navigator.serviceWorker.register('/clocker-sw.js', { scope: '/clocker/' });
+      registration.active?.postMessage('refresh-clocker-shell');
+    }).catch(() => {});
+  }, [enrolled, offlineEnabled, punchEnabled, pinEnabled, locationKey, locationLabel, timeZone, locale]);
 
   const uncertain = Boolean(feedback?.uncertain);
   const connected = state.state === 'connected';

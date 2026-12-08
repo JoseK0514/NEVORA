@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from '@rstest/core';
 import { handleOfflineClocker } from '../../lib/clocker/offline-transport.server';
 import { handleClockerPunch } from '../../lib/clocker/punch-transport.server';
 import type { OfflinePunchCommand } from '../../lib/clocker/offline-contract';
-import { readOfflineClockerReview } from '../../lib/clocker/offline-review.server';
+import { readOfflineClockerReview, resolveOfflineClockerReview } from '../../lib/clocker/offline-review.server';
 import { createPunchFixture } from './clocker-punch-fixture';
 
 let fixture: Awaited<ReturnType<typeof createPunchFixture>>;
@@ -114,4 +114,35 @@ it('keeps ordinary online receipts free of offline markers', async () => {
   const response = await call({ operation: 'execute', command: { ...command, verificationId: state.verificationId } }, 0, false);
   expect(response.status).toBe(200);
   expect((await response.json()).receipt).not.toHaveProperty('recordedOffline');
+});
+
+it('resolves or dismisses a held punch once, keeps the original, and returns UTC ISO history', async () => {
+  const grant = await captureGrant();
+  const owner = { sessionTokenHash: fixture.owner.sessionTokenHash,
+    employee: { id: fixture.owner.employeeId, role: 'OWNER' as const, firstName:'Owner',lastName:'QA',primaryLocationId:'loc-1' } };
+  const held = [offlineCommand(grant.serverNow,{elapsedSinceGrantMs:null}),offlineCommand(grant.serverNow,{elapsedSinceGrantMs:null})];
+  for (const command of held) {
+    expect((await (await call({operation:'sync',grant:grant.grant,command})).json()).state).toBe('review_required');
+  }
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+  const before = await readOfflineClockerReview(owner,fixture.db.executor);
+  expect(before).toMatchObject({state:'ready',items:expect.arrayContaining([
+    expect.objectContaining({commandId:held[0].commandId,tabletRecordedAt:expect.stringMatching(iso),receivedAt:expect.stringMatching(iso)}),
+  ]),history:[]});
+  const resolve = {deviceId:fixture.devices[0].device.id,commandId:held[0].commandId,operationId:randomUUID(),decision:'RESOLVED'};
+  const execute = (input:object) => resolveOfflineClockerReview(owner,input,fixture.db.executor);
+  const [first,retry]=await Promise.all([execute(resolve),execute(resolve)]);
+  expect(first).toMatchObject({state:'done',receipt:{...resolve,resolvedBy:owner.employee.id,resolvedAt:expect.stringMatching(iso)}});
+  expect(retry).toEqual(first);
+  expect(await execute({...resolve,decision:'DISMISSED'})).toEqual({state:'changed'});
+  expect(await execute({...resolve,commandId:held[1].commandId})).toEqual({state:'changed'});
+  expect(await resolveOfflineClockerReview({...owner,employee:{...owner.employee,role:'MANAGER'}},resolve,fixture.db.executor)).toEqual({state:'denied'});
+  expect(await execute({...resolve,commandId:held[1].commandId,operationId:randomUUID(),decision:'DISMISSED'})).toMatchObject({state:'done'});
+  expect(await readOfflineClockerReview(owner,fixture.db.executor)).toMatchObject({state:'ready',items:[],history:[
+    {commandId:held[1].commandId,decision:'DISMISSED',resolvedByName:expect.any(String)},
+    {commandId:held[0].commandId,decision:'RESOLVED',resolvedBy:owner.employee.id,resolvedAt:expect.stringMatching(iso)},
+  ]});
+  expect(await fixture.q('SELECT id FROM time_entries')).toEqual([]);
+  expect(await fixture.q('SELECT outcome FROM clocker_offline_punches')).toEqual([{outcome:'review_required'},{outcome:'review_required'}]);
+  await expect(fixture.q("UPDATE clocker_offline_review_resolutions SET decision='DISMISSED'")).rejects.toThrow(/immutable/i);
 });
