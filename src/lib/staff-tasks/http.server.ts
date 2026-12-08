@@ -34,7 +34,7 @@ export async function staffTaskHttp(request: Request, action: StaffTaskAction, i
     }
     request.signal.throwIfAborted();
     let result;
-    if (action === 'today') result = await listTodayStaffTasks(proof, new URL(request.url).searchParams.get('afterTaskId'));
+    if (action === 'today') result = await listTodayStaffTasks(proof, id ?? null);
     else if (action === 'context') result = await readStaffTaskContext(proof);
     else if (action === 'contextPage') {
       const query = parseTaskContextQuery(value);

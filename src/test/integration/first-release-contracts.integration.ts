@@ -46,6 +46,29 @@ it('serves first-profile deferred API refusals and retained workforce admission 
    expect(response.status,path).toBe(401);
    expect(body,path).toEqual(expected);
   }
+  for(const [method,path] of [
+   ['GET','/api/mobile/v1/employee/open-shifts'],
+   ['GET','/api/mobile/v1/employee/staff-tasks/today'],
+   ['GET','/api/mobile/v1/owner/updates/context'],
+   ['POST','/api/mobile/v1/owner/clocker-devices'],
+   ['POST','/api/mobile/v1/owner/schedule/weeks/2026-12-07/generate'],
+   ['POST','/api/mobile/v1/employee/calendar/authenticated'],
+  ] as const){
+   const response=await fetch(app.url+path,method==='GET'?{method}:{method,headers:{'content-type':'application/json'},body:'{}'});
+   const body=await response.json();
+   observations.push({path,status:response.status,body});
+   expect(response.status,path).toBe(401);
+   expect(body,path).toEqual({apiVersion:1,state:'signed_out'});
+  }
+  const calendarPath='/api/calendar/schedule.ics';
+  const calendar=await fetch(app.url+calendarPath);
+  expect(calendar.status).toBe(401);
+  expect(calendar.headers.get('www-authenticate')).toContain('Basic realm=');
+  observations.push({path:calendarPath,status:calendar.status});
+  const dispatchPath='/api/internal/notifications/native-dispatch';
+  const dispatch=await fetch(app.url+dispatchPath);
+  expect(dispatch.status).toBe(401);
+  observations.push({path:dispatchPath,status:dispatch.status});
  } finally {
   await writeFile(join(evidence,'route-observations.json'),JSON.stringify({profile:'first',sourceHashes:app.sourceHashes,observations},null,2));
   await app.close();

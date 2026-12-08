@@ -5,6 +5,7 @@
       "src/test/integration/clocker-break-upgrade.integration.ts",
       "src/test/integration/clocker-employee-schedule.integration.ts",
       "src/test/integration/clocker-monitor.integration.ts",
+      "src/test/integration/clocker-offline.integration.ts",
       "src/test/integration/clocker-phase-b-reconciliation.integration.ts",
       "src/test/integration/clocker-phase-d-migrations.integration.ts",
       "src/test/integration/clocker-photo-command-link.integration.ts",

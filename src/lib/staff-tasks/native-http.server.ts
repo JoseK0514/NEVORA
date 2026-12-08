@@ -8,7 +8,7 @@ export async function nativeStaffTask(request: Request, selector: string, id: st
   const post = request.method === 'POST';
   const action: StaffTaskAction | null =
     selector === 'context' && !id ? post ? 'contextPage' : 'context' :
-    selector === 'today' && !id && !post ? 'today' :
+    selector === 'today' && !post ? 'today' :
     selector === 'query' && !id && post ? 'query' :
     selector === 'commands' && !id && post ? 'command' :
     selector === 'history' && !id && post ? 'history' :

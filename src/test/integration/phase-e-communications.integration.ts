@@ -18,7 +18,7 @@ import {getWorkspace} from '../../lib/data/workspaces';
 let db:Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
 const owner:SessionMutationProof={employee:{id:'owner',firstName:'Fictional',lastName:'Owner',role:'OWNER',primaryLocationId:'loc-1'},sessionTokenHash:'a'.repeat(64)};
 const employee:SessionMutationProof={employee:{id:'employee',firstName:'Fictional',lastName:'Self',role:'EMPLOYEE',primaryLocationId:'loc-1'},sessionTokenHash:'b'.repeat(64)};
-const other:SessionMutationProof={...employee,employee:{...employee.employee,id:'other'},sessionTokenHash:'c'.repeat(64)};
+const other:SessionMutationProof={...employee,employee:{...employee.employee,id:'other',role:'LEAD',primaryLocationId:'loc-2'},sessionTokenHash:'c'.repeat(64)};
 const draft:CommunicationDraft={type:'LOCATION_ANNOUNCEMENT',scope:{kind:'LOCATION',locationId:'loc-1'},title:'Fictional update',body:'Review the operational detail.',acknowledgement:'REQUIRED',expiresAt:null};
 const q=(text:string,values:unknown[]=[])=>db.executor.query({text,values});
 async function command(value=draft,proof=owner):Promise<Extract<CommunicationCommand,{kind:'PUBLISH'}>>{
