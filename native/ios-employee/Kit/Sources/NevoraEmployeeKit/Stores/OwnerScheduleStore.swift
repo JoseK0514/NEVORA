@@ -13,7 +13,7 @@ public final class OwnerScheduleStore {
     /// The write on its way, if any. One at a time.
     public private(set) var writing: Write?
 
-    public enum Write: Equatable, Sendable { case saving, deleting(String), copying, publishing }
+    public enum Write: Equatable, Sendable { case saving, deleting(String), copying, publishing, filling }
 
     /// The last edit to an existing shift, which Undo can take back (docs/native/phase-4-plan.md, decisions 7 and 8).
     /// Another write, a publish, or leaving the week ends it.
@@ -147,6 +147,24 @@ public final class OwnerScheduleStore {
         let operationId = copyOperation!.id
         let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in try await client.copyLastWeek(into: week, operationId: operationId) }
         if case .success(.copied) = result { copyOperation = nil; undo = nil; await load(week) }
+        return result
+    }
+
+    // MARK: Fill the week
+
+    /// Runs the planner once. It has no operation ID, so an answer that didn't arrive is never sent again on its own:
+    /// the week is read first, and the Owner decides. The week reloads after every answer, so the draft below is current.
+    public func fill(_ week: String, mode: FillMode, locationId: String?) async -> Result<FillOutcome, APIError> {
+        guard writing == nil else { return .failure(.invalid) }
+        writing = .filling
+        defer { writing = nil }
+        let result: Result<FillOutcome, APIError>
+        do { result = .success(try await app.client.fillWeek(week, mode: mode, locationId: locationId)) }
+        catch let error as APIError { app.handle(error); result = .failure(error) }
+        catch { result = .failure(.unavailable) }
+        if case .failure(.offline) = result { return result }
+        if case .success(.done(let value)) = result, value.changed { undo = nil }
+        await load(week)
         return result
     }
 

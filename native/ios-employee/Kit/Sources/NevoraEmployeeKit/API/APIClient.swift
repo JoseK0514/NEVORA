@@ -234,6 +234,33 @@ public actor APIClient {
         }
     }
 
+    // MARK: Open shifts
+
+    /// The Owner's postings with who took each, and the locations and positions a new one can use.
+    public func ownerOpenShifts() async throws -> OpenShiftBoard { try await get("api/mobile/v1/owner/open-shifts") }
+    /// The shifts this person can claim, and their claims waiting for the Owner.
+    public func employeeOpenShifts() async throws -> OpenShiftBoard { try await get("api/mobile/v1/employee/open-shifts") }
+
+    public func postOpenShift(_ draft: OpenShiftDraft) async throws -> OpenShiftOutcome {
+        try await openShift("owner", body: draft.body)
+    }
+
+    public func withdrawOpenShift(id: String) async throws -> OpenShiftOutcome {
+        struct Body: Encodable { let kind = "withdraw"; let id: String }
+        return try await openShift("owner", body: Body(id: id))
+    }
+
+    public func claimOpenShift(id: String) async throws -> OpenShiftOutcome {
+        struct Body: Encodable { let kind = "claim"; let id: String }
+        return try await openShift("employee", body: Body(id: id))
+    }
+
+    private func openShift<B: Encodable>(_ role: String, body: B) async throws -> OpenShiftOutcome {
+        let (data, status) = try await perform("api/mobile/v1/\(role)/open-shifts", method: "POST", body: body, authorized: true)
+        if let outcome = OpenShiftOutcome.read(status: status, data: data) { return outcome }
+        throw Self.error(status: status, data: data)
+    }
+
     // MARK: Help someone sign in
 
     /// Whether the person has a Clocker PIN, and the version a change must name.
@@ -286,14 +313,44 @@ public actor APIClient {
                                                                                    weekStart: weekStart, expectedRevision: person.revision, expectedSourceHash: person.sourceHash))
     }
 
-    /// "Fix time" for someone else; `done` carries the request's ID and it waits for someone else to review it.
-    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> CommandOutcome {
-        try await command("api/mobile/v1/owner/timecards/fix", body: fix)
+    /// "Fix time"; `done` carries the request's ID. `waitsForReview` is false when the server saved it approved (the
+    /// Owner's own time) and true when someone else reviews it.
+    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> (outcome: CommandOutcome, waitsForReview: Bool) {
+        struct Reply: Decodable { let waitsForReview: Bool? }
+        let (data, status) = try await perform("api/mobile/v1/owner/timecards/fix", method: "POST", body: fix, authorized: true)
+        let outcome = try Self.outcome(status: status, data: data)
+        return (outcome, (try? JSONDecoder.nevora.decode(Reply.self, from: data))?.waitsForReview ?? true)
+    }
+
+    /// The open punch to close, with the authority the close sends back. `notFound`/`denied` when it isn't the Owner's to close.
+    public func punchCloseContext(entryId: String) async throws -> PunchCloseContext {
+        try await get("api/mobile/v1/owner/timecards/entries/\(Self.pathSegment(entryId))/close")
+    }
+
+    /// Adds the clock-out. `done(id:)` carries the operation ID; resend the same draft with a fresh authority on unknown.
+    public func closePunch(_ draft: PunchCloseDraft, authority: String) async throws -> CommandOutcome {
+        let (data, status) = try await perform("api/mobile/v1/owner/timecards/entries/\(Self.pathSegment(draft.timeEntryId))/close", method: "POST",
+                                               body: draft, authorized: true, headers: ["x-nevora-management-close-authority": authority])
+        if status == 200, (try? JSONDecoder.nevora.decode(CommandReply.self, from: data))?.state == "closed" { return .done(id: draft.operationId) }
+        return try Self.outcome(status: status, data: data)
+    }
+
+    /// The Owner's own time off, in the Employee list's shape.
+    public func ownTimeOff() async throws -> TimeOffList { try await get("api/mobile/v1/owner/requests/own-time-off") }
+
+    /// Saves the Owner's own time off; `done` means it's saved approved.
+    public func requestOwnTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/requests/own-time-off", body: OwnTimeOffDraft(draft))
     }
 
     /// Clocker check requests, newest first; pass `nextCursor` for older ones.
     public func clockerRecovery(after cursor: String? = nil) async throws -> ClockerRecoveryPage {
         try await get(cursor.map { "api/mobile/v1/owner/clocker-recovery/older/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/clocker-recovery")
+    }
+
+    /// Offline punches NEVORA held for the Owner to check, newest first (at most 100).
+    public func offlinePunchReview() async throws -> OfflinePunchReview {
+        try await get("api/mobile/v1/owner/clocker-recovery/offline")
     }
 
     /// What a Clocker's ledger recorded for one command.
@@ -353,6 +410,10 @@ public actor APIClient {
     /// operation ledger replays the first result rather than running the command twice.
     public func command<B: Encodable>(_ path: String, method: String = "POST", body: B) async throws -> CommandOutcome {
         let (data, status) = try await perform(path, method: method, body: body, authorized: true)
+        return try Self.outcome(status: status, data: data)
+    }
+
+    static func outcome(status: Int, data: Data) throws -> CommandOutcome {
         let reply = try? JSONDecoder.nevora.decode(CommandReply.self, from: data)
         switch (status, reply?.state) {
         case (200, "done"): return .done(id: reply?.id)
@@ -464,8 +525,8 @@ public actor APIClient {
 
     // MARK: Plumbing
 
-    public func get<T: Decodable>(_ path: String) async throws -> T {
-        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true)
+    public func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let (data, status) = try await perform(path, method: "GET", body: Optional<String>.none, authorized: true, query: query)
         guard status == 200 else { throw Self.error(status: status, data: data) }
         do { return try JSONDecoder.nevora.decode(T.self, from: data) } catch { throw APIError.unreadable }
     }
@@ -491,8 +552,10 @@ public actor APIClient {
     }
 
     func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil,
-                               to target: Target = .company, headers: [String: String] = [:]) async throws -> (Data, Int) {
-        var request = URLRequest(url: base(target, authorized: authorized).endpoint(path))
+                               to target: Target = .company, headers: [String: String] = [:], query: [URLQueryItem] = []) async throws -> (Data, Int) {
+        var url = base(target, authorized: authorized).endpoint(path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")

@@ -19,6 +19,7 @@ struct OwnerScheduleView: View {
     @State private var editor: EditorRequest?
     @State private var copying = false
     @State private var reviewing = false
+    @State private var filling = false
     @State private var deleting: OwnerShift?
     @State private var confirmingDelete = false
     /// A delete asked for from inside the editor, confirmed once the editor has closed.
@@ -34,6 +35,9 @@ struct OwnerScheduleView: View {
     /// The problem Undo ran into, so its panel offers Undo again.
     @State private var undoProblem: Problem?
     @State private var undoing = false
+    /// Open shifts: posted, claimed, and claims waiting for the Owner's confirmation.
+    @State private var openShifts: OpenShiftsStore?
+    @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -51,6 +55,9 @@ struct OwnerScheduleView: View {
                 if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
                 // Right after a publish, the result line already says the week is published; the card would repeat it.
                 if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0) }
+                if let openShifts {
+                    OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1)
+                }
                 // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
                 if !value.isEmpty {
                     controls(value).arrive(1)
@@ -80,7 +87,12 @@ struct OwnerScheduleView: View {
         .feedback(.done, trigger: landed)
         .problemFeedback(gridProblem)
         .onDisappear { store.forgetUndo() }
-        .task { await start() }
+        .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
+            let open = openShifts
+            Task { await open?.load() }
+            await start()
+        }
         .onChange(of: openWeek, initial: true) { _, target in
             guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
             openWeek = nil
@@ -101,6 +113,9 @@ struct OwnerScheduleView: View {
         }
         .sheet(isPresented: $copying) {
             if let monday { CopyWeekSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
+        }
+        .sheet(isPresented: $filling) {
+            if let monday, let value = store.week(monday).value { FillWeekSheet(week: value, store: store, report: { outcome = $0 }) }
         }
         .sheet(isPresented: $reviewing) {
             if let monday { PublishReviewSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
@@ -127,6 +142,7 @@ struct OwnerScheduleView: View {
 
     private func refresh() async {
         if let monday = week ?? store.currentWeek { await store.load(monday) } else { await start() }
+        await openShifts?.load()
     }
 
     private func go(to target: String?) {
@@ -209,18 +225,16 @@ struct OwnerScheduleView: View {
         if value.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
-                     detail: Text("Start from last week’s shifts, or add shifts one at a time."))
+                     detail: Text("Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time."))
                 VStack(spacing: 10) {
                     Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("owner.schedule.copy")
-                    Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
-                        HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
+                        VStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(busy)
-                    .accessibilityIdentifier("owner.schedule.addEmpty")
                 }
             }
             .card(padding: 18)
@@ -244,10 +258,10 @@ struct OwnerScheduleView: View {
                         .accessibilityIdentifier("owner.schedule.review")
                     if value.publish.draftLocations > 0 {
                         // The card's one main action is Review and publish; copying is the quieter surface action.
-                        Button { copying = true } label: { HStack(spacing: 6) { Icon("swap", size: 16); Text("Copy last week").fixedSize(horizontal: false, vertical: true) } }
-                            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
-                            .disabled(busy)
-                            .accessibilityIdentifier("owner.schedule.copy")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
+                            VStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
+                        }
                     }
                 }
             }
@@ -259,6 +273,37 @@ struct OwnerScheduleView: View {
                 .card(padding: 16)
                 .accessibilityIdentifier("owner.schedule.status")
         }
+    }
+
+    private func fillButton(busy: Bool, size: CGFloat) -> some View {
+        Button { filling = true } label: { HStack(spacing: 8) { Icon("fillWeek", size: size); Text("Fill the week") } }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.fill")
+    }
+
+    private func addEmptyButton(_ value: OwnerWeek, busy: Bool) -> some View {
+        Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
+            HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(busy)
+        .accessibilityIdentifier("owner.schedule.addEmpty")
+    }
+
+    // The draft card's one main action is Review and publish; copying and filling are the quieter surface actions.
+    private func draftCopyButton(busy: Bool) -> some View {
+        Button { copying = true } label: { HStack(spacing: 6) { Icon("swap", size: 16); Text("Copy last week") } }
+            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.copy")
+    }
+
+    private func draftFillButton(busy: Bool) -> some View {
+        Button { filling = true } label: { HStack(spacing: 6) { Icon("fillWeek", size: 16); Text("Fill the week") } }
+            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.fill")
     }
 
     @ViewBuilder private func outcomeView(_ outcome: Outcome) -> some View {
@@ -853,7 +898,7 @@ enum ShiftWords {
         case "MOVE_NEEDS_PUBLICATION": String(localized: "Publish this week before moving a shift to another location.")
         case "SHIFT_HAS_EXCHANGE_HISTORY": String(localized: "This shift was part of a swap or a pickup, so it stays. Change it instead.")
         case "NOTHING_TO_PUBLISH": String(localized: "There’s nothing new to publish.")
-        case "OPEN_SHIFT_CONFIRMATION": String(localized: "An open shift needs your confirmation on the web before this week can be published.")
+        case "OPEN_SHIFT_CONFIRMATION": String(localized: "A claimed open shift is waiting for your confirmation. Review the week again, then publish.")
         case "INVALID_SHIFT": String(localized: "This shift can’t be saved as it is. Check the day and times.")
         default: String(localized: "Didn’t pass the schedule checks")
         }

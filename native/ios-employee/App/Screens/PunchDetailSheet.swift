@@ -30,6 +30,11 @@ struct PunchDetailSheet: View {
             }
             total
             PunchTimeline(entry: entry, timeZone: timeZone)
+            if entry.savedOffline {
+                InsetNote(icon: "offline", title: Text("Recorded offline"),
+                          detail: Text("A Clocker tablet saved this during an outage, by its own clock."))
+                    .card(padding: 0).accessibilityElement(children: .combine).accessibilityIdentifier("punch.offline")
+            }
             if !canAsk { reason }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if canAsk { askButton } }

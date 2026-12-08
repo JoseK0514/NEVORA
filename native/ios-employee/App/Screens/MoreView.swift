@@ -66,6 +66,8 @@ struct MoreView: View {
 /// and the sign-in email are edited here too (Jose, Dec 6, 2026, option A).
 struct OwnerMoreView: View {
     let owner: OwnerMe
+    var team: TeamStore?
+    var checklists: OwnerChecklistsStore?
     @Environment(AppModel.self) private var app
     @State private var contact: ContactStore?
     @State private var editing: ContactField?
@@ -86,7 +88,7 @@ struct OwnerMoreView: View {
             PasswordRow { changingPassword = true }
             FaceIDRow()
             OwnerCompanyCard(owner: owner)
-            OwnerManageCard(owner: owner)
+            OwnerManageCard(owner: owner, team: team, checklists: checklists)
             NotificationsRow(owner: true)
             AccountSections(employeeId: owner.employee.id, howTo: .owner)
         }

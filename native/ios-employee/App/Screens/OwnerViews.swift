@@ -14,6 +14,7 @@ struct OwnerTabs: View {
     @State private var team: TeamStore?
     @State private var inbox: InboxStore?
     @State private var schedule: OwnerScheduleStore?
+    @State private var checklists: OwnerChecklistsStore?
     /// A week a notification asked to open.
     @State private var openWeek: String?
     @State private var showingInbox = false
@@ -24,8 +25,8 @@ struct OwnerTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                if let store, let team, let inbox, let schedule {
-                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, tab: $tab, inbox: inbox,
+                if let store, let team, let inbox, let schedule, let checklists {
+                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, checklists: checklists, tab: $tab, inbox: inbox,
                                   openInbox: { showingInbox = true }, addPerson: { teamAdds += 1; tab = .team },
                                   openWeek: { openWeek = $0; tab = .schedule })
                 }
@@ -42,7 +43,7 @@ struct OwnerTabs: View {
             NavigationStack { if let team { TeamView(store: team, addRequests: teamAdds) } }
                 .tabItem { tabLabel("Team", icon: "team", selected: tab == .team) }
                 .tag(OwnerTab.team)
-            NavigationStack { OwnerMoreView(owner: owner) }
+            NavigationStack { OwnerMoreView(owner: owner, team: team, checklists: checklists) }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
         }
@@ -60,6 +61,7 @@ struct OwnerTabs: View {
             if team == nil { team = TeamStore(app: app) }
             if inbox == nil { inbox = InboxStore(app: app, owner: true) }
             if schedule == nil { schedule = OwnerScheduleStore(app: app) }
+            if checklists == nil { checklists = OwnerChecklistsStore(app: app) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox {

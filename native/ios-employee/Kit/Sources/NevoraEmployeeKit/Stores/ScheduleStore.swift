@@ -109,6 +109,7 @@ public final class ScheduleStore {
             currentWeekStart = week.currentWeekStart
             weeks[week.weekStart] = .loaded(week)
             lastError = nil
+            app.keepOffline(week)
         } catch let error as APIError {
             app.handle(error)
             lastError = error

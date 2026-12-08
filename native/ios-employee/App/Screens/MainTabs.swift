@@ -16,6 +16,7 @@ struct MainTabs: View {
     @State private var hours: HoursStore?
     @State private var availability: AvailabilityStore?
     @State private var inbox: InboxStore?
+    @State private var checklists: ChecklistsStore?
     @State private var showingInbox = false
     @State private var showingAvailability = false
     @State private var turn = PageTurn()
@@ -26,7 +27,7 @@ struct MainTabs: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let home, let schedule, let inbox { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, openInbox: { showingInbox = true }) } }
+            NavigationStack { if let home, let schedule, let inbox, let checklists { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(AppTab.home)
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
@@ -50,6 +51,7 @@ struct MainTabs: View {
             if hours == nil { hours = HoursStore(app: app) }
             if availability == nil { availability = AvailabilityStore(app: app) }
             if inbox == nil { inbox = InboxStore(app: app, owner: false) }
+            if checklists == nil { checklists = ChecklistsStore(app: app) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox { InboxSheet(store: inbox, owner: false, go: go) }

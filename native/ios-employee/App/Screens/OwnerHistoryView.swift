@@ -139,11 +139,14 @@ struct HistoryRow: View {
         case .cantWork: Dotted.join([String(localized: "Can’t work"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
         case .other: String(localized: "Request")
         }
-        let decided: String? = switch (item.decidedAt, item.decidedBy) {
-        case (let at?, let by?): String(localized: "Decided \(Format.instantDay(at, timeZone: timeZone)) by \(by)")
-        case (let at?, nil): String(localized: "Decided \(Format.instantDay(at, timeZone: timeZone))")
-        case (nil, let by?): String(localized: "Decided by \(by)")
-        case (nil, nil): nil
+        let decided: String? = switch (item.ownChange, item.decidedAt, item.decidedBy) {
+        // The Owner's own change was approved as they saved it.
+        case (true, let at?, _): String(localized: "Your own change, \(Format.instantDay(at, timeZone: timeZone))")
+        case (true, nil, _): String(localized: "Your own change")
+        case (false, let at?, let by?): String(localized: "Decided \(Format.instantDay(at, timeZone: timeZone)) by \(by)")
+        case (false, let at?, nil): String(localized: "Decided \(Format.instantDay(at, timeZone: timeZone))")
+        case (false, nil, let by?): String(localized: "Decided by \(by)")
+        case (false, nil, nil): nil
         }
         return [what, decided].compactMap { $0 }.joined(separator: "\n")
     }

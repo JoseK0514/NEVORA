@@ -1,10 +1,13 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability and the hours export.
-/// History is on Requests, and sign-in help and time-off balances are on each person in Team.
+/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export, checklists
+/// and adding a Clocker tablet. History is on Requests, and sign-in help and time-off balances are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
+    var team: TeamStore?
+    var checklists: OwnerChecklistsStore?
+    @State private var addingTablet = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,6 +22,24 @@ struct OwnerManageCard: View {
             RowDivider(inset: NV.Space.inset + 52)
             row(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
                 HoursExportView(timeZone: owner.profile.timeZone)
+            }
+            if let checklists {
+                RowDivider(inset: NV.Space.inset + 52)
+                row(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"), id: "owner.manage.checklists") {
+                    OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone)
+                }
+            }
+            if let team {
+                RowDivider(inset: NV.Space.inset + 52)
+                Button { addingTablet = true } label: {
+                    CardRow(leading: { RowGlyph(name: "tablet") }, title: Text("Add a Clocker tablet"),
+                            detail: Text("A setup code the tablet scans"), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.manage.clocker")
+                .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) }
             }
             Spacer().frame(height: 6)
         }

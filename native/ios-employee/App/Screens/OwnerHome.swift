@@ -9,6 +9,7 @@ struct OwnerHomeView: View {
     let store: OwnerStore
     let schedule: OwnerScheduleStore
     let team: TeamStore
+    let checklists: OwnerChecklistsStore
     @Binding var tab: OwnerTab
     let inbox: InboxStore
     let openInbox: () -> Void
@@ -17,12 +18,12 @@ struct OwnerHomeView: View {
     /// Opens the Schedule tab on a week.
     let openWeek: (String) -> Void
     @Environment(AppModel.self) private var app
-    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Companies (by host and Owner) whose setup checklist the Owner put away.
     @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
     @State private var thisWeek: String?
     @State private var showingPlan = false
+    @State private var addingTablet = false
 
     var body: some View {
         #if DEBUG
@@ -45,6 +46,7 @@ struct OwnerHomeView: View {
             }
         }
         .navigationDestination(isPresented: $showingPlan) { PlanView() }
+        .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) { Task { await store.loadToday() } } }
         .task { await refresh(initial: true) }
     }
 
@@ -63,8 +65,9 @@ struct OwnerHomeView: View {
         async let n: Void = inbox.load()
         async let p: Void = team.load()
         async let w: String? = schedule.loadCurrent()
+        async let c: Void = checklists.load(date: OwnerChecklistsStore.today(in: owner.profile.timeZone))
         if !initial { await app.confirm() }
-        let (_, _, _, _, week) = await (t, r, n, p, w)
+        let (_, _, _, _, week, _) = await (t, r, n, p, w, c)
         if let week { thisWeek = week }
     }
 
@@ -140,9 +143,7 @@ struct OwnerHomeView: View {
             }
             step("Add your people", icon: "team", done: setup.people, id: "owner.setup.people") { addPerson() }
             RowDivider(inset: NV.Space.inset + 48)
-            step("Set up the Clocker", icon: "clock", done: setup.clocker, external: true, id: "owner.setup.clocker") {
-                openURL(app.client.webOrigin.endpoint("/app/settings/clocker"))
-            }
+            step("Set up the Clocker", icon: "clock", done: setup.clocker, id: "owner.setup.clocker") { addingTablet = true }
             RowDivider(inset: NV.Space.inset + 48)
             step("Publish your first week", icon: "calendar", done: setup.published, id: "owner.setup.publish") { tab = .schedule }
             RowDivider(inset: NV.Space.inset + 48)
@@ -245,9 +246,20 @@ struct OwnerHomeView: View {
         }
         if t.clockerRegistered == false, let setup, !showsSetup(setup) {
             asks.append(Ask(id: "clocker", view: AnyView(
-                step("Set up the Clocker", icon: "clock", done: false, external: true, id: "owner.today.noClocker") {
-                    openURL(app.client.webOrigin.endpoint("/app/settings/clocker"))
-                })))
+                step("Set up the Clocker", icon: "clock", done: false, id: "owner.today.noClocker") { addingTablet = true })))
+        }
+        let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
+        let late = checklists.date == today ? checklists.tasks.filter { $0.isOverdue() } : []
+        if !late.isEmpty {
+            asks.append(Ask(id: "checklists", view: AnyView(
+                NavigationLink { OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone) } label: {
+                    CardRow(leading: { RowGlyph(name: "checklist", tone: .warning) },
+                            title: late.count == 1 ? Text("1 checklist is late") : Text("\(late.count) checklists are late"),
+                            detail: Text(verbatim: late.prefix(3).map(\.title).joined(separator: ", ")),
+                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.needs.checklists"))))
         }
         for shift in t.missed {
             asks.append(Ask(id: "missed.\(shift.id)", view: AnyView(

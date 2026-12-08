@@ -22,10 +22,11 @@ struct NevoraEmployeeApp: App {
             let tokens = KeychainTokenStore(service: service + ".session"), vault = KeychainSignupVault(service: service + ".signup")
             let workplaces = DefaultsWorkplaceMemory()
             let remembered = KeychainSignInMemory(service: service + ".signin")
+            let offlineSchedule = FileOfflineScheduleStore()
             #if DEBUG
             let development = true
             if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") {
-                tokens.clear(); vault.clear(); workplaces.save(nil); remembered.clear()
+                tokens.clear(); vault.clear(); workplaces.save(nil); remembered.clear(); offlineSchedule.clear()
                 for key in UserDefaults.standard.dictionaryRepresentation().keys
                 where key.hasPrefix("nevora.push.") || key.hasPrefix("nevora.schedule.seen.") || key.hasPrefix("nevora.lock.")
                     || key.hasPrefix("nevora.liveActivity.") || key == "nevora.intent.link" { UserDefaults.standard.removeObject(forKey: key) }
@@ -35,7 +36,7 @@ struct NevoraEmployeeApp: App {
             #endif
             let client = APIClient(origin: origin, hosting: Self.hosting(), tokens: tokens, workplaces: workplaces,
                                    allowsDevelopmentHTTP: development, appVersion: version)
-            let model = AppModel(client: client, signInMemory: remembered)
+            let model = AppModel(client: client, signInMemory: remembered, offlineSchedule: offlineSchedule)
             _app = State(initialValue: model)
             _billing = State(initialValue: BillingStore(app: model, store: Self.appStore()))
             _push = State(initialValue: PushStore(app: model, system: Self.pushSystem(), keys: KeychainPushKeyStore(service: service + ".push"),

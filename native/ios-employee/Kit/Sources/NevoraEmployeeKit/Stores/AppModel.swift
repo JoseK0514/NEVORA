@@ -28,7 +28,14 @@ public enum AppPhase: Equatable, Sendable {
 /// return to the foreground, and any 401 from any screen signs the person out locally.
 @MainActor @Observable
 public final class AppModel {
-    public private(set) var phase: AppPhase = .launching
+    public private(set) var phase: AppPhase = .launching {
+        didSet {
+            // Every way out (signed out here or elsewhere, password changed, account or company closed) deletes the
+            // saved schedule, so the next person on this phone never sees it.
+            if case .signedOut = phase { offlineSchedule.clear(); savedSchedule = nil }
+            if phase != .unreachable { savedSchedule = nil }
+        }
+    }
     public let client: APIClient
     private var lastConfirmed: Date?
     /// The company's access, from the me endpoint or a paused reply from any screen. The root shows the paused screen.
@@ -39,15 +46,33 @@ public final class AppModel {
     /// Remember me on sign-in: the ID this device keeps, if the person lets it.
     public let signInMemory: SignInMemory
 
-    public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory()) {
+    /// The Employee's own schedule kept on this phone, and what the can't-reach screen shows from it.
+    public let offlineSchedule: OfflineScheduleStore
+    public private(set) var savedSchedule: OfflineSchedule?
+
+    public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory(),
+                offlineSchedule: OfflineScheduleStore = MemoryOfflineScheduleStore()) {
         self.client = client
         self.signInMemory = signInMemory
+        self.offlineSchedule = offlineSchedule
+    }
+
+    /// The workplace key the saved schedule is filed under: the company address when NEVORA hosts several, else nil.
+    public var offlineWorkplace: String? { client.workplace?.url.absoluteString }
+
+    /// Keeps a week the Employee just read, for the can't-reach screen.
+    public func keepOffline(_ week: ScheduleWeek) {
+        guard let person = me?.employee.id else { return }
+        offlineSchedule.keep(week, employeeId: person, workplace: offlineWorkplace)
     }
 
     public var me: Me? { if case .signedIn(let me) = phase { return me } else { return nil } }
     public var owner: OwnerMe? { if case .signedInOwner(let owner) = phase { return owner } else { return nil } }
     /// The signed-in person's ID, whichever role.
     public var signedInId: String? { me?.employee.id ?? owner?.employee.id }
+    /// Whose things are on screen: the signed-in person, or the Employee whose saved schedule shows while NEVORA can't
+    /// be reached. The Face ID cover and the app-switcher cover follow it.
+    public var shownId: String? { signedInId ?? savedSchedule?.employeeId }
 
     public func launch() async {
         guard await client.hasSession else { phase = .signedOut(nil); return }
@@ -74,6 +99,14 @@ public final class AppModel {
         } catch {
             phase = .unreachable
         }
+        if phase == .unreachable { await readSavedSchedule() }
+    }
+
+    /// NEVORA can't be reached with an Employee's session saved: their kept schedule, if it is theirs and still current.
+    private func readSavedSchedule() async {
+        guard await client.savedRole != .owner, let person = await client.savedEmployeeId,
+              let saved = offlineSchedule.read(for: person, workplace: offlineWorkplace) else { savedSchedule = nil; return }
+        savedSchedule = saved
     }
 
     private func load(owner: Bool) async throws {

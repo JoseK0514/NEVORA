@@ -115,7 +115,7 @@ struct ResetCodeCard: View {
     @ViewBuilder private func issued(_ code: ResetCode, now: Date) -> some View {
         let left = Int(code.expiresAt.timeIntervalSince(now))
         VStack(alignment: .leading, spacing: 14) {
-            Text("Give them this code in person. It works until \(code.expiresAt.formatted(.dateTime.hour().minute())).")
+            Text("Give them this code in person. It works until \(Format.sentenceEnd(code.expiresAt.formatted(.dateTime.hour().minute()))).")
                 .font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
             if let link = code.link, let qr = QRImage.make(link.absoluteString) {
                 VStack(spacing: 8) {

@@ -9,6 +9,9 @@ struct ScheduleView: View {
     @State private var visible: String?
     @State private var pageTurns = 0
     @State private var openedShift: Shift?
+    /// Open shifts this person can claim, and their claims waiting for the owner.
+    @State private var openShifts: OpenShiftsStore?
+    @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -24,7 +27,7 @@ struct ScheduleView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 0) {
                         ForEach(store.pages, id: \.self) { start in
-                            WeekPage(weekStart: start, store: store, visible: start == visible, turn: turn, open: { openedShift = $0 })
+                            WeekPage(weekStart: start, store: store, visible: start == visible, turn: turn, open: { openedShift = $0 }, openShifts: openShifts)
                                 .containerRelativeFrame(.horizontal)
                                 // Page turn: the outgoing week recedes and tilts slightly away; the incoming one comes forward.
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
@@ -51,6 +54,9 @@ struct ScheduleView: View {
         .sheet(item: $openedShift, onDismiss: { Task { await store.refresh() } }) { shift in ShiftFlow(shift: shift) }
         .feedback(.selection, trigger: openedShift) { _, now in now != nil }
         .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: false) }
+            let open = openShifts
+            Task { await open?.load() }
             if store.currentWeekStart == nil { await store.start() }
             if let selected = store.selectedWeek ?? store.currentWeekStart, selected != visible { visible = selected }
         }
@@ -103,6 +109,7 @@ struct DayStrip: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the list below carries the same days at any size.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
+        .accessibilityIdentifier("schedule.dayStrip")
     }
 
     private var label: Text {
@@ -121,13 +128,14 @@ struct WeekPage: View {
     let visible: Bool
     let turn: (String) -> Void
     let open: (Shift) -> Void
+    var openShifts: OpenShiftsStore? = nil
     @State private var confirmed = false
     @State private var confirmNote: String?
     @State private var confirmTaps = 0
 
     var body: some View {
         let state = store.week(weekStart)
-        HeroScreen(refresh: { await store.show(weekStart) }) {
+        HeroScreen(refresh: { await store.show(weekStart); await openShifts?.load() }) {
             HeroTopBar()
             HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
             weekCard(state.value).padding(.top, 16)
@@ -140,6 +148,11 @@ struct WeekPage: View {
                 notes(week, removed: marks.removed).arrive(0)
                 // After the first week loads, not at launch: the card says what notifications are for before iOS asks.
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
+                // Open shifts sit on this week and the weeks ahead, never on a week that's over.
+                if let openShifts, let current = store.currentWeekStart, weekStart >= current {
+                    OpenShiftsEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "") { EmployeeOpenShiftsView(store: openShifts) }
+                        .arrive(1)
+                }
                 // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week). It
                 // takes the day list's place, since that list would only repeat "Day off" seven times.
                 if week.shifts.isEmpty, week.unpublishedLocations.isEmpty, marks.removed.isEmpty {

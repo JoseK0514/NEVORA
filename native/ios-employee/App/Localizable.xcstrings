@@ -1551,12 +1551,12 @@
         }
       }
     },
-    "A shift has no clock-out. Use Fix time on it to add the end.": {
+    "A shift has no clock-out. Use Add clock-out on it.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un turno no tiene salida. Usa Corregir hora en él para añadir el final."
+            "value": "Un turno no tiene salida. Usa Añadir salida en él."
           }
         }
       }
@@ -1841,6 +1841,26 @@
         }
       }
     },
+    "Add clock-out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir salida"
+          }
+        }
+      }
+    },
+    "Add clock-out, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir salida, %@"
+          }
+        }
+      }
+    },
     "Add missed time": {
       "localizations": {
         "es": {
@@ -1921,12 +1941,32 @@
         }
       }
     },
+    "Add time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir días libres"
+          }
+        }
+      }
+    },
     "Add to Calendar": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Añadir al calendario"
+          }
+        }
+      }
+    },
+    "Add your own. It’s approved when you save it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade los tuyos. Quedan aprobados al guardarlos."
           }
         }
       }
@@ -2139,6 +2179,17 @@
             "value": "Un turno disponible necesita tu confirmación en la web antes de publicar esta semana."
           }
         }
+      },
+      "extractionState": "stale"
+    },
+    "Another manager has to add your clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro gerente tiene que añadir tu salida."
+          }
+        }
       }
     },
     "Answers and how to reach support": {
@@ -2347,6 +2398,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprueba semanas y corrige horas"
+          }
+        }
+      }
+    },
+    "Approve your week?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar tu semana?"
           }
         }
       }
@@ -3121,6 +3182,16 @@
         }
       }
     },
+    "Changes made after it was saved don’t show here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios hechos después de guardarlo no aparecen aquí."
+          }
+        }
+      }
+    },
     "Changes to it are made there too. Your team and records stay the same in the app.": {
       "localizations": {
         "es": {
@@ -3151,6 +3222,16 @@
         }
       }
     },
+    "Check it on NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revísalo en NEVORA en la web."
+          }
+        }
+      }
+    },
     "Check on the web": {
       "localizations": {
         "es": {
@@ -3167,6 +3248,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirma la dirección con el dueño e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Check the dates and times, then save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa las fechas y horas, y guarda de nuevo."
           }
         }
       }
@@ -3711,6 +3802,36 @@
         }
       }
     },
+    "Clock-out saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada"
+          }
+        }
+      }
+    },
+    "Clock-out saved. The timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada. La tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
+    "Clock-out saved. Your timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada. Tu tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
     "Clocked in": {
       "localizations": {
         "es": {
@@ -3837,6 +3958,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cierra esto e inicia sesión otra vez con la contraseña temporal."
+          }
+        }
+      }
+    },
+    "Close this to see it on the timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra esto para verla en la tarjeta."
           }
         }
       }
@@ -5581,6 +5712,26 @@
         }
       }
     },
+    "Fix saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección guardada"
+          }
+        }
+      }
+    },
+    "Fix saved. Your timecard shows the new times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección guardada. Tu tarjeta muestra las horas nuevas."
+          }
+        }
+      }
+    },
     "Fix sent for review. Someone other than you and %@ decides it.": {
       "localizations": {
         "es": {
@@ -6351,6 +6502,16 @@
         }
       }
     },
+    "It couldn’t be saved right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar en este momento."
+          }
+        }
+      }
+    },
     "It didn’t save. The balance can’t go below zero or be dated after today. Check and try again.": {
       "localizations": {
         "es": {
@@ -6447,6 +6608,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya está en su tarjeta. No hay nada más que hacer."
+          }
+        }
+      }
+    },
+    "It’s approved when you save it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda aprobado al guardarlo."
+          }
+        }
+      }
+    },
+    "It’s approved when you save it. No one else needs to decide it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda aprobado al guardarlo. Nadie más tiene que decidirlo."
           }
         }
       }
@@ -7791,6 +7972,16 @@
         }
       }
     },
+    "No time off saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay días libres guardados"
+          }
+        }
+      }
+    },
     "No time recorded this week": {
       "localizations": {
         "es": {
@@ -8467,6 +8658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ofrecer a 1 persona"
+          }
+        }
+      }
+    },
+    "Offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
           }
         }
       }
@@ -9311,6 +9512,36 @@
         }
       }
     },
+    "Pick a time after the clock-in and any break start, and not later than now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora después de la entrada y del inicio de cualquier descanso, y no después de ahora."
+          }
+        }
+      }
+    },
+    "Pick a time after the clock-in and any break start.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora después de la entrada y del inicio de cualquier descanso."
+          }
+        }
+      }
+    },
+    "Pick a time that isn’t later than now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora que no sea después de ahora."
+          }
+        }
+      }
+    },
     "Pick another plan to switch.": {
       "localizations": {
         "es": {
@@ -9617,6 +9848,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Horas registradas de las tarjetas de tiempo, como en la página de Informes de la web. La nómina está en la web."
+          }
+        }
+      }
+    },
+    "Recorded offline on a Clocker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado sin conexión en un Clocker"
           }
         }
       }
@@ -10121,6 +10362,16 @@
         }
       }
     },
+    "Save clock-out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar salida"
+          }
+        }
+      }
+    },
     "Save deadline": {
       "localizations": {
         "es": {
@@ -10131,12 +10382,72 @@
         }
       }
     },
+    "Save fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar corrección"
+          }
+        }
+      }
+    },
+    "Save the clock-out at %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar la salida a las %@?"
+          }
+        }
+      }
+    },
     "Save this PIN?": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "¿Guardar este PIN?"
+          }
+        }
+      }
+    },
+    "Save time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar días libres"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado"
+          }
+        }
+      }
+    },
+    "Saved %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado el %@"
+          }
+        }
+      }
+    },
+    "Saved time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres guardados"
           }
         }
       }
@@ -10157,6 +10468,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardado. Tu gerente ve estas horas."
+          }
+        }
+      }
+    },
+    "Saving time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando días libres"
           }
         }
       }
@@ -11451,6 +11772,16 @@
         }
       }
     },
+    "Something changed. Check the dates and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo cambió. Revisa las fechas y guarda de nuevo."
+          }
+        }
+      }
+    },
     "Something changed. Check the dates and send again.": {
       "localizations": {
         "es": {
@@ -12051,6 +12382,16 @@
         }
       }
     },
+    "That time overlaps other recorded time. Check the timecard first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa hora se solapa con otro tiempo registrado. Revisa la tarjeta primero."
+          }
+        }
+      }
+    },
     "That week is final, so it can’t change here. Ask your manager.": {
       "localizations": {
         "es": {
@@ -12077,6 +12418,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esa semana es final."
+          }
+        }
+      }
+    },
+    "That week is final. Reopen it on the web first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa semana es final. Primero reábrela en la web."
           }
         }
       }
@@ -12117,6 +12468,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La campana en Inicio guarda todas tus notificaciones, estén activadas o no. Al cerrar sesión se desactivan en este iPhone."
+          }
+        }
+      }
+    },
+    "The break that started at %@ ends at the same time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El descanso que empezó a las %@ termina a la misma hora."
           }
         }
       }
@@ -12381,6 +12742,16 @@
         }
       }
     },
+    "The paid time-off rules changed. Check the dates and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las reglas de días libres pagados cambiaron. Revisa las fechas y guarda de nuevo."
+          }
+        }
+      }
+    },
     "The people you picked can’t take it any more.": {
       "localizations": {
         "es": {
@@ -12517,6 +12888,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esa hora no existe ese día (cambio de hora)"
+          }
+        }
+      }
+    },
+    "The timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tarjeta muestra el nuevo final."
           }
         }
       }
@@ -12687,6 +13068,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No quedan suficientes días libres pagados para esta solicitud."
+          }
+        }
+      }
+    },
+    "There isn’t enough paid time off left for this.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quedan suficientes días libres pagados para esto."
           }
         }
       }
@@ -12987,6 +13378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este cambio no se permite ahora."
+          }
+        }
+      }
+    },
+    "This changes the timecard now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto cambia la tarjeta ahora."
           }
         }
       }
@@ -13321,6 +13722,36 @@
         }
       }
     },
+    "This shift already has a clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya tiene salida."
+          }
+        }
+      }
+    },
+    "This shift can’t be changed here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no se puede cambiar aquí."
+          }
+        }
+      }
+    },
+    "This shift can’t be changed here. Check it on NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no se puede cambiar aquí. Revísalo en NEVORA en la web."
+          }
+        }
+      }
+    },
     "This shift can’t be changed right now.": {
       "localizations": {
         "es": {
@@ -13361,12 +13792,42 @@
         }
       }
     },
+    "This shift changed. Close this and check the timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno cambió. Cierra esto y revisa la tarjeta."
+          }
+        }
+      }
+    },
     "This shift couldn’t be checked. Try again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo verificar este turno. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This shift didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no cargó."
+          }
+        }
+      }
+    },
+    "This shift didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no cargó. Intenta de nuevo."
           }
         }
       }
@@ -13417,6 +13878,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta suscripción es de otro negocio"
+          }
+        }
+      }
+    },
+    "This time off can’t be saved. Check the dates.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos días libres no se pueden guardar. Revisa las fechas."
           }
         }
       }
@@ -13657,6 +14128,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Balance de tiempo libre"
+          }
+        }
+      }
+    },
+    "Time off is turned off for your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los días libres están desactivados en tu empresa."
+          }
+        }
+      }
+    },
+    "Time off saved and approved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres guardados y aprobados."
+          }
+        }
+      }
+    },
+    "Time off you add for yourself shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen los días libres que añadas para ti."
           }
         }
       }
@@ -14047,6 +14548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inténtalo de nuevo. No se hará dos veces."
+          }
+        }
+      }
+    },
+    "Turn it on from NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actívalos desde NEVORA en la web."
           }
         }
       }
@@ -14451,6 +14962,16 @@
         }
       }
     },
+    "We couldn’t confirm it was saved. Save again: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Guarda de nuevo: no se guardará dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm it was saved. Try again: it won’t be added twice.": {
       "localizations": {
         "es": {
@@ -14497,6 +15018,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmarlo. Desliza hacia abajo para revisar antes de intentar otra vez."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it. Save again: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmarlo. Guarda de nuevo: no se guardará dos veces."
           }
         }
       }
@@ -15291,6 +15822,16 @@
         }
       }
     },
+    "You already have approved time off on these days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes días libres aprobados en estas fechas."
+          }
+        }
+      }
+    },
     "You can ask again at %@.": {
       "localizations": {
         "es": {
@@ -15941,6 +16482,26 @@
         }
       }
     },
+    "Your own change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu propio cambio"
+          }
+        }
+      }
+    },
+    "Your own change, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu propio cambio, %@"
+          }
+        }
+      }
+    },
     "Your password is set": {
       "localizations": {
         "es": {
@@ -16037,6 +16598,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus horas guardadas cambiaron en otro lugar. Revísalas y guarda de nuevo."
+          }
+        }
+      }
+    },
+    "Your schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu horario"
           }
         }
       }
@@ -16181,6 +16752,36 @@
         }
       }
     },
+    "Your time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres"
+          }
+        }
+      }
+    },
+    "Your time off didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres no cargaron."
+          }
+        }
+      }
+    },
+    "Your time off didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres no se actualizaron."
+          }
+        }
+      }
+    },
     "Your time off was approved": {
       "localizations": {
         "es": {
@@ -16207,6 +16808,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu solicitud de días libres fue respondida"
+          }
+        }
+      }
+    },
+    "Your timecard changes now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta cambia ahora."
+          }
+        }
+      }
+    },
+    "Your timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
+    "Your timecard shows the new times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta muestra las horas nuevas."
           }
         }
       }
@@ -16481,6 +17112,16 @@
         }
       }
     },
+    "You’re offline. Save again when you’re back online: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Guarda de nuevo cuando vuelvas a tenerla: no se guardará dos veces."
+          }
+        }
+      }
+    },
     "You’re offline. The PIN wasn’t saved.": {
       "localizations": {
         "es": {
@@ -16651,6 +17292,16 @@
         }
       }
     },
+    "by you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "por ti"
+          }
+        }
+      }
+    },
     "h": {
       "localizations": {
         "es": {
@@ -16707,6 +17358,2996 @@
           "stringUnit": {
             "state": "translated",
             "value": "tu-negocio"
+          }
+        }
+      }
+    },
+    "Help requests and punches saved offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitudes de ayuda y ponches guardados sin conexión"
+          }
+        }
+      }
+    },
+    "Offline punches didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ponches sin conexión no se actualizaron."
+          }
+        }
+      }
+    },
+    "Offline punches didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ponches sin conexión no cargaron."
+          }
+        }
+      }
+    },
+    "Offline punches to check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponches sin conexión por revisar"
+          }
+        }
+      }
+    },
+    "A tablet saved these during an outage. NEVORA didn’t add them to anyone’s hours. If a time is right, add it in their timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tableta guardó estos ponches durante una interrupción. NEVORA no los sumó a las horas de nadie. Si una hora es correcta, añádela en su tarjeta de tiempo."
+          }
+        }
+      }
+    },
+    "Opens their timecard for that week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre su tarjeta de tiempo de esa semana."
+          }
+        }
+      }
+    },
+    "Showing the latest 100.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestran los 100 más recientes."
+          }
+        }
+      }
+    },
+    "Saved on the tablet %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en la tableta %@"
+          }
+        }
+      }
+    },
+    "reached NEVORA %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "llegó a NEVORA %@"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm the tablet’s clock.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar el reloj de la tableta."
+          }
+        }
+      }
+    },
+    "It reached NEVORA more than four hours after it was saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó a NEVORA más de cuatro horas después de guardarse."
+          }
+        }
+      }
+    },
+    "It doesn’t match the time NEVORA already has for this person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No coincide con el tiempo que NEVORA ya tiene para esta persona."
+          }
+        }
+      }
+    },
+    "NEVORA held it for you to check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA lo retuvo para que lo revises."
+          }
+        }
+      }
+    },
+    "Recorded offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado sin conexión"
+          }
+        }
+      }
+    },
+    "A Clocker tablet saved this during an outage, by its own clock.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tableta Clocker lo guardó durante una interrupción, según su propio reloj."
+          }
+        }
+      }
+    },
+    "%lld to check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por revisar"
+          }
+        }
+      }
+    },
+    "%@. No one can claim it after this.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Nadie podrá tomarlo después de esto."
+          }
+        }
+      }
+    },
+    "%lld claims to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos tomados por confirmar"
+          }
+        }
+      }
+    },
+    "%lld posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld publicados"
+          }
+        }
+      }
+    },
+    "%lld posted, no one has them yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld publicados, nadie los ha tomado"
+          }
+        }
+      }
+    },
+    "%lld waiting for the owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en espera del dueño"
+          }
+        }
+      }
+    },
+    "%lld you can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld que puedes tomar"
+          }
+        }
+      }
+    },
+    "1 claim to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno tomado por confirmar"
+          }
+        }
+      }
+    },
+    "1 posted, no one has it yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 publicado, nadie lo ha tomado"
+          }
+        }
+      }
+    },
+    "1 you can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 que puedes tomar"
+          }
+        }
+      }
+    },
+    "Add a location on the web before posting a shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una localidad en la web antes de publicar un turno."
+          }
+        }
+      }
+    },
+    "Add a position on the web before posting a shift. A posted shift needs one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un puesto en la web antes de publicar un turno. Cada turno publicado necesita uno."
+          }
+        }
+      }
+    },
+    "Choose a position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un puesto"
+          }
+        }
+      }
+    },
+    "Claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar"
+          }
+        }
+      }
+    },
+    "Claim %@ shift, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar el turno de %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Claim shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar turno"
+          }
+        }
+      }
+    },
+    "Claim this shift?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tomar este turno?"
+          }
+        }
+      }
+    },
+    "Keep it posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo publicado"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm this. Trying again is safe: it never happens twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmarlo. Puedes intentarlo otra vez sin problema: nunca pasa dos veces."
+          }
+        }
+      }
+    },
+    "No one has claimed it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie lo ha tomado"
+          }
+        }
+      }
+    },
+    "No open shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay turnos disponibles"
+          }
+        }
+      }
+    },
+    "No open shifts right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay turnos disponibles"
+          }
+        }
+      }
+    },
+    "None right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno por ahora"
+          }
+        }
+      }
+    },
+    "Nothing was sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se envió nada."
+          }
+        }
+      }
+    },
+    "Open shift posted. People who can work it can claim it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno disponible publicado. Quienes pueden trabajarlo ya pueden tomarlo."
+          }
+        }
+      }
+    },
+    "Open shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turnos disponibles"
+          }
+        }
+      }
+    },
+    "Open shifts are turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles están desactivados"
+          }
+        }
+      }
+    },
+    "Open shifts are turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles están desactivados."
+          }
+        }
+      }
+    },
+    "Open shifts didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles no cargaron."
+          }
+        }
+      }
+    },
+    "Open shifts didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles no se actualizaron."
+          }
+        }
+      }
+    },
+    "People who can work this position at this location see it on their Schedule and can claim it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes pueden trabajar este puesto en esta localidad lo ven en su Horario y pueden tomarlo."
+          }
+        }
+      }
+    },
+    "Post a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar un turno"
+          }
+        }
+      }
+    },
+    "Post a shift no one has": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica un turno que nadie tiene"
+          }
+        }
+      }
+    },
+    "Post a shift no one has. People who can work it claim it, and you see who took it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica un turno que nadie tiene. Quienes pueden trabajarlo lo toman y tú ves quién lo tomó."
+          }
+        }
+      }
+    },
+    "Post an open shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar un turno disponible"
+          }
+        }
+      }
+    },
+    "Post shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar turno"
+          }
+        }
+      }
+    },
+    "Posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicados"
+          }
+        }
+      }
+    },
+    "Publish this location’s week first. Then you can post this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica primero la semana de esta localidad. Luego podrás publicar este turno."
+          }
+        }
+      }
+    },
+    "Review week of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar la semana del %@"
+          }
+        }
+      }
+    },
+    "Shift claimed. It shows on your schedule once the week is published.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste el turno. Aparece en tu horario cuando se publique la semana."
+          }
+        }
+      }
+    },
+    "Shift claimed. It’s on your schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste el turno. Ya está en tu horario."
+          }
+        }
+      }
+    },
+    "Shift reserved. The owner confirms it when they publish the schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El turno quedó reservado. El dueño lo confirma cuando publique el horario."
+          }
+        }
+      }
+    },
+    "Shift withdrawn. No one can claim it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retiraste el turno. Ya nadie puede tomarlo."
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver más"
+          }
+        }
+      }
+    },
+    "Started with no one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezó sin nadie"
+          }
+        }
+      }
+    },
+    "Taken": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomado"
+          }
+        }
+      }
+    },
+    "Taken by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo tomó %@"
+          }
+        }
+      }
+    },
+    "The owner needs to publish this location’s schedule before you can claim this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño tiene que publicar el horario de esta localidad antes de que puedas tomar este turno."
+          }
+        }
+      }
+    },
+    "The owner withdrew this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño retiró este turno."
+          }
+        }
+      }
+    },
+    "The schedule changed, so you can’t claim this shift now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió, así que ahora no puedes tomar este turno."
+          }
+        }
+      }
+    },
+    "They claimed these shifts. Publishing the week confirms them and puts each shift on their schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaron estos turnos. Al publicar la semana los confirmas y cada turno pasa a su horario."
+          }
+        }
+      }
+    },
+    "This shift has already started.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya empezó."
+          }
+        }
+      }
+    },
+    "This shift isn’t available anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya no está disponible."
+          }
+        }
+      }
+    },
+    "This shift or the schedule changed. The list is up to date now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El turno o el horario cambió. La lista ya está al día."
+          }
+        }
+      }
+    },
+    "This shift’s time changed. Check it, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La hora de este turno cambió. Revísala e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This week’s schedule is archived.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario de esta semana está archivado."
+          }
+        }
+      }
+    },
+    "Turn on Shift swaps and cover on the web, in Settings, to post shifts here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa Cambios de turno y cubiertas en la web, en Ajustes, para publicar turnos aquí."
+          }
+        }
+      }
+    },
+    "Waiting for the owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En espera del dueño"
+          }
+        }
+      }
+    },
+    "Waiting for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperan por ti"
+          }
+        }
+      }
+    },
+    "When the owner posts a shift you can work, it shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando el dueño publique un turno que puedas trabajar, aparece aquí."
+          }
+        }
+      }
+    },
+    "Withdraw": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar"
+          }
+        }
+      }
+    },
+    "Withdraw %@ shift, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar el turno de %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Withdraw shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar turno"
+          }
+        }
+      }
+    },
+    "Withdraw this shift?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Retirar este turno?"
+          }
+        }
+      }
+    },
+    "You already have a shift at that time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes un turno a esa hora."
+          }
+        }
+      }
+    },
+    "You can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes tomar"
+          }
+        }
+      }
+    },
+    "You can’t claim this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes tomar este turno."
+          }
+        }
+      }
+    },
+    "You claimed these. They go on your schedule once the owner confirms them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste estos turnos. Pasan a tu horario cuando el dueño los confirme."
+          }
+        }
+      }
+    },
+    "Your workplace doesn’t post open shifts right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu lugar de trabajo no publica turnos disponibles por ahora."
+          }
+        }
+      }
+    },
+    "A claimed open shift is waiting for your confirmation. Review the week again, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un turno disponible que alguien tomó espera tu confirmación. Revisa la semana otra vez y luego publica."
+          }
+        }
+      }
+    },
+    "You withdrew it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo retiraste"
+          }
+        }
+      }
+    },
+    "No longer open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está disponible"
+          }
+        }
+      }
+    },
+    "This start time has passed. Pick a later time or another day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta hora de inicio ya pasó. Escoge una hora más tarde u otro día."
+          }
+        }
+      }
+    },
+    "Fill the week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llenar la semana"
+          }
+        }
+      }
+    },
+    "Fill open spots": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cubrir lo que falta"
+          }
+        }
+      }
+    },
+    "Build the whole week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear toda la semana"
+          }
+        }
+      }
+    },
+    "Build the draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear el borrador"
+          }
+        }
+      }
+    },
+    "NEVORA drafts shifts for %@ from your staffing needs, people’s availability and approved time off. Nothing is published: you review the draft first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA crea turnos en borrador para %@ según el personal que necesitas, la disponibilidad de cada persona y el tiempo libre aprobado. No se publica nada: tú revisas el borrador primero."
+          }
+        }
+      }
+    },
+    "Keeps every shift and adds people where you’re short.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja todos los turnos y añade personas donde falta personal."
+          }
+        }
+      }
+    },
+    "Plans the draft from your staffing needs. It can move or remove draft shifts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planifica el borrador según el personal que necesitas. Puede mover o quitar turnos en borrador."
+          }
+        }
+      }
+    },
+    "%@ is published, so NEVORA leaves it as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está publicada, así que NEVORA la deja como está."
+          }
+        }
+      }
+    },
+    "%@ are published, so NEVORA leaves them as they are.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ están publicadas, así que NEVORA las deja como están."
+          }
+        }
+      }
+    },
+    "See the draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver el borrador"
+          }
+        }
+      }
+    },
+    "1 added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 añadido"
+          }
+        }
+      }
+    },
+    "%lld added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld añadidos"
+          }
+        }
+      }
+    },
+    "1 removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 quitado"
+          }
+        }
+      }
+    },
+    "%lld removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld quitados"
+          }
+        }
+      }
+    },
+    "1 kept": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 conservado"
+          }
+        }
+      }
+    },
+    "%lld kept": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld conservados"
+          }
+        }
+      }
+    },
+    "%@ of scheduled time is fully staffed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ del tiempo programado tiene todo el personal"
+          }
+        }
+      }
+    },
+    "No staffing needs set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay necesidades de personal configuradas"
+          }
+        }
+      }
+    },
+    "Still short": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta por cubrir"
+          }
+        }
+      }
+    },
+    "Show all %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver los %lld"
+          }
+        }
+      }
+    },
+    "Needs setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta configurar"
+          }
+        }
+      }
+    },
+    "A location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una localidad"
+          }
+        }
+      }
+    },
+    "NEVORA skipped these. Finish their setup on the web, under Schedule, then fill the week again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no las incluyó. Termina su configuración en la web, en Horario, y vuelve a llenar la semana."
+          }
+        }
+      }
+    },
+    "Check before you publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa antes de publicar"
+          }
+        }
+      }
+    },
+    "The schedule changed while NEVORA was working, so nothing was saved. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió mientras NEVORA trabajaba, así que no se guardó nada. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This week is published. Fill the week works only on a draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana está publicada. Llenar la semana solo funciona en un borrador."
+          }
+        }
+      }
+    },
+    "%@ is published. Fill the week works only on a draft, so choose another location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está publicada. Llenar la semana solo funciona en un borrador, así que escoge otra localidad."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm whether the draft changed. Close this and check the week before you try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar si el borrador cambió. Cierra esto y revisa la semana antes de intentarlo de nuevo."
+          }
+        }
+      }
+    },
+    "You can’t change this schedule anymore. Nothing was filled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no puedes cambiar este horario. No se llenó nada."
+          }
+        }
+      }
+    },
+    "This week can’t be filled as it is. Close this, refresh the schedule and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana no se puede llenar así. Cierra esto, actualiza el horario e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Nothing was filled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se llenó nada."
+          }
+        }
+      }
+    },
+    "The draft is ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador está listo"
+          }
+        }
+      }
+    },
+    "Every staffing need is covered. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo el personal que necesitas está cubierto. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Nothing to fill": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada que llenar"
+          }
+        }
+      }
+    },
+    "The draft already covers every staffing need.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador ya cubre todo el personal que necesitas."
+          }
+        }
+      }
+    },
+    "No one could be added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo añadir a nadie"
+          }
+        }
+      }
+    },
+    "No one available fits the open spots. They’re listed below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie disponible encaja en lo que falta. Lo verás abajo."
+          }
+        }
+      }
+    },
+    "Draft saved, with spots still open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador guardado, pero falta por cubrir"
+          }
+        }
+      }
+    },
+    "Review what’s still short below, then publish when it’s ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa abajo lo que falta y publica cuando esté listo."
+          }
+        }
+      }
+    },
+    "Draft saved before NEVORA finished": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador guardado antes de que NEVORA terminara"
+          }
+        }
+      }
+    },
+    "It reached its search limit. Review what’s still short below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó a su límite de búsqueda. Revisa abajo lo que falta."
+          }
+        }
+      }
+    },
+    "Nothing was filled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se llenó nada"
+          }
+        }
+      }
+    },
+    "These locations need setup first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estas localidades necesitan configuración primero."
+          }
+        }
+      }
+    },
+    "The draft was updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador se actualizó"
+          }
+        }
+      }
+    },
+    "Review the week before you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa la semana antes de publicar."
+          }
+        }
+      }
+    },
+    "The draft changed: %lld added, %lld removed. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador cambió: %lld añadidos, %lld quitados. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Added 1 shift to the draft. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió 1 turno al borrador. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Added %lld shifts to the draft. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadieron %lld turnos al borrador. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "1 more person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona más"
+          }
+        }
+      }
+    },
+    "%lld more people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas más"
+          }
+        }
+      }
+    },
+    "A position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un puesto"
+          }
+        }
+      }
+    },
+    "%@: %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld más"
+          }
+        }
+      }
+    },
+    "Needs a lead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta un líder"
+          }
+        }
+      }
+    },
+    "Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza con los turnos de la semana pasada, deja que NEVORA cree el borrador según el personal que necesitas o añade turnos uno a uno."
+          }
+        }
+      }
+    },
+    "Set minimum staffing and the lead rule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura el personal mínimo y la regla de líder."
+          }
+        }
+      }
+    },
+    "Add at least one coverage period.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade al menos un período de cobertura."
+          }
+        }
+      }
+    },
+    "Fix a position in a coverage period.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrige un puesto en un período de cobertura."
+          }
+        }
+      }
+    },
+    "Choose who can work here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escoge quién puede trabajar aquí."
+          }
+        }
+      }
+    },
+    "Review the scheduling setup.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa la configuración del horario."
+          }
+        }
+      }
+    },
+    "The company isn’t active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La empresa no está activa."
+          }
+        }
+      }
+    },
+    "This location isn’t active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta localidad no está activa."
+          }
+        }
+      }
+    },
+    "Back to the schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver al horario"
+          }
+        }
+      }
+    },
+    "A setup code the tablet scans": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un código que la tableta escanea"
+          }
+        }
+      }
+    },
+    "Add a Clocker tablet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una tableta de Clocker"
+          }
+        }
+      }
+    },
+    "Add a location on the web first, under Settings. A tablet belongs to one location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero añade una localidad en la web, en Configuración. Una tableta pertenece a una sola localidad."
+          }
+        }
+      }
+    },
+    "Anyone with this code can connect a tablet to this location. Close it when you’re done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquier persona con este código puede conectar una tableta en esta localidad. Ciérralo cuando termines."
+          }
+        }
+      }
+    },
+    "Check the name and location, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa el nombre y la localidad, y vuelve a intentar."
+          }
+        }
+      }
+    },
+    "Choose where the tablet will be.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige dónde estará la tableta."
+          }
+        }
+      }
+    },
+    "Connect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        }
+      }
+    },
+    "Get setup code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener código"
+          }
+        }
+      }
+    },
+    "Give the tablet a name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la tableta."
+          }
+        }
+      }
+    },
+    "Good until %@. It works one time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Válido hasta %@. Sirve una sola vez."
+          }
+        }
+      }
+    },
+    "If the tablet connected, you’re all set. If not, get a new code from its row on the web, under Clocker tablets.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la tableta se conectó, ya está todo listo. Si no, obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "Loading your locations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando tus localidades"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t add the tablet right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo añadir la tableta ahora. Intenta de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Name the tablet and choose where it will be. A tablet can’t change location later.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la tableta y elige dónde estará. Una tableta no puede cambiar de localidad después."
+          }
+        }
+      }
+    },
+    "No camera? On the tablet, open the %@ Clocker and type this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Sin cámara? En la tableta, abre el Clocker de %@ y escribe este código."
+          }
+        }
+      }
+    },
+    "No camera? On the tablet, open this location’s Clocker and type this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Sin cámara? En la tableta, abre el Clocker de esta localidad y escribe este código."
+          }
+        }
+      }
+    },
+    "On the tablet, open the camera.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la tableta, abre la cámara."
+          }
+        }
+      }
+    },
+    "Only you see this name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú ves este nombre."
+          }
+        }
+      }
+    },
+    "Open Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Point it at this code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apúntala a este código."
+          }
+        }
+      }
+    },
+    "Setup code for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de configuración para %@"
+          }
+        }
+      }
+    },
+    "Show the code again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar el código otra vez"
+          }
+        }
+      }
+    },
+    "Tablet name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de la tableta"
+          }
+        }
+      }
+    },
+    "Tap the link, then tap Connect tablet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el enlace y luego toca Conectar tableta."
+          }
+        }
+      }
+    },
+    "The code left the screen when you left NEVORA. Show it again: it’s the same code until it’s used or expires.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código se quitó de la pantalla cuando saliste de NEVORA. Muéstralo otra vez: es el mismo código hasta que se use o venza."
+          }
+        }
+      }
+    },
+    "The setup code expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de configuración venció."
+          }
+        }
+      }
+    },
+    "The setup code is ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de configuración está listo."
+          }
+        }
+      }
+    },
+    "The tablet stays on your list. Get a new code from its row on the web, under Clocker tablets.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta sigue en tu lista. Obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "The tablet was added, but its code didn’t reach this phone. Tap Show the code again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta se añadió, pero su código no llegó a este teléfono. Toca Mostrar el código otra vez."
+          }
+        }
+      }
+    },
+    "This setup code was already used or has expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este código de configuración ya se usó o venció."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the tablet was added. Try again: it won’t add a second one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se añadió la tableta. Intenta de nuevo: no se añadirá una segunda."
+          }
+        }
+      }
+    },
+    "You can’t add a tablet to this location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes añadir una tableta en esta localidad."
+          }
+        }
+      }
+    },
+    "Your locations didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus localidades no cargaron."
+          }
+        }
+      }
+    },
+    "You’re offline. No tablet was added. Connect, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. No se añadió ninguna tableta. Conéctate y vuelve a intentar."
+          }
+        }
+      }
+    },
+    "e.g. Front counter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej., Mostrador"
+          }
+        }
+      }
+    },
+    "Due by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora límite: %@"
+          }
+        }
+      }
+    },
+    "%lld of %lld checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld marcadas"
+          }
+        }
+      }
+    },
+    "Done at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %@"
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitida"
+          }
+        }
+      }
+    },
+    "Late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atrasada"
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin empezar"
+          }
+        }
+      }
+    },
+    "You’re offline. Connect to Wi‑Fi or cellular data, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Conéctate a Wi‑Fi o datos móviles e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This checklist changed. It’s up to date now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista cambió. Ya está al día."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm that change. The checklist shows what was saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar ese cambio. La lista muestra lo que se guardó."
+          }
+        }
+      }
+    },
+    "You can’t change this checklist.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes cambiar esta lista."
+          }
+        }
+      }
+    },
+    "This checklist isn’t assigned to you anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista ya no está asignada a ti."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t save that. Check the checklist, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo guardarlo. Revisa la lista e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t save that right now. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo guardarlo ahora. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los días"
+          }
+        }
+      }
+    },
+    "Weekdays": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De lunes a viernes"
+          }
+        }
+      }
+    },
+    "Weekends": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fines de semana"
+          }
+        }
+      }
+    },
+    "Once, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una vez, %@"
+          }
+        }
+      }
+    },
+    "Checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de tareas"
+          }
+        }
+      }
+    },
+    "Skipped today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitida hoy"
+          }
+        }
+      }
+    },
+    "Checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de tareas"
+          }
+        }
+      }
+    },
+    "This checklist isn’t on your list today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista no te toca hoy."
+          }
+        }
+      }
+    },
+    "It may have been reassigned or skipped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que se la hayan asignado a otra persona o que la hayan omitido."
+          }
+        }
+      }
+    },
+    "This checklist didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista no cargó."
+          }
+        }
+      }
+    },
+    "The owner sees it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño ve que está terminada."
+          }
+        }
+      }
+    },
+    "The owner skipped this checklist today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño omitió esta lista hoy."
+          }
+        }
+      }
+    },
+    "Done at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %@."
+          }
+        }
+      }
+    },
+    "Done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada."
+          }
+        }
+      }
+    },
+    "Mark as done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar como terminada"
+          }
+        }
+      }
+    },
+    "Check every item to mark it done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca cada tarea para terminarla."
+          }
+        }
+      }
+    },
+    "Saving": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando"
+          }
+        }
+      }
+    },
+    "Checklists aren’t ready yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas aún no están listas"
+          }
+        }
+      }
+    },
+    "Your company’s NEVORA doesn’t have checklists yet. They’ll show here once it does.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El NEVORA de tu compañía aún no tiene listas de tareas. Aparecerán aquí cuando las tenga."
+          }
+        }
+      }
+    },
+    "Checklists didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas no se actualizaron."
+          }
+        }
+      }
+    },
+    "No checklists yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay listas"
+          }
+        }
+      }
+    },
+    "Make an opening or closing checklist. The person you choose checks each item on their phone, and you see when it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una lista de apertura o de cierre. La persona que escojas marca cada tarea en su teléfono, y tú ves cuándo la termina."
+          }
+        }
+      }
+    },
+    "Checklists didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas no cargaron."
+          }
+        }
+      }
+    },
+    "New checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva lista"
+          }
+        }
+      }
+    },
+    "1 checklist needs its next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lista necesita sus próximos días"
+          }
+        }
+      }
+    },
+    "%lld checklists need their next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas necesitan sus próximos días"
+          }
+        }
+      }
+    },
+    "NEVORA plans 30 days at a time. Add the next days so people keep seeing them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA planifica 30 días a la vez. Añade los próximos días para que el equipo las siga viendo."
+          }
+        }
+      }
+    },
+    "Add the next days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir los próximos días"
+          }
+        }
+      }
+    },
+    "Previous day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día anterior"
+          }
+        }
+      }
+    },
+    "Next day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día siguiente"
+          }
+        }
+      }
+    },
+    "Today’s checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de hoy"
+          }
+        }
+      }
+    },
+    "Checklists this day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listas de este día"
+          }
+        }
+      }
+    },
+    "No checklists are due this day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna lista vence este día."
+          }
+        }
+      }
+    },
+    "1 late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 atrasada"
+          }
+        }
+      }
+    },
+    "%lld late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld atrasadas"
+          }
+        }
+      }
+    },
+    "Your checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus listas"
+          }
+        }
+      }
+    },
+    "Opening, closing or any routine": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura, cierre o cualquier rutina"
+          }
+        }
+      }
+    },
+    "by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hasta las %@"
+          }
+        }
+      }
+    },
+    "Next days added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximos días añadidos."
+          }
+        }
+      }
+    },
+    "Reopen this checklist?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reabrir esta lista?"
+          }
+        }
+      }
+    },
+    "Skip this checklist today?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Omitir esta lista hoy?"
+          }
+        }
+      }
+    },
+    "This checklist isn’t on this day anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista ya no está en este día."
+          }
+        }
+      }
+    },
+    "Reopen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reabrir"
+          }
+        }
+      }
+    },
+    "Checklist reopened. %@ can check it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista reabierta. %@ puede marcarla otra vez."
+          }
+        }
+      }
+    },
+    "Checklist skipped today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista omitida hoy."
+          }
+        }
+      }
+    },
+    "Every item is unchecked, and %@ checks them again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las tareas quedan sin marcar, y %@ las marca otra vez."
+          }
+        }
+      }
+    },
+    "Skip today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir hoy"
+          }
+        }
+      }
+    },
+    "%@ won’t need to do it today. Other days don’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no tendrá que hacerla hoy. Los otros días no cambian."
+          }
+        }
+      }
+    },
+    "They": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La persona"
+          }
+        }
+      }
+    },
+    "This person isn’t active anymore. Skip today’s checklist, or stop the checklist.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona ya no está activa. Omite la lista de hoy o detén la lista."
+          }
+        }
+      }
+    },
+    "Done at %@ by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminada a las %1$@ por %2$@"
+          }
+        }
+      }
+    },
+    "Stop this checklist?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Detener esta lista?"
+          }
+        }
+      }
+    },
+    "This checklist was stopped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta lista se detuvo."
+          }
+        }
+      }
+    },
+    "1 item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 tarea"
+          }
+        }
+      }
+    },
+    "%lld items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tareas"
+          }
+        }
+      }
+    },
+    "Stop this checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener esta lista"
+          }
+        }
+      }
+    },
+    "Stop checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener lista"
+          }
+        }
+      }
+    },
+    "Checklist stopped. Days already planned stay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista detenida. Los días ya planificados se quedan."
+          }
+        }
+      }
+    },
+    "NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no planificará más días. Los días ya planificados, hasta 30 días adelante, se quedan. Omite los que no necesites."
+          }
+        }
+      }
+    },
+    "Your locations and team didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus localidades y tu equipo no cargaron."
+          }
+        }
+      }
+    },
+    "Planning the next 30 days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificando los próximos 30 días"
+          }
+        }
+      }
+    },
+    "Checklist created.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista creada."
+          }
+        }
+      }
+    },
+    "Checklist created. %@ sees it on the days it’s due.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista creada. %@ la ve los días que le toca."
+          }
+        }
+      }
+    },
+    "Create checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear lista"
+          }
+        }
+      }
+    },
+    "Start from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar con"
+          }
+        }
+      }
+    },
+    "Opening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura"
+          }
+        }
+      }
+    },
+    "Closing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierre"
+          }
+        }
+      }
+    },
+    "Unlock and turn on the lights": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir y encender las luces"
+          }
+        }
+      }
+    },
+    "Turn on the equipment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encender los equipos"
+          }
+        }
+      }
+    },
+    "Count the cash drawer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar la caja"
+          }
+        }
+      }
+    },
+    "Check today’s schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar el horario de hoy"
+          }
+        }
+      }
+    },
+    "Clean and restock": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpiar y reponer"
+          }
+        }
+      }
+    },
+    "Turn off the equipment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar los equipos"
+          }
+        }
+      }
+    },
+    "Lock the doors and set the alarm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar las puertas y activar la alarma"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        }
+      }
+    },
+    "e.g. Opening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej., Apertura"
+          }
+        }
+      }
+    },
+    "Give the checklist a name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre a la lista."
+          }
+        }
+      }
+    },
+    "Choose where it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige dónde se hace."
+          }
+        }
+      }
+    },
+    "Choose who does it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige quién la hace."
+          }
+        }
+      }
+    },
+    "It shows on their phone on the days they’re on the published schedule at this location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le aparece en su teléfono los días que tiene turno publicado en esta localidad."
+          }
+        }
+      }
+    },
+    "Choose a location first": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero elige una localidad"
+          }
+        }
+      }
+    },
+    "No one works here yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía nadie trabaja aquí"
+          }
+        }
+      }
+    },
+    "Who does it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién la hace"
+          }
+        }
+      }
+    },
+    "Pick at least one day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige al menos un día."
+          }
+        }
+      }
+    },
+    "Some days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos días"
+          }
+        }
+      }
+    },
+    "Once": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una vez"
+          }
+        }
+      }
+    },
+    "Due by": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora límite"
+          }
+        }
+      }
+    },
+    "Add at least one item.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade al menos una tarea."
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tareas"
+          }
+        }
+      }
+    },
+    "%lld of 30 items": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de 30 tareas"
+          }
+        }
+      }
+    },
+    "Add an item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una tarea"
+          }
+        }
+      }
+    },
+    "Item": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea"
+          }
+        }
+      }
+    },
+    "Remove item %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la tarea %lld"
+          }
+        }
+      }
+    },
+    "Item %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea %lld"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subir"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajar"
+          }
+        }
+      }
+    },
+    "Anything they should know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que deba saber"
+          }
+        }
+      }
+    },
+    "1 checklist is late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 lista está atrasada"
+          }
+        }
+      }
+    },
+    "%lld checklists are late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld listas están atrasadas"
+          }
+        }
+      }
+    },
+    "Opening, closing and other routines": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura, cierre y otras rutinas"
           }
         }
       }
