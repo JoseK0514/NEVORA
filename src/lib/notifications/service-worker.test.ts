@@ -189,7 +189,7 @@ describe('portal service worker source', () => {
     expect(h.notices).toHaveLength(1); expect(JSON.stringify(h.notices[0].data)).not.toContain('private');
   });
   // MISSED_CLOCK_IN (Dec 2, 2026) is new: it has only its current pair, never a legacy one.
-  const LEGACY_KINDS=PUSH_KINDS.filter(kind=>!['MISSED_CLOCK_IN','CHECKLIST_DUE','CHECKLIST_LATE'].includes(kind));
+  const LEGACY_KINDS=PUSH_KINDS.filter(kind=>!['MISSED_CLOCK_IN','CHECKLIST_DUE','CHECKLIST_LATE','OPEN_SHIFT_CLAIM'].includes(kind));
   it.each([...LEGACY_KINDS])('retains exact legacy copy pairs for queued %s envelopes',async kind=>{
     const pair=kind==='COMMUNICATION'?['NEVORA update','Open NEVORA to review an update.']
       :['SCHEDULE_PUBLISHED','SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(kind)?['Your NEVORA Schedule Is Ready','Open NEVORA to review your schedule.']
@@ -198,6 +198,11 @@ describe('portal service worker source', () => {
       :['NEVORA Request Update','Open NEVORA to review your pending task.'];
     const h=harness();await h.message('SET_OWNER');await h.push({...envelope,kind,title:pair[0],body:pair[1]});
     expect(h.notices).toHaveLength(1);
+  });
+  it('rejects private or mismatched open-shift claim copy',async()=>{
+    for(const [title,body] of [['NEVORA Request Update','Open NEVORA to review your pending task.'],['Fictional employee claimed it','Open NEVORA to review it.']]){
+      const h=harness();await h.message('SET_OWNER');await h.push({...envelope,kind:'OPEN_SHIFT_CLAIM',title,body});expect(h.notices).toEqual([]);
+    }
   });
   it('shows the missed clock-in alert only with its own generic pair',async()=>{
     const shown=harness();await shown.message('SET_OWNER');await shown.push({...envelope,kind:'MISSED_CLOCK_IN',title:'Someone hasn\u2019t clocked in',body:'Open NEVORA to see who.'});

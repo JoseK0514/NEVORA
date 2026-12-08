@@ -1,5 +1,7 @@
 import 'server-only';
 
+import {openShiftClaimIntents} from '../notifications/open-shift-claim';
+import {notificationIntentStatements} from './notifications';
 import { randomUUID } from 'node:crypto';
 import { shiftBoundaryInstants } from '../business-time';
 import { isOperationalAuthorizationError } from '../company-access/operational-scope.server';
@@ -354,7 +356,9 @@ async function claimPosting(proof: SessionMutationProof, id: string, executor: S
   await mutationTransaction(executor, [
     ...generationMutationGuards(source, [weekStart]),
     ...workspaceReadGuard(workspace).slice(1), employeeLock(employeeId), ...session,
-    claim, ...prepared.statements, ...session, deadline,
+    claim, ...prepared.statements,
+    ...(requiresOwner?notificationIntentStatements(openShiftClaimIntents({id,assignmentId,startsAt:posting.startsAt,observedAt,recipients:state.recipients,config})):[]),
+    ...session, deadline,
   ]);
   return { state: 'claimed', id, assignmentId, visibility };
 }

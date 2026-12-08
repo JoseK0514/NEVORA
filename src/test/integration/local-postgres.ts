@@ -111,6 +111,7 @@ export const CURRENT_MIGRATIONS = [
   '0109_offline_clocker_review_and_owner_finalization.sql',
   '0111_schedule_generation_undo.sql',
   '0112_staff_task_continuation.sql',
+  '0113_open_shift_claim_notifications.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

@@ -106,6 +106,7 @@ public struct InboxItem: Codable, Equatable, Sendable, Identifiable {
         switch type ?? "" {
         case "CHECKLIST_DUE": return .checklistDue
         case "CHECKLIST_LATE": return .checklistLate
+        case "OPEN_SHIFT_CLAIM": return .openShiftClaim
         case "MANAGER_REVIEW", "COVERAGE_ATTENTION": return .thingsWaiting
         case "PAYROLL_PREPARATION": return .payrollPreparation
         case "PAYROLL_STATEMENT": return .payStatementUpdate
@@ -160,7 +161,7 @@ public enum InboxHeadline: Equatable, Sendable {
     case availabilityDue, availabilitySent, availabilityReminder, updateToConfirm, updateShared, payStatementShared
     // Owner
     case thingsWaiting, payrollPreparation, payStatementUpdate, teamUpdate, scheduleUpdate, timeOffUpdate, calloutUpdate
-    case shiftRequestUpdate, availabilityUpdate, missedClockIn, clockerPhoto
+    case shiftRequestUpdate, availabilityUpdate, missedClockIn, clockerPhoto, openShiftClaim
     // Either
     case selfTest, other, checklistDue, checklistLate
 }

@@ -7,7 +7,7 @@ type Presentation = { destination: string; action: string };
 
 const FIXED_LABELS = [
   'Checklist reminder', 'Checklist due soon', 'Checklist overdue',
-  'Schedule published', 'Schedule updated', 'Review your schedule',
+  'Open shift claimed', 'Schedule published', 'Schedule updated', 'Review your schedule',
   'Time off approved', 'Time off declined', 'Time off cancelled', 'Can’t-work request approved',
   'Can’t-work request declined', 'Swap request', 'Swap approved',
   'Swap declined', 'Cover approved', 'Cover declined',
@@ -50,7 +50,9 @@ export type NotificationTextCopy = typeof en;
 
 const es: NotificationTextCopy = {
   titles: {
-    'Checklist reminder': 'Recordatorio de lista', 'Checklist due soon': 'Lista por vencer', 'Checklist overdue': 'Lista atrasada',    'Schedule published': 'Horario publicado', 'Schedule updated': 'Horario actualizado', 'Review your schedule': 'Revisa tu horario',
+    'Checklist reminder': 'Recordatorio de lista', 'Checklist due soon': 'Lista por vencer', 'Checklist overdue': 'Lista atrasada',
+    'Open shift claimed':'Turno reclamado',
+    'Schedule published': 'Horario publicado', 'Schedule updated': 'Horario actualizado', 'Review your schedule': 'Revisa tu horario',
     'Time off approved': 'Días libres aprobados', 'Time off declined': 'Días libres rechazados', 'Time off cancelled': 'Días libres cancelados',
     'Can’t-work request approved': 'Solicitud de no puedo trabajar aprobada', 'Can’t-work request declined': 'Solicitud de no puedo trabajar rechazada',
     'Swap request': 'Solicitud de intercambio', 'Swap approved': 'Intercambio aprobado', 'Swap declined': 'Intercambio rechazado',

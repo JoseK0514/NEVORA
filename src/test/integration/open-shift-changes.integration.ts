@@ -13,6 +13,7 @@ import { addDays } from '../../lib/date-utils';
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
 import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import { executeOpenShift, listClaimableOpenShifts, readManagedOpenShifts } from '../../lib/data/open-shifts.server';
+import {readPortalNotificationList} from '../../lib/data/portal-notification-list.server';
 import { readToday } from '../../lib/data/today.server';
 import { projectOwnerToday } from '../../lib/native-api/owner';
 import { readOwnerPublishReview } from '../../lib/native-api/owner-schedule.server';
@@ -944,4 +945,56 @@ it('identifies approved time off on a pending overnight request, even when intak
     request:true,confirmWarnings:true},executor)).rejects.toMatchObject({code:'APPROVED_TIME_OFF'});
   await f.q("UPDATE time_off_requests SET status='CANCELLED',cancelled_by='owner',cancelled_at=clock_timestamp() WHERE id='round3-leave'");
   expect(await request()).toMatchObject({requestState:'PENDING',conflictsWithTimeOff:false,requestable:true});
+});
+
+
+it.each(['accepted','removed','published','role-changed'] as const)('Owner claim alert is atomic, replay-safe and rechecked before fake delivery (%s)',async phase=>{
+ const owned=await createOpenShiftFixture(true);
+ try {
+  const ex=owned.db.executor, posting=post('2037-03-10'), owner=owned.owner;
+  await saveOpenShiftOwnerConfirmation(owner,true,ex);
+  const subscriptions=sqlSubscriptionRepository(ex), configBase=await loadWorkspaceNotificationConfig(process.env,ex);
+  const environment=configBase.environment, key=Buffer.alloc(32,5), deliveries=sqlDeliveryRepository(environment,ex);
+  const enrollment={employeeId:owner.employee.id,installationHash:createHash('sha256').update('claim-owner-'+phase).digest('hex'),environment,
+    endpointFingerprint:'claim-owner-'+phase,encryptedMaterial:'temporary',sessionHash:owner.sessionTokenHash,generation:randomUUID(),expectedGeneration:null,expiresAt:null};
+  const pair=createECDH('prime256v1');pair.setPrivateKey(Buffer.alloc(32,1));
+  enrollment.encryptedMaterial=encryptSubscriptionMaterial({endpoint:'https://fcm.googleapis.com/fcm/send/FICTIONAL-owner-never-contact',expirationTime:null,
+    keys:{p256dh:pair.getPublicKey().toString('base64url'),auth:Buffer.alloc(16,2).toString('base64url')}},key,enrollment);
+  await subscriptions.enroll(enrollment);
+  expect(await executeOpenShift(owner,posting,ex)).toMatchObject({state:'posted'});
+  const receipt=await executeOpenShift(first,claim(posting.id),ex);
+  expect(receipt).toMatchObject({state:'claimed',visibility:'pending'});
+  if(receipt.state!=='claimed')throw Error('Missing claim');
+  expect(await executeOpenShift(first,claim(posting.id),ex)).toEqual(receipt);
+  const intents=await owned.q("SELECT id,employee_id FROM notifications WHERE source_kind='OPEN_SHIFT_CLAIM' AND source_id=$1",[posting.id]);
+  expect(intents).toHaveLength(1);expect(intents[0].employee_id).toBe(owner.employee.id);
+  const id=String(intents[0].id), state=sqlNotificationStateRepository(ex), intent=(await state.findIntent(id))!;
+  expect((await state.check(intent,owner.employee.id,new Date())).deliverable).toBe(true);
+  expect((await state.check(intent,first.employee.id,new Date())).deliverable).toBe(false);
+  await owned.q("UPDATE notifications SET due_at=clock_timestamp()-interval '1 second' WHERE id=$1",[id]);
+  const inbox=await readPortalNotificationList(owner,environment,ex);
+  expect(inbox).toMatchObject({state:'ready',items:expect.arrayContaining([expect.objectContaining({id,label:'Open shift claimed'})])});
+  const observed=new Date(),day=businessDate(observed,configBase.policy.timeZone);
+  let deliveryNow=new Date(localDateTimeToInstant(`${day}T12:00`,configBase.policy.timeZone));
+  if(deliveryNow>observed)deliveryNow=new Date(localDateTimeToInstant(`${addDays(day,-1)}T12:00`,configBase.policy.timeZone));
+  await owned.q("UPDATE notifications SET due_at=$2::timestamptz-interval '1 second' WHERE id=$1",[id,deliveryNow.toISOString()]);
+  await deliveries.materialize([id]);
+  await owned.q("UPDATE push_deliveries SET status='retry_pending' WHERE notification_id=$1",[id]);
+  let sent=0,changed=false;
+  const mutate=async()=>{
+    if(changed||phase==='accepted')return;changed=true;
+    if(phase==='removed')await owned.q('DELETE FROM shifts WHERE id=$1',[receipt.assignmentId]);
+    if(phase==='published')await publishRevision({weekStart:'2037-03-09',locationId:'loc-1',managerId:owner.employee.id,proof:owner},ex);
+    if(phase==='role-changed')await owned.q("UPDATE employees SET role='MANAGER' WHERE id=$1",[owner.employee.id]);
+  };
+  const config={...configBase,featureEnabled:true,deliveryEnabled:true,testDeliveryEnabled:true,testAccountIds:[owner.employee.id],subscriptionEncryptionKey:key.toString('base64url')};
+  const deps={executor:ex,config,clock:()=>deliveryNow,subscriptions,deliveries:{...deliveries,claim:async(input:Parameters<typeof deliveries.claim>[0])=>{
+    const result=await deliveries.claim(input);await mutate();return result;
+  }},state,sender:{send:async()=>{sent++;return {kind:'accepted' as const};}}};
+  const report=await runDispatch({mode:'retry',deps});
+  expect(report.claimed).toBe(1);expect(report.accepted).toBe(phase==='accepted'?1:0);expect(sent).toBe(phase==='accepted'?1:0);
+  if(phase!=='accepted')expect(report.cancelled).toBe(1);
+  expect((await runDispatch({mode:'retry',deps})).claimed).toBe(0);
+  expect(sent).toBe(phase==='accepted'?1:0);
+ }finally{await owned.db.dispose();}
 });

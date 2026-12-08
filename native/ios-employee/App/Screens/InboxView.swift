@@ -199,6 +199,7 @@ struct InboxRow: View {
         .accessibilityLabel(Text(verbatim: [words.title, item.needsAction ? String(localized: "Action needed") : nil, detail,
                                             item.read ? nil : String(localized: "Unread")].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityAddTraits(.isButton)
+        .accessibilityValue(opening ? Text("Opening notification") : Text(verbatim: ""))
         .accessibilityIdentifier("inbox.row.\(item.id)")
     }
 }
@@ -278,6 +279,7 @@ struct InboxWords {
         case .calloutUpdate: String(localized: "Can’t-work request")
         case .shiftRequestUpdate: String(localized: "Shift request")
         case .availabilityUpdate: String(localized: "Availability changed")
+        case .openShiftClaim: String(localized: "Open shift claimed")
         case .missedClockIn: String(localized: "Someone hasn’t clocked in")
         case .clockerPhoto: String(localized: "A punch photo needs review")
         case .selfTest: String(localized: "Notification test")
@@ -287,7 +289,7 @@ struct InboxWords {
 
     static func glyph(_ item: InboxItem) -> String {
         switch item.kind ?? "" {
-        case "SCHEDULE": "calendar"
+        case "SCHEDULE", "OPEN_SHIFT_CLAIM": "calendar"
         case "TIME_OFF": "timeOff"
         case "EXCHANGE": "swap"
         case "CALLOUT": "cantWork"

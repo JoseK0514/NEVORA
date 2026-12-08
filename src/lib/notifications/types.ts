@@ -11,7 +11,7 @@ import type { WeekSettings } from '../data/week-settings';
 import type { AvailabilitySubmissionListItem } from '../data/availability-submissions';
 
 export type PushEnvironment = 'test' | 'production';
-export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT' | 'MISSED_CLOCK_IN' | 'STAFF_TASK';
+export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT' | 'MISSED_CLOCK_IN' | 'STAFF_TASK' | 'OPEN_SHIFT_CLAIM';
 /** SELF_TEST id = internal subscription id, version = verified ownership generation. */
 export type SourceRef = { kind: SourceKind; id: string; version: string };
 /** Durable logical intent, independent of device delivery attempts. dueAt/expiresAt
@@ -37,6 +37,7 @@ export type ScheduleSourceSnapshot = SnapshotBase<'SCHEDULE'> & {
 };
 export type SourceSnapshot =
   | (SnapshotBase<'STAFF_TASK'> & {kind:'STAFF_TASK';employeeId:string;locationId:string;dueAt:string;reminderAt:string|null;expiresAt:string})
+  | (SnapshotBase<'OPEN_SHIFT_CLAIM'> & {kind:'OPEN_SHIFT_CLAIM';locationId:string;date:string;startsAt:string;employeeName:string})
   | (SnapshotBase<'COMMUNICATION'> & {kind:'COMMUNICATION';recipientIds:readonly string[];missingAcknowledgementRecipientIds?:readonly string[];expiresAt:string|null})
   | ScheduleSourceSnapshot
   | (SnapshotBase<'TIME_OFF'> & { kind: 'TIME_OFF'; record: TimeOffListItem })

@@ -1,4 +1,5 @@
 import {readChecklistReminderSource} from '../staff-tasks/maintenance.server';
+import {openShiftClaimSourceSql} from '../notifications/open-shift-claim';
 import {notificationOperationalRecipientSql} from './notification-operational-sql';
 import {isOperationalReviewRecipient,operationalNotificationAllowed} from '../notifications/operational-access';
 import {communicationDevelopmentAllowedSql,communicationRecipientAllowedSql} from '../communications/sql';
@@ -99,7 +100,7 @@ export const notificationReadSql = {
       FROM schedule_week_settings WHERE week_start=${week}`,
 };
 
-const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MISSED_CLOCK_IN','STAFF_TASK'];
+const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MISSED_CLOCK_IN', 'STAFF_TASK', 'OPEN_SHIFT_CLAIM'];
 function instant(value: unknown): string | null {
     const time = value instanceof Date ? value.getTime() : Date.parse(String(value));
     return Number.isFinite(time) ? new Date(time).toISOString() : null;
@@ -170,6 +171,10 @@ export function sqlNotificationStateRepository(executor: SqlExecutor = neonNotif
                 if(!source.version.startsWith('r:') && source.version===record.status && (record.requestRevision??1)===1)snapshot.source.version=source.version;
                 return snapshot;
             }
+            if(source.kind==='OPEN_SHIFT_CLAIM') {
+                const [claim]=await executor.query<{id:string;version:string;updatedAt:string;locationId:string;date:string;startsAt:string;employeeName:string}>({text:openShiftClaimSourceSql(),values:[source.id]});
+                return claim?{...claim,kind:'OPEN_SHIFT_CLAIM',source:{kind:'OPEN_SHIFT_CLAIM',id:claim.id,version:claim.version}}:null;
+            }
             if (source.kind === 'SCHEDULE') {
                 const state = await readNotificationWeekState([source.id], executor);
                 return scheduleSourceSnapshot(state,source.id);
@@ -234,6 +239,7 @@ export function sqlNotificationStateRepository(executor: SqlExecutor = neonNotif
                 }
                 const locationIds=source?.kind==='EXCHANGE' ? [source.record.sourceShift.locationId,...(source.record.targetShift ? [source.record.targetShift.locationId] : [])]
                     : source?.kind==='CALLOUT' ? [source.record.locationId]
+                    : source?.kind==='OPEN_SHIFT_CLAIM' ? [source.locationId]
                     : source?.kind==='MISSED_CLOCK_IN' ? [source.shift.locationId]
                     : source?.kind==='SCHEDULE' && recipient ? [...source.previousShifts,...source.currentShifts].filter(s=>canAccessPublishedAssignment(recipient,s)).map(s=>s.locationId) : [];
                 if(locationIds.length) {
@@ -319,6 +325,9 @@ export function evaluateNotificationSource(intent: NotificationIntent, recipient
             if (!isSelfServiceRecipient(recipient) || !acknowledgement.needsAcknowledgement || !Number.isFinite(nextShift)) return rejected(intent,'acknowledgement_resolved');
             expiry = Math.min(expiry,nextShift,Date.parse(projection.publishedAt)+7*86400000,notificationBoundary(`${addDays(source.revision.weekStart,7)}T00:00`,policy.timeZone));
         }
+    } else if(source.kind==='OPEN_SHIFT_CLAIM') {
+        if(recipient.role!=='OWNER'||intent.type!=='OPEN_SHIFT_CLAIM'||intent.purpose!=='EVENT')return rejected(intent,'claim_access_lost');
+        expiry=Math.min(expiry,Date.parse(source.startsAt));
     } else if (source.kind==='AVAILABILITY') {
         const deadline = Date.parse(source.settings.availabilityDeadline ?? '');
         if (intent.purpose!=='REMINDER' || !isSelfServiceRecipient(recipient) || source.submissions.some(s=>s.employeeId===recipient.employeeId && s.submitted)) return rejected(intent,'availability_resolved');

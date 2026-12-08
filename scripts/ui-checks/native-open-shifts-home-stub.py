@@ -30,6 +30,11 @@ class Handler(BaseHTTPRequestHandler):
         elif path.endswith('/owner/me'): body=owner
         elif path.endswith('/owner/today'): body=today
         elif path.endswith('/owner/requests'): body=requests
+        elif path.endswith('/owner/notifications'):
+            body={'apiVersion':1,'state':'opened','destination':{'screen':'home'}} if self.command=='POST' else {
+                'apiVersion':1,'state':'ready','timeZone':'America/Puerto_Rico','complete':True,'unread':1,
+                'items':[{'id':'claim-notice','kind':'OPEN_SHIFT_CLAIM','type':'OPEN_SHIFT_CLAIM','at':'2026-12-08T17:00:00Z',
+                'read':False,'action':'available','outcome':None,'names':['Sofía Marrero'],'count':None,'subject':None}]}
         elif path.endswith('/owner/open-shifts'):
             body=board
             today['pendingOpenShiftClaims']=0 # Another fictional Owner publishes while this board is open.

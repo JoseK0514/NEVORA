@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Opening notification": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo notificación"
+          }
+        }
+      }
+    },
+    "Open shift claimed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno reclamado"
+          }
+        }
+      }
+    },
     "1 claimed shift to confirm": {
       "localizations": {
         "es": {

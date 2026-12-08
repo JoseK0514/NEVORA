@@ -191,6 +191,8 @@ function validEnvelope(value) {
     title = 'Your NEVORA Schedule Changed'; body = 'Open NEVORA to review your schedule.';
   } else if (value.kind === 'COVERAGE_ATTENTION') {
     title = 'Coverage Needs Attention'; body = 'Open NEVORA to review coverage.';
+  } else if (value.kind === 'OPEN_SHIFT_CLAIM') {
+    title = 'Open shift claimed'; body = 'Open NEVORA to review it.';
   } else if (value.kind === 'MISSED_CLOCK_IN') {
     // New kind (Dec 2, 2026): it has no legacy pair, only the current one below.
     title = null; body = null;

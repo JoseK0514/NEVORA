@@ -20,6 +20,12 @@ struct InboxTests {
         InboxItem(id: "n", kind: kind, type: type, at: .now, read: false, action: action, outcome: outcome, names: names, count: count)
     }
 
+    @Test func ownerSeesAnOpenShiftClaimHeadline() throws {
+        let claim = Self.list.replacingOccurrences(of: "MISSED_CLOCK_IN", with: "OPEN_SHIFT_CLAIM")
+        let inbox = try JSONDecoder.nevora.decode(Inbox.self, from: Data(claim.utf8))
+        #expect(inbox.items[0].headline(owner: true) == .openShiftClaim)
+    }
+
     @Test func readsTheListAndItsUnreadCount() async throws {
         let transport = StubTransport()
         let store = InboxStore(app: await signedIn(transport), owner: true)
