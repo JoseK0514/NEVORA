@@ -259,6 +259,7 @@ struct DeleteAccountView: View {
     /// An Owner's company: whether they are its only Owner, and a closure waiting for its date (Phase 0B).
     @State private var company: WorkspaceClosureStatus?
     @State private var done: String?
+    @State private var managing = false
     @FocusState private var focused: Bool
 
     private var timeZone: String { app.owner?.profile.timeZone ?? TimeZone.current.identifier }
@@ -269,7 +270,7 @@ struct DeleteAccountView: View {
             if let status = status.value {
                 if let open = status.request {
                     InsetNote(icon: "check", tone: .success, title: Text("Account deletion requested"),
-                              detail: Text("Quote reference \(open.reference) when you email support@thevelani.com.")).card(padding: 0)
+                              detail: Text("We finish within 30 days. Quote reference \(open.reference) when you email support@thevelani.com.")).card(padding: 0)
                 } else if !status.enabled {
                     // Only while the policy pages aren't published, which an App Store build can't ship without.
                     support
@@ -283,6 +284,7 @@ struct DeleteAccountView: View {
                     }
                 } else {
                     explanation
+                    if company?.billing?.source == .apple { appStore }
                     form
                 }
             } else if status.error != nil {
@@ -314,10 +316,29 @@ struct DeleteAccountView: View {
             RowDivider(inset: NV.Space.inset + 48)
             point("lock", Text("Some attendance and pay records may have to be kept for your employer’s legal obligations."))
             RowDivider(inset: NV.Space.inset + 48)
-            point("briefcase", Text("It doesn’t end your job. Talk to your manager about that."))
+            RowDivider(inset: NV.Space.inset + 48)
+            point("clock", Text("We finish within 30 days. If we have your email, we tell you when it’s done."))
+            RowDivider(inset: NV.Space.inset + 48)
+            // An Owner reaches this only while another Owner stays (SoleOwnerExit handles the only Owner).
+            if app.owner != nil { point("briefcase", Text("Your company stays open, and its other Owners keep running it.")) }
+            else { point("briefcase", Text("It doesn’t end your job. Talk to your manager about that.")) }
             Spacer().frame(height: 6)
         }
         .card(padding: 0)
+    }
+
+    /// Apple bills an App Store subscription to whoever bought it, and NEVORA can't cancel it, so an Owner hears that
+    /// before deleting (Apple's account-deletion guidance). Same words and button as closing the company.
+    private var appStore: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Note(tone: .warning, title: Text("Cancel your App Store subscription"),
+                 detail: Text("If you subscribed with your Apple Account, deleting your account doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions."))
+            Button { managing = true } label: { Text("Manage subscription") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("delete.manageSubscription")
+        }
+        .card(padding: 18)
+        .manageSubscriptionsSheet(isPresented: $managing)
     }
 
     private func point(_ icon: String, _ text: Text) -> some View {
@@ -406,7 +427,7 @@ struct DeleteAccountView: View {
     }
 }
 
-/// Filled red pill for the one irreversible action. Same size and press as the primary button.
+/// Filled red button for the one irreversible action. Same size and press as the primary button.
 struct DangerButtonStyle: ButtonStyle {
     var busy = false
     @Environment(\.isEnabled) private var enabled
@@ -417,7 +438,7 @@ struct DangerButtonStyle: ButtonStyle {
             .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(enabled || busy ? NV.Color.red.opacity(configuration.isPressed || busy ? 0.85 : 1) : NV.Color.disabledFill))
+            .background(NV.buttonShape.fill(enabled || busy ? NV.Color.red.opacity(configuration.isPressed || busy ? 0.85 : 1) : NV.Color.disabledFill))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }

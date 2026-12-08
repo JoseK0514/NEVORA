@@ -100,8 +100,8 @@ struct InboxSheet: View {
             if filter == .unread {
                 Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("Nothing unread right now."))
             } else {
-                StatePanel(tone: .info, icon: "notifications", title: Text("No notifications yet."),
-                           message: owner ? Text("Requests, missed clock-ins and team news show here.") : Text("Schedule, request and pay news shows here."))
+                Moment(art: .nothingYet, title: Text("No notifications yet"),
+                       message: owner ? Text("Requests, missed clock-ins and team news show here.") : Text("Schedule, request and pay news shows here."))
             }
         }
         .accessibilityIdentifier("inbox.empty")

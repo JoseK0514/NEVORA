@@ -2321,6 +2321,16 @@
         }
       }
     },
+    "Approve timecards": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar tarjetas de tiempo"
+          }
+        }
+      }
+    },
     "Approve week": {
       "localizations": {
         "es": {
@@ -3347,6 +3357,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige Aprobar o Rechazar. La persona recibe una notificación con tu respuesta."
+          }
+        }
+      }
+    },
+    "Choose Approve week for one person, or Approve all clean for everyone with nothing to fix.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Aprobar semana para una persona, o Aprobar todas las limpias para todos los que no tienen nada que corregir."
           }
         }
       }
@@ -5541,6 +5561,16 @@
         }
       }
     },
+    "Fix anything under Fix before approving. Choose Fix time on a shift to change its times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrige lo que aparezca en Corrige antes de aprobar. Elige Corregir hora en un turno para cambiar sus horas."
+          }
+        }
+      }
+    },
     "Fix before approving": {
       "localizations": {
         "es": {
@@ -6117,6 +6147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si te suscribiste con otra Cuenta de Apple, inicia sesión con ella en Configuración del iPhone y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "If you subscribed with your Apple Account, deleting your account doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si te suscribiste con tu cuenta de Apple, borrar tu cuenta no la detiene. Cancélala aquí o en Configuración del iPhone: toca tu nombre y luego Suscripciones."
           }
         }
       }
@@ -7531,12 +7571,12 @@
         }
       }
     },
-    "No notifications yet.": {
+    "No notifications yet": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todavía no tienes notificaciones."
+            "value": "Todavía no tienes notificaciones"
           }
         }
       }
@@ -8611,6 +8651,16 @@
         }
       }
     },
+    "Open More, then Timecards, and go to the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Más y luego Tarjetas de tiempo, y ve a la semana."
+          }
+        }
+      }
+    },
     "Open NEVORA on the web": {
       "localizations": {
         "es": {
@@ -9111,6 +9161,16 @@
         }
       }
     },
+    "Payroll is on the web. Sign in to NEVORA on a computer to run it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La nómina está en la web. Entra a NEVORA en una computadora para procesarla."
+          }
+        }
+      }
+    },
     "Payroll preparation changed": {
       "localizations": {
         "es": {
@@ -9487,16 +9547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acciones rápidas"
-          }
-        }
-      }
-    },
-    "Quote reference %@ when you email support@thevelani.com.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menciona la referencia %@ cuando escribas a support@thevelani.com."
           }
         }
       }
@@ -13651,26 +13701,6 @@
         }
       }
     },
-    "Timecards and payroll": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tarjetas de tiempo y nómina"
-          }
-        }
-      }
-    },
-    "Timecards and payroll are on the web. Sign in to NEVORA on a computer to approve time and run payroll.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las tarjetas de tiempo y la nómina están en la web. Entra a NEVORA en una computadora para aprobar el tiempo y procesar la nómina."
-          }
-        }
-      }
-    },
     "Timecards didn’t load.": {
       "localizations": {
         "es": {
@@ -14821,6 +14851,26 @@
         }
       }
     },
+    "We finish within 30 days. If we have your email, we tell you when it’s done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminamos en un plazo de 30 días. Si tenemos tu correo, te avisamos cuando esté listo."
+          }
+        }
+      }
+    },
+    "We finish within 30 days. Quote reference %@ when you email support@thevelani.com.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminamos en un plazo de 30 días. Menciona la referencia %@ cuando escribas a support@thevelani.com."
+          }
+        }
+      }
+    },
     "We send their sign-in invitation here.": {
       "localizations": {
         "es": {
@@ -15627,6 +15677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu compañía está lista"
+          }
+        }
+      }
+    },
+    "Your company stays open, and its other Owners keep running it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu empresa sigue abierta y los otros dueños la siguen administrando."
           }
         }
       }
@@ -16541,22 +16601,22 @@
         }
       }
     },
-    "You’re signed out on every device. Reference %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se cerró tu sesión en todos tus dispositivos. Referencia %@"
-          }
-        }
-      }
-    },
     "You’re signed out on every device. Sign in with your new password.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva."
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. We finish within 30 days. Reference %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cerró tu sesión en todos tus dispositivos. Terminamos en un plazo de 30 días. Referencia %@"
           }
         }
       }

@@ -1,8 +1,8 @@
 # NEVORA illustration brief (adopted, December 7, 2026)
 
 Status: adopted. Jose approved the pilot style on December 7, 2026 ("Yes, draw the set"), then adopted it the same day after
-seeing it in the app ("this gives such a clean and unique look to the app"). All eight drawings exist; six are in the
-iPhone app. The web app's six thin line drawings move to this set next.
+seeing it in the app ("this gives such a clean and unique look to the app"). Ten drawings exist (two quiet empty-state drawings added the same
+evening); eight are in the iPhone app. The web app's six thin line drawings move to this set next.
 
 ## Why
 
@@ -54,7 +54,8 @@ The final titles follow `docs/design/voice.md` and the string catalog. This tabl
 - At accessibility text sizes the drawing shrinks to 96 pt or hides, so the title and action stay on the first
   screen.
 - Increased Contrast drops the wash and the speckle.
-- Optional entrance: fade and rise 8 pt over 0.4 s, once. None under Reduce Motion.
+- Entrance: fade and rise 8 pt over 0.4 s, once, when the moment appears (`Moment` in `Illustration.swift`, Dec 7). None
+  under Reduce Motion.
 
 ## Files and licensing
 
@@ -65,8 +66,8 @@ The final titles follow `docs/design/voice.md` and the string catalog. This tabl
 
 ## The set
 
-`svg/` holds the eight drawings and `svg/hc/` their Increased Contrast versions (no wash, no speckle). `make.py`
-(with `more.py`) draws them: `python3 -I make.py svg` from this folder. The iPhone asset catalog copies them into
+`svg/` holds the ten drawings and `svg/hc/` their Increased Contrast versions (no wash, no speckle). `make.py`
+(with `more.py` and `extra.py`) draws them: `python3 -I make.py svg` from this folder. The iPhone asset catalog copies them into
 `App/Assets.xcassets/Illustrations/`, one imageset each, with the contrast file as the high-contrast appearance.
 
 | Drawing | Shows | In the iPhone app |
@@ -77,6 +78,8 @@ The final titles follow `docs/design/voice.md` and the string catalog. This tabl
 | `first-setup` | A shopfront with an awning and a blank sign | Owner signup, while the company is set up |
 | `hours-approved` | A worker in an apron cheering, confetti | Not yet: no screen confirms approved hours |
 | `time-off-approved` | A beach chair, umbrella and sun hat | Not yet: no full-panel approval moment |
+| `nothing-yet` | A counter bell nobody has rung, a plant, a folded napkin | Notifications (All, empty): no notifications yet |
+| `nothing-waiting` | An empty kitchen ticket rail, finished tickets on the spike | Employee Requests (Waiting, empty, no coworker swap waiting) |
 | `no-open-shifts` | A clipboard with blank lines and a pencil | Not yet: no open-shifts screen on iPhone |
 | `offline` | A plug pulled from its socket | "Can't reach NEVORA" at launch (a saved session, no answer), and Schedule, Inbox and Owner Requests when nothing loaded yet. Other screens keep the plain panel |
 

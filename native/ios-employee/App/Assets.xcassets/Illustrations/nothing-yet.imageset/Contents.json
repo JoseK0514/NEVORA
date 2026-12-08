@@ -1,0 +1,8 @@
+{
+  "images" : [
+    { "filename" : "nothing-yet.svg", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "contrast", "value" : "high" } ], "filename" : "nothing-yet-contrast.svg", "idiom" : "universal" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 },
+  "properties" : { "preserves-vector-representation" : true }
+}

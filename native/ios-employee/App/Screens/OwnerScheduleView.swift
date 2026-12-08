@@ -626,10 +626,14 @@ struct ModePicker: View {
             segments
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NV.Color.quiet))
+        .background(track.fill(NV.Color.quiet))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("View"))
     }
+
+    /// A capsule like every other segmented control; stacked at accessibility sizes, rounded corners hold the column.
+    private var track: AnyShape { typeSize.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) : AnyShape(Capsule()) }
+    private var thumb: AnyShape { typeSize.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 11, style: .continuous)) : AnyShape(Capsule()) }
 
     @ViewBuilder private var segments: some View {
         segment(.day, "Day", id: "owner.schedule.mode.day")
@@ -644,7 +648,7 @@ struct ModePicker: View {
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 40)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Color.white : .clear)
+                .background(thumb.fill(on ? Color.white : .clear)
                     .shadow(color: NV.Color.shadow.opacity(on ? 0.10 : 0), radius: 3, y: 1))
                 .contentShape(Rectangle())
         }

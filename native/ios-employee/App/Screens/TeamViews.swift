@@ -158,7 +158,7 @@ struct TeamAddButton: View {
                 .foregroundStyle(.white)
                 .padding(.leading, 12).padding(.trailing, 14)
                 .frame(minHeight: 36)
-                .heroGlass(Capsule())
+                .heroGlass(NV.smallButtonShape)
                 .frame(minHeight: NV.target).contentShape(Rectangle())
             }
         }

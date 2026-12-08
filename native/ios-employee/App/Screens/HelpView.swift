@@ -67,8 +67,11 @@ struct HelpView: View {
             "Enter their name and how to reach them, then choose Add person.",
             "They get an invitation to sign in with their own Employee ID.",
         ]),
-        Topic(id: "web", title: "Timecards and payroll", glyph: "clock", steps: [
-            "Timecards and payroll are on the web. Sign in to NEVORA on a computer to approve time and run payroll.",
+        Topic(id: "timecards", title: "Approve timecards", glyph: "clock", steps: [
+            "Open More, then Timecards, and go to the week.",
+            "Fix anything under Fix before approving. Choose Fix time on a shift to change its times.",
+            "Choose Approve week for one person, or Approve all clean for everyone with nothing to fix.",
+            "Payroll is on the web. Sign in to NEVORA on a computer to run it.",
         ]),
         Topic(id: "password", title: "Change your password", glyph: "lock", steps: [
             "Open More, then Change password.",

@@ -11,6 +11,8 @@ enum Art: String {
     case offline
     case firstSetup = "first-setup"
     case paused
+    case nothingYet = "nothing-yet"
+    case nothingWaiting = "nothing-waiting"
 }
 
 /// The drawing alone. VoiceOver skips it, because the words beside it say what's true. Increased Contrast picks the
@@ -43,6 +45,7 @@ struct Moment: View {
     var body: some View {
         VStack(spacing: 8) {
             Illustration(art: art)
+                .entrance()
                 .padding(.bottom, 8)
             title
                 .font(NV.Font.title).foregroundStyle(NV.Color.ink)
@@ -72,4 +75,21 @@ struct Moment: View {
         .padding(.vertical, 28).padding(.horizontal, 22)
         .card(padding: 0)
     }
+}
+
+/// The brief's one entrance for a drawing: fade and rise 8 pt over 0.4 s, once. None under Reduce Motion.
+private struct Entrance: ViewModifier {
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 8)
+            .onAppear { if !reduceMotion && !shown { withAnimation(.easeOut(duration: 0.4)) { shown = true } } }
+    }
+}
+
+extension Illustration {
+    func entrance() -> some View { modifier(Entrance()) }
 }

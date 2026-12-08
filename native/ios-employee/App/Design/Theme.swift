@@ -40,6 +40,10 @@ enum NV {
     }
 
     enum Radius { static let card: CGFloat = 22; static let field: CGFloat = 14; static let button: CGFloat = 10; static let small: CGFloat = 8 }
+    /// Every button you press to do something (DESIGN.MD, Jose's pick Nov 21, 2026): 10 pt continuous corners, 8 pt at
+    /// 36 pt and smaller. Choices, filters, badges and handles stay capsules.
+    static let buttonShape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+    static let smallButtonShape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
     enum Space { static let gutter: CGFloat = 14; static let inset: CGFloat = 18; static let cardGap: CGFloat = 12 }
     /// HIG touch target; Direction B uses 48 for primary touch controls.
     static let target: CGFloat = 44
@@ -119,10 +123,10 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill)
-                .shadow(color: NV.Color.teal.opacity(enabled && !configuration.isPressed ? 0.28 : 0), radius: 10, y: 6)) // The glow is the capsule's, not the words'.
+            .background(NV.buttonShape.fill(busy ? NV.Color.tealPress : enabled ? (configuration.isPressed ? NV.Color.tealPress : NV.Color.teal) : NV.Color.disabledFill)
+                .shadow(color: NV.Color.teal.opacity(enabled && !configuration.isPressed ? 0.28 : 0), radius: 10, y: 6)) // The glow is the button's, not the words'.
             // A light top edge and the teal glow (DESIGN.MD 1A). Full width, so it darkens on press and never scales.
-            .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(enabled ? 0.28 : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+            .overlay(NV.buttonShape.strokeBorder(LinearGradient(colors: [.white.opacity(enabled ? 0.28 : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -140,9 +144,9 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.vertical, 8) // Room above and below the word at large text; 44 pt still governs at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
-            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
-                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the capsule, not the words.
-            .overlay(Capsule().strokeBorder(edge, lineWidth: 1))
+            .background(NV.buttonShape.fill(NV.Color.card).overlay(NV.buttonShape.fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
+                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the button, not the words.
+            .overlay(NV.buttonShape.strokeBorder(edge, lineWidth: 1))
     }
 }
 
@@ -157,9 +161,9 @@ struct SurfaceButtonStyle: ButtonStyle {
             .foregroundStyle(tint)
             .padding(.horizontal, 18)
             .frame(minHeight: NV.target)
-            .background(Capsule().fill(NV.Color.card).overlay(Capsule().fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
-                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the capsule, not the words.
-            .overlay(Capsule().strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
+            .background(NV.buttonShape.fill(NV.Color.card).overlay(NV.buttonShape.fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
+                .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the button, not the words.
+            .overlay(NV.buttonShape.strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
     }

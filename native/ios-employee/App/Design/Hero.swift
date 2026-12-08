@@ -122,6 +122,8 @@ struct HeroFigures: View {
                 cell(figure)
             }
         }
+        // Figures roll to a new value instead of jumping. Text has no value to compare, so its description stands in.
+        .motion(Motion.settle, value: figures.map { $0.value.map { "\($0)" } ?? "" })
         .fixedSize(horizontal: false, vertical: true)
         .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -132,6 +134,7 @@ struct HeroFigures: View {
             if let value = figure.value {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     value.font(NV.Font.inter(24, .semibold, relativeTo: .title)).tracking(-0.5).foregroundStyle(.white)
+                        .contentTransition(.numericText())
                     if let unit = figure.unit { unit.font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).foregroundStyle(.white) }
                 }
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
@@ -284,16 +287,6 @@ struct RowGlyph: View {
     var tone: Tone? = nil
     var body: some View {
         IconBadge(name: name, tint: tone?.ink ?? NV.Color.ink2, fill: tone?.fill ?? NV.Color.quiet)
-    }
-}
-
-/// Small teal pill for the one action a row asks for (mock `.cta`).
-struct RowAction: View {
-    let title: LocalizedStringKey
-    var body: some View {
-        Text(title).font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).foregroundStyle(.white)
-            .padding(.horizontal, 14).frame(minHeight: 36)
-            .background(Capsule().fill(NV.Color.teal).shadow(color: NV.Color.teal.opacity(0.35), radius: 7, y: 6))
     }
 }
 

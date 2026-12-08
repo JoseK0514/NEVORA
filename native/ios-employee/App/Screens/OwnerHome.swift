@@ -79,10 +79,10 @@ struct OwnerHomeView: View {
         VStack(alignment: .leading, spacing: 3) {
             if let t = store.today.value {
                 headline(t).font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
                 if let detail = detail(t) {
                     detail.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand)
-                        .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                        .monospacedDigit().fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
                 }
             } else if store.today.error != nil {
                 Text("Today didn’t load.").font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
@@ -96,6 +96,7 @@ struct OwnerHomeView: View {
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .motion(Motion.settle, value: store.today.value.map { [$0.counts.clockedIn, $0.shifts.count] }) // Counts roll.
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("owner.today.strip")
     }

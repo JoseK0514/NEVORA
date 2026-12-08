@@ -79,7 +79,7 @@ struct SignInView: View {
                 messageFocused = true
             }
             if case .accountDeletion(let request) = reason {
-                message = Message(text: "Account deletion requested", detail: "You’re signed out on every device. Reference \(request.reference)", tone: .done)
+                message = Message(text: "Account deletion requested", detail: "You’re signed out on every device. We finish within 30 days. Reference \(request.reference)", tone: .done)
                 messageFocused = true
             }
             if case .companyClosed(let reference, let deletion) = reason {

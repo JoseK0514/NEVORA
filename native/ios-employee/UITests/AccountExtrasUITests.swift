@@ -597,7 +597,7 @@ final class AccountExtrasUITests: XCTestCase {
         openMore(owner)
         reveal(owner, "more.help").tap()
         waitFor(el(owner, "help.publish"), "The Owner's how-to")
-        for id in ["help.requests", "help.team", "help.web", "help.password"] { XCTAssertTrue(el(owner, id).exists, "\(id) is an Owner topic") }
+        for id in ["help.requests", "help.team", "help.timecards", "help.password"] { XCTAssertTrue(el(owner, id).exists, "\(id) is an Owner topic") }
         XCTAssertFalse(el(owner, "help.confirm").exists, "No Employee topic for the Owner")
         snapshot("extras-en-23-help-owner")
         try audit(owner, "EN Help, Owner", into: found)

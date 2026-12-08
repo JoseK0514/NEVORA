@@ -18,6 +18,8 @@ struct StartsIn: View {
                 Text("Starts in \(Self.duration(left))")
                     .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.numericText(countsDown: true)) // The minutes roll down.
+                    .motion(Motion.settle, value: left.hours * 60 + left.minutes)
                     .accessibilityIdentifier("home.startsIn")
             }
         }

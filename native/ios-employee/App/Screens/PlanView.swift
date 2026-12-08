@@ -319,10 +319,7 @@ private struct PlanRow: View {
                 else { RowGlyph(name: current ? "checkCircle" : "profile", tone: current ? .success : nil) }
             }, title: PlanContent.name(plan.key, employees: plan.employees), detail: detail) {
                 if recommended && fits && !current {
-                    Text("Fits your team").font(NV.Font.caption.weight(.semibold)).foregroundStyle(NV.Color.teal)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(NV.Color.teal50))
-                        .fixedSize()
+                    StatusChip(text: "Fits your team", tone: .info).fixedSize() // A status: dot and words, no pill.
                 }
             }
             .opacity(fits ? 1 : 0.6)

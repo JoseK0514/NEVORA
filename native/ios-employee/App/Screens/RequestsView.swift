@@ -137,10 +137,10 @@ struct RequestsView: View {
             HStack(spacing: 6) {
                 title.lineLimit(1).minimumScaleFactor(0.6) // Never splits a word across lines.
                 if let count, count > 0 {
-                    Text("\(count)").font(NV.Font.inter(12, .bold, relativeTo: .caption)).monospacedDigit()
+                    // A count inside a segment is a plain numeral, no bubble (DESIGN.MD).
+                    Text("\(count)").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).monospacedDigit()
                         .contentTransition(.numericText(value: Double(count)))
-                        .padding(.horizontal, 6).frame(minHeight: 18)
-                        .background(Capsule().fill(selected ? NV.Color.teal50 : Color.white.opacity(0.18)))
+                        .opacity(0.62)
                 }
             }
             .font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline))
@@ -216,6 +216,10 @@ struct RequestsView: View {
             CardHeader(title: Text(filter == .waiting ? "Waiting" : "Decided"))
             if rows.isEmpty {
                 VStack(spacing: 6) {
+                    // The drawing only when nothing at all waits on the Employee, not beside a coworker's swap request.
+                    if filter == .waiting && (shifts.list.value?.incoming.isEmpty ?? true) {
+                        Illustration(art: .nothingWaiting, width: 150).entrance().padding(.bottom, 8)
+                    }
                     Text(filter == .waiting ? "Nothing waiting" : "No decisions yet").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                     Text(filter == .waiting ? "Requests you send stay here until your manager decides." : "Approved and declined requests show here.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
@@ -379,7 +383,7 @@ struct RequestsSkeleton: View {
                         Capsule().fill(NV.Color.quiet).frame(width: 90, height: 10)
                     }
                     Spacer()
-                    Capsule().fill(NV.Color.quiet).frame(width: 64, height: 22)
+                    Capsule().fill(NV.Color.quiet).frame(width: 56, height: 12) // The status is dot and words now.
                 }
                 .padding(.horizontal, NV.Space.inset).frame(minHeight: 64)
             }
