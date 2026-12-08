@@ -44,3 +44,19 @@ Proposed contract for the first Development pass. Use distinct UI states for a c
 
 - Owner `POST /api/mobile/v1/owner/clocker-devices` accepts `{operationId,locationId,name}`. A newly registered tablet returns `200 {state:"done",device,setup:{code,expiresAt,clockerKey}}`. Use the same ticket URL construction and code input as web Clocker setup. The code expires in ten minutes and can be redeemed once.
 - Repeat the same operation ID for a lost response. A changed name/site under an existing ID, a used ticket, or expiry returns `changed` (409). There are separate `invalid` (400), `denied` (403), and `unknown` (202) responses.
+
+## 3. Native push
+
+Keep the existing iPhone device challenge, status and completion payloads. Queue intents from the same current notification sources and recheck the recipient, language, and destination at dispatch. The scheduler calls `GET /api/internal/notifications/native-dispatch` with a bearer scheduler secret and receives an aggregate worker report. In the first profile, native delivery requires the explicit first-release send approval flag, the APNs sandbox credentials and the fictional-account allowlist. Successful registration gives the app no evidence of delivery. Vercel Cron runs on production deployments, so verify Development using the authenticated worker entry point or an existing Development scheduler.
+
+## 7. Opening and closing checklists
+
+Owner and Employee use the same staff-task envelopes over native bearer routes at `/api/mobile/v1/{owner|employee}/staff-tasks`. Use `GET /context` for the workspace time zone, authority, and management catalog, `POST /query` for date range and scope, `POST /commands` for a write, and `GET /operations/{operationId}` to reconcile an uncertain response. Detail and history are available at `GET /detail/{taskId}` and `POST /history`.
+
+- The Owner creates an opening or closing checklist with `CREATE_TEMPLATE`, a location, an assigned person, the due time and schedule, and ordered item IDs and labels. Query with `view:"TEAM"` to see assignments, checked items, and completion.
+- The Employee queries with `view:"MINE"` and the workspace's current date, or uses `GET /today`. Use `CHECK_ITEM` with `expectedRevision`, `itemId`, and `checked`, then use `COMPLETE` when required. Each mutation includes `operationId` and the current `authority`.
+- Success and refusal bodies match the web staff-task API. Keep the original ID for `outcome_unknown`, and refresh the task for a revision conflict.
+
+## 5. Team Updates
+
+Use `/api/mobile/v1/{owner|employee}/updates` over native bearer auth. `GET /context`, `GET /list`, and `GET /read/{id}` return the existing read envelopes. The Owner calls `POST /preview` with an operational-update draft, then `POST /command` with `PUBLISH`, its audience fingerprint and a stable operation ID. Audience selectors are one location and, when the company-wide scope is implemented, everyone. Use the acknowledgements from the Owner's detail read. The Employee sends `ACKNOWLEDGE` to `POST /command` with the read's revision and content hash. Use `GET /operation/{id}` for uncertain writes. No replies or chat commands. The D04 database guard and company setting still govern availability.
