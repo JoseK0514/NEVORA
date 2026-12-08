@@ -29,7 +29,8 @@ export async function undoWeekGeneration(input: {proof:SessionMutationProof;week
     writes.push({text:'INSERT INTO schedule_generation_undos(run_id) VALUES($1)',values:[input.undoToken]});
     await executor.transaction([...generationMutationGuards(source,[input.weekStart]),...operationalScopeStatements(input.proof,admission.workspace,{kind:'COMPANY'},admission.authority),
       {text:`SELECT (CASE WHEN encode(sha256(convert_to((${generationSourceSql})::text,'UTF8')),'hex')=$1 THEN '1' ELSE 'generation_source_conflict' END)::integer`,values:[receipt.after_hash]},
-      {text:'LOCK TABLE schedule_plan_openings,schedule_plan_requests,schedule_plan_receipts IN SHARE ROW EXCLUSIVE MODE',values:[]},
+      // Opening writers take a shared workspace lock before their week lock.
+      // The generation workspace lock above already excludes those writes.
       {text:`SELECT (CASE WHEN ${generationOpeningStateSql}=$1::jsonb THEN '1' ELSE 'generation_source_conflict' END)::integer`,values:[JSON.stringify(receipt.opening_state)]},...writes,...operationalScopeStatements(input.proof,admission.workspace,{kind:'COMPANY'},admission.authority)]);
   }); } finally {await assertOriginalOperationalAccess(input.proof,admission,executor);}
 }
