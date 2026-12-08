@@ -1,6 +1,6 @@
 # Clocker during outages (December 8, 2026)
 
-The six Codex follow-ups are implemented on `ios-nevora-codex-gap-picks`. Item 3 was already implemented and verified. Items 8 and 9 await Jose's decision. The combined Development deployment and physical-device release checks follow the release sequence below.
+The six Codex follow-ups are implemented on `ios-nevora-codex-gap-picks`. Item 3 was already implemented and verified. Item 8 is implemented and verified. Item 9 is assembled on the same branch. Hosted Development and physical iPad acceptance are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: section 2 of docs/handoffs/2026-12-08-codex-request-gap-picks.md ("Clocker keeps recording during an
 outage"), as Codex built it on origin/ios-nevora-codex-gap-picks.
@@ -18,7 +18,7 @@ iPhone (branch `ios-nevora`, handoff commit `4461b5d1e`):
   explains it. Reads the optional recordedOffline flag on /employee/hours entries.
 - English and Puerto Rico Spanish for every new line.
 
-Web source on `claude/clocker-offline-web`. The Codex branch incorporates the kiosk entry point and the Owner review card needed to exercise the six changes. Full UI branch integration remains item 9.
+Web source on `claude/clocker-offline-web`. The Codex branch incorporates the kiosk entry point and the Owner review card needed to exercise the six changes. The combined branch includes the bounded web UI commits below and the iPhone UI.
 
 - 057ced4ee: the Clocker kiosk keeps punches during an outage (encrypted journal, offline PIN check, saved receipts,
   queued count, stop screens for unknown ID, lockout and storage failure).
@@ -36,14 +36,10 @@ Web source on `claude/clocker-offline-web`. The Codex branch incorporates the ki
 6. **Review decisions.** Web and native `POST /api/{owner|mobile/v1/owner}/clocker-recovery/offline` accept `{deviceId,commandId,operationId,decision}`. Decisions are `RESOLVED` or `DISMISSED`. The web requires `x-nevora-clocker-recovery: 1` and same-origin JSON. The native route uses the Owner bearer session. Exact retries return the saved receipt. Current GET items omit resolved punches and the response includes the latest decisions in `history`. History records the Owner, decision and time. Review decisions leave the original punch receipt and payroll hours intact.
 7. **Review timestamps.** `tabletRecordedAt`, `receivedAt`, and `resolvedAt` are UTC ISO 8601 strings on both Owner transports.
 
-## For Jose
+## Combined follow-up
 
-8. On the online Clocker kiosk, phones show a gap between the status chip and the time below it (a browser paragraph
-   margin). The offline screen fixes it for itself; fixing the online one changes a screen you approved, so it waits
-   for your yes.
-9. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step: to test the
-   kiosk and the Owner list end to end on Development, the server branch and both UI branches need to land together.
-   Nothing is merged yet.
+8. Phones now use the same four-pixel row gap for the kiosk status and its time with the browser paragraph margin removed. The owned HTTPS test checked the online active status after a recorded punch at 390 px in Chromium and WebKit.
+9. The web kiosk and Owner review, native screens, and server handlers are on the combined branch. The owned HTTPS test covered an offline reload, a fresh tab, durable punches, reconnect, and phone-width Owner review. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) records the hosted and physical iPad checks.
 
 Also noted, not changed: the web Clocker Owner copy has two older Spanish lines in usted ("Está sin conexión",
 "Conserve el código"); they predate this work.

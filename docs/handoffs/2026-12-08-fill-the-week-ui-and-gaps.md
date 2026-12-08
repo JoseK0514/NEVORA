@@ -1,6 +1,6 @@
 # Fill the week: screens done, and what's left (December 8, 2026)
 
-Status: items 1–4 implemented in `cd2bfb87b` with focused SQL, native, route, and browser-component checks. Broader regression runs and item 5 combined Development acceptance remain with the active integration. This is not a production-release claim.
+Status: items 1–4 implemented and integrated with focused SQL, native, route, and browser-component checks. Item 5 is assembled. Hosted acceptance is tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Fill the week on iPhone" (section 6 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md), as
 Codex built it on origin/ios-nevora-codex-gap-picks: POST /api/mobile/v1/owner/schedule/weeks/{weekStart}/generate
@@ -77,10 +77,9 @@ Not run: VoiceOver by hand, and the real planner (no combined build yet).
    has changed. The app would then offer "Undo" on the Schedule line, as it does for a single shift change. Nothing is
    built for this yet. [Historical proposal; now implemented by the follow-up below.]
 
-## For Jose
+## Combined follow-up
 
-5. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step, as with open
-   shifts. The active parent integration owns the exact combined source and release evidence.
+5. The web, iPhone, and server changes are on the combined branch. Apply migration `0111` before deploying the new backend because generation writes the Undo receipt in the same transaction. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) records hosted acceptance.
 
 ## Release sequence
 

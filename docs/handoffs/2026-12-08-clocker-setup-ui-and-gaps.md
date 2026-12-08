@@ -1,6 +1,6 @@
 # Clocker setup from the iPhone (December 8, 2026)
 
-The four Codex server items are complete on `ios-nevora-codex-gap-picks`. Item 5 covers the combined UI and server release.
+The four Codex server items are complete on `ios-nevora-codex-gap-picks`. Item 5 has combined the screens and server on that branch. Hosted testing and a physical tablet scan are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Clocker setup on iPhone" (section 8 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md), as
 Codex built it on origin/ios-nevora-codex-gap-picks: POST /api/mobile/v1/owner/clocker-devices with exactly
@@ -13,7 +13,7 @@ iPhone (branch `ios-nevora`, source commit `aebaf9011`):
 
 - Owner Home: "Set up the Clocker" (the checklist step, and the Needs you row once the checklist is put away) opens a
   sheet in the app instead of sending the Owner to the web.
-- Owner More, Manage: "Add a Clocker tablet".
+- Owner More, Manage: "Clocker tablets" opens the inventory. Owners can add a tablet or get a new code for an existing one.
 - The sheet, step 1: tablet name ("Only you see this name", 1 to 80 characters) and location. With one location it's
   chosen already; with more, the Owner picks one, since a tablet can't change location later. Nothing is sent until
   both are there.
@@ -77,10 +77,9 @@ Not run: VoiceOver by hand, a real tablet scanning a real code, and the real ser
 4. **Create replay.** The existing create POST replays the same usable ticket for the same operation and returns HTTP 409
    `changed` once it has been redeemed or expired. The owned PostgreSQL tests verify both cases through the native route.
 
-## For Jose
+## Combined follow-up
 
-5. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step, as with open
-   shifts and Fill the week. The iPhone can adopt the list and replacement-code routes during UI integration.
+5. The iPhone inventory now uses the private tablet list and versioned replacement-code endpoints. The Owner confirms when a new code would disconnect an active tablet. An uncertain replacement uses the same operation ID and reviewed version. A signed simulator test against a fictional server opened the inventory, replaced an expired tablet’s code, verified the submitted version, and saw the tablet awaiting setup. The earlier ticket was hidden throughout that test. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) tracks real tablet enrollment.
 
 ## Release sequence
 

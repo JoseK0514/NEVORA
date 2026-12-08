@@ -1,7 +1,6 @@
 # Checklists: screens done, and what's left (December 8, 2026)
 
-Status: items 1–6 implemented and locally verified by Codex, with evidence below. Item 7 is inherited UI work.
-Item 8 belongs to the Open shifts assembly. Item 9 and combined Development release verification remain with the parent release executor.
+Status: items 1–8 are implemented and integrated. Item 9’s reminder delivery and hosted acceptance are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Opening and closing checklists" (section 7 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md),
 over the staff-task API: /api/mobile/v1/owner/staff-tasks/{context,query,commands} and
@@ -58,7 +57,7 @@ and the real server (no combined build yet).
 6. Resolved locally (see Codex implementation below). Original request: The web has no Employee "today" route; the web page reads the staff-task service on the server instead. Fine for
    now; flag it if that service's rules differ from /employee/staff-tasks/today.
 
-## Next for Claude (UI)
+## Integrated UI
 
 7. Done (web commit 881329cd6 on claude/clocker-offline-web, local only): offline, any link that would open another
    NEVORA page (sidebar, tab bar, breadcrumbs, rows, menus, week arrows) and the finder stay on the page, and the
@@ -66,13 +65,11 @@ and the real server (no combined build yet).
    phone width with the browser's offline flag (tap, click, keyboard Enter, finder, hash link, back online). Not
    covered: a connection that's down while the browser still reports online; that still falls to the browser's page
    unless device alerts registered the service worker.
-8. Owner Home: claims waiting for confirmation (from the open shifts handoff).
+8. Owner Home shows claims waiting for confirmation and opens the claim board. See the [Open shifts handoff](2026-12-08-open-shifts-ui-and-gaps.md).
 
-## For Jose
+## Combined follow-up
 
-9. Push reminders for checklists wait on the APNs key. Merging Codex's server branch with the UI branches is a
-   combined-branch step: to test checklists end to end on Development, the server branch and both UI branches need to
-   land together. Nothing is merged yet.
+9. The reminder source, Inbox, worker, and web and iPhone screens are assembled. Live top-up and delivery require the dedicated Development worker schedule. Real iPhone delivery requires APNs Sandbox credentials. See the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 ## Release sequence
 

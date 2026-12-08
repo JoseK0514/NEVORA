@@ -1,6 +1,6 @@
 # Open shifts: screens done, and what's left (December 8, 2026)
 
-Status: items 1–4 implemented and locally verified by Codex. Item 5's Owner claim notification and real APNs activation, and item 6's combined Development release, remain in progress.
+Status: items 1–5 implemented and locally verified. Item 6 is assembled. Real APNs and hosted Development acceptance are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Open shifts on iPhone" (section 4 of docs/handoffs/2026-12-08-codex-request-gap-picks.md), as
 Codex built it on origin/ios-nevora-codex-gap-picks: GET/POST /api/mobile/v1/owner/open-shifts and
@@ -54,12 +54,10 @@ including keyboard focus. Not run: VoiceOver by hand, and the real server (no co
 
 4. **Implemented by Codex under the combined task.** Owner Home shows waiting claims, opens the waiting board and refreshes when returning. English normal-size and Spanish largest-text-size simulator tests pass.
 
-## For Jose
+## Combined follow-up
 
-5. Push for "someone claimed your open shift" waits on the APNs key.
-6. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step: to test open
-   shifts end to end on Development, the server branch and both UI branches need to land together. Nothing is merged
-   yet.
+5. Claiming a pending shift now writes an Owner alert with the claim. A retry creates no duplicate. The signed-in Inbox can name the claimant. The device payload uses generic copy. Dispatch rechecks the active Owner role, current claim, and alert preference. The owned PostgreSQL suite verified fake-provider delivery and cancellation for a changed claim or role. The APNs Sandbox check is still open.
+6. The iPhone, phone web, desktop web, and server changes are assembled on the combined branch. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) records hosted acceptance.
 
 ## Release sequence
 
@@ -75,4 +73,18 @@ Items 1–3 are verified against a freshly created owned PostgreSQL database for
 
 The focused TypeScript suite passes 20 tests; the full Open shifts SQL file passes 31 tests; the native package passes 319 Swift Testing cases and 4 XCTest cases. Detailed commands and actual artifacts are in `.omo/evidence/open-shifts/README.md` in the isolated `nevora-dec08-open-shifts` worktree. The SQL invocation used a 60-second local deadline and Swift used serial execution because concurrent builds caused timing failures at the default settings. No assertion or repository timeout was changed.
 
-Item 4's signed simulator walkthrough passes both English normal-size and Puerto Rico Spanish largest-text-size tests: the claim row has a 44pt minimum target, opens the waiting board and disappears after the source count clears. Captured screenshots and `home-signed.xcresult` live alongside the test logs. Item 5's real APNs activation and item 6's Development assembly are owned by the parent release task. This local evidence does not claim either is deployed or that Apple accepted a device alert. Codex owns backend/hosting; this bounded Home row was explicitly reassigned to Codex for the combined release. Production promotion still requires Jose's explicit approval.
+Item 4's signed simulator walkthrough passes both English normal-size and Puerto Rico Spanish largest-text-size tests: the claim row has a 44pt minimum target, opens the waiting board and disappears after the source count clears. Captured screenshots and `home-signed.xcresult` live alongside the test logs. Item 5’s real APNs activation and item 6’s hosted Development acceptance are tracked in the combined release handoff. This local evidence does not claim either is deployed or that Apple accepted a device alert. Codex owns backend/hosting; this bounded Home row was explicitly reassigned to Codex for the combined release. Production promotion still requires Jose's explicit approval.
+
+
+### Owner claim alert verification
+
+The isolated implementation passed 177 notification unit tests, all 35 Open
+shifts owned PostgreSQL cases, and 320 Swift Testing cases plus 4 XCTest cases.
+SQL covered the current Owner Inbox, exactly one fake-provider delivery for a
+valid pending claim, and cancellation after removal, publication, or Owner
+demotion. The alert uses the existing Shift changes preference and quiet hours.
+Its expiry cannot extend past the shift start.
+
+The signed simulator passed both English normal text and Spanish largest text.
+An Owner opened the alert from Inbox, reached Home, opened the waiting board,
+and saw the count clear after confirmation.

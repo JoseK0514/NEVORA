@@ -143,3 +143,39 @@ decided. Send Claude each contract as soon as it's settled.
 ## Local release checks
 
 TypeScript, the canonical migration manifest, 819 focused unit tests, both owned Next.js release-profile HTTP cases, all 33 release CI contract checks, and all 25 historical migration and restore tests passed. The branch passed Gitleaks and the updated workflow scanner locally. The workflow validates that the root environment template uses empty or boolean defaults. The HTTP cases exercised retained, deferred, authentication-required, and worker routes with disposable data. Browser Clocker journal checks used Chromium and WebKit. Physical iPad and iPhone devices were offline when checked. Capture combined Development evidence on iPhone, desktop web, phone web and the iPad's Safari and installed web app for Clocker.
+
+
+## Combined Development release
+
+The combined candidate is `ios-nevora-codex-gap-picks`. It joins the server branch
+with the December 8 iPhone source and the web commits for the five handoffs.
+The target is the dedicated [iPhone Development service](https://nevora-ios-development-20261207.onrender.com)
+with its existing fictional database.
+
+The migration rehearsal used a branch copy of that database. It applied the
+canonical migrations from `0105` through `0109` and `0111` through `0113`.
+The readback verified the offline receipt and review tables, Undo receipts,
+checklist continuation, and both new notification kinds. The two fictional
+accounts remained in place.
+
+### Hosted acceptance
+
+1. Confirm the final GitHub checks. Update the existing Render build command to
+   pin the verified source SHA. The current service is pinned to its December 7 build.
+2. Preserve a snapshot of the fictional Development database. Apply the rehearsed
+   canonical upgrades before starting the new backend. Confirm the app principal
+   can use the new tables with its existing restricted access.
+3. Deploy the matching backend and test the web flows with fictional accounts.
+   On the signed iPhone build, check the Owner and Employee flows against the
+   same service. On the physical iPad, redeem a one-use setup code, then exercise
+   Safari and the installed web app through an outage, offline restart, reconnect,
+   and Owner review.
+4. Configure the dedicated Development scheduler to call the authenticated
+   checklist maintenance and native dispatch endpoints. Verify the next set of
+   checklist days appears. With the APNs Sandbox key and the fictional-account
+   allowlist, verify due/late checklist alerts and both Open shifts alerts on the
+   physical iPhone.
+
+The hosted service requires Render access to change its build pin. Real alert
+verification requires the Apple Sandbox key and consent on the test device.
+Physical iPad acceptance requires the paired iPad.
