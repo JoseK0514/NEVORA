@@ -92,6 +92,10 @@ const publicRequestJson = (alias: string) => `jsonb_build_object(
         AND leaf.employee_id=${alias}.employee_id AND leaf.workspace_id=${alias}.workspace_id)
     THEN latest.adjustment_id::text ELSE NULL END,
   'createdAt',${alias}.created_at::text,
+  'ownChange',COALESCE(latest.result->'ownChange','false'::jsonb),
+  'decidedBy',CASE WHEN latest.result->'ownChange'='true'::jsonb THEN
+    (SELECT trim(concat_ws(' ',actor.first_name,actor.last_name)) FROM employees actor WHERE actor.id=latest.actor_employee_id)
+    ELSE NULL END,
   'locationId',${alias}.location_id,
   'locationName',COALESCE(NULLIF(trim(loc.short_name),''),trim(loc.name)),
   'originalStartAt',CASE
@@ -149,7 +153,7 @@ const employeeSqlFor = ({exact=false,target=false,history=false,dated=false,assi
   FROM time_correction_requests r
   JOIN locations loc ON loc.id=r.location_id
   JOIN LATERAL (
-    SELECT e.revision,e.event_kind,e.adjustment_id
+    SELECT e.revision,e.event_kind,e.adjustment_id,e.result,e.actor_employee_id
     FROM time_correction_events e
     WHERE e.request_id=r.id
     ORDER BY e.revision DESC
@@ -165,7 +169,7 @@ const employeeSqlFor = ({exact=false,target=false,history=false,dated=false,assi
   FROM own_requests r
   JOIN locations loc ON loc.id=r.location_id
   JOIN LATERAL (
-    SELECT e.revision,e.event_kind,e.adjustment_id
+    SELECT e.revision,e.event_kind,e.adjustment_id,e.result,e.actor_employee_id
     FROM time_correction_events e
     WHERE e.request_id=r.id
     ORDER BY e.revision DESC
@@ -267,7 +271,7 @@ const managerSqlFor = (includeInternalCapture = false) => `WITH observed AS MATE
   JOIN employees emp ON emp.id=r.employee_id
   JOIN locations loc ON loc.id=r.location_id
   JOIN LATERAL (
-    SELECT e.revision,e.event_kind,e.adjustment_id
+    SELECT e.revision,e.event_kind,e.adjustment_id,e.result,e.actor_employee_id
     FROM time_correction_events e
     WHERE e.request_id=r.id
     ORDER BY e.revision DESC
@@ -288,7 +292,7 @@ const managerSqlFor = (includeInternalCapture = false) => `WITH observed AS MATE
   FROM pending r
   JOIN locations loc ON loc.id=r.location_id
   JOIN LATERAL (
-    SELECT e.revision,e.event_kind,e.adjustment_id
+    SELECT e.revision,e.event_kind,e.adjustment_id,e.result,e.actor_employee_id
     FROM time_correction_events e
     WHERE e.request_id=r.id
     ORDER BY e.revision DESC
@@ -363,7 +367,7 @@ export async function readEmployeeTimeCorrections(
 export async function readDelegatedTimeCorrections(proof:SessionMutationProof,employeeId:string,executor:SqlExecutor=neonNotificationExecutor(),period?:Period,assignmentId?:string):Promise<DelegatedTimeCorrections>{
  try{
   assertManagementProof(proof,proof?.employee?.id);
-  if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId)||employeeId===proof.employee.id)return {state:'unavailable',reason:'access_denied'};
+  if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId)||(employeeId===proof.employee.id&&proof.employee.role!=='OWNER'))return {state:'unavailable',reason:'access_denied'};
   if(period)parsePeriod(period.startDate,period.endDate);
   if(assignmentId!==undefined&&(!period||!assignmentId.trim()||assignmentId.length>300||/[\p{Cc}\p{Cf}]/u.test(assignmentId)))return {state:'unavailable',reason:'read_failed'};
   const access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor),workspace=access.workspace;

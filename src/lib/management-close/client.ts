@@ -25,5 +25,5 @@ export function parseCloseReceipt(value:unknown,command:ManagementCloseCommand):
    !Number.isSafeInteger(value.entryVersion)||Number(value.entryVersion)<1||!Number.isSafeInteger(value.clockRevision)||Number(value.clockRevision)<1||
    !(value.endedBreakId===null||text(value.endedBreakId)))throw Error('Invalid close receipt');
  return {status:'closed',operationId:command.operationId,timeEntryId:command.timeEntryId,closedAt:value.closedAt,recordedAt:value.recordedAt,
-   entryVersion:Number(value.entryVersion),clockRevision:Number(value.clockRevision),endedBreakId:value.endedBreakId};
+   entryVersion:Number(value.entryVersion),clockRevision:Number(value.clockRevision),endedBreakId:value.endedBreakId,...(value.ownChange===true?{ownChange:true as const}:{})};
 }

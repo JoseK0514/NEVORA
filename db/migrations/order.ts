@@ -111,6 +111,7 @@ export const BASE_MIGRATIONS = [
   '0103_plan_limits_30_50.sql',
   '0104_owner_sign_in_email_change.sql',
   '0105_invitation_qr.sql',
+  '0106_owner_own_time_changes.sql',
 ] as const;
 
 /** Applied last, in exactly this order, once the company and Owner exist:

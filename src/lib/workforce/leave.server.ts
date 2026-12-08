@@ -14,10 +14,10 @@ import { withdrawalIdentity } from '../time-off-withdrawal';
 import { isWorkforceId } from './contracts';
 
 export async function readOwnManagedLeave(proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()) {
-  if (proof.employee.role !== 'MANAGER') throw new OperationalAuthorizationError();
+  if (!['OWNER', 'MANAGER'].includes(proof.employee.role)) throw new OperationalAuthorizationError();
   const workspace = await getWorkspace(executor);
   const actor = proof.employee.id;
-  const session = managementSessionStatements(proof, actor, ['MANAGER']);
+  const session = managementSessionStatements(proof, actor, ['OWNER', 'MANAGER']);
   const guards = [
     ...workspaceReadGuard(workspace),
     { text: 'SELECT id FROM employees WHERE id=$1 FOR SHARE', values: [actor] },
@@ -37,12 +37,14 @@ export async function readOwnManagedLeave(proof: SessionMutationProof, executor:
 export async function submitManagedLeave(
   proof: SessionMutationProof, value: unknown, executor: SqlExecutor = neonNotificationExecutor(),
 ) {
-  if (proof.employee.role !== 'MANAGER') throw new OperationalAuthorizationError();
+  if (!['OWNER', 'MANAGER'].includes(proof.employee.role)) throw new OperationalAuthorizationError();
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { state: 'invalid' } as const;
   const { employeeId, ...payload } = value as Record<string, unknown>;
   if (employeeId !== undefined && !isWorkforceId(employeeId)) return { state: 'invalid' } as const;
+  const ownChange = proof.employee.role === 'OWNER';
+  if (ownChange && employeeId !== undefined && employeeId !== proof.employee.id) throw new OperationalAuthorizationError();
   const command = parsePlanningCommand(payload);
-  if (!command || command.kind === 'availability' || (command.kind === 'withdraw' && employeeId !== undefined)) {
+  if (!command || command.kind === 'availability' || (command.kind === 'withdraw' && (ownChange || employeeId !== undefined))) {
     return { state: 'invalid' } as const;
   }
   const workspace = await getWorkspace(executor);
@@ -60,5 +62,7 @@ export async function submitManagedLeave(
     startDate: command.startDate, endDate: command.endDate, startTime: command.startTime ?? undefined,
     endTime: command.endTime ?? undefined, reason: command.note || undefined, ptoPolicyId: command.ptoPolicyId,
   }, executor);
-  return { state: 'saved', requestId: command.requestId } as const;
+  return { state: 'saved', requestId: command.requestId,
+    ...(ownChange ? { status: 'APPROVED' as const, ownChange: true as const } : {}),
+  } as const;
 }

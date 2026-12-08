@@ -25,7 +25,7 @@ export type CorrectionBlockedReason =
 
 export type CorrectionMutationResult =
   | { status: 'pending'; operationId: string; requestId: string; revision: number }
-  | { status: 'approved'; operationId: string; requestId: string; revision: number; adjustmentId: string }
+  | { status: 'approved'; operationId: string; requestId: string; revision: number; adjustmentId: string; ownChange?: true }
   | { status: 'rejected'; operationId: string; requestId: string; revision: number }
   | { status: 'blocked'; reason: CorrectionBlockedReason }
   | { status: 'conflict' }
@@ -57,6 +57,7 @@ function parseDatabaseResult(value: unknown): Exclude<CorrectionMutationResult, 
       requestId: value.requestId,
       revision: value.revision,
       adjustmentId: value.adjustmentId,
+      ...(value.ownChange === true ? { ownChange: true as const } : {}),
     };
   }
   throw new Error('Invalid correction result');
@@ -111,13 +112,15 @@ async function transactResult(
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const result = await executor.transaction(statements);
-      const index = statements.findIndex((statement) =>
+      const index = statements.findLastIndex((statement) =>
         statement.text.includes('nevora_submit_time_correction') ||
         statement.text.includes('nevora_submit_delegated_time_correction') ||
         statement.text.includes('nevora_submit_assigned_time_correction') ||
         statement.text.includes('nevora_review_time_correction'));
       const row = result[index]?.[0] as { result?: unknown } | undefined;
-      return parseDatabaseResult(row?.result);
+      const receipt = parseDatabaseResult(row?.result);
+      return receipt.status === 'approved' && receipt.ownChange
+        ? { ...receipt, operationId } : receipt;
     } catch (error) {
       const known = knownFailure(error);
       if (known) return known;
@@ -156,8 +159,9 @@ export async function submitTimeCorrection(
     return { status: 'unavailable' };
   }
   const actor = proof.employee.id;
-  const roles = ['OWNER', 'MANAGER', 'LEAD', 'EMPLOYEE'] as const;
-  const requestHash = fingerprint(command);
+  const ownChange = proof.employee.role === 'OWNER';
+  const roles = ownChange ? ['OWNER'] as const : ['OWNER', 'MANAGER', 'LEAD', 'EMPLOYEE'] as const;
+  const requestHash = fingerprint(ownChange ? { mode: 'owner-own-change', command } : command);
   const timeEntryId = command.kind === 'MISSING_ENTRY' ? null : command.timeEntryId;
   const breakEntryId = command.kind === 'BREAK_BOUNDARY' ? command.breakEntryId : null;
   const locationId = command.kind === 'MISSING_ENTRY' ? command.locationId : null;
@@ -182,12 +186,24 @@ export async function submitTimeCorrection(
       ...(supersession ? [command.targetAdjustmentId, command.expectedBaseRevision] : []),
     ],
   };
+  const review: SqlStatement[] = [];
+  if (ownChange) {
+    // The approval has a separate deterministic ledger ID so both events can
+    // be replayed in a single transaction with the original submission ID.
+    const hash = fingerprint({ requestId: command.operationId, mode: 'owner-own-approval' });
+    const decisionId = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+    review.push({
+      text: "SELECT nevora_review_time_correction($1::uuid,$2::uuid,$3,1,'APPROVE',NULL,$4) AS result",
+      values: [decisionId, command.operationId, actor, hash],
+    });
+  }
   const statements: SqlStatement[] = [
     ...workspaceReadGuard(workspace),
     { text: 'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR UPDATE', values: [actor] },
     ...admission,
     ...managementSessionStatements(proof, actor, roles),
     call,
+    ...review,
     ...managementSessionStatements(proof, actor, roles),
   ];
   return transactResult(statements, command.operationId, executor);
@@ -200,7 +216,11 @@ export async function submitDelegatedTimeCorrection(
   executor:SqlExecutor=neonNotificationExecutor(),
 ):Promise<CorrectionMutationResult>{
   try{assertManagementProof(proof,proof?.employee?.id);}catch{return {status:'unavailable'};}
-  if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId)||employeeId===proof.employee.id)return {status:'unavailable'};
+  if(!['OWNER','MANAGER'].includes(proof.employee.role)||!employeeId||employeeId.length>200||employeeId!==employeeId.trim()||/[\p{Cc}\p{Cf}]/u.test(employeeId))return {status:'unavailable'};
+  if(employeeId===proof.employee.id) {
+    if(proof.employee.role!=='OWNER')return {status:'blocked',reason:'self_review'};
+    return submitTimeCorrection(proof,input,executor);
+  }
   const command=parseCorrectionRequestCommand(input);
   let access:Awaited<ReturnType<typeof assertOperationalAccess>>;
   try{access=await assertOperationalAccess(proof,{kind:'COMPANY'},executor);}catch{return {status:'unavailable'};}

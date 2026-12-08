@@ -452,26 +452,23 @@ describe('D2 append-only time correction protocol', () => {
       .toEqual([{ count: 0 }]);
   });
 
-  it('blocks self-approval even for an Owner', async () => {
+  it('records an Owner’s own correction once and rejects a separate review of it', async () => {
     const entry = await seedClosedEntry({ id: 'd2-owner-entry', employeeId: 'c34-owner' });
-    const requested = mustBePending(await submitTimeCorrection(ownerProof, {
+    const command = {
       operationId: randomUUID(),
-      kind: 'ENTRY_BOUNDARY',
+      kind: 'ENTRY_BOUNDARY' as const,
       timeEntryId: entry.id,
       proposedStartAt: isoAgo(235),
       proposedEndAt: isoAgo(125),
-      reason: 'Owner entry needs independent review.',
-    }, f.db.executor));
-    expect(requested.status).toBe('pending');
-    const reviewed = await reviewTimeCorrection(ownerProof, {
-      operationId: randomUUID(),
-      requestId: requested.requestId!,
-      expectedRevision: 1,
-      decision: 'APPROVE',
-    }, f.db.executor);
-    expect(reviewed).toEqual({ status: 'blocked', reason: 'self_review' });
-    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments'))
-      .toEqual([{ count: 0 }]);
+      reason: 'Record the hours I worked.',
+    };
+    const approved = await submitTimeCorrection(ownerProof, command, f.db.executor);
+    expect(approved).toMatchObject({status:'approved',ownChange:true,operationId:command.operationId,revision:2});
+    expect(await submitTimeCorrection(ownerProof, command, f.db.executor)).toEqual(approved);
+    expect(await reviewTimeCorrection(ownerProof, {
+      operationId: randomUUID(), requestId: command.operationId, expectedRevision: 2, decision: 'APPROVE',
+    }, f.db.executor)).toEqual({ status: 'blocked', reason: 'self_review' });
+    expect(await f.q('SELECT count(*)::int AS count FROM time_correction_adjustments')).toEqual([{ count: 1 }]);
   });
 
   it('preserves break classification while adjusting only approved historical boundaries', async () => {

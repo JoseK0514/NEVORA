@@ -848,8 +848,8 @@ describe('D3 owned timecard protocol', () => {
     expect((await f.q("SELECT employee_id FROM time_entries WHERE id='D3-T'"))[0].employee_id).toBe('c34-a');
     expect((await f.q("SELECT time_entry_id FROM break_entries WHERE id='D8-B'"))[0].time_entry_id).toBe('D3-T');
   });
-  it('refuses self-review, open periods and open entries', async () => {
-    expect((await act('APPROVE',{employeeId:'c34-owner'})).status).toBe('blocked');
+  it('keeps finalization separate from Owner own approval and refuses open periods and entries', async () => {
+    expect(await act('FINALIZE',{employeeId:'c34-owner'})).toEqual({status:'blocked',reason:'self_review'});
     const today = Temporal.Now.zonedDateTimeISO('America/Puerto_Rico').toPlainDate().toString();
     expect((await act('APPROVE',{startDate:today,endDate:today})).status).toBe('blocked');
     await f.q("UPDATE time_entries SET clock_out_at=NULL,status='CLOCKED_IN' WHERE id='D3-T'");

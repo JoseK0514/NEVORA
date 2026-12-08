@@ -27,9 +27,9 @@ it('flags a missing punch, a shift over 12 hours and a week over the person\'s m
   expect(timecardFlags(item({ recordedHours: 40.5 }), 40)).toEqual(['over_hours']);
 });
 
-it('offers Approve only on someone else\'s clean card that is still to decide', () => {
+it('offers Approve on clean cards still to decide, including the Owner’s', () => {
   expect(projectOwnerTimecard(item(), 'OWNER', null)).toMatchObject({ state: 'draft', recordedMinutes: 480, blockedBy: null });
-  expect(projectOwnerTimecard(item({ employeeId: 'OWNER' }), 'OWNER', null).blockedBy).toBe('self');
+  expect(projectOwnerTimecard(item({ employeeId: 'OWNER' }), 'OWNER', null).blockedBy).toBeNull();
   expect(projectOwnerTimecard(item({ issues: ['period_open'] }), 'OWNER', null).blockedBy).toBe('issues');
   expect(projectOwnerTimecard(item({ state: 'APPROVED' }), 'OWNER', null)).toMatchObject({ state: 'approved', blockedBy: 'state' });
   expect(projectOwnerTimecard(item({ state: 'NEEDS_REVIEW' }), 'OWNER', null).blockedBy).toBe(null);

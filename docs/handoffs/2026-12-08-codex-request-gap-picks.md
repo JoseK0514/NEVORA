@@ -1,6 +1,6 @@
 # Request to Codex: Jose's picks from the product gap report (December 8, 2026)
 
-Status: contracts for items 1 and 2 published on the Codex branch. Backend implementation open. See [contracts for Claude](2026-12-08-codex-gap-picks-contracts.md). Jose approved every item below on December 8, 2026, unless an item says it waits on him. Codex: update
+Status: Owner time changes implemented on the Codex branch; combined Development acceptance open. Offline Clocker contract shared. Items 2–9 remain open unless marked below. See [contracts for Claude](2026-12-08-codex-gap-picks-contracts.md). Jose approved every item below on December 8, 2026, unless an item says it waits on him. Codex: update
 this Status line and each item's status when done.
 
 Source: GitHub JoseK0514/NEVORA, branch ios-nevora at 74d29db70 (iPhone CI run 48088679451). Work on your own branch
@@ -35,6 +35,10 @@ can never be decided. Jose's rule: the Owner has no one above them.
   an Owner's own swap or can't-work can't dead-end.
 - Native: the Owner's own time off returns a decided state (not Waiting); /owner/timecards/fix accepts the Owner's own
   time.
+
+Backend status: own time off, hours corrections, timecard approvals and managed punch closes are recorded immediately through migration `0106_owner_own_time_changes.sql`. The branch preserves the separate finalization command and prints the Owner decision marker in the history data. The web and native UI still need integration on Development.
+
+Swap and can't-work finding: the existing self-service command and terms paths admit Employees and Leads. Owner managers can process a valid existing case under the usual consent and scope rules. No new Owner swap or can't-work request can enter that queue through those paths today. Owner Cover has a separate schedule release path. Opening self-service shift-change submission to Owners needs a contract for both the initiating and receiving roles and is still open.
 
 ## 2. Clocker keeps recording during an outage (approved by Jose today)
 

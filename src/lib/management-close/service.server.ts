@@ -44,16 +44,17 @@ export async function readManagementCloseContext(proof:SessionMutationProof,time
     if(!t)return {state:'unavailable',reason:'access_denied'};
     const prefix=start(proof,access,t);
     const rows=await readTransaction(executor,[...prefix,{text:`SELECT t.clock_out_at IS NOT NULL AS closed,
+      EXISTS(SELECT 1 FROM management_time_closes c WHERE c.workspace_id=$1 AND c.time_entry_id=t.id AND c.own_change) AS "ownChange",
       t.id AS "timeEntryId",concat_ws(' ',e.first_name,e.last_name) AS "employeeName",l.name AS "locationName",t.clock_in_at::text AS "clockInAt",
       (SELECT b.break_start_at::text FROM break_entries b WHERE b.time_entry_id=t.id AND b.break_end_at IS NULL) AS "openBreakStartedAt",
       md5(nevora_management_close_source($1,t.id)::text) AS "sourceHash"
       FROM time_entries t JOIN employees e ON e.id=t.employee_id JOIN locations l ON l.id=t.location_id
       WHERE t.id=$2 AND t.employee_id=$3 AND t.location_id=$4 AND e.primary_location_id=$5 AND l.workspace_id=$1`,values:[access.workspace.id,timeEntryId,t.employeeId,t.locationId,t.primaryLocationId]},...guards(proof,access,t)]);
-    const row=rows[prefix.length]?.[0] as {closed:boolean;timeEntryId:string;employeeName:string;locationName:string;clockInAt:string;openBreakStartedAt:string|null;sourceHash:string}|undefined;
+    const row=rows[prefix.length]?.[0] as {closed:boolean;ownChange:boolean;timeEntryId:string;employeeName:string;locationName:string;clockInAt:string;openBreakStartedAt:string|null;sourceHash:string}|undefined;
     const validForMs=Math.min(15000,access.validForMs-(Date.now()-Date.parse(access.observedAt)));
     if(!row||validForMs<=0||!row.sourceHash)return {state:'unavailable',reason:'access_denied'};
     const recoveryScope=managementRecoveryScope(access.workspace.id);
-    if(row.closed)return {state:'closed',observedAt:access.observedAt,authority:intent(proof,access),validForMs,recoveryScope};
+    if(row.closed)return {state:'closed',observedAt:access.observedAt,authority:intent(proof,access),validForMs,recoveryScope,...(row.ownChange?{ownChange:true as const}:{})};
     return {state:'ready',observedAt:access.observedAt,recoveryScope,target:{timeEntryId:row.timeEntryId,employeeName:row.employeeName,locationName:row.locationName,clockInAt:row.clockInAt,openBreakStartedAt:row.openBreakStartedAt},sourceHash:row.sourceHash,authority:intent(proof,access),validForMs};
   } catch(error){return {state:'unavailable',reason:denied(error)?'access_denied':['42P01','42883'].includes(code(error))?'schema_missing':'read_failed'};}
 }
@@ -67,7 +68,7 @@ function receipt(value:unknown,command:ManagementCloseCommand):ManagementCloseRe
     !Number.isSafeInteger(v.entryVersion)||Number(v.entryVersion)<1||!Number.isSafeInteger(v.clockRevision)||Number(v.clockRevision)<1||
     !(v.endedBreakId===null||safeId(v.endedBreakId)))throw Error('Invalid management close receipt');
   Temporal.Instant.from(v.recordedAt);
-  return {status:'closed',operationId:command.operationId,timeEntryId:command.timeEntryId,closedAt:v.closedAt,recordedAt:v.recordedAt,entryVersion:Number(v.entryVersion),clockRevision:Number(v.clockRevision),endedBreakId:v.endedBreakId};
+  return {status:'closed',operationId:command.operationId,timeEntryId:command.timeEntryId,closedAt:v.closedAt,recordedAt:v.recordedAt,entryVersion:Number(v.entryVersion),clockRevision:Number(v.clockRevision),endedBreakId:v.endedBreakId,...(v.ownChange===true?{ownChange:true as const}:{})};
 }
 function failure(error:unknown):ManagementCloseResult|null {
   if(denied(error)||/management_close_(AUTH_REQUIRED|INVALID$|INTEGRITY)/.test(message(error)))return {status:'unavailable'};

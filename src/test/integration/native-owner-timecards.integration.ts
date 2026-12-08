@@ -51,8 +51,8 @@ it('reads one week with the web\'s issues and the Owner\'s flags, and says who c
   expect(blair.issues).toContain('open_entry');
   expect(blair.flags).toEqual(['missed_punch', 'long_shift', 'over_hours']);
   expect(blair).toMatchObject({ maximumWeeklyHours: 10, blockedBy: 'issues' });
-  // The Owner's own card is never theirs to approve.
-  expect(person(w, 'c34-owner').blockedBy).toBe('self');
+  // A clean own card is eligible for the active Owner.
+  expect(person(w, 'c34-owner').blockedBy).toBeNull();
 });
 
 it('is company access only: an employee is refused, and a week with no date defaults to this one', async () => {
@@ -74,9 +74,9 @@ it('approves through the web\'s command: once per operation, bound to what the O
   expect(person(after, 'c34-a')).toMatchObject({ state: 'approved', revision: 1, blockedBy: 'state' });
   // A new operation from a stale view: changed, reload.
   expect((await approve(owner, avery)).body).toMatchObject({ state: 'changed' });
-  // Open time and one's own card come back with the database's reason.
+  // Open time remains blocked.
   expect((await approve(owner, person(after, 'c34-b'))).body).toEqual({ state: 'refused', reason: 'unresolved_time' });
-  expect((await approve(owner, person(after, 'c34-owner'))).body).toEqual({ state: 'refused', reason: 'self_review' });
+
   expect((await approve(employee, person(after, 'c34-b'))).body).toEqual({ state: 'denied' });
   expect(person(await read(), 'c34-b').state).toBe('draft');
 });
@@ -96,7 +96,6 @@ it('files "Fix time" for someone else through the web\'s delegated correction; i
   const avery = person(await read(), 'c34-a');
   expect(avery).toMatchObject({ pendingCorrections: 1, blockedBy: 'issues', recordedMinutes: 480 });
   expect(avery.issues).toContain('pending_correction');
-  expect((await fix(owner, 'c34-owner')).body).toEqual({ state: 'refused', reason: 'self_review' });
   expect((await fix(employee, 'c34-b'))).toEqual({ status: 403, body: { state: 'denied' } });
 });
 
@@ -121,4 +120,30 @@ it('shows the Owner what a Clocker recorded when someone there asked for a check
   expect((await listOwnerClockerRecovery(employee, null, f.db.executor)).status).toBe(403);
   expect((await readOwnerClockerRecovery(owner, 'not-a-command', f.db.executor)).status).toBe(400);
   expect((await listOwnerClockerRecovery(owner, '!!', f.db.executor)).status).toBe(400);
+});
+
+it('approves an Owner’s own clean timecard once and records the Owner as actor', async () => {
+  const card = person(await read(), owner.employee.id);
+  const operationId = randomUUID();
+  const first = await approve(owner, card, { operationId });
+  expect(first.body).toEqual({ state: 'done', revision: 1, ownChange: true });
+  expect(await approve(owner, card, { operationId })).toEqual(first);
+  expect(await f.q('SELECT actor_employee_id, employee_id, own_change FROM timecard_revisions WHERE operation_id=$1', [operationId]))
+    .toEqual([{ actor_employee_id: owner.employee.id, employee_id: owner.employee.id, own_change: true }]);
+});
+
+it('decides an Owner’s own time fix atomically and replays the same decision', async () => {
+  const operationId = randomUUID();
+  const fix = () => fixOwnerTime(owner, { employeeId: owner.employee.id, command: {
+    operationId, kind: 'MISSING_ENTRY', locationId: 'loc-1',
+    proposedStartAt: '2026-09-22T12:00:00Z', proposedEndAt: '2026-09-22T19:30:00Z', reason: 'Record time worked.' } }, f.db.executor);
+  const first = await fix();
+  expect(first.body).toMatchObject({ state: 'done', waitsForReview: false, revision: 2, ownChange: true });
+  expect(await fix()).toEqual(first);
+  expect(await f.q(`SELECT event_kind, actor_employee_id, result->>'ownChange' AS own_change
+    FROM time_correction_events WHERE request_id=$1 ORDER BY revision`, [operationId])).toEqual([
+    { event_kind: 'REQUESTED', actor_employee_id: owner.employee.id, own_change: null },
+    { event_kind: 'APPROVED', actor_employee_id: owner.employee.id, own_change: 'true' },
+  ]);
+  expect(person(await read(), owner.employee.id)).toMatchObject({ pendingCorrections: 0, recordedMinutes: 450 });
 });
