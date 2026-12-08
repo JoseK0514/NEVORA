@@ -48,7 +48,7 @@ export type OwnerTimecardPerson = {
   entries: {
     id: string; startAt: string; endAt: string | null; locationId: string; locationName: string; positionName: string | null;
     /** Already changed by an approved fix: only the web changes it again. A recorded entry can get "Fix time". */
-    adjusted: boolean; breaks: { id: string; name: string; startAt: string; endAt: string | null }[];
+    adjusted: boolean; recordedOffline?: true; breaks: { id: string; name: string; startAt: string; endAt: string | null }[];
   }[];
 };
 
@@ -67,6 +67,7 @@ export function projectOwnerTimecard(item: TimecardItem, actorId: string, maximu
       // ISO 8601 UTC with milliseconds, the one form the app reads (raw punches can carry microseconds).
       id: e.id, startAt: isoInstant(e.startAt), endAt: isoInstant(e.endAt), locationId: e.locationId, locationName: e.locationName,
       positionName: e.positionName, adjusted: e.sourceKind === 'ADJUSTMENT',
+      ...(e.recordedOffline ? { recordedOffline: true as const } : {}),
       breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: isoInstant(b.startAt), endAt: isoInstant(b.endAt) })),
     })),
   };

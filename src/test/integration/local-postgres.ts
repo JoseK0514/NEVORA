@@ -106,6 +106,7 @@ export const CURRENT_MIGRATIONS = [
   '0104_owner_sign_in_email_change.sql',
   '0105_invitation_qr.sql',
   '0106_owner_own_time_changes.sql',
+  '0107_clocker_offline_receipts.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

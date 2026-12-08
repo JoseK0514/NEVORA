@@ -1,6 +1,6 @@
 # Request to Codex: Jose's picks from the product gap report (December 8, 2026)
 
-Status: Owner time changes implemented on the Codex branch; combined Development acceptance open. Offline Clocker contract shared. Items 2–9 remain open unless marked below. See [contracts for Claude](2026-12-08-codex-gap-picks-contracts.md). Jose approved every item below on December 8, 2026, unless an item says it waits on him. Codex: update
+Status: Owner time changes implemented on the Codex branch; combined Development acceptance open. Offline Clocker backend and encrypted journal checked locally. Items 2–9 remain open until the remaining work below is verified. See [contracts for Claude](2026-12-08-codex-gap-picks-contracts.md). Jose approved every item below on December 8, 2026, unless an item says it waits on him. Codex: update
 this Status line and each item's status when done.
 
 Source: GitHub JoseK0514/NEVORA, branch ios-nevora at 74d29db70 (iPhone CI run 48088679451). Work on your own branch
@@ -60,6 +60,10 @@ Requirements:
 - Prove persistence on a real iPad (Safari and the installed web app), including a reload and a restart while offline
   (open item U-03 from the Dec 3 audit).
 - Lawyer item: how long offline punch logs must be kept in Puerto Rico. Keep at least 3 years until confirmed.
+
+Backend status: migration `0107_clocker_offline_receipts.sql` and the signed device-bound capture grant are on the Codex branch. The journal stores encrypted commands and PIN verification material, and the backend accepts an exact-once outcome for each command ID. The signed grant and local PIN verifier are created after the person's successful online PIN check at that location. A restarted browser cannot prove continuous clock time, so its punches go to Owner review. The proposal uses 12 hours for capture authority, five failed PIN tries until re-verification online, five minutes of clock drift, and four hours of delivery delay. Timecard and export data retain provenance. Fixed-format RUN import files keep their existing column contract. These records have no automated deletion.
+
+Local evidence: owned PostgreSQL Clocker tests and a Chromium/WebKit journal fixture verified save, reload, lost-response reconciliation, and persisted lockout. The actual Clocker screens, offline page loading, Owner review completion, and real iPad Safari and home-screen restart checks remain open. Leave `NEVORA_CLOCKER_OFFLINE_ENABLED` disabled until the combined Development flow is tested.
 
 ## 3. Push notifications (approved; sending waits on Jose)
 

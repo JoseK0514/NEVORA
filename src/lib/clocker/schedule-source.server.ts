@@ -1,4 +1,5 @@
 import 'server-only';
+import { businessDate } from '../business-time';
 import type { Workspace } from '../domain';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import type { ClockerIdentityProof } from './pin-identity.server';
@@ -51,7 +52,8 @@ export type ScheduleTransactionParts = {
 /** Does not grant authority. Caller applies these only inside the existing authorized
  * punch transaction, between workspace/employee locks and the final identity guards. */
 export async function prepareScheduleTransaction(
- proof: ClockerIdentityProof, commandId: string, workspace: Workspace, executor: SqlExecutor,
+ proof: Pick<ClockerIdentityProof, 'employeeId' | 'device'>, commandId: string, workspace: Workspace, executor: SqlExecutor,
+ recordedAt?: Date,
 ): Promise<ScheduleTransactionParts> {
  const identity = [proof.device.deviceId, commandId];
  const existsSql = 'EXISTS(SELECT 1 FROM clocker_command_ledger WHERE device_id=$1 AND command_id=$2::uuid)';
@@ -62,7 +64,7 @@ export async function prepareScheduleTransaction(
   locks: [], before: [s(`SELECT (CASE WHEN ${existsSql} THEN '1' ELSE 'clocker_punch_INTEGRITY' END)::integer`, identity)],
   after: [], cleanup: [],
  };
- const values = [proof.employeeId, proof.device.locationId, workspace.timeZone, null, workspace.id];
+ const values = [proof.employeeId, proof.device.locationId, workspace.timeZone, recordedAt ? businessDate(recordedAt, workspace.timeZone) : null, workspace.id];
  const [row] = await executor.query<{ source: PublishedScheduleSource }>(s(sourceSql, values));
  if (!row?.source) throw new ClockerPunchError('UNAVAILABLE');
  const source = row.source;

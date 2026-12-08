@@ -1,6 +1,6 @@
 import 'server-only';
 import {reportHandledServerError,withServerErrorDiagnostics} from '../server-error';
-import { createHmac } from 'node:crypto';
+import { recoverySubject } from './offline-grant.server';
 import type { SqlExecutor } from '../notifications/types';
 import { clockerOriginFailure, clockerCookieNames, type ClockerCookieStore, type ClockerSecurity } from './setup.server';
 import { authenticateClockerDevice } from './devices.server';
@@ -61,8 +61,7 @@ async function punchHttp(request:Request,locationKey:string,deps:PunchTransportD
    const view=await service.read(identity.proof);
    // Non-authorizing identifier for this employee/device generation only. It
    // survives re-PIN for read-only recovery but is neither a cookie nor a proof.
-   const subject=createHmac('sha256',key).update(JSON.stringify(['nevora-punch-recovery-subject-v1',
-    device.proof.workspaceId,device.proof.deviceId,device.proof.credentialHash,device.proof.credentialVersion,identity.proof.employeeId])).digest('hex');
+   const subject=recoverySubject(key,device.proof,identity.proof.employeeId);
    return json({state:'ready',...view,photoCaptureAvailable:!view.commerceRestriction&&Boolean(await getClockerPhotoRuntime()),subject,firstName:identity.firstName,expiresAt:identity.expiresAt,locationId:device.proof.locationId});
   }
   if(data.operation==='execute')return json({state:'committed',receipt:await service.execute(identity.proof,data.command)});
