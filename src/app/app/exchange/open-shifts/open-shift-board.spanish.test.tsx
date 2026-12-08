@@ -21,3 +21,10 @@ it('shows the manager’s post form and postings in Spanish',()=>{
  for(const w of ['Publicar un turno disponible','Localidad','Elige una localidad','Puesto','Fecha','Empieza','Termina','Publicar turno','Turnos publicados','Disponible','Retirar'])expect(words).toContain(w);
  for(const w of ['Post an open shift','Location','Position','Starts','Ends','Withdraw','Open'])expect(hasWord(words,w)).toBe(false);
 });
+it('shows claims waiting for the dueño and who took a shift in Spanish',()=>{
+ const waiting={...shift,id:'w',date:'2026-12-11',state:'filled',pendingOwnerConfirmation:true,claimant:{id:'6',name:'Sofía Marrero'}};
+ const taken={...shift,id:'t',state:'filled',claimant:{id:'2',name:'Luis Ortiz'}};
+ const words=es(true,[waiting,taken],[{id:'l',name:'Condado'}],[{id:'p',name:'Barista'}]);
+ for(const w of ['Esperan por ti','Tomaron estos turnos. Al publicar la semana los confirmas','Revisar y publicar','Lo tomó Luis Ortiz','Sofía Marrero'])expect(words).toContain(w);
+ for(const w of ['Waiting','Review','Taken'])expect(hasWord(words,w)).toBe(false);
+});
