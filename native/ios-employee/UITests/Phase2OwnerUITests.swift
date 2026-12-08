@@ -998,6 +998,146 @@ final class Phase2OwnerUITests: XCTestCase {
         report(found, "own-changes-es-xxxl-audit")
     }
 
+    // MARK: Open shifts (Codex contract "Open shifts on iPhone", Dec 8, 2026)
+
+    private func anyId(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    private func openOpenShifts(_ app: XCUIApplication) {
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        tapInView(app, entry, "Open shifts")
+        XCTAssertTrue(el(app, "openShifts.waiting").waitForExistence(timeout: 15), "Sofía's claim waits for the Owner")
+    }
+
+    /// Schedule's row, the list (a claim waiting, two posted, two earlier), Withdraw, Post a shift, and confirming the
+    /// claim by publishing its week here in the app. Then turned off: the row leaves Schedule.
+    func test11OpenShifts() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        XCTAssertTrue(entry.label.contains("1 claim to confirm") && entry.label.contains("2 posted"), "The row says what waits: \(entry.label)")
+        snapshot("os-01-schedule-row")
+        try audit(app, "Schedule with open shifts", into: found)
+
+        tapInView(app, entry, "Open shifts")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "Sofía's claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").label.contains("Sofía Marrero"))
+        XCTAssertTrue(el(app, "openShifts.open.os-1").exists && el(app, "openShifts.open.os-2").exists, "Two posted")
+        XCTAssertEqual(el(app, "openShifts.post").label, "Post a shift")
+        snapshot("os-02-list")
+        try audit(app, "Open shifts", into: found)
+        tapInView(app, el(app, "openShifts.settled.os-4"), "Earlier")
+        XCTAssertTrue(el(app, "openShifts.settled.os-4").label.contains("Taken by Luis Ortiz"), el(app, "openShifts.settled.os-4").label)
+        XCTAssertTrue(el(app, "openShifts.settled.os-5").label.contains("You withdrew it"))
+        snapshot("os-03-earlier")
+        try audit(app, "Open shifts, earlier", into: found)
+
+        // Withdraw Saturday's: it asks first, then moves to Earlier.
+        tapInView(app, el(app, "openShifts.withdraw.os-2"), "Withdraw")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.buttons["Keep it posted"].exists)
+        sleep(1)
+        app.alerts.firstMatch.buttons["Withdraw shift"].tap()
+        let outcome = el(app, "openShifts.outcome")
+        XCTAssertTrue(outcome.waitForExistence(timeout: 15), "The withdraw result")
+        XCTAssertTrue(text(app, "Shift withdrawn. No one can claim it now.").exists)
+        XCTAssertTrue(until(el(app, "openShifts.open.os-2"), "exists == false", 10), "No longer posted")
+        snapshot("os-04-withdrawn")
+        try audit(app, "Open shifts, withdrawn", into: found)
+
+        // Post a shift: two locations and two positions, so Post waits for both.
+        app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "openShifts.post"), "Post a shift")
+        let post = el(app, "openShifts.sheet.post")
+        XCTAssertTrue(post.waitForExistence(timeout: 10), "The post sheet")
+        XCTAssertFalse(post.isEnabled, "Post waits for a location and a position")
+        snapshot("os-05-post-sheet")
+        try audit(app, "Post an open shift", into: found)
+        el(app, "openShifts.sheet.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        el(app, "openShifts.sheet.position").tap()
+        XCTAssertTrue(app.buttons["Caja"].waitForExistence(timeout: 5)); app.buttons["Caja"].tap(); sleep(1)
+        XCTAssertEqual(el(app, "openShifts.sheet.location").value as? String, "Calle Loíza")
+        XCTAssertTrue(post.isEnabled, "Post is ready")
+        XCTAssertFalse(el(app, "openShifts.sheet.startPassed").exists, "The sheet opens on a day whose start is still ahead")
+        snapshot("os-06-post-ready")
+        try audit(app, "Post an open shift, ready", into: found)
+        for _ in 0..<3 where !post.isHittable { app.swipeUp() }
+        post.tap()
+        XCTAssertTrue(until(post, "exists == false", 20), "The sheet closes once posted")
+        XCTAssertTrue(text(app, "Open shift posted. People who can work it can claim it now.").waitForExistence(timeout: 10))
+        let posted = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'openShifts.withdraw.' AND label CONTAINS 'Caja'")).firstMatch
+        XCTAssertTrue(posted.waitForExistence(timeout: 10), "The new posting is listed")
+        snapshot("os-07-posted")
+        try audit(app, "Open shifts, posted", into: found)
+
+        // Confirm Sofía's claim by publishing the week, here.
+        app.swipeDown(); app.swipeDown()
+        tapInView(app, anyId(app, "openShifts.review."), "Review and publish")
+        let publish = el(app, "owner.schedule.publish.confirm")
+        XCTAssertTrue(publish.waitForExistence(timeout: 15), "The week's publish review")
+        XCTAssertTrue(until(publish, "isEnabled == true", 10), "Sofía's claim is a change to publish")
+        snapshot("os-08-review")
+        try audit(app, "Publish review with a claim", into: found)
+        for _ in 0..<3 where !publish.isHittable { app.swipeUp() }
+        publish.tap()
+        XCTAssertTrue(until(publish, "exists == false", 20), "Published")
+        XCTAssertTrue(until(el(app, "openShifts.waiting"), "exists == false", 15), "Nothing waits for the Owner")
+        XCTAssertTrue(text(app, "Schedule published. 1 person can see their changes.").exists)
+        tapInView(app, el(app, "openShifts.settled.os-3"), "Sofía's shift, now taken")
+        XCTAssertTrue(el(app, "openShifts.settled.os-3").label.contains("Taken by Sofía Marrero"))
+        snapshot("os-09-confirmed")
+        try audit(app, "Open shifts, confirmed", into: found)
+
+        // Turned off for the workspace: Schedule reloads when it shows again and drops the row.
+        knob(["deny": "open-shifts"])
+        back(app)
+        XCTAssertTrue(el(app, "owner.schedule.status").waitForExistence(timeout: 10) || app.navigationBars.firstMatch.exists, "Back on Schedule")
+        if !until(el(app, "openShifts.entry"), "exists == false", 10) {
+            refresh(app, until: el(app, "openShifts.entry"), exists: false, "The row leaves Schedule")
+        }
+        snapshot("os-10-off")
+        report(found, "open-shifts-audit")
+    }
+
+    func test12SpanishLargestOpenShifts() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20))
+        XCTAssertTrue(entry.label.contains("Turnos disponibles") && entry.label.contains("1 turno tomado por confirmar"), entry.label)
+        snapshot("os-es-01-row")
+        try audit(app, "ES XXXL Schedule row", into: found)
+        tapInView(app, entry, "Turnos disponibles")
+        XCTAssertTrue(el(app, "openShifts.waiting").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Esperan por ti").exists)
+        snapshot("os-es-02-list")
+        try audit(app, "ES XXXL Open shifts", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("os-es-02-list-\(step)") }
+        try audit(app, "ES XXXL Open shifts, scrolled", into: found)
+        tapInView(app, el(app, "openShifts.withdraw.os-1"), "Retirar")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.buttons["Retirar turno"].exists && app.alerts.firstMatch.buttons["Dejarlo publicado"].exists)
+        app.alerts.firstMatch.buttons["Dejarlo publicado"].tap(); sleep(1)
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "openShifts.post"), "Publicar un turno")
+        XCTAssertTrue(el(app, "openShifts.sheet.post").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "openShifts.sheet.post").label, "Publicar turno")
+        snapshot("os-es-03-sheet")
+        try audit(app, "ES XXXL Post an open shift", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("os-es-03-sheet-\(step)") }
+        try audit(app, "ES XXXL Post an open shift, scrolled", into: found)
+        report(found, "open-shifts-es-xxxl-audit")
+    }
+
     func test8ApproveAllAfterStaleReload() throws {
         let found = Found()
         let app = launch()

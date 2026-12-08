@@ -179,10 +179,19 @@ final class TimeUITests: XCTestCase {
         // accessibility sizes), so with a wheel open that one finding is listed apart; any other Dynamic Type finding
         // counts. The audit returns this finding without an element, so it's matched by "a wheel is open" instead.
         let wheelOpen = app.datePickers.matching(NSPredicate(format: "identifier ENDSWITH '.wheel'")).firstMatch.exists
+        // Schedule's seven-day strip stops growing at the largest standard size on purpose (seven columns); the list below
+        // carries the same days at any size. Its letters and dates are listed apart.
+        // The week pager can hold more than one strip; the one on screen is the one read.
+        let stripFrame = app.descendants(matching: .any).matching(identifier: "schedule.dayStrip").allElementsBoundByIndex
+            .map { $0.frame }.filter { screen.intersects($0) }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -2)
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .dynamicType, wheelOpen,
                issue.element == nil || (issue.element?.elementType == .datePicker && issue.element?.identifier.hasSuffix(".wheel") == true) {
                 found.lines.append("\(name) (system time wheel, open (stepper replaces it at accessibility sizes)): \(issue.compactDescription)")
+                return true
+            }
+            if issue.auditType == .dynamicType, let frame = issue.element?.frame, !stripFrame.isNull, stripFrame.contains(frame) {
+                found.lines.append("\(name) (week strip, capped on purpose): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
@@ -419,4 +428,85 @@ final class TimeUITests: XCTestCase {
         return (hour % 12 + (pm ? 12 : 0)) * 60 + minute
     }
 
+    // MARK: Open shifts (Codex contract "Open shifts on iPhone", Dec 8, 2026; employee_stub.py: eos-0 waits for the
+    // owner, eos-1 claims as waiting, eos-2 was taken first, eos-3 overlaps a shift)
+
+    private func openOpenShifts(_ app: XCUIApplication) -> XCUIElement {
+        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
+        return entry
+    }
+
+    private func claim(_ app: XCUIApplication, _ id: String, confirm: String) {
+        let button = el(app, "openShifts.claim.\(id)")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Claim \(id)")
+        for _ in 0..<6 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Claim asks first")
+        alert.buttons[confirm].tap()
+        XCTAssertTrue(el(app, "openShifts.outcome").waitForExistence(timeout: 15), "The claim's result")
+        sleep(1)
+    }
+
+    func test4OpenShifts() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let entry = openOpenShifts(app)
+        XCTAssertTrue(entry.label.contains("3 you can claim") && entry.label.contains("1 waiting for the owner"), entry.label)
+        snapshot("eos-01-row")
+        try audit(app, "Schedule with open shifts", into: found)
+        entry.tap()
+        XCTAssertTrue(el(app, "openShifts.open").waitForExistence(timeout: 15), "Shifts to claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.eos-0").exists, "A claim waiting for the owner")
+        snapshot("eos-02-list")
+        try audit(app, "Open shifts", into: found)
+
+        claim(app, "eos-2", confirm: "Claim shift")
+        XCTAssertTrue(app.staticTexts["Someone already took this shift."].exists)
+        XCTAssertTrue(until(el(app, "openShifts.open.eos-2"), "exists == false", 10), "Taken shifts leave the list")
+        snapshot("eos-03-taken-first")
+        try audit(app, "Open shifts, taken first", into: found)
+
+        claim(app, "eos-3", confirm: "Claim shift")
+        XCTAssertTrue(app.staticTexts["You already have a shift at that time."].exists)
+
+        stub("/__mode", ["mode": "slowclaim"])
+        let button = el(app, "openShifts.claim.eos-1")
+        for _ in 0..<6 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        app.alerts.firstMatch.buttons["Claim shift"].tap()
+        XCTAssertTrue(until(button, "isEnabled == false", 3), "The row works while the claim is sent")
+        XCTAssertTrue(el(app, "openShifts.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Shift reserved. The owner confirms it when they publish the schedule."].exists)
+        XCTAssertTrue(el(app, "openShifts.waiting.eos-1").waitForExistence(timeout: 10), "Now waiting for the owner")
+        snapshot("eos-04-reserved")
+        try audit(app, "Open shifts, reserved", into: found)
+        report(found, "employee-open-shifts-audit")
+    }
+
+    func test5OpenShiftsSpanishLargest() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        let entry = openOpenShifts(app)
+        XCTAssertTrue(entry.label.contains("Turnos disponibles") && entry.label.contains("3 que puedes tomar"), entry.label)
+        snapshot("eos-es-01-row")
+        try audit(app, "ES XXXL Schedule row", into: found)
+        entry.tap()
+        XCTAssertTrue(el(app, "openShifts.open").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["En espera del dueño"].exists)
+        snapshot("eos-es-02-list")
+        try audit(app, "ES XXXL Open shifts", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("eos-es-02-list-\(step)") }
+        try audit(app, "ES XXXL Open shifts, scrolled", into: found)
+        claim(app, "eos-1", confirm: "Tomar turno")
+        XCTAssertTrue(app.staticTexts["El turno quedó reservado. El dueño lo confirma cuando publique el horario."].exists)
+        snapshot("eos-es-03-reserved")
+        try audit(app, "ES XXXL Open shifts, reserved", into: found)
+        report(found, "employee-open-shifts-es-xxxl-audit")
+    }
 }

@@ -2179,7 +2179,8 @@
             "value": "Un turno disponible necesita tu confirmación en la web antes de publicar esta semana."
           }
         }
-      }
+      },
+      "extractionState": "stale"
     },
     "Another manager has to add your clock-out.": {
       "localizations": {
@@ -17517,6 +17518,726 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld por revisar"
+          }
+        }
+      }
+    },
+    "%@. No one can claim it after this.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Nadie podrá tomarlo después de esto."
+          }
+        }
+      }
+    },
+    "%lld claims to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos tomados por confirmar"
+          }
+        }
+      }
+    },
+    "%lld posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld publicados"
+          }
+        }
+      }
+    },
+    "%lld posted, no one has them yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld publicados, nadie los ha tomado"
+          }
+        }
+      }
+    },
+    "%lld waiting for the owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en espera del dueño"
+          }
+        }
+      }
+    },
+    "%lld you can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld que puedes tomar"
+          }
+        }
+      }
+    },
+    "1 claim to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno tomado por confirmar"
+          }
+        }
+      }
+    },
+    "1 posted, no one has it yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 publicado, nadie lo ha tomado"
+          }
+        }
+      }
+    },
+    "1 you can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 que puedes tomar"
+          }
+        }
+      }
+    },
+    "Add a location on the web before posting a shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una localidad en la web antes de publicar un turno."
+          }
+        }
+      }
+    },
+    "Add a position on the web before posting a shift. A posted shift needs one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un puesto en la web antes de publicar un turno. Cada turno publicado necesita uno."
+          }
+        }
+      }
+    },
+    "Choose a position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un puesto"
+          }
+        }
+      }
+    },
+    "Claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar"
+          }
+        }
+      }
+    },
+    "Claim %@ shift, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar el turno de %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Claim shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar turno"
+          }
+        }
+      }
+    },
+    "Claim this shift?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tomar este turno?"
+          }
+        }
+      }
+    },
+    "Keep it posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo publicado"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm this. Trying again is safe: it never happens twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmarlo. Puedes intentarlo otra vez sin problema: nunca pasa dos veces."
+          }
+        }
+      }
+    },
+    "No one has claimed it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie lo ha tomado"
+          }
+        }
+      }
+    },
+    "No open shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay turnos disponibles"
+          }
+        }
+      }
+    },
+    "No open shifts right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay turnos disponibles"
+          }
+        }
+      }
+    },
+    "None right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno por ahora"
+          }
+        }
+      }
+    },
+    "Nothing was sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se envió nada."
+          }
+        }
+      }
+    },
+    "Open shift posted. People who can work it can claim it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno disponible publicado. Quienes pueden trabajarlo ya pueden tomarlo."
+          }
+        }
+      }
+    },
+    "Open shifts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turnos disponibles"
+          }
+        }
+      }
+    },
+    "Open shifts are turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles están desactivados"
+          }
+        }
+      }
+    },
+    "Open shifts are turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles están desactivados."
+          }
+        }
+      }
+    },
+    "Open shifts didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles no cargaron."
+          }
+        }
+      }
+    },
+    "Open shifts didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos disponibles no se actualizaron."
+          }
+        }
+      }
+    },
+    "People who can work this position at this location see it on their Schedule and can claim it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes pueden trabajar este puesto en esta localidad lo ven en su Horario y pueden tomarlo."
+          }
+        }
+      }
+    },
+    "Post a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar un turno"
+          }
+        }
+      }
+    },
+    "Post a shift no one has": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica un turno que nadie tiene"
+          }
+        }
+      }
+    },
+    "Post a shift no one has. People who can work it claim it, and you see who took it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica un turno que nadie tiene. Quienes pueden trabajarlo lo toman y tú ves quién lo tomó."
+          }
+        }
+      }
+    },
+    "Post an open shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar un turno disponible"
+          }
+        }
+      }
+    },
+    "Post shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar turno"
+          }
+        }
+      }
+    },
+    "Posted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicados"
+          }
+        }
+      }
+    },
+    "Publish this location’s week first. Then you can post this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publica primero la semana de esta localidad. Luego podrás publicar este turno."
+          }
+        }
+      }
+    },
+    "Review week of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar la semana del %@"
+          }
+        }
+      }
+    },
+    "Shift claimed. It shows on your schedule once the week is published.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste el turno. Aparece en tu horario cuando se publique la semana."
+          }
+        }
+      }
+    },
+    "Shift claimed. It’s on your schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste el turno. Ya está en tu horario."
+          }
+        }
+      }
+    },
+    "Shift reserved. The owner confirms it when they publish the schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El turno quedó reservado. El dueño lo confirma cuando publique el horario."
+          }
+        }
+      }
+    },
+    "Shift withdrawn. No one can claim it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retiraste el turno. Ya nadie puede tomarlo."
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver más"
+          }
+        }
+      }
+    },
+    "Started with no one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezó sin nadie"
+          }
+        }
+      }
+    },
+    "Taken": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomado"
+          }
+        }
+      }
+    },
+    "Taken by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo tomó %@"
+          }
+        }
+      }
+    },
+    "The owner needs to publish this location’s schedule before you can claim this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño tiene que publicar el horario de esta localidad antes de que puedas tomar este turno."
+          }
+        }
+      }
+    },
+    "The owner withdrew this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dueño retiró este turno."
+          }
+        }
+      }
+    },
+    "The schedule changed, so you can’t claim this shift now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió, así que ahora no puedes tomar este turno."
+          }
+        }
+      }
+    },
+    "They claimed these shifts. Publishing the week confirms them and puts each shift on their schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaron estos turnos. Al publicar la semana los confirmas y cada turno pasa a su horario."
+          }
+        }
+      }
+    },
+    "This shift has already started.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya empezó."
+          }
+        }
+      }
+    },
+    "This shift isn’t available anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya no está disponible."
+          }
+        }
+      }
+    },
+    "This shift or the schedule changed. The list is up to date now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El turno o el horario cambió. La lista ya está al día."
+          }
+        }
+      }
+    },
+    "This shift’s time changed. Check it, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La hora de este turno cambió. Revísala e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This week’s schedule is archived.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario de esta semana está archivado."
+          }
+        }
+      }
+    },
+    "Turn on Shift swaps and cover on the web, in Settings, to post shifts here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa Cambios de turno y cubiertas en la web, en Ajustes, para publicar turnos aquí."
+          }
+        }
+      }
+    },
+    "Waiting for the owner": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En espera del dueño"
+          }
+        }
+      }
+    },
+    "Waiting for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperan por ti"
+          }
+        }
+      }
+    },
+    "When the owner posts a shift you can work, it shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando el dueño publique un turno que puedas trabajar, aparece aquí."
+          }
+        }
+      }
+    },
+    "Withdraw": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar"
+          }
+        }
+      }
+    },
+    "Withdraw %@ shift, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar el turno de %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Withdraw shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar turno"
+          }
+        }
+      }
+    },
+    "Withdraw this shift?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Retirar este turno?"
+          }
+        }
+      }
+    },
+    "You already have a shift at that time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes un turno a esa hora."
+          }
+        }
+      }
+    },
+    "You can claim": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes tomar"
+          }
+        }
+      }
+    },
+    "You can’t claim this shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes tomar este turno."
+          }
+        }
+      }
+    },
+    "You claimed these. They go on your schedule once the owner confirms them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomaste estos turnos. Pasan a tu horario cuando el dueño los confirme."
+          }
+        }
+      }
+    },
+    "Your workplace doesn’t post open shifts right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu lugar de trabajo no publica turnos disponibles por ahora."
+          }
+        }
+      }
+    },
+    "A claimed open shift is waiting for your confirmation. Review the week again, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un turno disponible que alguien tomó espera tu confirmación. Revisa la semana otra vez y luego publica."
+          }
+        }
+      }
+    },
+    "You withdrew it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo retiraste"
+          }
+        }
+      }
+    },
+    "No longer open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está disponible"
+          }
+        }
+      }
+    },
+    "This start time has passed. Pick a later time or another day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta hora de inicio ya pasó. Escoge una hora más tarde u otro día."
           }
         }
       }

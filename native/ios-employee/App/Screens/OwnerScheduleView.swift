@@ -34,6 +34,9 @@ struct OwnerScheduleView: View {
     /// The problem Undo ran into, so its panel offers Undo again.
     @State private var undoProblem: Problem?
     @State private var undoing = false
+    /// Open shifts: posted, claimed, and claims waiting for the Owner's confirmation.
+    @State private var openShifts: OpenShiftsStore?
+    @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -51,6 +54,9 @@ struct OwnerScheduleView: View {
                 if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
                 // Right after a publish, the result line already says the week is published; the card would repeat it.
                 if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0) }
+                if let openShifts {
+                    OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1)
+                }
                 // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
                 if !value.isEmpty {
                     controls(value).arrive(1)
@@ -80,7 +86,12 @@ struct OwnerScheduleView: View {
         .feedback(.done, trigger: landed)
         .problemFeedback(gridProblem)
         .onDisappear { store.forgetUndo() }
-        .task { await start() }
+        .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
+            let open = openShifts
+            Task { await open?.load() }
+            await start()
+        }
         .onChange(of: openWeek, initial: true) { _, target in
             guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
             openWeek = nil
@@ -127,6 +138,7 @@ struct OwnerScheduleView: View {
 
     private func refresh() async {
         if let monday = week ?? store.currentWeek { await store.load(monday) } else { await start() }
+        await openShifts?.load()
     }
 
     private func go(to target: String?) {
@@ -853,7 +865,7 @@ enum ShiftWords {
         case "MOVE_NEEDS_PUBLICATION": String(localized: "Publish this week before moving a shift to another location.")
         case "SHIFT_HAS_EXCHANGE_HISTORY": String(localized: "This shift was part of a swap or a pickup, so it stays. Change it instead.")
         case "NOTHING_TO_PUBLISH": String(localized: "There’s nothing new to publish.")
-        case "OPEN_SHIFT_CONFIRMATION": String(localized: "An open shift needs your confirmation on the web before this week can be published.")
+        case "OPEN_SHIFT_CONFIRMATION": String(localized: "A claimed open shift is waiting for your confirmation. Review the week again, then publish.")
         case "INVALID_SHIFT": String(localized: "This shift can’t be saved as it is. Check the day and times.")
         default: String(localized: "Didn’t pass the schedule checks")
         }

@@ -234,6 +234,33 @@ public actor APIClient {
         }
     }
 
+    // MARK: Open shifts
+
+    /// The Owner's postings with who took each, and the locations and positions a new one can use.
+    public func ownerOpenShifts() async throws -> OpenShiftBoard { try await get("api/mobile/v1/owner/open-shifts") }
+    /// The shifts this person can claim, and their claims waiting for the Owner.
+    public func employeeOpenShifts() async throws -> OpenShiftBoard { try await get("api/mobile/v1/employee/open-shifts") }
+
+    public func postOpenShift(_ draft: OpenShiftDraft) async throws -> OpenShiftOutcome {
+        try await openShift("owner", body: draft.body)
+    }
+
+    public func withdrawOpenShift(id: String) async throws -> OpenShiftOutcome {
+        struct Body: Encodable { let kind = "withdraw"; let id: String }
+        return try await openShift("owner", body: Body(id: id))
+    }
+
+    public func claimOpenShift(id: String) async throws -> OpenShiftOutcome {
+        struct Body: Encodable { let kind = "claim"; let id: String }
+        return try await openShift("employee", body: Body(id: id))
+    }
+
+    private func openShift<B: Encodable>(_ role: String, body: B) async throws -> OpenShiftOutcome {
+        let (data, status) = try await perform("api/mobile/v1/\(role)/open-shifts", method: "POST", body: body, authorized: true)
+        if let outcome = OpenShiftOutcome.read(status: status, data: data) { return outcome }
+        throw Self.error(status: status, data: data)
+    }
+
     // MARK: Help someone sign in
 
     /// Whether the person has a Clocker PIN, and the version a change must name.
