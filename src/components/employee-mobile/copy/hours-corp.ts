@@ -58,6 +58,9 @@ const en = {
     corrected: ' · corrected',
     noDevicePunch: 'No device punch was created for this time.',
     originalKept: 'Your original punches are kept.',
+    // Clocker during outages (Dec 8, 2026): the punch keeps its offline marker.
+    recordedOffline: 'Recorded offline',
+    offlineNote: 'A Clocker tablet saved this during an outage, by its own clock.',
   },
   cards: {
     paused: 'Paused', loading: 'Loading…', unchecked: 'Couldn’t be checked',
@@ -189,6 +192,8 @@ const es: typeof en = {
     corrected: approvedHoursCorp.es.corrected,
     noDevicePunch: approvedHoursCorp.es.noDevicePunchWasCreatedForThisTime,
     originalKept: approvedHoursCorp.es.yourOriginalPunchesAreKept,
+    recordedOffline: 'Registrado sin conexión',
+    offlineNote: 'Una tableta Clocker lo guardó durante una interrupción, según su propio reloj.',
   },
   cards: {
     paused: approvedHoursCorp.es.paused, loading: approvedHoursCorp.es.loading, unchecked: approvedHoursCorp.es.couldnTBeChecked,

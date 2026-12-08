@@ -71,7 +71,7 @@ const issueNames=TIMECARDS_COPY.en.issue;
 // flag still blocks approval; only its presentation changes.
 const needsAttention=(card:Timecard)=>employeeTimecardPresentation(card.issues).tone==='warning';
 const shortDate=(value:string,locale='en-US')=>new Intl.DateTimeFormat(locale,{timeZone:'UTC',month:'short',day:'numeric'}).format(new Date(`${value}T12:00:00Z`));
-function Details({card,short=false,T=TIMECARDS_COPY.en}:{card:Timecard;T?:TimecardsCopy;
+export function Details({card,short=false,T=TIMECARDS_COPY.en}:{card:Timecard;T?:TimecardsCopy;
   /** OW-003 (manager sheet): dates without the year unless it differs from this year ("Nov 10, 9:02 AM"). */
   short?:boolean}){
   const stamp=(at:string,zone:string)=>(short?stampShort:stampFull)(at,zone,T);
@@ -79,8 +79,9 @@ function Details({card,short=false,T=TIMECARDS_COPY.en}:{card:Timecard;T?:Timeca
     <p className={styles.definition}>{T.timesIn(timeZoneLabel(card.timeZone))}</p>
     {card.entries.length?card.entries.map(entry=><details key={entry.id} className={styles.entry}>
       <summary><span><strong>{stamp(entry.startAt,card.timeZone)}</strong><small>{entry.locationName} · {entry.positionName??T.positionNotCaptured}</small></span>
-        <span className={styles.entrySource}>{entry.sourceKind==='ADJUSTMENT'?T.missingTimeAdjustment:entry.adjustmentId?T.correctedEntry:T.recordedPunch}<NavIcon name="chevronRight" size={16}/></span></summary>
+        <span className={styles.entrySource}>{entry.sourceKind==='ADJUSTMENT'?T.missingTimeAdjustment:entry.adjustmentId?T.correctedEntry:entry.recordedOffline?T.recordedOffline:T.recordedPunch}<NavIcon name="chevronRight" size={16}/></span></summary>
       <dl><div><dt>{T.effectiveTime}</dt><dd>{stamp(entry.startAt,card.timeZone)} → {entry.endAt?stamp(entry.endAt,card.timeZone):T.inProgress}</dd></div>
+        {entry.recordedOffline?<div data-recorded-offline=""><dt>{T.recordedHow}</dt><dd>{T.offlineOnClocker}</dd></div>:null}
         <div><dt>{T.originalPunches}</dt><dd>{entry.rawStartAt?`${stamp(entry.rawStartAt,card.timeZone)} → ${entry.rawEndAt?stamp(entry.rawEndAt,card.timeZone):T.noClockOut}`:T.noDevicePunches}</dd></div>
         {entry.breaks.map(b=><div key={b.id}><dt>{b.name}{b.adjustmentId?T.correctedSuffix:''}</dt><dd>{stamp(b.startAt,card.timeZone)} → {b.endAt?stamp(b.endAt,card.timeZone):T.inProgress}
           {b.adjustmentId?<small>{T.originalPrefix}{stamp(b.rawStartAt,card.timeZone)} → {b.rawEndAt?stamp(b.rawEndAt,card.timeZone):T.inProgress}</small>:null}</dd></div>)}
