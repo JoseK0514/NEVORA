@@ -32,3 +32,26 @@ it('shows the Employee that their own punch was recorded offline',()=>{
  expect(mine(entry(),'es')).toContain('Una tableta Clocker lo guardó durante una interrupción');
  expect(mine(entry({recordedOffline:undefined}))).not.toContain('Recorded offline');
 });
+
+/* The Employee's other two views of their own time: My time on the web (EmployeeTimeView) and the phone web's Hours
+ * records (HoursRecordsView). Same fictional punch, saved offline. */
+import {EmployeeTimeView} from './employee-time-panel';
+import {PortalLangProvider} from '@/lib/i18n/portal-lang';
+import {HoursRecordsView} from './employee-mobile/hours-records';
+import type {EmployeeTime,EmployeeTimeEntry} from '@/lib/employee-time';
+const own=(over:Partial<EmployeeTimeEntry>={}):EmployeeTimeEntry=>({id:'own-1',locationName:'Old San Juan',clockInAt:'2026-12-08T13:00:00Z',clockOutAt:'2026-12-08T21:00:00Z',state:'CLOCKED_OUT',elapsedSeconds:28800,breakSeconds:0,breaks:[],recordedOffline:true,...over});
+const time=(e:EmployeeTimeEntry):EmployeeTime=>({state:'ready',observedAt:'2026-12-08T22:00:00Z',validForMs:45000,timeZone:'America/Puerto_Rico',date:'2026-12-08',current:null,today:{entries:[e],recordedSeconds:28800,breakSeconds:0},recent:{entries:[],total:0,limit:20}});
+it('marks an offline punch on My time, with the note in its details',()=>{
+ const page=renderToStaticMarkup(<EmployeeTimeView state={{time:time(own()),paused:false,refreshing:false}} onRefresh={()=>{}}/>);
+ expect(page).toContain('Recorded offline');expect(page).toContain('A Clocker tablet saved this during an outage, by its own clock.');
+ expect(renderToStaticMarkup(<EmployeeTimeView state={{time:time(own({recordedOffline:undefined})),paused:false,refreshing:false}} onRefresh={()=>{}}/>)).not.toContain('Recorded offline');
+ const es=renderToStaticMarkup(<PortalLangProvider lang="es"><EmployeeTimeView state={{time:time(own()),paused:false,refreshing:false}} onRefresh={()=>{}}/></PortalLangProvider>);
+ expect(es).toContain('Registrado sin conexión');expect(es).toContain('Una tableta Clocker lo guardó durante una interrupción');
+});
+it('marks it on the phone web Hours list and in the open entry, in both languages',()=>{
+ const list=(lang:'en'|'es',entryId:string|null)=>renderToStaticMarkup(<MobileLangProvider value={lang}><HoursRecordsView data={time(own())} entryId={entryId} onRefresh={()=>{}}/></MobileLangProvider>);
+ expect(list('en',null)).toContain('Recorded offline');
+ expect(list('en','own-1')).toContain('A Clocker tablet saved this during an outage, by its own clock.');
+ expect(list('es',null)).toContain('Registrado sin conexión');
+ expect(list('es','own-1')).toContain('Una tableta Clocker lo guardó durante una interrupción, según su propio reloj.');
+});

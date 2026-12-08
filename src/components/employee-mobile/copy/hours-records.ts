@@ -13,6 +13,7 @@ const zoneEs = (zone: string) => {const label = timeZoneLabel(zone);return label
 const en = {
   tryAgain: 'Try again',
   inProgress: 'In progress',
+  recordedOffline: 'Recorded offline', offlineNote: 'A Clocker tablet saved this during an outage, by its own clock.',
   elapsed: (duration: string) => `${duration} elapsed`,
   notConfigured: 'Recorded time isn’t available for this account.',
   schemaMissing: 'Recorded time isn’t available yet.',
@@ -46,6 +47,7 @@ const en = {
 const es: typeof en = {
   tryAgain: approvedHoursRecords.es.tryAgain,
   inProgress: approvedHoursRecords.es.inProgress,
+  recordedOffline: 'Registrado sin conexión', offlineNote: 'Una tableta Clocker lo guardó durante una interrupción, según su propio reloj.',
   elapsed: (duration: string) => `${duration} en total`,
   notConfigured: approvedHoursRecords.es.recordedTimeIsnTAvailableForThisAccount,
   schemaMissing: approvedHoursRecords.es.recordedTimeIsnTAvailableYet,
