@@ -1,6 +1,6 @@
 # Request to Codex: Jose's picks from the product gap report (December 8, 2026)
 
-Backend code is available on `ios-nevora-codex-gap-picks`. The tested application checkpoint is `8e91733736900a2533795d41124a05ec06e886f5`. Combined Development deployment and device acceptance are open. [Contracts for Claude](2026-12-08-codex-gap-picks-contracts.md) · [iPhone and server CI](https://github.com/JoseK0514/NEVORA/actions/runs/48100625794)
+Backend code is available on `ios-nevora-codex-gap-picks`. The tested application checkpoint is `8e91733736900a2533795d41124a05ec06e886f5`. Combined Development deployment and device acceptance are open. [Contracts for Claude](2026-12-08-codex-gap-picks-contracts.md) · [iPhone and server CI](https://github.com/JoseK0514/NEVORA/actions/workflows/ios-nevora.yml?query=branch%3Aios-nevora-codex-gap-picks)
 
 The source branch was at `c83360a60` when this work was picked up. The offline Employee Schedule launch and the web offline navigation are Claude's parallel work. The Development inventory check reported newer remote source heads and uncatalogued branches. Reconcile that inventory in the Development assembly.
 
@@ -142,4 +142,4 @@ decided. Send Claude each contract as soon as it's settled.
 
 ## Local release checks
 
-TypeScript, the canonical migration manifest, 819 focused unit tests, both owned Next.js release-profile HTTP cases, and all 33 release CI contract checks passed. The branch's secret scan passed. The HTTP cases exercised retained, deferred, authentication-required, and worker routes with disposable data. Browser Clocker journal checks used Chromium and WebKit. Physical iPad and iPhone devices were offline when checked. Capture combined Development evidence on iPhone, desktop web, phone web and the iPad's Safari and installed web app for Clocker.
+TypeScript, the canonical migration manifest, 819 focused unit tests, both owned Next.js release-profile HTTP cases, all 33 release CI contract checks, and all 25 historical migration and restore tests passed. The branch passed Gitleaks and the updated workflow scanner locally. The workflow validates that the root environment template uses empty or boolean defaults. The HTTP cases exercised retained, deferred, authentication-required, and worker routes with disposable data. Browser Clocker journal checks used Chromium and WebKit. Physical iPad and iPhone devices were offline when checked. Capture combined Development evidence on iPhone, desktop web, phone web and the iPad's Safari and installed web app for Clocker.

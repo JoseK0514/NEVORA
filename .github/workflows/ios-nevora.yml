@@ -58,9 +58,13 @@ jobs:
           # Test fixtures name themselves (fixture, fictional, .invalid, example, localhost); those lines are skipped.
           fixture='fixture|fictional|\.invalid|example\.(com|org|net)|localhost|127\.0\.0\.1'
           hits=$(git log -p --format= "$range" | grep -E '^\+' | grep -E "$pattern" | grep -cviE "$fixture" || true)
-          files=$(git log --name-only --format= "$range" | sort -u | grep -ciE '(^|/)\.env($|\.)|\.pw$|-pw$|credentials\.json$|\.p8$|\.p12$|\.pem$|\.mobileprovision$' || true)
-          echo "Lines that look like secrets: $hits. Secret-like files: $files."
-          if [ "$hits" != "0" ] || [ "$files" != "0" ]; then
+          # The tracked root example permits only comments and empty or boolean defaults.
+          # Check every added line in the range, including values removed by later commits.
+          template='^\+\+\+ b/\.env\.example$|^\+([[:space:]]*(#.*)?|[A-Z][A-Z0-9_]*=(""|"(true|false)"|true|false)?)$'
+          example_hits=$(git log -p --format= "$range" -- .env.example | grep -E '^\+' | grep -cvE "$template" || true)
+          files=$(git log --name-only --format= "$range" | sort -u | grep -vxF '.env.example' | grep -ciE '(^|/)\.env($|\.)|\.pw$|-pw$|credentials\.json$|\.p8$|\.p12$|\.pem$|\.mobileprovision$' || true)
+          echo "Lines that look like secrets: $hits. Unsafe template defaults: $example_hits. Secret-like files: $files."
+          if [ "$hits" != "0" ] || [ "$example_hits" != "0" ] || [ "$files" != "0" ]; then
             echo "::error::Possible secret in $range. Review it locally; this log does not print the value."
             exit 1
           fi
