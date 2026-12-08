@@ -1,0 +1,166 @@
+/* Checklists (Dec 8, 2026). Kit parts (CorpCard, c-field, c-seg, c-btn, BChip, BState) plus the parts this page owns: the
+ * day pager, the progress ring, rows that open in place, the item editor and the Employee's check list. Buttons keep the
+ * kit's 10px corners; only chips are capsules; every control is at least 44px tall. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists { --ck-pad: 22px; --ck-ring: 36px; }
+
+/* Day pager: previous, the day, next. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__step { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--b-radius-btn); border: 1px solid var(--b-hair); color: var(--b-ink); background: #fff; text-decoration: none; transition: background-color var(--b-dur-hover) var(--b-ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists a.ck-pager__step:hover { background: var(--b-teal-50); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists span.ck-pager__step { border-color: transparent; background: none; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__step svg { width: 18px; height: 18px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__day { margin: 0; display: grid; justify-items: center; text-align: center; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__day strong { font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); color: var(--b-ink); text-transform: capitalize; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__day span { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); text-transform: capitalize; }
+
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-outcome:focus { outline: none; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-outcome:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: 4px; border-radius: 6px; }
+
+/* A result or a problem: one line under what it's about, icon first. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-result { margin: 0; display: flex; align-items: flex-start; gap: var(--b-space-8); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-result svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-result[data-tone="green"] svg { color: var(--b-green); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-result[data-tone="amber"] { color: var(--b-amber); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-result[data-tone="red"] { color: var(--b-red); }
+
+/* Progress ring around the list glyph: teal while open, green when done, red when late. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--ck-ring); height: var(--ck-ring); color: var(--b-teal); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring > svg:first-child { position: absolute; inset: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring > svg:first-child circle { fill: none; stroke-width: 2.5; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring__track { stroke: var(--b-hair); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring__fill { stroke: var(--b-teal); stroke-linecap: round; transition: stroke-dashoffset var(--b-dur-ring, 420ms) var(--b-ease-settle, ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring[data-late] { color: var(--b-red); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring[data-late] .ck-ring__fill { stroke: var(--b-red); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring[data-done] { color: var(--b-green); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring[data-done] .ck-ring__fill { stroke: var(--b-green); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring > svg + svg { position: relative; width: 16px; height: 16px; }
+
+/* Needs its next days. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-needs { display: flex; align-items: flex-start; gap: var(--b-space-12); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-needs__main { display: grid; justify-items: start; gap: var(--b-space-4); min-width: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-needs__t { margin: 0; font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; color: var(--b-ink); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-needs__s { margin: 0 0 var(--b-space-8); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
+
+/* Rows that open in place. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-rows { list-style: none; margin: 0; padding: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-rows > li + li, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-group + .ck-group { border-top: 1px solid var(--b-hair); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-group__t { margin: 0; padding: var(--b-space-12) var(--ck-pad) var(--b-space-4); font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; color: var(--b-grey); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-row, :is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-new { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--b-space-12); width: 100%; min-height: 64px; padding: var(--b-space-12) var(--ck-pad); cursor: pointer; text-align: start; transition: background-color var(--b-dur-hover) var(--b-ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-row:hover, :is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-new:hover { background: color-mix(in srgb, var(--b-teal-50) 60%, transparent); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-row:focus-visible, :is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-new:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: -2px; border-radius: 8px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-row .c-row__main, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new .c-row__main { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-row .c-row__title, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new .c-row__title { font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; color: var(--b-ink); overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-row .c-row__detail, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new .c-row__detail { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-row__end { display: inline-flex; align-items: center; gap: var(--b-space-8); flex: none; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-caret { width: 16px; height: 16px; color: var(--b-grey); transition: transform var(--b-dur-hover) var(--b-ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-item[data-open] .ck-caret { transform: rotate(180deg); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new__plus { flex: none; display: inline-grid; place-items: center; width: var(--ck-ring); height: var(--ck-ring); border-radius: var(--b-radius-btn); border: 1.5px dashed var(--b-teal-edge, var(--b-teal)); color: var(--b-teal); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new__plus svg { width: 16px; height: 16px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-new .c-row__title { color: var(--b-teal); }
+
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-panel { display: grid; gap: var(--b-space-12); padding: 0 var(--ck-pad) var(--ck-pad) calc(var(--ck-pad) + var(--ck-ring) + var(--b-space-12)); animation: ck-open var(--b-dur-enter, 200ms) var(--b-ease-out) both; }
+@keyframes ck-open { from { opacity: 0; transform: translateY(-4px); } }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-facts { margin: 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-ink2); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-note { margin: 0; padding: var(--b-space-8) var(--b-space-12); border-radius: var(--b-radius-small, 8px); background: var(--b-teal-50); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink); white-space: pre-line; overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-warn { margin: 0; display: flex; gap: var(--b-space-8); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-amber); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-warn svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items__row { display: flex; align-items: flex-start; gap: var(--b-space-12); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink); overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items--numbered { counter-reset: ck; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items--numbered > li { counter-increment: ck; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items--numbered > li::before { content: counter(ck); flex: none; width: 20px; text-align: end; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); font-variant-numeric: tabular-nums; }
+
+/* A square check box, drawn. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-box { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--b-hair-strong); background: #fff; color: #fff; transition: background-color var(--b-dur-press, 120ms) var(--b-ease-out), border-color var(--b-dur-press, 120ms) var(--b-ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-box[data-checked] { background: var(--b-teal); border-color: var(--b-teal); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-box svg { width: 14px; height: 14px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items .ck-box { width: 20px; height: 20px; }
+
+/* Asked first: Skip today, Reopen, Stop. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ask { display: grid; gap: var(--b-space-4); padding: var(--b-space-12); border: 1px solid var(--b-hair); border-radius: var(--b-radius-card, 12px); background: #fff; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ask__t { margin: 0; font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 600; color: var(--b-ink); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ask__s { margin: 0 0 var(--b-space-8); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-actions { display: flex; flex-wrap: wrap; gap: var(--b-space-12); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-none { margin: 0; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
+
+/* New checklist. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-editor { display: grid; gap: var(--b-space-16); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-editor__fields { display: grid; gap: var(--b-space-16); margin: 0; padding: 0; border: 0; min-width: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-editor__title { padding: 0; margin-bottom: var(--b-space-4); font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); color: var(--b-ink); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-label { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); font-weight: 600; color: var(--b-ink2); margin-inline-end: var(--b-space-4); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-starters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-chip { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0 var(--b-space-16); border-radius: var(--b-radius-pill, 999px); border: 1px solid var(--b-hair-strong); background: #fff; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); font-weight: 600; color: var(--b-ink); cursor: pointer; transition: background-color var(--b-dur-hover) var(--b-ease-out), border-color var(--b-dur-hover) var(--b-ease-out); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-chip:hover { border-color: var(--b-teal-edge, var(--b-teal)); background: var(--b-teal-50); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-chip[aria-pressed="true"] { background: var(--b-teal); border-color: var(--b-teal); color: #fff; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-chip:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: 2px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-chip:disabled { cursor: default; opacity: .5; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-days .ck-chip { padding: 0 var(--b-space-4); text-transform: capitalize; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--b-space-12); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-hint { margin: 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-ink2); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-seg { max-width: 420px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-opt { font-weight: 400; color: var(--b-grey); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-items-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-count { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); font-variant-numeric: tabular-nums; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--b-space-8); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-item__n { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); text-align: end; font-variant-numeric: tabular-nums; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-item__tools { display: inline-flex; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-tool { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--b-radius-btn); color: var(--b-ink2); cursor: pointer; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-tool svg { width: 16px; height: 16px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-tool:hover:not(:disabled) { background: var(--b-teal-50); color: var(--b-teal); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-tool:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: -2px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-tool:disabled { cursor: default; opacity: .3; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-add { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--b-space-8); min-height: 44px; margin-top: var(--b-space-4); padding: 0 var(--b-space-12) 0 var(--b-space-8); border-radius: var(--b-radius-btn); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); font-weight: 600; color: var(--b-teal); cursor: pointer; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-add svg { width: 16px; height: 16px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-add:hover { background: var(--b-teal-50); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-add:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: 2px; }
+
+/* A field's error: the icon then the words, 6px apart, just under the field. */
+
+/* The Employee's checklists today. */
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine { display: grid; gap: var(--b-space-16); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__head { display: flex; align-items: center; gap: var(--b-space-12); padding: var(--ck-pad); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__title { flex: 1 1 auto; min-width: 0; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__title h2 { margin: 0; font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); color: var(--b-ink); overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__title p { margin: 2px 0 0; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-grey); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__note { margin: 0 var(--ck-pad) var(--b-space-12); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--b-hair); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-checks > li + li { border-top: 1px solid var(--b-hair); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-checks > li > .ck-result { padding: 0 var(--ck-pad) var(--b-space-12) calc(var(--ck-pad) + 22px + var(--b-space-12)); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--b-space-12); width: 100%; min-height: 52px; padding: var(--b-space-12) var(--ck-pad); cursor: pointer; font-size: var(--b-fs-body); line-height: var(--b-lh-body); color: var(--b-ink); text-align: start; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check:hover:not(:disabled) { background: color-mix(in srgb, var(--b-teal-50) 60%, transparent); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check:active:not(:disabled) .ck-box { transform: scale(.92); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check:focus-visible { outline: 2px solid var(--b-focus, var(--b-teal)); outline-offset: -2px; border-radius: 8px; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check:disabled { cursor: default; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check[aria-busy="true"] .ck-box { border-color: var(--b-teal); animation: ck-pulse 900ms ease-in-out infinite; }
+@keyframes ck-pulse { 50% { opacity: .45; } }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-check__label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-box { transition-property: background-color, border-color, transform; }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__foot { display: grid; justify-items: start; gap: var(--b-space-12); padding: var(--b-space-12) var(--ck-pad) var(--ck-pad); border-top: 1px solid var(--b-hair); }
+:is(#c-root, html) :is(#c-root, body) .c-checklists .ck-mine__foot:empty { display: none; }
+
+@media (max-width: 480px) {
+  :is(#c-root, html) :is(#c-root, body) .c-checklists { --ck-pad: var(--b-space-12); }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pair { grid-template-columns: minmax(0, 1fr); }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-actions > .c-btn, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-editor > .ck-actions > .c-btn, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-done { flex: 1 1 100%; width: 100%; justify-content: center; }
+  /* The item tools drop under the item so the words keep the width. */
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-item { grid-template-columns: 20px minmax(0, 1fr); row-gap: 0; }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-edit-item__tools { grid-column: 2; justify-self: end; }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-panel { padding-inline-start: var(--ck-pad); }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-row .ck-row__end .ck-caret { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-panel { animation: none; }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-caret, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-ring__fill, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-box, :is(#c-root, html) :is(#c-root, body) .c-checklists .ck-pager__step { transition: none; }
+  :is(#c-root, html) :is(#c-root, body) .c-checklists button.ck-check[aria-busy="true"] .ck-box { animation: none; }
+}
+
+/* The kit sets these at shell weight with !important inside @layer nv-b; an important declaration in a layer beats an
+ * unlayered one, so these few overrides join that layer, where the more specific selector wins. */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b][data-nv-b] .c-checklists.c-checklists.c-checklists.c-checklists .c-btn.c-btn--secondary.ck-danger.ck-danger.ck-danger { color: var(--b-red) !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-checklists .c-field__error { display: flex !important; align-items: flex-start; gap: 6px; margin: 6px 0 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-checklists .ck-editor__title { font-size: var(--b-fs-title-sm) !important; line-height: var(--b-lh-title-sm) !important; font-weight: 600 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-checklists .ck-mine__title h2 { font-weight: 600 !important; letter-spacing: 0 !important; }
+}
