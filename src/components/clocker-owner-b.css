@@ -351,3 +351,20 @@ html:not(.nv-any-lang) :is(#c-root, body) .app-shell[data-nv-b] .ck-pin .ck-pinb
     }
   }
 }
+/* Offline punches to check (Dec 8, 2026): one line on what the list is (the kit's card note, at the header's inset, in body
+ * text), then each held punch with why NEVORA held it, in ink so the reason reads before the times. */
+:is(#c-root, html) .app-shell[data-nv-b] .ck-recovery .ck-offline-intro { margin: 0; padding-bottom: var(--b-space-8); font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-ink2); }
+:is(#c-root, html) .app-shell[data-nv-b] .ck-recovery .ck-offline-why { color: var(--b-ink2); }
+:is(#c-root, html) .app-shell[data-nv-b] .ck-recovery .ck-offline-more { margin: 0; }
+/* Phones (Dec 8, 2026): a row's text keeps the full width and its button drops under it, aligned with the text, instead of the
+ * button squeezing the name into a column ("Corregir en Tarjetas de tiempo" is long). Buttons keep the kit's 10px corners. The
+ * card's Refresh keeps a 44px target. */
+@media (max-width: 767px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery :is(#clocker-offline-review, #clocker-review-requests) .b-row { flex-wrap: wrap; row-gap: var(--b-space-4); }
+  :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery :is(#clocker-offline-review, #clocker-review-requests) .b-row__hit { flex: 1 1 100%; min-width: 0; }
+  :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery :is(#clocker-offline-review, #clocker-review-requests) .b-row__trail { flex: 1 1 100%; padding-left: var(--ck-row-text, 48px); }
+  :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery :is(#clocker-offline-review, #clocker-review-requests) .b-card__h .ck-text { min-height: 44px; }
+  :is(#c-root, html) .app-shell[data-nv-b] .ck-recovery #clocker-offline-review .b-row__trail .ck-text { padding-inline: 0; justify-content: flex-start; text-align: start; }
+}
+/* Every word of a held punch matters (when, where, which tablet), so its lines are never cut short with an ellipsis. */
+:is(#c-root, html) .app-shell[data-nv-b] .ck-recovery #clocker-offline-review :is(.b-row__s, .b-row__tt) { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; white-space: normal; }
