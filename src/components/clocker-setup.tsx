@@ -78,7 +78,7 @@ async function send(locationKey: string, body: object, signal?: AbortSignal): Pr
  * logged). It leaves memory when the tablet connects, when the server refuses it, when someone chooses to type a code
  * instead, and when the page goes away. Nothing connects until someone taps Connect tablet: a link opened on the wrong
  * device (the Owner's own phone) must not enrol that device or use up the code. */
-function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, brand, workspaceName, layoutHint = null }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string;
+function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, offlineEnabled = false, brand, workspaceName, layoutHint = null }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; offlineEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string;
   /** The sign-in layout this tablet last had here (the server read its path-scoped cookie): 'picker', 'id' or none. */
   layoutHint?: RosterHint | null }) {
   const {locale}=useClockerPresentation();
@@ -209,7 +209,7 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
   return <ClockerShell locationLabel={locationLabel} timeZone={timeZone} brand={brand} workspaceName={workspaceName}
     deviceName={state.state === 'connected' ? state.deviceName : undefined}
     status={uncertain ? offline ? 'offline' : 'unconfirmed' : pending ? 'checking' : connected ? 'connected' : 'setup'}>
-    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} layoutHint={layoutHint} />
+    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} offlineEnabled={punchEnabled && offlineEnabled} layoutHint={layoutHint} />
     /* A tablet that signed people in here before (the layout hint) checks its setup in the sign-in card's own waiting
      * shape, the same title line and reserved height the sign-in draws while its names load, so the hand-off from the
      * check to sign-in moves nothing (lead, Nov 25). A tablet never set up has no hint and keeps the setup screen. */
