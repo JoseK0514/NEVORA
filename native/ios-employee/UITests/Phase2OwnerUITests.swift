@@ -1030,6 +1030,16 @@ final class Phase2OwnerUITests: XCTestCase {
         let found = Found()
         let app = launch()
         try signIn(app)
+        // Home: the claim waits for the Owner, with who took which shift; the row opens Open shifts.
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits for the Owner")
+        XCTAssertTrue(claims.label.contains("1 claim to confirm") && claims.label.contains("Sofía Marrero"), claims.label)
+        snapshot("os-00-home-claim")
+        try audit(app, "Home with a claim to confirm", into: found)
+        tapInView(app, claims, "1 claim to confirm")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "The row opens Open shifts")
+        back(app)
+        XCTAssertTrue(claims.waitForExistence(timeout: 10), "Back on Home")
         tab(app, 1)
         let entry = el(app, "openShifts.entry")
         XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
@@ -1106,6 +1116,11 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "openShifts.settled.os-3").label.contains("Taken by Sofía Marrero"))
         snapshot("os-09-confirmed")
         try audit(app, "Open shifts, confirmed", into: found)
+        // Home and Schedule share one list: the confirmed claim has left Home too.
+        tab(app, 0)
+        XCTAssertTrue(until(el(app, "owner.needs.claims"), "exists == false", 10), "Nothing waits on Home once published")
+        tab(app, 1)
+        XCTAssertTrue(el(app, "openShifts.settled.os-3").waitForExistence(timeout: 10), "Back on Open shifts")
 
         // Turned off for the workspace: Schedule reloads when it shows again and drops the row.
         knob(["deny": "open-shifts"])
@@ -1122,6 +1137,12 @@ final class Phase2OwnerUITests: XCTestCase {
         let found = Found()
         let app = launch(Self.spanishLargest)
         try signIn(app)
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits")
+        XCTAssertTrue(claims.label.contains("1 turno tomado por confirmar") && claims.label.contains("Sofía Marrero"), claims.label)
+        for _ in 0..<6 where !claims.isHittable { app.swipeUp(); usleep(400_000) }
+        snapshot("os-es-00-home-claim")
+        try audit(app, "ES XXXL Home with a claim", into: found)
         tab(app, 1)
         let entry = el(app, "openShifts.entry")
         XCTAssertTrue(entry.waitForExistence(timeout: 20))

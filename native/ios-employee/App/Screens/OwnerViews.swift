@@ -15,6 +15,8 @@ struct OwnerTabs: View {
     @State private var inbox: InboxStore?
     @State private var schedule: OwnerScheduleStore?
     @State private var checklists: OwnerChecklistsStore?
+    /// One open shifts list for Home and Schedule, so a claim confirmed on Schedule leaves Home at once.
+    @State private var openShifts: OpenShiftsStore?
     /// A week a notification asked to open.
     @State private var openWeek: String?
     @State private var showingInbox = false
@@ -25,15 +27,18 @@ struct OwnerTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                if let store, let team, let inbox, let schedule, let checklists {
-                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, checklists: checklists, tab: $tab, inbox: inbox,
+                if let store, let team, let inbox, let schedule, let checklists, let openShifts {
+                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, checklists: checklists, openShifts: openShifts,
+                                  tab: $tab, inbox: inbox,
                                   openInbox: { showingInbox = true }, addPerson: { teamAdds += 1; tab = .team },
                                   openWeek: { openWeek = $0; tab = .schedule })
                 }
             }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
-            NavigationStack { if let schedule { OwnerScheduleView(owner: owner, store: schedule, tab: $tab, openWeek: $openWeek) } }
+            NavigationStack {
+                if let schedule, let openShifts { OwnerScheduleView(owner: owner, store: schedule, openShifts: openShifts, tab: $tab, openWeek: $openWeek) }
+            }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(OwnerTab.schedule)
             NavigationStack { if let store, let schedule { OwnerRequestsView(store: store, schedule: schedule) } }
@@ -62,6 +67,7 @@ struct OwnerTabs: View {
             if inbox == nil { inbox = InboxStore(app: app, owner: true) }
             if schedule == nil { schedule = OwnerScheduleStore(app: app) }
             if checklists == nil { checklists = OwnerChecklistsStore(app: app) }
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox {

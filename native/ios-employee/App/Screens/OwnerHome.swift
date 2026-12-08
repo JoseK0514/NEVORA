@@ -10,6 +10,8 @@ struct OwnerHomeView: View {
     let schedule: OwnerScheduleStore
     let team: TeamStore
     let checklists: OwnerChecklistsStore
+    /// Shared with Schedule (OwnerTabs): a claim waiting for the Owner shows here until a publish confirms it.
+    let openShifts: OpenShiftsStore
     @Binding var tab: OwnerTab
     let inbox: InboxStore
     let openInbox: () -> Void
@@ -66,8 +68,9 @@ struct OwnerHomeView: View {
         async let p: Void = team.load()
         async let w: String? = schedule.loadCurrent()
         async let c: Void = checklists.load(date: OwnerChecklistsStore.today(in: owner.profile.timeZone))
+        async let o: Void = openShifts.load()
         if !initial { await app.confirm() }
-        let (_, _, _, _, week, _) = await (t, r, n, p, w, c)
+        let (_, _, _, _, week, _, _) = await (t, r, n, p, w, c, o)
         if let week { thisWeek = week }
     }
 
@@ -208,7 +211,7 @@ struct OwnerHomeView: View {
         }
     }
 
-    /// Approvals and time fixes, then a week to publish, then shifts nobody clocked in for.
+    /// Approvals and time fixes, then open shift claims to confirm, then a week to publish, then shifts nobody clocked in for.
     private func asks(_ t: OwnerToday, approvals: Int, fixes: Int) -> [Ask] {
         var asks: [Ask] = []
         if approvals > 0 {
@@ -230,6 +233,24 @@ struct OwnerHomeView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("owner.needs.fixes"))))
+        }
+        // Claims waiting for the Owner (open shifts): publishing that week confirms them, on the Open shifts page. Read from
+        // the open shifts list until the server counts them in Today (open shifts handoff, item 3).
+        if let board = openShifts.board.value, !openShifts.off, !board.waiting.isEmpty {
+            let waiting = board.waiting
+            let names = waiting.compactMap { $0.claimant?.name }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            let detail = waiting.count == 1
+                ? [waiting[0].claimant?.name, OpenShiftWords.when(waiting[0])].compactMap { $0 }.joined(separator: "\n")
+                : names.prefix(3).joined(separator: ", ") + (names.count > 3 ? String(localized: " and \(names.count - 3) more") : "")
+            asks.append(Ask(id: "claims", view: AnyView(
+                NavigationLink { OwnerOpenShiftsView(store: openShifts, schedule: schedule) } label: {
+                    CardRow(leading: { RowGlyph(name: "pickUp", tone: .warning) },
+                            title: waiting.count == 1 ? Text("1 claim to confirm") : Text("\(waiting.count) claims to confirm"),
+                            detail: detail.isEmpty ? nil : Text(verbatim: detail),
+                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.needs.claims"))))
         }
         if let week, week.publish.needed {
             let drafts = week.draftCount, held = week.publish.heldChanges

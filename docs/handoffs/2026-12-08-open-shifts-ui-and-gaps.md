@@ -1,6 +1,6 @@
 # Open shifts: screens done, and what's left (December 8, 2026)
 
-Status: open. Items 1 to 3 are for Codex, item 4 is Claude's next UI step, and items 5 and 6 wait on Jose. Codex:
+Status: open. Items 1 to 3 are for Codex, item 4 is done on the iPhone (web waits on item 3), and items 5 and 6 wait on Jose. Codex:
 update this line and each item when done.
 
 Contract followed: "Open shifts on iPhone" (section 4 of docs/handoffs/2026-12-08-codex-request-gap-picks.md), as
@@ -49,11 +49,17 @@ including keyboard focus. Not run: VoiceOver by hand, and the real server (no co
 2. The Employee's claim answer "pending" (reserved until the Owner publishes): please confirm the Employee hears when
    the Owner publishes (a push once APNs is in, and the Schedule showing the shift).
 3. An Owner gets no signal outside the Schedule when a claim waits for them. Proposal: count claims waiting for
-   confirmation in the Owner's Today or Requests payload, so Home can show it.
+   confirmation in the Owner's Today or Requests payload, so Home can show it, and add a claim waiting for the Owner as
+   an action item in the web action center (Things to do and its sidebar count), linking to
+   /app/exchange/open-shifts. Claude then adds the web row and switches the iPhone to the count.
 
 ## Next for Claude (UI)
 
-4. Owner Home: show claims waiting for confirmation once item 3 exists (or read the open shifts list until then).
+4. Done on the iPhone (Dec 8): Owner Home's "Needs you" card says "1 claim to confirm" with who claimed which shift
+   (or the names, for several), and opens Open shifts. Home and Schedule share one open shifts list, so a publish that
+   confirms the claim clears Home too. It reads the open shifts list until item 3 exists. The web waits for item 3:
+   web Home's Things to do and the sidebar count come from the action center, so a claim should arrive there as an
+   action item (with its count) rather than a separate read on the page, or the two would disagree.
 
 ## For Jose
 

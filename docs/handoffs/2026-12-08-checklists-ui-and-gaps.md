@@ -1,6 +1,6 @@
 # Checklists: screens done, and what's left (December 8, 2026)
 
-Status: open. Items 1 to 6 are for Codex, item 7 is done, item 8 is Claude's, and item 9 waits on Jose. Codex: update this
+Status: open. Items 1 to 6 are for Codex, items 7 and 8 are done (8 on the iPhone), and item 9 waits on Jose. Codex: update this
 line and each item when done.
 
 Contract followed: "Opening and closing checklists" (section 7 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md),
@@ -66,7 +66,8 @@ and the real server (no combined build yet).
    phone width with the browser's offline flag (tap, click, keyboard Enter, finder, hash link, back online). Not
    covered: a connection that's down while the browser still reports online; that still falls to the browser's page
    unless device alerts registered the service worker.
-8. Owner Home: claims waiting for confirmation (from the open shifts handoff).
+8. Done on the iPhone: Owner Home shows claims waiting for confirmation (open shifts handoff, item 4). Web waits on
+   Codex's item 3 there.
 
 ## For Jose
 
