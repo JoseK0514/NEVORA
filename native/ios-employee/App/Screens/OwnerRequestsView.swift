@@ -79,6 +79,7 @@ struct OwnerRequestsView: View {
             OwnerCoverView(calloutId: route.calloutId, timeZone: route.timeZone).onAppear { needsCover = nil }
         }
         .navigationDestination(for: HistoryRoute.self) { _ in OwnerHistoryView() }
+        .navigationDestination(for: OwnTimeOffRoute.self) { _ in OwnTimeOffView() }
         .sheet(item: $opened) { open in
             OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, schedule: schedule,
                                initialDecision: open.intent, approvedCantWork: { change in
@@ -169,15 +170,27 @@ struct OwnerRequestsView: View {
             .accessibilityIdentifier("owner.request.\(item.id).\(approve ? "approve" : "decline")")
     }
 
+    /// The Owner's own time off, then History: one card, two ways on.
     private var history: some View {
-        NavigationLink(value: HistoryRoute.history) {
-            CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
+        VStack(spacing: 0) {
+            NavigationLink(value: OwnTimeOffRoute.list) {
+                CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text("Your time off"), detail: Text("Add your own. It’s approved when you save it."), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("owner.requests.ownTimeOff")
+            RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 52)
+            NavigationLink(value: HistoryRoute.history) {
+                CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("owner.requests.history")
         }
-        .buttonStyle(RowPressStyle())
         .card(padding: 0)
-        .accessibilityIdentifier("owner.requests.history")
+        .accessibilityElement(children: .contain)
     }
 }
 

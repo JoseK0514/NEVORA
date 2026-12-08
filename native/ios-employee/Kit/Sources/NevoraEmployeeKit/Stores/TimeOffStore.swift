@@ -8,14 +8,16 @@ public final class TimeOffStore {
     public private(set) var lastLoadDuration: Duration?
     public private(set) var working: Set<String> = []
     let app: AppModel
+    /// The Owner's own time off: saved approved, never withdrawn here.
+    public let own: Bool
 
-    public init(app: AppModel) { self.app = app }
+    public init(app: AppModel, own: Bool = false) { self.app = app; self.own = own }
 
     public func load() async {
         list = .loading(previous: list.value)
         let clock = ContinuousClock(), started = clock.now
         do {
-            list = .loaded(try await app.client.timeOff())
+            list = .loaded(try await own ? app.client.ownTimeOff() : app.client.timeOff())
             lastLoadDuration = clock.now - started
         } catch let error as APIError {
             app.handle(error)
@@ -28,7 +30,7 @@ public final class TimeOffStore {
     /// Sends the draft, retrying an unknown outcome with the same request ID, then reloads so the list shows the
     /// server's record rather than an assumed one.
     public func submit(_ draft: TimeOffDraft) async -> Result<CommandOutcome, APIError> {
-        await run(key: draft.requestId) { try await self.app.client.requestTimeOff(draft) }
+        await run(key: draft.requestId) { [own] in own ? try await self.app.client.requestOwnTimeOff(draft) : try await self.app.client.requestTimeOff(draft) }
     }
 
     public func withdraw(_ request: TimeOffRequest) async -> Result<CommandOutcome, APIError> {

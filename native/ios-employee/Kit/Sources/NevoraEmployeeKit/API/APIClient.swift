@@ -286,9 +286,34 @@ public actor APIClient {
                                                                                    weekStart: weekStart, expectedRevision: person.revision, expectedSourceHash: person.sourceHash))
     }
 
-    /// "Fix time" for someone else; `done` carries the request's ID and it waits for someone else to review it.
-    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> CommandOutcome {
-        try await command("api/mobile/v1/owner/timecards/fix", body: fix)
+    /// "Fix time"; `done` carries the request's ID. `waitsForReview` is false when the server saved it approved (the
+    /// Owner's own time) and true when someone else reviews it.
+    public func fixTime(_ fix: OwnerTimeFixDraft) async throws -> (outcome: CommandOutcome, waitsForReview: Bool) {
+        struct Reply: Decodable { let waitsForReview: Bool? }
+        let (data, status) = try await perform("api/mobile/v1/owner/timecards/fix", method: "POST", body: fix, authorized: true)
+        let outcome = try Self.outcome(status: status, data: data)
+        return (outcome, (try? JSONDecoder.nevora.decode(Reply.self, from: data))?.waitsForReview ?? true)
+    }
+
+    /// The open punch to close, with the authority the close sends back. `notFound`/`denied` when it isn't the Owner's to close.
+    public func punchCloseContext(entryId: String) async throws -> PunchCloseContext {
+        try await get("api/mobile/v1/owner/timecards/entries/\(Self.pathSegment(entryId))/close")
+    }
+
+    /// Adds the clock-out. `done(id:)` carries the operation ID; resend the same draft with a fresh authority on unknown.
+    public func closePunch(_ draft: PunchCloseDraft, authority: String) async throws -> CommandOutcome {
+        let (data, status) = try await perform("api/mobile/v1/owner/timecards/entries/\(Self.pathSegment(draft.timeEntryId))/close", method: "POST",
+                                               body: draft, authorized: true, headers: ["x-nevora-management-close-authority": authority])
+        if status == 200, (try? JSONDecoder.nevora.decode(CommandReply.self, from: data))?.state == "closed" { return .done(id: draft.operationId) }
+        return try Self.outcome(status: status, data: data)
+    }
+
+    /// The Owner's own time off, in the Employee list's shape.
+    public func ownTimeOff() async throws -> TimeOffList { try await get("api/mobile/v1/owner/requests/own-time-off") }
+
+    /// Saves the Owner's own time off; `done` means it's saved approved.
+    public func requestOwnTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
+        try await command("api/mobile/v1/owner/requests/own-time-off", body: OwnTimeOffDraft(draft))
     }
 
     /// Clocker check requests, newest first; pass `nextCursor` for older ones.
@@ -353,6 +378,10 @@ public actor APIClient {
     /// operation ledger replays the first result rather than running the command twice.
     public func command<B: Encodable>(_ path: String, method: String = "POST", body: B) async throws -> CommandOutcome {
         let (data, status) = try await perform(path, method: method, body: body, authorized: true)
+        return try Self.outcome(status: status, data: data)
+    }
+
+    static func outcome(status: Int, data: Data) throws -> CommandOutcome {
         let reply = try? JSONDecoder.nevora.decode(CommandReply.self, from: data)
         switch (status, reply?.state) {
         case (200, "done"): return .done(id: reply?.id)

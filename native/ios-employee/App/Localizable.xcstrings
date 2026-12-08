@@ -1551,12 +1551,12 @@
         }
       }
     },
-    "A shift has no clock-out. Use Fix time on it to add the end.": {
+    "A shift has no clock-out. Use Add clock-out on it.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un turno no tiene salida. Usa Corregir hora en él para añadir el final."
+            "value": "Un turno no tiene salida. Usa Añadir salida en él."
           }
         }
       }
@@ -1841,6 +1841,26 @@
         }
       }
     },
+    "Add clock-out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir salida"
+          }
+        }
+      }
+    },
+    "Add clock-out, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir salida, %@"
+          }
+        }
+      }
+    },
     "Add missed time": {
       "localizations": {
         "es": {
@@ -1921,12 +1941,32 @@
         }
       }
     },
+    "Add time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir días libres"
+          }
+        }
+      }
+    },
     "Add to Calendar": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Añadir al calendario"
+          }
+        }
+      }
+    },
+    "Add your own. It’s approved when you save it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade los tuyos. Quedan aprobados al guardarlos."
           }
         }
       }
@@ -2141,6 +2181,16 @@
         }
       }
     },
+    "Another manager has to add your clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro gerente tiene que añadir tu salida."
+          }
+        }
+      }
+    },
     "Answers and how to reach support": {
       "localizations": {
         "es": {
@@ -2347,6 +2397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprueba semanas y corrige horas"
+          }
+        }
+      }
+    },
+    "Approve your week?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Aprobar tu semana?"
           }
         }
       }
@@ -3161,6 +3221,16 @@
         }
       }
     },
+    "Check it on NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revísalo en NEVORA en la web."
+          }
+        }
+      }
+    },
     "Check on the web": {
       "localizations": {
         "es": {
@@ -3177,6 +3247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirma la dirección con el dueño e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Check the dates and times, then save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa las fechas y horas, y guarda de nuevo."
           }
         }
       }
@@ -3721,6 +3801,36 @@
         }
       }
     },
+    "Clock-out saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada"
+          }
+        }
+      }
+    },
+    "Clock-out saved. The timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada. La tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
+    "Clock-out saved. Your timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salida guardada. Tu tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
     "Clocked in": {
       "localizations": {
         "es": {
@@ -3847,6 +3957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cierra esto e inicia sesión otra vez con la contraseña temporal."
+          }
+        }
+      }
+    },
+    "Close this to see it on the timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra esto para verla en la tarjeta."
           }
         }
       }
@@ -5591,6 +5711,26 @@
         }
       }
     },
+    "Fix saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección guardada"
+          }
+        }
+      }
+    },
+    "Fix saved. Your timecard shows the new times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrección guardada. Tu tarjeta muestra las horas nuevas."
+          }
+        }
+      }
+    },
     "Fix sent for review. Someone other than you and %@ decides it.": {
       "localizations": {
         "es": {
@@ -6361,6 +6501,16 @@
         }
       }
     },
+    "It couldn’t be saved right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar en este momento."
+          }
+        }
+      }
+    },
     "It didn’t save. The balance can’t go below zero or be dated after today. Check and try again.": {
       "localizations": {
         "es": {
@@ -6457,6 +6607,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya está en su tarjeta. No hay nada más que hacer."
+          }
+        }
+      }
+    },
+    "It’s approved when you save it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda aprobado al guardarlo."
+          }
+        }
+      }
+    },
+    "It’s approved when you save it. No one else needs to decide it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda aprobado al guardarlo. Nadie más tiene que decidirlo."
           }
         }
       }
@@ -7797,6 +7967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo ningún compañero tiene un turno para cambiar contigo."
+          }
+        }
+      }
+    },
+    "No time off saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay días libres guardados"
           }
         }
       }
@@ -9331,6 +9511,36 @@
         }
       }
     },
+    "Pick a time after the clock-in and any break start, and not later than now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora después de la entrada y del inicio de cualquier descanso, y no después de ahora."
+          }
+        }
+      }
+    },
+    "Pick a time after the clock-in and any break start.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora después de la entrada y del inicio de cualquier descanso."
+          }
+        }
+      }
+    },
+    "Pick a time that isn’t later than now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una hora que no sea después de ahora."
+          }
+        }
+      }
+    },
     "Pick another plan to switch.": {
       "localizations": {
         "es": {
@@ -9637,6 +9847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Horas registradas de las tarjetas de tiempo, como en la página de Informes de la web. La nómina está en la web."
+          }
+        }
+      }
+    },
+    "Recorded offline on a Clocker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado sin conexión en un Clocker"
           }
         }
       }
@@ -10141,12 +10361,42 @@
         }
       }
     },
+    "Save clock-out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar salida"
+          }
+        }
+      }
+    },
     "Save deadline": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Guardar fecha límite"
+          }
+        }
+      }
+    },
+    "Save fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar corrección"
+          }
+        }
+      }
+    },
+    "Save the clock-out at %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar la salida a las %@?"
           }
         }
       }
@@ -10161,12 +10411,42 @@
         }
       }
     },
+    "Save time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar días libres"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado"
+          }
+        }
+      }
+    },
     "Saved %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Guardado el %@"
+          }
+        }
+      }
+    },
+    "Saved time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres guardados"
           }
         }
       }
@@ -10187,6 +10467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardado. Tu gerente ve estas horas."
+          }
+        }
+      }
+    },
+    "Saving time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando días libres"
           }
         }
       }
@@ -11481,6 +11771,16 @@
         }
       }
     },
+    "Something changed. Check the dates and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo cambió. Revisa las fechas y guarda de nuevo."
+          }
+        }
+      }
+    },
     "Something changed. Check the dates and send again.": {
       "localizations": {
         "es": {
@@ -12081,6 +12381,16 @@
         }
       }
     },
+    "That time overlaps other recorded time. Check the timecard first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa hora se solapa con otro tiempo registrado. Revisa la tarjeta primero."
+          }
+        }
+      }
+    },
     "That week is final, so it can’t change here. Ask your manager.": {
       "localizations": {
         "es": {
@@ -12107,6 +12417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esa semana es final."
+          }
+        }
+      }
+    },
+    "That week is final. Reopen it on the web first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa semana es final. Primero reábrela en la web."
           }
         }
       }
@@ -12147,6 +12467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La campana en Inicio guarda todas tus notificaciones, estén activadas o no. Al cerrar sesión se desactivan en este iPhone."
+          }
+        }
+      }
+    },
+    "The break that started at %@ ends at the same time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El descanso que empezó a las %@ termina a la misma hora."
           }
         }
       }
@@ -12411,6 +12741,16 @@
         }
       }
     },
+    "The paid time-off rules changed. Check the dates and save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las reglas de días libres pagados cambiaron. Revisa las fechas y guarda de nuevo."
+          }
+        }
+      }
+    },
     "The people you picked can’t take it any more.": {
       "localizations": {
         "es": {
@@ -12547,6 +12887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esa hora no existe ese día (cambio de hora)"
+          }
+        }
+      }
+    },
+    "The timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tarjeta muestra el nuevo final."
           }
         }
       }
@@ -12717,6 +13067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No quedan suficientes días libres pagados para esta solicitud."
+          }
+        }
+      }
+    },
+    "There isn’t enough paid time off left for this.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quedan suficientes días libres pagados para esto."
           }
         }
       }
@@ -13017,6 +13377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este cambio no se permite ahora."
+          }
+        }
+      }
+    },
+    "This changes the timecard now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto cambia la tarjeta ahora."
           }
         }
       }
@@ -13351,6 +13721,36 @@
         }
       }
     },
+    "This shift already has a clock-out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno ya tiene salida."
+          }
+        }
+      }
+    },
+    "This shift can’t be changed here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no se puede cambiar aquí."
+          }
+        }
+      }
+    },
+    "This shift can’t be changed here. Check it on NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no se puede cambiar aquí. Revísalo en NEVORA en la web."
+          }
+        }
+      }
+    },
     "This shift can’t be changed right now.": {
       "localizations": {
         "es": {
@@ -13391,12 +13791,42 @@
         }
       }
     },
+    "This shift changed. Close this and check the timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno cambió. Cierra esto y revisa la tarjeta."
+          }
+        }
+      }
+    },
     "This shift couldn’t be checked. Try again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo verificar este turno. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This shift didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no cargó."
+          }
+        }
+      }
+    },
+    "This shift didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este turno no cargó. Intenta de nuevo."
           }
         }
       }
@@ -13447,6 +13877,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta suscripción es de otro negocio"
+          }
+        }
+      }
+    },
+    "This time off can’t be saved. Check the dates.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos días libres no se pueden guardar. Revisa las fechas."
           }
         }
       }
@@ -13687,6 +14127,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Balance de tiempo libre"
+          }
+        }
+      }
+    },
+    "Time off is turned off for your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los días libres están desactivados en tu empresa."
+          }
+        }
+      }
+    },
+    "Time off saved and approved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días libres guardados y aprobados."
+          }
+        }
+      }
+    },
+    "Time off you add for yourself shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen los días libres que añadas para ti."
           }
         }
       }
@@ -14077,6 +14547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inténtalo de nuevo. No se hará dos veces."
+          }
+        }
+      }
+    },
+    "Turn it on from NEVORA on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actívalos desde NEVORA en la web."
           }
         }
       }
@@ -14481,6 +14961,16 @@
         }
       }
     },
+    "We couldn’t confirm it was saved. Save again: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se guardó. Guarda de nuevo: no se guardará dos veces."
+          }
+        }
+      }
+    },
     "We couldn’t confirm it was saved. Try again: it won’t be added twice.": {
       "localizations": {
         "es": {
@@ -14527,6 +15017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmarlo. Desliza hacia abajo para revisar antes de intentar otra vez."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm it. Save again: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmarlo. Guarda de nuevo: no se guardará dos veces."
           }
         }
       }
@@ -15321,6 +15821,16 @@
         }
       }
     },
+    "You already have approved time off on these days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes días libres aprobados en estas fechas."
+          }
+        }
+      }
+    },
     "You can ask again at %@.": {
       "localizations": {
         "es": {
@@ -15971,6 +16481,26 @@
         }
       }
     },
+    "Your own change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu propio cambio"
+          }
+        }
+      }
+    },
+    "Your own change, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu propio cambio, %@"
+          }
+        }
+      }
+    },
     "Your password is set": {
       "localizations": {
         "es": {
@@ -16221,6 +16751,36 @@
         }
       }
     },
+    "Your time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres"
+          }
+        }
+      }
+    },
+    "Your time off didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres no cargaron."
+          }
+        }
+      }
+    },
+    "Your time off didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días libres no se actualizaron."
+          }
+        }
+      }
+    },
     "Your time off was approved": {
       "localizations": {
         "es": {
@@ -16247,6 +16807,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu solicitud de días libres fue respondida"
+          }
+        }
+      }
+    },
+    "Your timecard changes now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta cambia ahora."
+          }
+        }
+      }
+    },
+    "Your timecard shows the new end.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta muestra el nuevo final."
+          }
+        }
+      }
+    },
+    "Your timecard shows the new times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu tarjeta muestra las horas nuevas."
           }
         }
       }
@@ -16521,6 +17111,16 @@
         }
       }
     },
+    "You’re offline. Save again when you’re back online: it won’t be saved twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Guarda de nuevo cuando vuelvas a tenerla: no se guardará dos veces."
+          }
+        }
+      }
+    },
     "You’re offline. The PIN wasn’t saved.": {
       "localizations": {
         "es": {
@@ -16687,6 +17287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ya pediste 5 enlaces hoy. Inténtalo mañana"
+          }
+        }
+      }
+    },
+    "by you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "por ti"
           }
         }
       }

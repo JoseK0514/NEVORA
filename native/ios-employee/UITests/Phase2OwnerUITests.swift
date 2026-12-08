@@ -415,12 +415,13 @@ final class Phase2OwnerUITests: XCTestCase {
         try audit(app, "Timecard, blocked", into: found)
         back(app)
 
-        // The Owner's own card: someone else approves it, and the Owner can't fix it.
+        // The Owner's own clean card was in the batch (Dec 8, 2026: the Owner approves their own time): approved, so
+        // nothing is left to approve or fix on it.
         tapInView(app, el(app, "owner.timecard.ANA"), "Ana's own card")
         XCTAssertTrue(el(app, "timecard.entries").waitForExistence(timeout: 10))
-        XCTAssertFalse(el(app, "timecard.approve").exists, "No Approve on the Owner's own card")
+        XCTAssertFalse(el(app, "timecard.approve").exists, "Ana's own week is already approved")
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).count, 0,
-                       "No Fix time on the Owner's own card")
+                       "An approved week has nothing to fix here")
         back(app)
 
         // Fix time on last week: every entry there is in the past.
@@ -800,6 +801,176 @@ final class Phase2OwnerUITests: XCTestCase {
 
     /// Approve all clean after the view went stale: the Owner confirms Sofía and Luis, then Luis's card changes before
     /// the tap lands. The batch reloads, approves Sofía and stops at Luis as changed; nobody else is sent.
+    /// The Owner's own changes take effect as saved (Codex contract, Dec 8, 2026): time off for themselves, saved approved
+    /// and marked in History; their own Fix time, saved; their own week, approved; and Add clock-out on someone's open
+    /// punch, with the confirmation first.
+    func test9OwnChanges() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+
+        // Your time off: empty, then saved approved.
+        tab(app, 2)
+        tapInView(app, el(app, "owner.requests.ownTimeOff"), "Your time off")
+        XCTAssertTrue(el(app, "ownTimeOff.empty").waitForExistence(timeout: 15), "Nothing saved yet")
+        snapshot("own-01-time-off-empty")
+        try audit(app, "Your time off, empty", into: found)
+        tapInView(app, el(app, "ownTimeOff.add"), "Add time off")
+        let save = el(app, "timeOff.send")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "The form")
+        XCTAssertEqual(save.label, "Save time off")
+        XCTAssertTrue(text(app, "It’s approved when you save it.").exists)
+        snapshot("own-02-add-time-off")
+        try audit(app, "Add time off", into: found)
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "ownTimeOff.saved").waitForExistence(timeout: 20), "Saved and approved")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'ownTimeOff.row.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The saved time off is listed")
+        XCTAssertTrue(row.label.contains("Approved"), "Approved, never Waiting: \(row.label)")
+        snapshot("own-03-time-off-saved")
+        try audit(app, "Your time off, saved", into: found)
+        row.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'by you'")).firstMatch.waitForExistence(timeout: 10), "Approved by you")
+        XCTAssertFalse(el(app, "timeOff.withdraw").exists, "Nothing to withdraw")
+        try audit(app, "Your time off, detail", into: found)
+        el(app, "sheet.close").tap(); sleep(1)
+
+        // The same days again: the server refuses the overlap and the form says why.
+        tapInView(app, el(app, "ownTimeOff.add"), "Add time off again")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(text(app, "You already have approved time off on these days.").waitForExistence(timeout: 15), "The overlap, in words")
+        snapshot("own-04-time-off-overlap")
+        try audit(app, "Add time off, overlap", into: found)
+        el(app, "sheet.close").tap(); sleep(1)
+
+        // History marks it as the Owner's own change.
+        back(app)
+        tapInView(app, el(app, "owner.requests.history"), "History")
+        XCTAssertTrue(el(app, "owner.history.list").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your own change'")).firstMatch.exists, "Marked as your own change")
+        snapshot("own-05-history")
+        try audit(app, "History with your own change", into: found)
+
+        // Last week's own card: Fix time saves, then Approve your week.
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        el(app, "week.previous").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.ANA"), "Ana's own card, last week")
+        XCTAssertTrue(el(app, "timecard.approve").waitForExistence(timeout: 10), "The Owner approves their own week")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Fix time on Ana's own shift")
+        let send = el(app, "ownerFix.send")
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        XCTAssertEqual(send.label, "Save fix")
+        // Audited before the keyboard opens: with it up, the save button and its line sit under the keyboard's blur.
+        try audit(app, "Fix time, your own", into: found)
+        let reason = el(app, "ownerFix.reason")
+        tapInView(app, reason, "The reason")
+        reason.typeText("Left at 2:15 for an errand")
+        for _ in 0..<3 where !send.isHittable { app.swipeUp() }
+        if !send.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(until(send, "isEnabled == true", 5))
+        snapshot("own-06-own-fix")
+        send.tap()
+        XCTAssertTrue(text(app, "Fix saved").waitForExistence(timeout: 15), "Saved, not sent for review")
+        XCTAssertFalse(text(app, "Sent for review").exists)
+        snapshot("own-07-own-fix-saved")
+        try audit(app, "Fix time, saved", into: found)
+        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        sleep(1)
+        XCTAssertTrue(el(app, "timecard.fixSent").waitForExistence(timeout: 10), "The person page says it's saved")
+        tapInView(app, el(app, "timecard.approve"), "Approve week")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts["Approve your week?"].exists, "Asks about your week")
+        confirmAlert(app, "Approve")
+        XCTAssertTrue(until(el(app, "timecard.approve"), "exists == false", 20), "Approved")
+        snapshot("own-08-own-week-approved")
+        try audit(app, "Your week, approved", into: found)
+        back(app)
+
+        // This week: Pedro's open punch gets its clock-out.
+        el(app, "week.next").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro")
+        let close = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.close.'")).firstMatch
+        tapInView(app, close, "Add clock-out")
+        let saveClose = el(app, "close.save")
+        XCTAssertTrue(saveClose.waitForExistence(timeout: 15), "The clock-out form")
+        XCTAssertFalse(saveClose.isEnabled, "Save waits for a reason")
+        let why = el(app, "close.reason")
+        tapInView(app, why, "The reason")
+        why.typeText("Forgot to clock out")
+        for _ in 0..<3 where !saveClose.isHittable { app.swipeUp() }
+        if !saveClose.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(until(saveClose, "isEnabled == true", 5))
+        snapshot("own-09-add-clock-out")
+        try audit(app, "Add clock-out", into: found)
+        saveClose.tap()
+        confirmAlert(app, "Save clock-out")
+        XCTAssertTrue(text(app, "Clock-out saved").waitForExistence(timeout: 20), "Clock-out saved")
+        snapshot("own-10-clock-out-saved")
+        try audit(app, "Add clock-out, saved", into: found)
+        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        sleep(2)
+        XCTAssertTrue(until(el(app, "timecard.issues"), "exists == false", 15), "Nothing left to fix before approving")
+        XCTAssertTrue(el(app, "timecard.approve").exists, "Pedro's week can be approved now")
+        report(found, "own-changes-audit")
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility text size: Your time off, its form, the Owner's own Fix time and
+    /// Add clock-out.
+    func test10SpanishLargestOwnChanges() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        tab(app, 2)
+        tapInView(app, el(app, "owner.requests.ownTimeOff"), "Tus días libres")
+        XCTAssertTrue(el(app, "ownTimeOff.empty").waitForExistence(timeout: 15))
+        snapshot("own-es-01-empty")
+        try audit(app, "ES XXXL Your time off", into: found)
+        tapInView(app, el(app, "ownTimeOff.add"), "Añadir días libres")
+        let save = el(app, "timeOff.send")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertEqual(save.label, "Guardar días libres")
+        snapshot("own-es-02-form")
+        try audit(app, "ES XXXL Add time off", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("own-es-02-form-\(step)") }
+        try audit(app, "ES XXXL Add time off, scrolled", into: found)
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "ownTimeOff.saved").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "Días libres guardados y aprobados.").exists)
+        snapshot("own-es-03-saved")
+        try audit(app, "ES XXXL Your time off, saved", into: found)
+
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        el(app, "week.previous").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.ANA"), "Ana")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Corregir hora")
+        XCTAssertTrue(el(app, "ownerFix.send").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "ownerFix.send").label, "Guardar corrección")
+        snapshot("own-es-04-own-fix")
+        try audit(app, "ES XXXL Fix time, your own", into: found)
+        el(app, "sheet.close").tap(); sleep(1)
+        back(app)
+        el(app, "week.next").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro")
+        let close = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.close.'")).firstMatch
+        tapInView(app, close, "Añadir salida")
+        XCTAssertTrue(el(app, "close.save").waitForExistence(timeout: 15))
+        XCTAssertEqual(el(app, "close.save").label, "Guardar salida")
+        snapshot("own-es-05-add-clock-out")
+        try audit(app, "ES XXXL Add clock-out", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("own-es-05-add-clock-out-\(step)") }
+        try audit(app, "ES XXXL Add clock-out, scrolled", into: found)
+        report(found, "own-changes-es-xxxl-audit")
+    }
+
     func test8ApproveAllAfterStaleReload() throws {
         let found = Found()
         let app = launch()
@@ -810,7 +981,7 @@ final class Phase2OwnerUITests: XCTestCase {
         tapInView(app, el(app, "owner.timecards.approveAll"), "Approve all clean")
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.staticTexts["Approve 2 timecards?"].exists, "The confirmation names two cards")
+        XCTAssertTrue(alert.staticTexts["Approve 3 timecards?"].exists, "The confirmation names three cards, the Owner's own included")
         // Someone edits Luis's card while the confirmation is up, and the view goes stale.
         knob(["bump": "2"])
         sleep(4)

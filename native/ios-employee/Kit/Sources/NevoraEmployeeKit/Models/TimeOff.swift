@@ -26,7 +26,10 @@ public struct TimeOffRequest: Codable, Equatable, Sendable, Identifiable, Hashab
     public let declineNote: String?
     public let paidTimeOff: PaidTimeOff?
     public let canWithdraw: Bool
+    /// The Owner added this time off for themselves: it was approved as it was saved, with no one else to decide it.
+    public let ownChange: Bool?
 
+    public var isOwnChange: Bool { ownChange == true }
     public var isPartialDay: Bool { startTime != nil && endTime != nil }
     /// Calendar days the request covers.
     public var days: Int {
@@ -71,4 +74,18 @@ public struct TimeOffDraft: Codable, Equatable, Sendable {
     }
 
     public enum Problem: Equatable, Sendable { case endBeforeStart, partialDayNeedsOneDate, noteTooLong }
+}
+
+/// The Owner's own time off (POST /owner/requests/own-time-off): the web's planning command, with its kind. The server
+/// takes the person from the session and saves it approved.
+public struct OwnTimeOffDraft: Encodable, Equatable, Sendable {
+    public let draft: TimeOffDraft
+    public init(_ draft: TimeOffDraft) { self.draft = draft }
+
+    enum CodingKeys: String, CodingKey { case kind }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode("request", forKey: .kind)
+        try draft.encode(to: encoder)
+    }
 }

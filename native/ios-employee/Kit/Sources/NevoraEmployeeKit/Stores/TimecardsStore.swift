@@ -11,6 +11,10 @@ public final class TimecardsStore {
     /// People whose approval is on its way.
     public private(set) var approving: Set<String> = []
     public private(set) var fixing = false
+    /// The last fix that went through was saved approved (the Owner's own time) rather than sent for review.
+    public private(set) var lastFixApplied = false
+    /// A clock-out on its way.
+    public private(set) var closing = false
     public private(set) var recovery: Loadable<ClockerRecoveryPage> = .idle
     let app: AppModel
     private var loadedAt: Date?
@@ -96,12 +100,36 @@ public final class TimecardsStore {
         return batch
     }
 
-    /// Files "Fix time" for someone else. The draft carries its operation ID, so a resend files it once.
+    /// Files "Fix time". The draft carries its operation ID, so a resend files it once. `lastFixApplied` says whether
+    /// the server saved it approved or sent it for review.
     public func fix(_ fix: OwnerTimeFixDraft) async -> Result<CommandOutcome, APIError> {
         guard !fixing, fix.draft.problem == nil else { return .failure(.invalid) }
         fixing = true
         defer { fixing = false }
-        let result = await send { _ in try await self.app.client.fixTime(fix) }
+        var waits = true
+        let result = await send { _ in
+            let reply = try await self.app.client.fixTime(fix)
+            waits = reply.waitsForReview
+            return reply.outcome
+        }
+        if case .success(.done) = result { lastFixApplied = !waits } else { lastFixApplied = false }
+        await load()
+        return result
+    }
+
+    /// Reads an open punch to close, with the authority the close needs.
+    public func closeContext(entryId: String) async -> Result<PunchCloseContext, APIError> {
+        do { return .success(try await app.client.punchCloseContext(entryId: entryId)) }
+        catch let error as APIError { app.handle(error); return .failure(error) }
+        catch { return .failure(.unavailable) }
+    }
+
+    /// Adds the clock-out. The draft keeps its operation ID across retries; `authority` comes from the latest read.
+    public func close(_ draft: PunchCloseDraft, authority: String) async -> Result<CommandOutcome, APIError> {
+        guard !closing else { return .failure(.invalid) }
+        closing = true
+        defer { closing = false }
+        let result = await send { _ in try await self.app.client.closePunch(draft, authority: authority) }
         await load()
         return result
     }

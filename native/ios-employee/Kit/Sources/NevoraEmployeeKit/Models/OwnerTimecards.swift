@@ -41,7 +41,8 @@ public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {
 
     /// Why Approve isn't offered.
     public enum Block: String, Sendable {
-        /// The Owner's own card: someone else approves it.
+        /// The Owner's own card, from a server older than Dec 8, 2026: someone else approves it. Newer servers let the
+        /// Owner approve their own card under the same checks as everyone's.
         case yours = "self"
         /// An issue to settle first.
         case issues
@@ -66,6 +67,10 @@ public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {
         /// Already changed by an approved fix; only the web changes it again.
         public let adjusted: Bool
         public let breaks: [Break]
+        /// A shared Clocker saved this punch during an outage and sent it later.
+        public let recordedOffline: Bool?
+        /// No clock-out yet: the Owner can add one.
+        public var isOpen: Bool { endAt == nil }
         /// Whether "Fix time" can propose new clock-in and clock-out times for this entry.
         public var canFix: Bool { !adjusted }
     }
@@ -84,13 +89,15 @@ public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {
         public let blockedBy: Block?
         public let pendingCorrections: Int
         public let entries: [Entry]
+        /// The last decision on this card was the Owner's own, on their own time.
+        public let ownChange: Bool
         public var id: String { employeeId }
 
         /// Approve is offered only when the server says nothing blocks it, and nothing here says otherwise.
         public var canApprove: Bool { blockedBy == nil && issues.isEmpty && state.isOpen }
 
         enum CodingKeys: String, CodingKey {
-            case employeeId, name, state, revision, sourceHash, recordedMinutes, breakMinutes, maximumWeeklyHours, issues, flags, blockedBy, pendingCorrections, entries
+            case employeeId, name, state, revision, sourceHash, recordedMinutes, breakMinutes, maximumWeeklyHours, issues, flags, blockedBy, pendingCorrections, entries, ownChange
         }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -109,6 +116,7 @@ public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {
             blockedBy = try c.decodeIfPresent(String.self, forKey: .blockedBy).map { Block(rawValue: $0) ?? .state }
             pendingCorrections = try c.decodeIfPresent(Int.self, forKey: .pendingCorrections) ?? 0
             entries = try c.decodeIfPresent([Entry].self, forKey: .entries) ?? []
+            ownChange = try c.decodeIfPresent(Bool.self, forKey: .ownChange) ?? false
         }
     }
 
@@ -127,12 +135,13 @@ public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {
         people = try c.decodeIfPresent([Person].self, forKey: .people) ?? []
     }
 
-    /// The cards "Approve all clean" would send: someone else's, still open, with no issue. Flags don't hold a card back.
+    /// The cards "Approve all clean" would send: still open, with no issue, the Owner's own included. Flags don't hold a
+    /// card back.
     public var clean: [Person] { people.filter(\.canApprove) }
 }
 
-/// "Fix time" for someone else: the web's correction command for that person (POST /owner/timecards/fix). It waits for
-/// review by someone other than the person and the Owner who filed it.
+/// "Fix time": the web's correction command for that person (POST /owner/timecards/fix). For someone else it waits for
+/// review by someone other than the person and the Owner who filed it; on the Owner's own time it's saved approved.
 public struct OwnerTimeFixDraft: Encodable, Equatable, Sendable {
     public let employeeId: String
     public let draft: CorrectionDraft
@@ -144,6 +153,70 @@ public struct OwnerTimeFixDraft: Encodable, Equatable, Sendable {
         try draft.encode(to: encoder)
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(employeeId, forKey: .employeeId)
+    }
+}
+
+/// Adding the clock-out to an open punch (GET/POST /owner/timecards/entries/{id}/close), the web's management close. The
+/// read carries an authority the write must send back in a header, and the punch's source hash; the end ends an open
+/// break too.
+public struct PunchCloseContext: Decodable, Equatable, Sendable {
+    public struct Target: Decodable, Equatable, Sendable {
+        public let timeEntryId: String
+        public let employeeName: String
+        public let locationName: String?
+        public let clockInAt: Date
+        public let openBreakStartedAt: Date?
+    }
+    /// nil when the punch is already closed.
+    public let target: Target?
+    public let sourceHash: String?
+    public let authority: String
+    public let validForMs: Int
+    public var closed: Bool { target == nil }
+
+    enum CodingKeys: String, CodingKey { case state, target, sourceHash, authority, validForMs }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let state = try c.decode(String.self, forKey: .state)
+        guard state == "ready" || state == "closed" else {
+            throw DecodingError.dataCorruptedError(forKey: .state, in: c, debugDescription: "Unknown close state \(state)")
+        }
+        target = state == "ready" ? try c.decode(Target.self, forKey: .target) : nil
+        sourceHash = state == "ready" ? try c.decode(String.self, forKey: .sourceHash) : nil
+        authority = try c.decode(String.self, forKey: .authority)
+        validForMs = try c.decodeIfPresent(Int.self, forKey: .validForMs) ?? 0
+    }
+}
+
+/// The clock-out to add. One operation ID per draft, reused on every retry, so a resend closes the punch once.
+public struct PunchCloseDraft: Encodable, Equatable, Sendable {
+    public let operationId: String
+    public let timeEntryId: String
+    public let expectedSourceHash: String
+    public let closedAt: String
+    public let reason: String
+
+    public init(target: PunchCloseContext.Target, sourceHash: String, closedAt: Date, reason: String, operationId: UUID = UUID()) {
+        self.operationId = operationId.uuidString.lowercased()
+        timeEntryId = target.timeEntryId
+        expectedSourceHash = sourceHash
+        self.closedAt = CorrectionDraft.iso.string(from: closedAt)
+        // The server takes one line: line breaks become spaces.
+        self.reason = reason.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    public enum Problem: Equatable, Sendable { case reasonMissing, reasonTooLong, beforeClockIn, beforeBreak, inFuture }
+
+    /// The checks the server repeats: a reason of 1–500 characters and an end after the clock-in and any open break,
+    /// no later than now.
+    public func problem(_ target: PunchCloseContext.Target, now: Date = Date()) -> Problem? {
+        if reason.isEmpty { return .reasonMissing }
+        if reason.count > 500 { return .reasonTooLong }
+        guard let end = CorrectionDraft.iso.date(from: closedAt) else { return .beforeClockIn }
+        if end <= target.clockInAt { return .beforeClockIn }
+        if let b = target.openBreakStartedAt, end <= b { return .beforeBreak }
+        if end > now.addingTimeInterval(60) { return .inFuture }
+        return nil
     }
 }
 

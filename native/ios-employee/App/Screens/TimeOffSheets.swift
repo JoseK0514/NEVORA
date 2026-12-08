@@ -26,13 +26,15 @@ struct TimeOffDetail: View {
                     DetailRow(label: "Your note", value: Text(verbatim: note))
                 }
                 RowDivider(inset: NV.Space.inset)
-                DetailRow(label: "Requested", value: Text(verbatim: Format.instantDay(request.requestedAt, timeZone: timeZone)))
+                DetailRow(label: store.own ? "Saved" : "Requested", value: Text(verbatim: Format.instantDay(request.requestedAt, timeZone: timeZone)))
             }
             .card(padding: 0)
 
             if request.status != .pending {
                 VStack(spacing: 0) {
-                    DetailRow(label: decisionLabel, value: Text(verbatim: Dotted.join([request.decidedAt.map { Format.instantDay($0, timeZone: timeZone) }, request.decidedBy])))
+                    // The Owner's own time off was approved as they saved it: by them.
+                    DetailRow(label: decisionLabel, value: Text(verbatim: Dotted.join([request.decidedAt.map { Format.instantDay($0, timeZone: timeZone) },
+                                                                                        request.isOwnChange ? String(localized: "by you") : request.decidedBy])))
                     if let note = request.declineNote, !note.isEmpty {
                         RowDivider(inset: NV.Space.inset)
                         DetailRow(label: "Manager’s note", value: Text(verbatim: note))
@@ -101,6 +103,7 @@ struct TimeOffDetail: View {
 }
 
 /// Ask for time off: all day or part of a day, the dates, an optional note. The app checks what it can; the server decides.
+/// The Owner's own (`store.own`) is saved approved, so the form says Save and nothing about a manager.
 struct TimeOffForm: View {
     let store: TimeOffStore
     let timeZone: String
@@ -120,7 +123,7 @@ struct TimeOffForm: View {
     @State private var refusals = 0
 
     var body: some View {
-        SheetScaffold(title: Text("Request time off"), close: { dismiss() }) {
+        SheetScaffold(title: store.own ? Text("Add time off") : Text("Request time off"), close: { dismiss() }) {
             VStack(alignment: .leading, spacing: 18) {
                 DayKindToggle(partOfDay: $partOfDay)
                 if partOfDay {
@@ -134,7 +137,7 @@ struct TimeOffForm: View {
                     FormDate(label: "Last day", date: $end, minimum: start)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    FieldHeader(title: Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)
+                    FieldHeader(title: store.own ? Text("Note") : Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)
                     TextField(text: $note, axis: .vertical) { Text("A short reason") }
                         .lineLimit(3...5)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink)
@@ -152,12 +155,15 @@ struct TimeOffForm: View {
             }
 
             Button { Task { await send() } } label: {
-                CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { Text("Send request") }
+                CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { store.own ? Text("Save time off") : Text("Send request") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: sending || delivered))
             .disabled(sending || delivered)
-            .accessibilityLabel(Text(sending ? "Sending request" : "Send request"))
+            .accessibilityLabel(store.own ? Text(sending ? "Saving time off" : "Save time off") : Text(sending ? "Sending request" : "Send request"))
             .accessibilityIdentifier("timeOff.send")
+            if store.own {
+                Text("It’s approved when you save it.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill).frame(maxWidth: .infinity)
+            }
             StillWorking(busy: sending)
         }
         .interactiveDismissDisabled(sending)
@@ -197,16 +203,32 @@ struct TimeOffForm: View {
             sent()
             dismiss()
         case .success(.changed):
-            refuse(String(localized: "Something changed. Check the dates and send again."))
+            refuse(store.own ? String(localized: "Something changed. Check the dates and save again.") : String(localized: "Something changed. Check the dates and send again."))
             requestId = UUID()
+        case .success(.refused(let reason)) where store.own:
+            refuse(Self.ownRefusal(reason))
         case .success(.refused(let reason)):
             refuse(reason == "disabled" ? String(localized: "Time-off requests are turned off at your workplace.") : String(localized: "This request can’t be sent. Check the dates."))
+        case .failure(.denied) where store.own:
+            refuse(String(localized: "Time off is turned off for your company."))
         case .failure(.offline):
-            refuse(String(localized: "You’re offline. Your request wasn’t sent."))
+            refuse(store.own ? String(localized: "You’re offline. Nothing was saved.") : String(localized: "You’re offline. Your request wasn’t sent."))
         case .failure(.invalid):
-            refuse(String(localized: "Check the dates and times, then send again."))
+            refuse(store.own ? String(localized: "Check the dates and times, then save again.") : String(localized: "Check the dates and times, then send again."))
         default:
-            refuse(String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
+            refuse(store.own ? String(localized: "We couldn’t confirm it was saved. Save again: it won’t be saved twice.")
+                             : String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
+        }
+    }
+
+    /// The server's reasons for the Owner's own time off (own-time-off/route.ts).
+    static func ownRefusal(_ reason: String) -> String {
+        switch reason {
+        case "pto_overlap": String(localized: "You already have approved time off on these days.")
+        case "pto_balance": String(localized: "There isn’t enough paid time off left for this.")
+        case "pto_policy": String(localized: "The paid time-off rules changed. Check the dates and save again.")
+        case "invalid_interval": String(localized: "Check the dates and times, then save again.")
+        default: String(localized: "This time off can’t be saved. Check the dates.")
         }
     }
 
@@ -245,7 +267,7 @@ struct DayKindToggle: View {
         let selected = partOfDay == value
         return Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { partOfDay = value } } label: {
             Text(title).font(NV.Font.bodySmallStrong)
-                .foregroundStyle(selected ? NV.Color.ink : NV.Color.grey)
+                .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .background { if selected { Capsule().fill(.white).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
                 .contentShape(Capsule())
