@@ -387,7 +387,7 @@ export default async function SchedulePage({
     !first && planningOpen ? getScheduleGenerationReview({
       workspaceId: workspace.id, actorEmployeeId: session.id, weekStart,
       locationScope: selectedLocation === "all" ? { kind: "ALL" } : { kind: "SELECTED", locationIds: [selectedLocation] },
-    }).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
+    }, lang).catch((): ScheduleGenerationReview => ({ editable: false, unavailable: true, attempted: 0, needsSetup: 0, coverage: null, exclusions: [] })) : null,
     listScheduleStatuses(weekStart).catch(() => null),
     listEmployeeHourTargets().catch(() => null),
     requireSessionMutationProof().then(proof => loadScheduleWeekCoverage(weekStart, proof)).catch(() => null),

@@ -121,3 +121,17 @@ it('uses Owner guidance for inactive configuration without inaccessible Manager 
 // Unit-only admission I/O; current authority and transactional rollback use real
 // SQL in company-access-global-scheduling.integration.ts.
 rs.mock('@/lib/company-access/operational-scope.server', () =>({...rstestOriginal0,assertOriginalOperationalAccess:async(_proof:unknown,original:{authority:string})=>{expect(original.authority).toBe('f'.repeat(64));},assertOperationalAccess:async()=>({scope:{mode:'COMPANY',locationIds:[]},authority:'f'.repeat(64),workspace:{id:'test-workspace',name:'Fictional',active:true,timeZone:'America/Puerto_Rico',createdAt:'',updatedAt:'2030-01-01 00:00:00.123456+00'}})}));
+// Dec 8, 2026: the form sends the portal's language, and a Spanish Owner reads every line in Spanish. Words only: the
+// scope, the solver call and the privacy rules are the same as in English.
+it('answers in Spanish when the portal is Spanish, with the same command and no private detail',async()=>{
+  f.generate.mockResolvedValue(result({status:'PARTIAL',explanations:[{code:'NO_AUTOMATIC_CAPACITY',locationId:'north',distinctEmployeeCount:1,employeeIds:['PRIVATE'],message:'PRIVATE'}],warnings:[{code:'PROJECTED_OVERTIME_REVIEW',message:'PRIVATE'}],excludedLocations:[{locationId:'north',state:'NEEDS_SETUP',issues:[{code:'NO_ELIGIBLE_EMPLOYEES',message:'PRIVATE'}]}]}));
+  const state=await generateWeekAction(idle,form({language:'es'}));
+  expect(state.message).toBe('Borrador parcial guardado. Revisa lo que falta por cubrir.');
+  expect(state.result?.notices).toEqual(['North · 1 empleado no disponible por esta restricción. No queda capacidad automática permitida.','Podría generar horas extra']);
+  expect(state.result?.setupExceptions).toEqual([{locationName:'North',issues:[{message:'Asigna al menos un empleado activo que pueda trabajar en esta localidad.',href:'/app/employees',label:'Quién puede trabajar aquí'}]}]);
+  expect(f.generate).toHaveBeenCalledWith(expect.objectContaining({locationScope:{kind:'SELECTED',locationIds:['north']},mode:'BUILD_WEEK'}));
+  expect(JSON.stringify(state)).not.toMatch(/PRIVATE|NO_ELIGIBLE_EMPLOYEES/);
+  f.generate.mockRejectedValue(new GenerationTargetNotDraftError(['North']));
+  expect((await generateWeekAction(idle,form({language:'es'}))).message).toBe('La programación automática necesita horarios en borrador. Revisa: North.');
+  expect((await clearGenerationExclusionAction(idle,(()=>{const d=new FormData();Object.entries({weekStart:'2026-10-05',locationId:'north',exclusionId:'event',language:'es'}).forEach(([k,v])=>d.set(k,v));return d;})())).message).toContain('Llenado automático permitido');
+});
