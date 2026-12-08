@@ -287,7 +287,7 @@ export async function runDispatch(input: {
     }
 }
 /** Shared invocation switch: adapters cannot substitute their own delivery policy. */
-export async function runWorker(command: WorkerCommand, deps: WorkerDeps, options:{maintenance?:boolean;cursor?:string}={}): Promise<WorkerReport> {
+export async function runWorker(command: WorkerCommand, deps: WorkerDeps, options:{maintenance?:boolean;cursor?:string;checklistNativeTestAccountIds?:readonly string[]}={}): Promise<WorkerReport> {
     await assertWorkerWorkspace();
     if (command === 'dispatch')
         return runDispatch({ mode: 'all', deps });
@@ -297,7 +297,14 @@ export async function runWorker(command: WorkerCommand, deps: WorkerDeps, option
     const scoped = deps.withSignal?.(limits.signal) ?? deps;
     try {
         const maintenance=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runShiftChangeMaintenance({...scoped,cursor:options.cursor})) : undefined;
-        const checklists=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runChecklistMaintenance(scoped,enabled(scoped.config))) : undefined;
+        // The HTTP adapter supplies this only after native provider/profile/scope
+        // verification. A copied config narrows checklist recipients without
+        // enabling web transport or broadening other reminder consumers.
+        const nativeIds=options.checklistNativeTestAccountIds;
+        const nativeOnly=!enabled(scoped.config) && scoped.config.featureEnabled && scoped.config.environment==='test'
+            && !!nativeIds?.length && nativeIds.length<=32 && nativeIds.every(id=>/^[A-Za-z0-9_-]{1,128}$/.test(id));
+        const checklistDeps=nativeOnly?{...scoped,config:{...scoped.config,testAccountIds:[...nativeIds]}}:scoped;
+        const checklists=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runChecklistMaintenance(checklistDeps,enabled(scoped.config)||nativeOnly)) : undefined;
         if(!enabled(scoped.config))return {...emptyReport(),disabled:true,...(maintenance?{maintenance}:{}),...(checklists?{checklists}:{})};
         // Finding 50: shift-time alerts go first and take at most a quarter of the run. A failure here never
         // blocks routine reminders; the next run tries again (one stored alert per recipient per shift).
