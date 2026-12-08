@@ -25,15 +25,15 @@ export const POST = (request: Request, { params }: Context) => withNativeOwner(r
     const workspace = await getWorkspace();
     const result = await generateWeekDraft({ proof, workspaceId:workspace.id, actorEmployeeId:proof.employee.id, weekStart, mode, locationScope });
     return respond({ state:'done', result: {
-      status:result.status, changed:result.changed, weekStart, mode, locationIds:result.locationIds,
+      status:result.status, changed:result.changed, undoToken:result.undoToken, weekStart, mode, locationIds:result.locationIds,
       summary:result.summary, gaps:result.gaps, warnings:result.warnings, setupExceptions:result.excludedLocations,
     } });
   } catch (error) {
     if (error instanceof GenerationPermissionError || isOperationalAuthorizationError(error)) return nativeFailure('denied', 403);
-    if (error instanceof GenerationScopeError) return nativeFailure('invalid', 400);
     if (error instanceof GenerationTargetNotDraftError) {
       return respond({ state:'refused', reason:'TARGET_NOT_DRAFT', locations:error.locationNames }, 422);
     }
+    if (error instanceof GenerationScopeError) return nativeFailure('invalid', 400);
     if (error instanceof GenerationConflictError) return respond({ state:'changed', reason:'conflict' }, 409);
     if (error && typeof error === 'object' && 'code' in error && /^(ECONN|ETIMEDOUT|UND_ERR|FETCH|57014)/.test(String(error.code))) {
       return respond({ state:'unknown' }, 202);

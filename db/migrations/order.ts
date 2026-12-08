@@ -115,6 +115,7 @@ export const BASE_MIGRATIONS = [
   '0107_clocker_offline_receipts.sql',
   '0108_company_team_updates.sql',
   '0109_offline_clocker_review_and_owner_finalization.sql',
+  '0111_schedule_generation_undo.sql',
 ] as const;
 
 /** Applied last, in exactly this order, once the company and Owner exist:

@@ -65,7 +65,7 @@ const en = {
     returnToDraft: 'Return to draft', noLocations: 'No active locations are available to publish.',
   },
   generate: {
-    building: 'Building…', buildDraft: 'Build draft', filling: 'Filling…', fillGaps: 'Fill gaps only', allowing: 'Allowing…', allowAutoFill: 'Allow auto-fill',
+    undoFill: 'Undo fill', undoingFill: 'Undoing…', building: 'Building…', buildDraft: 'Build draft', filling: 'Filling…', fillGaps: 'Fill gaps only', allowing: 'Allowing…', allowAutoFill: 'Allow auto-fill',
     reviewSetup: (n: number) => `Review location setup (${n})`,
     summary: (added: number, removed: number, preserved: number) => `${added} added · ${removed} removed · ${preserved} preserved · `,
     attempted: (n: number) => ` · ${plural(n, 'location', 'locations')} attempted`, needSetup: (n: number) => ` · ${n} ${n === 1 ? 'needs' : 'need'} setup`,
@@ -139,7 +139,7 @@ const es: typeof en = {
     returnToDraft: 'Volver al borrador', noLocations: 'No hay localidades activas para publicar.',
   },
   generate: {
-    building: 'Creando…', buildDraft: 'Crear borrador', filling: 'Cubriendo…', fillGaps: 'Solo cubrir faltantes', allowing: 'Permitiendo…', allowAutoFill: 'Permitir llenado automático',
+    undoFill: 'Deshacer llenado', undoingFill: 'Deshaciendo…', building: 'Creando…', buildDraft: 'Crear borrador', filling: 'Cubriendo…', fillGaps: 'Solo cubrir faltantes', allowing: 'Permitiendo…', allowAutoFill: 'Permitir llenado automático',
     reviewSetup: (n: number) => `Revisar configuración de localidades (${n})`,
     summary: (added: number, removed: number, preserved: number) => `${added} añadidos · ${removed} eliminados · ${preserved} conservados · `,
     attempted: (n: number) => ` · ${plural(n, 'localidad intentada', 'localidades intentadas')}`, needSetup: (n: number) => ` · ${n} ${n === 1 ? 'necesita' : 'necesitan'} configuración`,

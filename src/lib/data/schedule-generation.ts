@@ -1,12 +1,13 @@
 import {assertOperationalAccess,assertOriginalOperationalAccess,operationalScopeStatements} from '../company-access/operational-scope.server';
-import { createHash } from 'node:crypto';
+import { generationOpeningStateSql } from './schedule-generation-undo';
+import { createHash, randomUUID } from 'node:crypto';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { planWeek } from '../scheduling/generation/planner';
 import type { GenerationPlan } from '../scheduling/generation/types';
 import { validateGenerationClaims } from '../scheduling/generation-claims';
 import { isProtectedAssignment } from '../scheduling/generation-provenance';
 import { affectedWorkweeks, shiftPeriod } from '../scheduling/periods';
-import { generationMutationGuards, generationInsertedSourceGuard, GenerationScopeError, withGenerationRetry, type GenerationSourceRow } from './generation-guards';
+import { generationSourceSql, generationMutationGuards, generationInsertedSourceGuard, GenerationScopeError, withGenerationRetry, type GenerationSourceRow } from './generation-guards';
 import { neonNotificationExecutor } from './notification-transactions';
 import { readGenerationSnapshot, validateGenerationRequest, type GenerationRequest } from './schedule-generation-snapshot';
 import type { SessionMutationProof } from '../shift-changes/types';
@@ -16,6 +17,7 @@ export type { GenerationRequest, GenerationSnapshot } from './schedule-generatio
 export type GenerationResult = {
   status: GenerationPlan['status'];
   changed: boolean;
+  undoToken?: string;
   weekStart: string;
   mode: GenerationRequest['mode'];
   locationIds: string[];
@@ -192,10 +194,16 @@ export async function generateWeekDraft(request: GenerationRequest & { proof: Se
       if (parent) weeks.add(parent.weekStart);
     }
     for (const a of plan.additions) for (const week of affectedWorkweeks(a)) weeks.add(week);
-    await executor.transaction([...generationMutationGuards(source, [...weeks]), ...operationalScopeStatements(request.proof,workspace,{kind:'COMPANY'},admission.authority), ...writes, generationInsertedSourceGuard(after,additions.map(row=>String(row.id)),source.shifts.map(row=>String(row.assignment_episode_id))), ...operationalScopeStatements(request.proof,workspace,{kind:'COMPANY'},admission.authority)]);
+    const undoToken = changedParents.size ? randomUUID() : undefined;
+    const receipt: SqlStatement[] = undoToken ? [{
+      text: `INSERT INTO schedule_generation_runs(id,workspace_id,actor_employee_id,week_start,after_hash,opening_state,added_ids,removed_rows,created_schedule_ids) VALUES($1,$2,$3,$4,encode(sha256(convert_to((${generationSourceSql})::text,'UTF8')),'hex'),${generationOpeningStateSql},$5::text[],$6::jsonb,$7::text[])`,
+      values: [undoToken,workspace.id,request.actorEmployeeId,input.weekStart,additions.map(row=>String(row.id)),JSON.stringify([...removals.values()]),after.schedules.filter(row=>!source.schedules.some(old=>old.id===row.id)).map(row=>String(row.id))],
+    }] : [];
+    await executor.transaction([...generationMutationGuards(source, [...weeks]), ...operationalScopeStatements(request.proof,workspace,{kind:'COMPANY'},admission.authority), ...writes, generationInsertedSourceGuard(after,additions.map(row=>String(row.id)),source.shifts.map(row=>String(row.assignment_episode_id))), ...receipt, ...operationalScopeStatements(request.proof,workspace,{kind:'COMPANY'},admission.authority)]);
     const scopedParentIds = new Set([...parentByLocation].filter(([locationId]) => plan.demand.locationIds.includes(locationId)).map(([, parent]) => parent.id));
     return {
       status: plan.status,
+      ...(undoToken ? {undoToken} : {}),
       changed: changedParents.size > 0,
       weekStart: input.weekStart,
       mode: input.mode,

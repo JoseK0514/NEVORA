@@ -20531,6 +20531,66 @@
           }
         }
       }
+    },
+    "Fill undone. Review the draft before publishing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se deshizo el llenado. Revisa el borrador antes de publicar."
+          }
+        }
+      }
+    },
+    "The schedule changed after filling, so it wasn’t undone. Review the current draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió después del llenado y no se pudo deshacer. Revisa el borrador actual."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the undo. Refresh the schedule to check it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar si se deshizo. Actualiza el horario para verificar."
+          }
+        }
+      }
+    },
+    "The draft couldn’t be restored. Review the current schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo restaurar el borrador. Revisa el horario actual."
+          }
+        }
+      }
+    },
+    "Check the schedule before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa el horario antes de volver a intentarlo."
+          }
+        }
+      }
+    },
+    "You can’t change this schedule anymore. Ask an owner to check whether the draft changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no puedes cambiar este horario. Pide a un dueño que verifique si cambió el borrador."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

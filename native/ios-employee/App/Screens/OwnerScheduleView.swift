@@ -308,7 +308,7 @@ struct OwnerScheduleView: View {
 
     @ViewBuilder private func outcomeView(_ outcome: Outcome) -> some View {
         switch outcome {
-        case .done(let text) where store.undo != nil:
+        case .done(let text) where store.undo != nil || store.fillUndo != nil:
             // The last edit can be taken back (docs/native/phase-4-plan.md, decisions 7 and 8).
             VStack(alignment: .leading, spacing: 12) {
                 Note(tone: .success, title: Text(verbatim: text))
@@ -317,7 +317,7 @@ struct OwnerScheduleView: View {
             .card(padding: 16)
             .onAppear { UIAccessibility.post(notification: .announcement, argument: text) }
         case .done(let text): StatePanel(tone: .success, title: Text(verbatim: text))
-        case .problem(let problem) where problem == undoProblem && store.undo != nil:
+        case .problem(let problem) where problem == undoProblem && (store.undo != nil || store.fillUndo != nil):
             VStack(alignment: .leading, spacing: 12) {
                 Note(tone: problem.tone, glyph: problem.icon, title: Text(verbatim: problem.text))
                 undoButton
@@ -596,7 +596,25 @@ struct OwnerScheduleView: View {
         withMotion { outcome = .problem(problem) }
     }
 
+    private func undoFill() async {
+        guard !undoing else { return }
+        undoing = true
+        defer { undoing = false }
+        switch await store.undoFill() {
+        case .success(.saved): outcome = .done(String(localized: "Fill undone. Review the draft before publishing."))
+        case .success(.changed): outcome = .problem(.refused(String(localized: "The schedule changed after filling, so it wasn’t undone. Review the current draft.")))
+        case .success(.unknown):
+            let problem = Problem.unconfirmed(String(localized: "We couldn’t confirm the undo. Refresh the schedule to check it."))
+            undoProblem = problem; outcome = .problem(problem)
+        case .success(.refused): outcome = .problem(.refused(String(localized: "The draft couldn’t be restored. Review the current schedule.")))
+        case .failure(let error):
+            let problem = ShiftWords.writeProblem(error, nothing: String(localized: "Check the schedule before trying again."))
+            undoProblem = problem; outcome = .problem(problem)
+        }
+    }
+
     private func undoLast() async {
+        if store.fillUndo != nil { await undoFill(); return }
         guard let before = store.undo?.before, !undoing else { return }
         undoing = true
         defer { undoing = false }

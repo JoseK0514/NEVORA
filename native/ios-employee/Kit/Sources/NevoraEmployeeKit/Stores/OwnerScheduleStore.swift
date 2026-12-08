@@ -18,6 +18,7 @@ public final class OwnerScheduleStore {
     /// The last edit to an existing shift, which Undo can take back (docs/native/phase-4-plan.md, decisions 7 and 8).
     /// Another write, a publish, or leaving the week ends it.
     public private(set) var undo: ScheduleUndo?
+    public private(set) var fillUndo: (week: String, token: String)?
 
     /// Kept while the request stays the same, so a second tap after a lost reply replays the first request.
     private var createOperation: (week: String, draft: ShiftDraft, id: UUID)?
@@ -89,6 +90,7 @@ public final class OwnerScheduleStore {
             if case .success(.saved) = result { createOperation = nil }
         }
         if case .success(.saved) = result {
+            fillUndo = nil
             undo = undoable ? shift.map { ScheduleUndo(shiftId: $0.id, week: week, before: $0.draft, after: draft) } : nil
         }
         if case .success(let outcome) = result, outcome != .unknown {
@@ -119,14 +121,14 @@ public final class OwnerScheduleStore {
     }
 
     /// Ends Undo: the Owner left the week or the Schedule.
-    public func forgetUndo() { undo = nil }
+    public func forgetUndo() { undo = nil; fillUndo = nil }
 
     public func delete(_ shift: OwnerShift, week: String) async -> Result<ShiftWriteOutcome, APIError> {
         guard writing == nil else { return .failure(.invalid) }
         writing = .deleting(shift.id)
         defer { writing = nil }
         let result = await retryingWrite { [client = app.client] in try await client.deleteShift(shift.id, expectedVersion: shift.version) }
-        if case .success(.saved) = result { undo = nil }
+        if case .success(.saved) = result { undo = nil; fillUndo = nil }
         if case .success(let outcome) = result, outcome != .unknown { await load(week) }
         return result
     }
@@ -146,7 +148,7 @@ public final class OwnerScheduleStore {
         if copyOperation?.week != week { copyOperation = (week, UUID()) }
         let operationId = copyOperation!.id
         let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in try await client.copyLastWeek(into: week, operationId: operationId) }
-        if case .success(.copied) = result { copyOperation = nil; undo = nil; await load(week) }
+        if case .success(.copied) = result { copyOperation = nil; undo = nil; fillUndo = nil; await load(week) }
         return result
     }
 
@@ -163,8 +165,20 @@ public final class OwnerScheduleStore {
         catch let error as APIError { app.handle(error); result = .failure(error) }
         catch { result = .failure(.unavailable) }
         if case .failure(.offline) = result { return result }
-        if case .success(.done(let value)) = result, value.changed { undo = nil }
+        if case .success(.done(let value)) = result, value.changed { undo = nil; fillUndo = value.undoToken.map { (week, $0) } }
         await load(week)
+        return result
+    }
+
+    public func undoFill() async -> Result<ShiftWriteOutcome, APIError> {
+        guard let pending = fillUndo, writing == nil else { return .failure(.invalid) }
+        writing = .filling
+        defer { writing = nil }
+        let result = await retrying(until: { $0 != .unknown }) { [client = app.client] in
+            try await client.undoFill(pending.week, token: pending.token)
+        }
+        if case .success(let value) = result, value != .unknown { fillUndo = nil }
+        await load(pending.week)
         return result
     }
 
@@ -187,7 +201,7 @@ public final class OwnerScheduleStore {
             try await client.publish(week: week, expectedVersion: review.version, operationId: operationId)
         }
         // People have seen the week now, so an edit before it can't be taken back quietly.
-        if case .success(.published) = result { publishOperation = nil; undo = nil }
+        if case .success(.published) = result { publishOperation = nil; undo = nil; fillUndo = nil }
         if case .success(let outcome) = result, outcome != .unknown { await load(week) }
         return result
     }

@@ -88,6 +88,7 @@ public struct FillResult: Decodable, Equatable, Sendable {
     }
 
     public let status: Status
+    public let undoToken: String?
     public let changed: Bool
     public let mode: FillMode?
     public let locationIds: [String]
@@ -96,10 +97,11 @@ public struct FillResult: Decodable, Equatable, Sendable {
     public let warnings: [Warning]
     public let setupExceptions: [SetupException]
 
-    enum CodingKeys: String, CodingKey { case status, changed, mode, locationIds, summary, gaps, warnings, setupExceptions }
+    enum CodingKeys: String, CodingKey { case status, changed, undoToken, mode, locationIds, summary, gaps, warnings, setupExceptions }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         status = try c.decode(Status.self, forKey: .status)
+        undoToken = try c.decodeIfPresent(String.self, forKey: .undoToken)
         changed = try c.decodeIfPresent(Bool.self, forKey: .changed) ?? false
         mode = try? c.decodeIfPresent(FillMode.self, forKey: .mode)
         locationIds = try c.decodeIfPresent([String].self, forKey: .locationIds) ?? []
@@ -142,6 +144,19 @@ public enum FillOutcome: Equatable, Sendable {
 }
 
 extension APIClient {
+    public func undoFill(_ week: String, token: String) async throws -> ShiftWriteOutcome {
+        struct Body: Encodable { let undoToken: String }
+        let (data, status) = try await perform("api/mobile/v1/owner/schedule/weeks/\(week)/generate/undo", method: "POST", body: Body(undoToken: token), authorized: true)
+        if status == 200 {
+            struct Reply: Decodable { let state: String }
+            guard let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data), reply.state == "done" else { throw APIError.unreadable }
+            return .saved(id: token, warnings: [])
+        }
+        if status == 409 { return .changed }
+        if status == 202 { return .unknown }
+        throw Self.error(status: status, data: data)
+    }
+
     /// Runs the planner on the week's draft. A nil location means every location.
     public func fillWeek(_ week: String, mode: FillMode, locationId: String?) async throws -> FillOutcome {
         struct Body: Encodable { let mode: FillMode; let scope: String; let locationId: String? }

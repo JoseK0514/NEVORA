@@ -279,13 +279,13 @@ struct FillWeekSheet: View {
             problem = .unconfirmed(String(localized: "NEVORA couldn’t confirm whether the draft changed. Close this and check the week before you try again."))
         case .failure(.denied):
             phase = .idle
-            problem = .refused(String(localized: "You can’t change this schedule anymore. Nothing was filled."))
+            problem = .refused(String(localized: "You can’t change this schedule anymore. Ask an owner to check whether the draft changed."))
         case .failure(.invalid):
             phase = .idle
             problem = .refused(String(localized: "This week can’t be filled as it is. Close this, refresh the schedule and try again."))
-        case .failure(let error):
+        case .failure:
             phase = .idle
-            problem = ShiftWords.writeProblem(error, nothing: String(localized: "Nothing was filled."))
+            problem = .unconfirmed(String(localized: "NEVORA couldn’t confirm whether the draft changed. Close this and check the week before you try again."))
         }
     }
 }

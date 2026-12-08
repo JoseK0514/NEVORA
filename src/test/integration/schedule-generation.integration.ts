@@ -11,7 +11,7 @@ import * as planner from '../../lib/scheduling/generation/planner';
 afterEach(() => { rs.restoreAllMocks(); });
 import { createDisposableGenerationDatabase } from './local-postgres';
 import { generateWeekDraft, readGenerationSnapshot } from '../../lib/data/schedule-generation';
-import { GenerationConflictError, readGenerationSource } from '../../lib/data/generation-guards';
+import { GenerationConflictError, GenerationScopeError, readGenerationSource } from '../../lib/data/generation-guards';
 import { clearGenerationExclusion } from '../../lib/data/generation-exclusions';
 import { instrumentGeneration } from './generation-instrumentation';
 
@@ -913,4 +913,48 @@ it.each(['INACTIVE','NEEDS_SETUP'].flatMap(state=>['PUBLISHED','ARCHIVED'].flatM
  expect(await generateWeekDraft({...request,locationScope:{kind:'SELECTED',locationIds:['loc-2']}},database.executor)).toMatchObject({status:'INVALID',changed:false,summary:{added:0,removed:0}});
  expect(await source()).toEqual(selectedBefore);
  await q("INSERT INTO location_staffing_settings(location_id,minimum_staff_per_shift,requires_designated_lead) VALUES('loc-2',1,false) ON CONFLICT DO NOTHING");
+});
+
+it('undo restores an empty draft and repeated receipt is harmless',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ const result=await run();expect(result.undoToken).toBeTruthy();
+ const input={proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!};
+ await Promise.all([undoWeekGeneration(input,database.executor),undoWeekGeneration(input,database.executor)]);
+ expect(await rows()).toEqual([]);expect(await schedules()).toEqual([]);
+ await undoWeekGeneration(input,database.executor);
+ expect(await q('SELECT count(*)::integer n FROM schedule_generation_undos')).toEqual([{n:1}]);
+});
+it('undo refuses an edit, publication, and a different actor without changing rows',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ const result=await run();
+ const input={proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!};
+ await q("UPDATE shifts SET notes='new owner edit'");
+ const edited=await rows();
+ await expect(undoWeekGeneration(input,database.executor)).rejects.toBeInstanceOf(GenerationConflictError);
+ expect(await rows()).toEqual(edited);
+ await q("UPDATE schedules SET status='PUBLISHED'");
+ const published=await rows();
+ await expect(undoWeekGeneration(input,database.executor)).rejects.toBeInstanceOf(GenerationConflictError);
+ await expect(undoWeekGeneration({...input,proof:managementProof('worker')},database.executor)).rejects.toThrow();
+ expect(await rows()).toEqual(published);
+});
+it('undo BUILD restores replaced terms with fresh assignment episodes',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ await run(); const original=await rows();
+ await q("UPDATE location_coverage_windows SET end_time='11:00'");
+ const result=await run();expect(result.summary.removed).toBe(1);
+ await undoWeekGeneration({proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!},database.executor);
+ const restored=await rows();expect(restored).toHaveLength(1);
+ expect(restored[0].row).toMatchObject({end_time:'12:00:00'});
+ expect((restored[0].row as Record<string,unknown>).assignment_episode_id).not.toBe((original[0].row as Record<string,unknown>).assignment_episode_id);
+});
+
+it('undo receipt refuses another authorized owner and a different week',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('other-owner','Other','Owner','NONE','OWNER','loc-1')");
+ const otherProof=await fixtureProof(database.executor,'other-owner');
+ const result=await run();const before=await rows();
+ await expect(undoWeekGeneration({proof:otherProof,weekStart:request.weekStart,undoToken:result.undoToken!},database.executor)).rejects.toBeInstanceOf(GenerationScopeError);
+ await expect(undoWeekGeneration({proof:request.proof,weekStart:'2030-10-14',undoToken:result.undoToken!},database.executor)).rejects.toBeInstanceOf(GenerationScopeError);
+ expect(await rows()).toEqual(before);
 });

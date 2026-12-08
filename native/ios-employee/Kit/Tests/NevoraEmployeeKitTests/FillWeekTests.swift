@@ -80,4 +80,22 @@ struct FillWeekTests {
         #expect(await store.fill("2026-12-14", mode: .buildWeek, locationId: nil) == .failure(.offline))
         #expect(store.week("2026-12-14").value != nil)
     }
+    @Test func undoUsesTheSameReceiptAfterUnknownAndRefreshes() async throws {
+        let (store, transport) = signedIn()
+        let token = UUID().uuidString.lowercased()
+        let filled = Self.partial.replacingOccurrences(of: "\"changed\":true", with: "\"changed\":true,\"undoToken\":\"\(token)\"")
+        transport.on("POST", Self.path, 200, filled)
+        _ = await store.fill("2026-12-14", mode: .buildWeek, locationId: nil)
+        #expect(store.fillUndo?.token == token)
+        transport.on("POST", Self.path + "/undo", 202, #"{"state":"unknown"}"#)
+        #expect(await store.undoFill() == .success(.unknown))
+        #expect(store.fillUndo?.token == token)
+        transport.on("POST", Self.path + "/undo", 200, #"{"state":"done"}"#)
+        #expect(await store.undoFill() == .success(.saved(id: token, warnings: [])))
+        #expect(store.fillUndo == nil)
+        for call in transport.calls(Self.path + "/undo") {
+            #expect(call.json["undoToken"] as? String == token)
+        }
+    }
+
 }

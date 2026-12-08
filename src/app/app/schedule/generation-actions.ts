@@ -8,6 +8,7 @@ import { requireSessionMutationProof } from '@/lib/auth/session';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { listLocations } from '@/lib/data/employees';
 import { listPositions } from '@/lib/data/positions';
+import { undoWeekGeneration } from '@/lib/data/schedule-generation-undo';
 import { generateWeekDraft, type GenerationResult } from '@/lib/data/schedule-generation';
 import { clearGenerationExclusion } from '@/lib/data/generation-exclusions';
 import { GenerationConflictError, GenerationPermissionError, GenerationScopeError, GenerationTargetNotDraftError } from '@/lib/data/generation-guards';
@@ -18,6 +19,7 @@ import { RECEIPT_WORDS } from '@/components/copy-receipt-copy';
 
 export type GenerationActionState = {
   status:'idle'|'success'|'error'; message:string;
+  undoToken?:string;
   result?: {
     status:GenerationResult['status']; changed:boolean;
     summary:Pick<GenerationResult['summary'],'added'|'removed'|'preserved'|'coverage'> & {attempted:number;needsSetup:number};
@@ -77,7 +79,7 @@ export async function generateWeekAction(_previous:GenerationActionState,form:Fo
     if(result.changed) revalidatePath('/app/schedule');
     const t=scheduleWords(language(form)).generation;
     const message=result.status==='INVALID'?t.invalid:result.status==='BUDGET_EXHAUSTED'?t.budget:result.status==='PARTIAL'?result.summary.added===0?t.partialNone:t.partial:result.changed?t.complete:t.noChanges;
-    return {status:'success',message,result:projection(result,locations,positions,language(form))};
+    return {status:'success',message,undoToken:result.undoToken,result:projection(result,locations,positions,language(form))};
   } catch(error) {if(original){try{await assertOriginalOperationalAccess(proof,original);}catch(lost){return failure(lost,language(form));}}return failure(error,language(form));}
 }
 /** Removes one explicit automatic-fill exclusion; generation still requires a separate command. */
@@ -97,4 +99,23 @@ export async function clearGenerationExclusionAction(_previous:GenerationActionS
     revalidatePath('/app/schedule');
     return {status:'success',message:scheduleWords(language(form)).generation.exclusionCleared};
   } catch(error) {if(original){try{await assertOriginalOperationalAccess(proof,original);}catch(lost){return failure(lost,language(form));}}return failure(error,language(form));}
+}
+
+/** Undo is bound to the server receipt and original actor. Retrying this same
+ * receipt is safe even when the first response was lost. */
+export async function undoGenerationAction(_previous:GenerationActionState,form:FormData):Promise<GenerationActionState>{
+ await requireRoles(MANAGER_ROLES);
+ const proof=await requireSessionMutationProof();
+ const copy=scheduleWords(language(form)).generation;
+ try{
+  fields(form,['weekStart','undoToken','language']);
+  const weekStart=value(form,'weekStart'),undoToken=value(form,'undoToken');
+  if(!validMonday(weekStart))throw new GenerationScopeError();
+  await undoWeekGeneration({proof,weekStart,undoToken});
+  revalidatePath('/app/schedule');
+  return {status:'success',message:copy.undoDone};
+ }catch(error){
+  if(error instanceof GenerationConflictError)return {status:'error',message:copy.undoChanged};
+  return {status:'error',message:copy.undoUnknown};
+ }
 }
