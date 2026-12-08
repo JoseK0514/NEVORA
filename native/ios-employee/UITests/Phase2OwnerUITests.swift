@@ -448,7 +448,9 @@ final class Phase2OwnerUITests: XCTestCase {
         sleep(1)
         back(app)
 
-        // Clocker checks.
+        // Clocker checks: the row counts the offline punches waiting.
+        let shownBefore = el(app, "week.shown").label
+        XCTAssertTrue(until(el(app, "owner.timecards.recovery"), "value == '2 to check'", 15), "Two offline punches to check: \(el(app, "owner.timecards.recovery").value ?? "")")
         tapInView(app, el(app, "owner.timecards.recovery"), "Clocker checks")
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15), "Clocker checks loaded")
         snapshot("p2-11-recovery")
@@ -471,6 +473,26 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(el(app, "recovery.older").exists, "No more to show")
         snapshot("p2-11c-recovery-older")
         try audit(app, "Clocker checks, older", into: found)
+
+        // Offline punches to check: why each was held comes first, and a row opens that person's week.
+        let sofia = el(app, "offline.off-1")
+        XCTAssertTrue(sofia.waitForExistence(timeout: 15), "The held punches loaded")
+        XCTAssertTrue(el(app, "offline.off-2").label.contains("It doesn’t match the time NEVORA already has for this person."), "Pedro's reason: \(el(app, "offline.off-2").label)")
+        XCTAssertTrue(sofia.label.contains("It reached NEVORA more than four hours after it was saved."), "Sofía's reason: \(sofia.label)")
+        XCTAssertTrue(sofia.label.contains("Saved on the tablet") && sofia.label.contains("reached NEVORA"), "Both times: \(sofia.label)")
+        for _ in 0..<6 where !sofia.isHittable { app.swipeUp(); sleep(1) }
+        snapshot("p2-11d-offline")
+        try audit(app, "Clocker checks, offline punches", into: found)
+        sofia.tap()
+        XCTAssertTrue(el(app, "timecard.entries").waitForExistence(timeout: 15), "Her timecard opened")
+        XCTAssertTrue(app.navigationBars["Sofía Marrero"].exists, "On Sofía's card")
+        let marked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.offline.'")).firstMatch
+        XCTAssertTrue(marked.exists, "Time a Clocker sent later is marked")
+        snapshot("p2-11e-offline-week")
+        try audit(app, "Timecard opened from an offline punch", into: found)
+        back(app); back(app)
+        XCTAssertTrue(el(app, "week.shown").waitForExistence(timeout: 10))
+        XCTAssertNotEqual(el(app, "week.shown").label, shownBefore, "Timecards now shows the week the tablet saved it")
         report(found, "p2-timecards-audit")
     }
 
@@ -749,6 +771,11 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15))
         snapshot("xxxl-es-11-recovery")
         try audit(app, "ES XXXL Clocker checks", into: found)
+        let held = el(app, "offline.off-1")
+        XCTAssertTrue(held.waitForExistence(timeout: 15), "Ponches sin conexión")
+        XCTAssertTrue(held.label.contains("Llegó a NEVORA más de cuatro horas después de guardarse."), "Spanish reason: \(held.label)")
+        for step in 1...14 where !held.isHittable { app.swipeUp(); sleep(1); snapshot("xxxl-es-11b-offline-\(step)") }
+        try audit(app, "ES XXXL offline punches", into: found)
         report(found, "p2-es-xxxl-requests-timecards-audit")
     }
 

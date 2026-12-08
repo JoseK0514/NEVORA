@@ -360,6 +360,11 @@ struct EntryRow: View {
                 Text(verbatim: breakLine(b)).font(NV.Font.meta).foregroundStyle(NV.Color.ink2).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if entry.savedOffline {
+                Text("Recorded offline").font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("hours.offline.\(entry.id)")
+            }
             if entry.corrected { StatusChip(text: "Corrected", tone: .info).padding(.top, 2) }
             if waitingChange { StatusChip(text: "Change requested", tone: .wait).padding(.top, 2) }
         }
@@ -380,6 +385,7 @@ struct EntryRow: View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         var parts = [Format.longDay(day), range, entry.locationName]
         parts += entry.breaks.map(breakLine)
+        if entry.savedOffline { parts.append(String(localized: "Recorded offline")) }
         if entry.corrected { parts.append(String(localized: "Corrected")) }
         if waitingChange { parts.append(String(localized: "Change requested")) }
         parts.append(Format.duration(seconds: entry.seconds))

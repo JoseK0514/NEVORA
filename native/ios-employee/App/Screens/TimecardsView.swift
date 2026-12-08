@@ -26,13 +26,15 @@ struct TimecardsView: View {
         .navigationTitle(Text("Timecards"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await store?.load(); await store?.loadOffline() }
         .motion(Motion.arrive, value: store?.week.value)
         .motion(Motion.arrive, value: batch?.text)
         .feedback(.done, trigger: approvedAll)
         .task {
             if store == nil { store = TimecardsStore(app: app) }
             if store?.week.value == nil { await store?.load() }
+            // Read here too, so the Clocker checks row can count what's waiting.
+            if store?.offline.value == nil { await store?.loadOffline() }
         }
         .accessibilityIdentifier("owner.timecards")
     }
@@ -69,11 +71,15 @@ struct TimecardsView: View {
                 people(week, store: store).arrive(2)
             }
             NavigationLink { ClockerRecoveryView(store: store, timeZone: timeZone) } label: {
-                CardRow(leading: { RowGlyph(name: "timer") }, title: Text("Clocker checks"), detail: Text("When a shared Clocker lost its answer"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                CardRow(leading: { RowGlyph(name: "timer") }, title: Text("Clocker checks"), detail: Text("Help requests and punches saved offline"), trailing: {
+                    HStack(spacing: 10) {
+                        if let held = store.offline.value?.items.count, held > 0 { CountPill(count: held) }
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    }
                 })
             }
             .buttonStyle(RowPressStyle())
+            .accessibilityValue((store.offline.value?.items.count ?? 0) > 0 ? Text("\(store.offline.value?.items.count ?? 0) to check") : Text(verbatim: ""))
             .card(padding: 0).arrive(3)
             .accessibilityIdentifier("owner.timecards.recovery")
             StillWorking(busy: !store.approving.isEmpty)
@@ -309,6 +315,8 @@ struct TimecardPersonView: View {
     let store: TimecardsStore
     let employeeId: String
     let timeZone: String
+    /// The Monday to open on, when it isn't the week shown (an offline punch opens the week the tablet saved it).
+    var week: String? = nil
     @Environment(AppModel.self) private var app
     @State private var closingEntry: OwnerTimecardWeek.Entry?
     @State private var confirming = false
@@ -332,6 +340,10 @@ struct TimecardPersonView: View {
                     if let problem { ProblemNote(problem: problem).dropIn() }
                     action(person).arrive(3)
                     StillWorking(busy: store.approving.contains(employeeId))
+                } else if store.week.value == nil, let error = store.week.error {
+                    LoadProblem(error: error, failed: Text("Timecards didn’t load.")) { await store.load() }
+                } else if store.week.value == nil {
+                    RowsSkeleton(rows: 3)
                 } else {
                     StatePanel(tone: .info, title: Text("This timecard isn’t in the week shown."))
                 }
@@ -359,6 +371,7 @@ struct TimecardPersonView: View {
                 withMotion(Motion.arrive) { fixSent = text }
             }
         }
+        .task { if let week, store.weekStart != week { await store.show(week: week) } }
         .accessibilityIdentifier("owner.timecard")
     }
 
@@ -705,16 +718,30 @@ struct ClockerRecoveryView: View {
                     if let error = store.recovery.error {
                         StaleNote(error: error, stale: Text("This didn’t refresh.")) { await store.loadRecovery() }
                     }
-                    if page.requests.isEmpty {
+                    let held = store.offline.value
+                    if page.requests.isEmpty, let held, held.items.isEmpty {
                         StatePanel(tone: .success, icon: "checkCircle", title: Text("No Clocker checks"))
                             .accessibilityIdentifier("recovery.empty")
-                    } else {
+                    } else if !page.requests.isEmpty {
                         list(page).arrive(0)
                         if page.nextCursor != nil {
                             Button("Show older") { Task { await store.loadOlderRecovery() } }
                                 .buttonStyle(QuietButtonStyle())
                                 .accessibilityIdentifier("recovery.older")
                         }
+                    }
+                    if let held, !held.items.isEmpty {
+                        if let error = store.offline.error {
+                            StaleNote(error: error, stale: Text("Offline punches didn’t refresh.")) { await store.loadOffline() }
+                        }
+                        OfflinePunchList(store: store, review: held, timeZone: held.timeZone ?? timeZone).arrive(1)
+                    } else if held == nil, let error = store.offline.error {
+                        StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
+                                   title: error == .offline ? Text("You’re offline.") : Text("Offline punches didn’t load."),
+                                   actionTitle: "Try again") { await store.loadOffline() }
+                            .accessibilityIdentifier("offline.failed")
+                    } else if held == nil, page.requests.isEmpty {
+                        RowsSkeleton(rows: 2)
                     }
                 } else if let error = store.recovery.error {
                     LoadProblem(error: error, failed: Text("Clocker checks didn’t load.")) { await store.loadRecovery() }
@@ -728,10 +755,14 @@ struct ClockerRecoveryView: View {
         .navigationTitle(Text("Clocker checks"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.loadRecovery() }
+        .refreshable { await store.loadRecovery(); await store.loadOffline() }
         .motion(Motion.arrive, value: store.recovery.value)
+        .motion(Motion.arrive, value: store.offline.value)
         .sheet(item: $reviewing) { ClockerReviewSheet(store: store, request: $0, timeZone: timeZone) }
-        .task { if store.recovery.value == nil { await store.loadRecovery() } }
+        .task {
+            if store.recovery.value == nil { await store.loadRecovery() }
+            await store.loadOffline()
+        }
         .accessibilityIdentifier("owner.recovery")
     }
 
@@ -762,6 +793,84 @@ struct ClockerRecoveryView: View {
         }
         .card(padding: 0)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Offline punches to check (Dec 8, 2026; Codex contract "Clocker during outages"), as on the web: a tablet saved these
+/// during an outage and NEVORA held them instead of adding them to hours. Each row says who and what, why it was held
+/// (first, in ink), when the tablet saved it and when it reached NEVORA, and where; it opens that person's timecard on
+/// the week the tablet saved it. Read only.
+struct OfflinePunchList: View {
+    let store: TimecardsStore
+    let review: OfflinePunchReview
+    let timeZone: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("Offline punches to check"), stacksTrailing: true) { CountPill(count: review.items.count) }
+            Text("A tablet saved these during an outage. NEVORA didn’t add them to anyone’s hours. If a time is right, add it in their timecard.")
+                .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
+            ForEach(review.items) { item in
+                RowDivider()
+                NavigationLink {
+                    TimecardPersonView(store: store, employeeId: item.employeeId, timeZone: timeZone, week: monday(item))
+                } label: {
+                    CardRow(leading: { RowGlyph(name: "offline") }, title: Text(verbatim: "\(item.employeeName) · ") + Text(Self.action(item.action)),
+                            detail: detail(item), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityHint(Text("Opens their timecard for that week."))
+                .accessibilityIdentifier("offline.\(item.commandId)")
+            }
+            if review.more {
+                RowDivider()
+                Text("Showing the latest 100.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+            }
+            Spacer().frame(height: 6)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("recovery.offline")
+    }
+
+    private func monday(_ item: OfflinePunchReview.Item) -> String? {
+        item.savedAt.flatMap { OwnerScheduleStore.monday(of: Format.instantISODay($0, timeZone: timeZone)) }
+    }
+
+    /// One unbroken date and time, so a narrow row never splits "Dec 8".
+    private func when(_ date: Date) -> String {
+        Format.unbroken("\(Format.instantDay(date, timeZone: timeZone)), \(Format.clock(date, timeZone: timeZone))")
+    }
+
+    private func detail(_ item: OfflinePunchReview.Item) -> Text {
+        var times: [Text] = []
+        if let saved = item.savedAt { times.append(Text("Saved on the tablet \(when(saved))")) }
+        if let arrived = item.arrivedAt { times.append(Text("reached NEVORA \(when(arrived))")) }
+        let line = times.isEmpty ? Text(verbatim: "") : times.dropFirst().reduce(times[0]) { $0 + Text(verbatim: ", ") + $1 }
+        return Text(Self.reason(item.why)).foregroundStyle(NV.Color.ink2)
+            + Text(verbatim: "\n") + line
+            + Text(verbatim: "\n" + Dotted.join([item.locationName, item.deviceName]))
+    }
+
+    static func action(_ raw: String) -> LocalizedStringKey {
+        switch raw {
+        case "CLOCK_IN": "Clock-in"
+        case "CLOCK_OUT": "Clock-out"
+        case "START_BREAK": "Break start"
+        case "END_BREAK": "Break end"
+        default: "Punch"
+        }
+    }
+
+    static func reason(_ why: OfflinePunchReview.Item.Reason) -> LocalizedStringKey {
+        switch why {
+        case .clockDisagreement: "NEVORA couldn’t confirm the tablet’s clock."
+        case .lateDelivery: "It reached NEVORA more than four hours after it was saved."
+        case .stateConflict: "It doesn’t match the time NEVORA already has for this person."
+        case .other: "NEVORA held it for you to check."
+        }
     }
 }
 

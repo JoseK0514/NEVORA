@@ -29,6 +29,9 @@ public struct HoursEntry: Codable, Equatable, Sendable, Hashable, Identifiable {
     public let breaks: [HoursBreak]
     public let corrected: Bool
     public let canFix: Bool
+    /// A shared Clocker saved this punch during an outage, by the tablet's clock, and sent it later.
+    public let recordedOffline: Bool?
+    public var savedOffline: Bool { recordedOffline == true }
 }
 
 /// GET /employee/hours/weeks/{monday}: one Monday-to-Sunday timecard.

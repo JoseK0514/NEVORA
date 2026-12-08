@@ -321,6 +321,11 @@ public actor APIClient {
         try await get(cursor.map { "api/mobile/v1/owner/clocker-recovery/older/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/clocker-recovery")
     }
 
+    /// Offline punches NEVORA held for the Owner to check, newest first (at most 100).
+    public func offlinePunchReview() async throws -> OfflinePunchReview {
+        try await get("api/mobile/v1/owner/clocker-recovery/offline")
+    }
+
     /// What a Clocker's ledger recorded for one command.
     public func clockerRecoveryReview(commandId: String) async throws -> ClockerRecoveryReview {
         try await get("api/mobile/v1/owner/clocker-recovery/\(Self.pathSegment(commandId))")

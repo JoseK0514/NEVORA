@@ -253,3 +253,55 @@ public struct ClockerRecoveryReview: Decodable, Equatable, Sendable {
     public let commandId: String
     public let receipts: [Receipt]
 }
+
+/// Offline punches to check (GET /owner/clocker-recovery/offline; Codex contract "Clocker during outages", Dec 8, 2026):
+/// punches a shared Clocker saved during an outage that NEVORA held instead of adding to hours. Read only: nothing here
+/// changes hours, and there is no way to dismiss one yet.
+public struct OfflinePunchReview: Decodable, Equatable, Sendable {
+    public struct Item: Decodable, Equatable, Sendable, Identifiable {
+        public enum Reason: Equatable, Sendable { case clockDisagreement, lateDelivery, stateConflict, other }
+        public let commandId: String
+        public let employeeId: String
+        public let employeeName: String
+        public let locationName: String
+        public let deviceName: String
+        /// CLOCK_IN, CLOCK_OUT, START_BREAK or END_BREAK.
+        public let action: String
+        /// Postgres text times ("2026-12-08 13:36:00.123456+00"); read them with `savedAt` and `arrivedAt`.
+        public let tabletRecordedAt: String
+        public let receivedAt: String
+        public let reason: String
+        public var id: String { commandId }
+        /// When the tablet saved it, by the tablet's clock.
+        public var savedAt: Date? { OfflinePunchReview.instant(tabletRecordedAt) }
+        /// When it reached NEVORA.
+        public var arrivedAt: Date? { OfflinePunchReview.instant(receivedAt) }
+        public var why: Reason {
+            switch reason {
+            case "clock_disagreement": .clockDisagreement
+            case "late_delivery": .lateDelivery
+            case "state_conflict": .stateConflict
+            default: .other
+            }
+        }
+    }
+    public let items: [Item]
+    /// More than the 100 shown are waiting.
+    public let more: Bool
+    public let timeZone: String?
+
+    public init(items: [Item], more: Bool, timeZone: String?) { self.items = items; self.more = more; self.timeZone = timeZone }
+    public static let empty = OfflinePunchReview(items: [], more: false, timeZone: nil)
+
+    /// Reads a Postgres `timestamptz::text` value, or an ISO one: the space becomes "T", a short offset ("+00") gains its
+    /// minutes, and fractional seconds are cut to milliseconds, which is all ISO8601DateFormatter reads.
+    public static func instant(_ text: String) -> Date? {
+        var value = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "T")
+        if let range = value.range(of: #"[+-]\d\d$"#, options: .regularExpression) { value.replaceSubrange(range, with: value[range] + ":00") }
+        if let range = value.range(of: #"\.\d+"#, options: .regularExpression) {
+            let digits = value[range].dropFirst()
+            value.replaceSubrange(range, with: "." + String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0))
+        }
+        return ISO8601DateFormatter.fractional.date(from: value) ?? ISO8601DateFormatter.plain.date(from: value)
+    }
+}

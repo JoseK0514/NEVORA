@@ -292,6 +292,16 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(el(app, "punch.total").exists, "Closing the request goes back to the punch")
         closeTopSheet(app)
 
+        // Wednesday's punch was saved by a Clocker during an outage: the row and its sheet say so.
+        let offline = app.buttons["time.entry.2"]
+        XCTAssertTrue(offline.label.contains("Recorded offline"), "Read out on the row: \(offline.label)")
+        for _ in 0..<4 where !offline.isHittable { app.swipeDown(); sleep(1) }
+        openPunch(app, 2)
+        XCTAssertTrue(el(app, "punch.offline").label.contains("A Clocker tablet saved this during an outage"), "The sheet explains it")
+        snapshot("time-05c-punch-offline")
+        try audit(app, "Punch recorded offline", into: found)
+        closeTopSheet(app)
+
         app.swipeDown(); app.swipeDown()
         app.buttons["time.previous"].tap()
         XCTAssertTrue(app.buttons["time.thisWeek"].waitForExistence(timeout: 10), "Turned to last week")
@@ -348,6 +358,7 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(line.contains(" esta semana · llevas "), "Estimate in Spanish: \(line)")
         snapshot("time-xxxl-es-01-this-week")
         try audit(app, "ES XXXL this week", into: found)
+        XCTAssertTrue(el(app, "time.entry.2").label.contains("Registrado sin conexión"), "Spanish offline mark: \(el(app, "time.entry.2").label)")
         // Scroll to row 5, a screenshot per step; the audit runs once there (it moves the scroll position).
         let row = app.buttons["time.entry.4"]
         for step in 1...12 where !row.isHittable {

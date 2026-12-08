@@ -17360,6 +17360,166 @@
           }
         }
       }
+    },
+    "Help requests and punches saved offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitudes de ayuda y ponches guardados sin conexión"
+          }
+        }
+      }
+    },
+    "Offline punches didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ponches sin conexión no se actualizaron."
+          }
+        }
+      }
+    },
+    "Offline punches didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ponches sin conexión no cargaron."
+          }
+        }
+      }
+    },
+    "Offline punches to check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponches sin conexión por revisar"
+          }
+        }
+      }
+    },
+    "A tablet saved these during an outage. NEVORA didn’t add them to anyone’s hours. If a time is right, add it in their timecard.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tableta guardó estos ponches durante una interrupción. NEVORA no los sumó a las horas de nadie. Si una hora es correcta, añádela en su tarjeta de tiempo."
+          }
+        }
+      }
+    },
+    "Opens their timecard for that week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre su tarjeta de tiempo de esa semana."
+          }
+        }
+      }
+    },
+    "Showing the latest 100.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestran los 100 más recientes."
+          }
+        }
+      }
+    },
+    "Saved on the tablet %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en la tableta %@"
+          }
+        }
+      }
+    },
+    "reached NEVORA %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "llegó a NEVORA %@"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm the tablet’s clock.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar el reloj de la tableta."
+          }
+        }
+      }
+    },
+    "It reached NEVORA more than four hours after it was saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó a NEVORA más de cuatro horas después de guardarse."
+          }
+        }
+      }
+    },
+    "It doesn’t match the time NEVORA already has for this person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No coincide con el tiempo que NEVORA ya tiene para esta persona."
+          }
+        }
+      }
+    },
+    "NEVORA held it for you to check.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA lo retuvo para que lo revises."
+          }
+        }
+      }
+    },
+    "Recorded offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrado sin conexión"
+          }
+        }
+      }
+    },
+    "A Clocker tablet saved this during an outage, by its own clock.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tableta Clocker lo guardó durante una interrupción, según su propio reloj."
+          }
+        }
+      }
+    },
+    "%lld to check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por revisar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

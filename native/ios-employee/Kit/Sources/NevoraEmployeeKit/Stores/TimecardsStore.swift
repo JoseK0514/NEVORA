@@ -16,6 +16,7 @@ public final class TimecardsStore {
     /// A clock-out on its way.
     public private(set) var closing = false
     public private(set) var recovery: Loadable<ClockerRecoveryPage> = .idle
+    public private(set) var offline: Loadable<OfflinePunchReview> = .idle
     let app: AppModel
     private var loadedAt: Date?
 
@@ -140,6 +141,15 @@ public final class TimecardsStore {
         do { recovery = .loaded(try await app.client.clockerRecovery()) }
         catch let error as APIError { app.handle(error); recovery = .failed(error, previous: recovery.value) }
         catch { recovery = .failed(.unavailable, previous: recovery.value) }
+    }
+
+    /// Offline punches held for checking. A server without the list (not found) reads as none to check.
+    public func loadOffline() async {
+        offline = .loading(previous: offline.value)
+        do { offline = .loaded(try await app.client.offlinePunchReview()) }
+        catch APIError.notFound { offline = .loaded(.empty) }
+        catch let error as APIError { app.handle(error); offline = .failed(error, previous: offline.value) }
+        catch { offline = .failed(.unavailable, previous: offline.value) }
     }
 
     /// Adds the next page of older requests.
