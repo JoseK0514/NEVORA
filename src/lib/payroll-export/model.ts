@@ -79,7 +79,12 @@ export function mappedPayrollCsv(model:CanonicalPayrollExport,input:ExportProfil
  const needsPaid=profile.columns.some(c=>paidMappingSources.includes(c.source));
  if(needsPaid&&(!model.paidTime||model.rows.some(r=>r.paidNanoseconds===undefined||r.unpaidBreakNanoseconds===undefined||r.paidRestNanoseconds===undefined||!Array.isArray(r.days))))throw new PayrollExportReviewError('PAID_TIME_REVIEW_REQUIRED');
  const daily=profile.columns.some(c=>c.source==='businessDate');
- const projected=model.rows.flatMap(row=>daily?(row.days!.length?row.days!.map(day=>({...row,...day})):[{...row,businessDate:'',recordedOffline:undefined}]):[{...row,businessDate:'',recordedOffline:row.entries.some(entry=>entry.recordedOffline)}]);
+ type CsvRow = CanonicalPayrollExport['rows'][number] & {businessDate:string;recordedOffline?:boolean};
+ const projected=model.rows.flatMap<CsvRow>(row => {
+  if (!daily) return { ...row, businessDate:'', recordedOffline:row.entries.some(entry=>entry.recordedOffline) };
+  if (!row.days!.length) return { ...row, businessDate:'' };
+  return row.days!.map(day=>({...row,...day}));
+ });
  const rows=projected.map(row=>profile.columns.map(column=>{
   switch(column.source){
    case 'constant':return column.constant??'';

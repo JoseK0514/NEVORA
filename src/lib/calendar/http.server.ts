@@ -6,6 +6,7 @@ import {
   calendarAuthority,
   getEmployeeCalendarSubscription,
   manageEmployeeCalendarSubscription,
+  manageEmployeeCalendarCredentials,
   revokeEmployeeCalendarSubscription,
   validCalendarCommand,
 } from './service.server';
@@ -20,7 +21,7 @@ export const calendarHeaders = {
 const json = (body: object, status = 200) =>
   Response.json(body, {status, headers: {...calendarHeaders, Vary: 'Cookie'}});
 /** HEAD performs the same authorization/read as GET; unknown and revoked capabilities share a private generic 404. */
-export function createCalendarFeedHandler(read: (token: string) => Promise<CalendarFeedRead>) {
+export function createCalendarFeedHandler(read: (token: string) => Promise<CalendarFeedRead>, authenticated=false) {
   return async (
     request: Request,
     context: {params: Promise<{token: string}>},
@@ -33,14 +34,17 @@ export function createCalendarFeedHandler(read: (token: string) => Promise<Calen
           ...calendarHeaders,
           'Content-Type': 'text/plain; charset=utf-8',
           ...(status === 405 ? {Allow: 'GET, HEAD'} : {}),
+          ...(status === 401 ? {'WWW-Authenticate':'Basic realm="NEVORA Calendar", charset="UTF-8"'} : {}),
         },
       });
     if (!['GET', 'HEAD'].includes(request.method)) return failure(405);
     if (new URL(request.url).search) return failure(404);
     try {
-      const {token} = await context.params,
-        result = await read(token);
-      if (result.state !== 'ready') return failure(result.state === 'unauthorized' ? 404 : 503);
+      const unauthorizedStatus = authenticated ? 401 : 404;
+      const token = authenticated ? authenticatedFeedToken(request.headers) : (await context.params).token;
+      if (!token) return failure(unauthorizedStatus);
+      const result = await read(token);
+      if (result.state !== 'ready') return failure(result.state === 'unauthorized' ? unauthorizedStatus : 503);
       const body = serializeCalendar(result.events);
       return new Response(head ? null : body, {
         headers: {...calendarHeaders, 'Content-Type': 'text/calendar; charset=utf-8'},
@@ -50,9 +54,23 @@ export function createCalendarFeedHandler(read: (token: string) => Promise<Calen
     }
   };
 }
-export async function employeeCalendarHandler(request: Request): Promise<Response> {
+function authenticatedFeedToken(headers: Headers) {
+  const authorization = headers.get('authorization') ?? '';
+  if (authorization.length > 5600) return null;
+  const bearer = /^Bearer ([A-Za-z0-9_.-]{20,4100})$/i.exec(authorization);
+  if (bearer) return bearer[1];
+  const basic = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(authorization);
+  if (!basic) return null;
+  const bytes = Buffer.from(basic[1], 'base64');
+  if (bytes.toString('base64') !== basic[1]) return null;
+  return /^nevora:([A-Za-z0-9_.-]{20,4100})$/.exec(bytes.toString('utf8'))?.[1] ?? null;
+}
+export const employeeCalendarHandler = (request: Request) => employeeCalendarHttp(request,false);
+export const employeeCalendarCredentialsHandler = (request: Request) => employeeCalendarHttp(request,true);
+
+async function employeeCalendarHttp(request: Request, authenticated: boolean): Promise<Response> {
   const write = request.method === 'POST';
-  if (!write && request.method !== 'GET') return json({state: 'unavailable'}, 405);
+  if (!write && (authenticated || request.method !== 'GET')) return json({state: 'unavailable'}, 405);
   const boundary = correctionBoundary(request, write, 'x-nevora-calendar', 4096);
   if (boundary) return json({state: 'unavailable'}, boundary);
   try {
@@ -76,9 +94,13 @@ export async function employeeCalendarHandler(request: Request): Promise<Respons
     } catch {
       return json({status: 'blocked', reason: 'invalid_command'}, 400);
     }
-    if (!validCalendarCommand(command))
+    if (!validCalendarCommand(command) || authenticated && command.kind === 'REVOKE')
       return json({status: 'blocked', reason: 'invalid_command'}, 400);
-    const result = await manageEmployeeCalendarSubscription(proof, command);
+    const result = authenticated ? await manageEmployeeCalendarCredentials(proof, command) : await manageEmployeeCalendarSubscription(proof, command);
+    if (result.status === 'credentials_created') {
+      const { path, ...receipt } = result;
+      return json({...receipt, url: new URL(path, request.headers.get('origin')!).href});
+    }
     // Next may expose an internal request URL behind a proxy. The POST boundary
     // has already required this exact browser Origin to match the allowed origin.
     if (result.status === 'created')

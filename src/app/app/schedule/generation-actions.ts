@@ -1,5 +1,4 @@
 "use server";
-import { firstReleaseEnabled } from "@/lib/first-release";
 import {assertOperationalAccess,assertOriginalOperationalAccess,isOperationalAuthorizationError} from '@/lib/company-access/operational-scope.server';
 
 import { projectGenerationSetup, type GenerationSetupException } from '../../../lib/scheduling/generation/setup';
@@ -56,7 +55,6 @@ function projection(result:GenerationResult,locations:{id:string;shortName:strin
 export async function generateWeekAction(_previous:GenerationActionState,form:FormData):Promise<GenerationActionState> {
   // Redirecting authentication remains outside error handling.
   const session=await requireRoles(MANAGER_ROLES);
-  if (firstReleaseEnabled()) return failure(new GenerationScopeError());
   const proof=await requireSessionMutationProof();
   let original:Awaited<ReturnType<typeof assertOperationalAccess>>|undefined;
   try {
@@ -77,7 +75,6 @@ export async function generateWeekAction(_previous:GenerationActionState,form:Fo
 /** Removes one explicit automatic-fill exclusion; generation still requires a separate command. */
 export async function clearGenerationExclusionAction(_previous:GenerationActionState,form:FormData):Promise<GenerationActionState> {
   const session=await requireRoles(MANAGER_ROLES);
-  if (firstReleaseEnabled()) return failure(new GenerationScopeError());
   const proof=await requireSessionMutationProof();
   let original:Awaited<ReturnType<typeof assertOperationalAccess>>|undefined;
   try {

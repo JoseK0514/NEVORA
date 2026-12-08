@@ -3,7 +3,7 @@ import {generateKeyPairSync} from 'node:crypto';
 const forbidden = rs.hoisted(() => rs.fn(() => {throw Error('Real network forbidden in native provider config tests');}));
 rs.mock('node:https', () => ({request: forbidden}));
 rs.mock('node:http2', () => ({connect: forbidden}));
-afterEach(() => expect(forbidden).not.toHaveBeenCalled());
+afterEach(() => { rs.unstubAllEnvs(); expect(forbidden).not.toHaveBeenCalled(); });
 async function api() {const m = await import('./config').catch(() => ({})); expect(m).toHaveProperty('readNativeProviderConfig'); return m as typeof import('./config');}
 const ec = generateKeyPairSync('ec', {namedCurve: 'prime256v1'}), rsa = generateKeyPairSync('rsa', {modulusLength: 2048});
 const configured = () => ({NATIVE_PUSH_REGISTRATION_ENABLED: 'true', NATIVE_PUSH_ENVIRONMENT: 'test', NATIVE_PUSH_ORIGIN: 'https://nevora.example',
@@ -32,4 +32,18 @@ it('does not accept a partly invalid test allowlist or expose any implicit all-a
   const m = await api();
   expect(m.readNativeProviderConfig({...configured(), NATIVE_PUSH_TEST_ACCOUNT_IDS: 'QA-NATIVE-E,foreign@example.com'}).deliveryEnabled).toBe(false);
   expect(m.readNativeProviderConfig({...configured(), NATIVE_PUSH_TEST_ACCOUNT_IDS: '*'}).deliveryEnabled).toBe(false);
+});
+
+it('requires first-release opt-in and Sandbox send approval independently', async () => {
+  rs.stubEnv('NEXT_PUBLIC_NEVORA_RELEASE_PROFILE', 'first');
+  const m = await api();
+  const enabled = {...configured(), NATIVE_PUSH_FIRST_RELEASE_ENABLED: 'true'};
+  expect(m.readNativeProviderConfig(configured()).deliveryEnabled).toBe(false);
+  expect(m.readNativeProviderConfig(enabled).deliveryEnabled).toBe(false);
+  const approved = {...enabled, NATIVE_PUSH_FIRST_RELEASE_SEND_APPROVED: 'true'};
+  expect(m.readNativeProviderConfig(approved)).toMatchObject({apns: {provider: 'apns-sandbox'}, fcm: null});
+  expect(m.readNativeProviderConfig({...approved, NATIVE_APNS_PRIVATE_KEY: ''}).deliveryEnabled).toBe(false);
+  rs.stubEnv('NODE_ENV', 'production');
+  expect(m.readNativeProviderConfig({...approved, NODE_ENV: 'production', NATIVE_PUSH_ENVIRONMENT: 'production',
+    NATIVE_PUSH_IOS_PROVIDER: 'apns-production'}).deliveryEnabled).toBe(false);
 });

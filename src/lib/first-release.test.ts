@@ -24,7 +24,8 @@ it("keeps the adjacent workforce routes and assisted activation available", () =
     "/app/schedule/coverage", "/app/schedule/templates?week=2026-12-07", "/app/availability?week=2026-12-07",
     "/api/employee/planning/availability/normal", "/app/schedule/settings",
     "/app/requests/hub", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout",
-    "/api/employee/exchange", "/app/availability", "/app/notifications", "/api/employee/messages/notifications/first",
+    "/api/employee/exchange", "/app/exchange/open-shifts", "/api/open-shifts", "/api/staff-tasks/context",
+    "/api/mobile/v1/notifications/complete", "/app/availability", "/app/notifications", "/api/employee/messages/notifications/first",
     "/app/timecards/corrections", "/app/payroll-export", "/api/payroll-export/receipts",
     "/app/settings/clocker/pins", "/api/clocker/north/punch", "/app/settings/time-off",
     "/app/account/delete", "/onboarding/activate", "/api/onboarding/owner-activation",
@@ -42,7 +43,7 @@ it("closes deferred pages, writes and native features regardless of workspace op
   })).toMatchObject({payroll:false, commerce:false, ownerAdvisor:false, clockerPunch:true, mobileAccess:true});
   expect(nativeRoleSupported("EMPLOYEE")).toBe(true);
   expect(nativeRoleSupported("OWNER")).toBe(false);
-  for (const path of ["/app/reports", "/app/payroll", "/app/exchange/open-shifts", "/api/open-shifts", "/app/schedule/shift-requests", "/app/settings/features#module-payStatements", "/app/settings/clocker/photos/", "/onboarding", "/api/clocker/north/face-verification"])
+  for (const path of ["/app/reports", "/app/payroll", "/app/schedule/shift-requests", "/app/settings/features#module-payStatements", "/app/settings/clocker/photos/", "/onboarding", "/api/clocker/north/face-verification"])
     expect(pathEnabled(path), path).toBe(false);
   const settings = await proxy(new NextRequest("https://example.test/app/settings/branding"));
   expect(settings?.headers.get("location")).toBe("https://example.test/app/settings");
@@ -82,8 +83,7 @@ it("keeps the full profile available for qualifying the parent workflows", () =>
 });
 
 const omittedEndpoints = [
-  "/api/workforce/pto-accrual", "/api/staff-tasks/commands", "/api/staff-tasks/query",
-  "/api/staff-tasks/context", "/api/staff-tasks/history", "/api/staff-tasks/operations/fixture",
+  "/api/workforce/pto-accrual",
   "/api/workspace-presentation", "/api/workspace-presentation/logo",
   "/api/clocker/photos/review", "/api/clocker/north/photos/fixture", "/api/owner/activity",
 ];

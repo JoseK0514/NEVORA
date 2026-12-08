@@ -1,5 +1,6 @@
 export type {CommandResult} from '../employee-attention/types';
 export type CommunicationScope =
+ | {kind:'COMPANY';locationId?:never}
  | {kind:'TODAYS_TEAM';locationId:string;businessDate:string}
  | {kind:'LOCATION';locationId:string}
  | {kind:'SHIFT';locationId:string;sourceShiftId:string;assignmentEpisodeId:string;termsFingerprint:string};

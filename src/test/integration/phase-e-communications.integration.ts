@@ -446,3 +446,30 @@ it('scanner and manual availability reminder races spend only one shared deliver
  expect(await findManagerReminderOperation(owner,command.operationId,command.authority,db.executor)).toEqual(manual);
  expect(await q("SELECT count(*)::int count FROM employee_attention_operations WHERE operation_id=$1::uuid AND result->>'kind'='MANAGER_REMINDER'",[command.operationId])).toEqual([{count:1}]);
 });
+
+it('publishes a company update once across locations and records each acknowledgement',async()=>{
+ const all:CommunicationDraft={...draft,type:'OPERATIONAL_UPDATE',scope:{kind:'COMPANY'}};
+ expect(await previewCommunicationAudience(employee,all,db.executor)).toMatchObject({state:'blocked'});
+ const prepared=await command(all),result=await executeCommunicationCommand(owner,prepared,db.executor);
+ expect(result.status).toBe('committed');
+ if(result.status!=='committed')throw Error('Owned company update unavailable');
+ expect(await executeCommunicationCommand(owner,prepared,db.executor)).toEqual(result);
+ expect(await q('SELECT employee_id,grant_kind,location_id FROM communication_recipients ORDER BY employee_id')).toEqual([
+  {employee_id:'employee',grant_kind:'COMPANY',location_id:null},{employee_id:'other',grant_kind:'COMPANY',location_id:null},
+ ]);
+ for(const proof of [employee,other]){
+  const saved=await readCommunication(proof,result.id,db.executor);
+  expect(saved).toMatchObject({state:'ready',title:all.title,ownAcknowledgedAt:null});
+  if(saved.state!=='ready')throw Error('Owned recipient read unavailable');
+  const ack={kind:'ACKNOWLEDGE' as const,operationId:randomUUID(),authority:saved.authority,
+    communicationId:saved.id,expectedRevisionId:saved.revisionId,contentHash:saved.contentHash};
+  const receipt=await executeCommunicationCommand(proof,ack,db.executor);
+  expect(receipt).toMatchObject({status:'committed'});
+  expect(await executeCommunicationCommand(proof,ack,db.executor)).toEqual(receipt);
+ }
+ expect(await readCommunication(owner,result.id,db.executor)).toMatchObject({state:'ready',management:{
+  recipients:[{employeeId:'employee',acknowledgedAt:expect.any(String)},{employeeId:'other',acknowledgedAt:expect.any(String)}],
+ }});
+ await q("UPDATE employees SET active=false WHERE id='other'");
+ expect(await readCommunication(other,result.id,db.executor)).toMatchObject({state:'unauthorized'});
+});

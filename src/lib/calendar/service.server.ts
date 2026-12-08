@@ -4,13 +4,13 @@ import {assertOperationalAccess,operationalScopeStatements,isOperationalAuthoriz
 import {createHash,randomUUID} from 'node:crypto';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor,SqlStatement} from '../notifications/types';
-import type {CalendarCommand,CalendarManagementResult,CalendarSubscriptionStatus,CalendarFeedRead,CalendarEvent} from './types';
+import type {CalendarCommand,CalendarManagementResult,CalendarCredentialResult,CalendarSubscriptionStatus,CalendarFeedRead,CalendarEvent} from './types';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {getWorkspace} from '../data/workspaces';
 import {assertManagementProof,managementSessionStatements,isManagementAuthorizationError} from '../data/management-session';
 import {calendarManagementGuards,capabilityGuards,subscriptionColumns,type SubscriptionRow} from '../data/calendar-subscriptions.server';
 import {employeeAllowedLocationsSql} from '../data/employee-schedule';
-import {createCalendarToken,calendarDigest,validCalendarToken} from './token.server';
+import {createCalendarToken,calendarDigest,validCalendarToken,validAuthenticatedCalendarToken} from './token.server';
 import {businessDate,shiftBoundaryInstants} from '../business-time';
 import {addDays} from '../date-utils';
 import {serializeCalendar} from './ical';
@@ -56,7 +56,10 @@ export async function findCalendarOperation(proof:SessionMutationProof,operation
  * so an uncertain response can leave an active link whose URL requires rotation.
  * Manager authority permits revocation only, never issuing another person's token.
  */
-async function manage(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,manager:boolean,executor:SqlExecutor):Promise<CalendarManagementResult>{
+function manage(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,manager:boolean,executor:SqlExecutor):Promise<CalendarManagementResult>;
+function manage(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,manager:boolean,executor:SqlExecutor,authenticated:true):Promise<CalendarCredentialResult>;
+async function manage(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,manager:boolean,executor:SqlExecutor,
+ authenticated=false):Promise<CalendarManagementResult|CalendarCredentialResult>{
  try{assertManagementProof(proof,proof?.employee?.id);if(manager?!['OWNER','MANAGER'].includes(proof.employee.role):!['EMPLOYEE','LEAD'].includes(proof.employee.role))return {status:'blocked',reason:'access_denied'};}catch{return {status:'blocked',reason:'access_denied'};}
  if(!validCalendarCommand(command)||command.authority!==calendarAuthority(proof)||manager&&command.kind!=='REVOKE')return {status:'blocked',reason:'authority_changed'};
  let started=false;
@@ -65,7 +68,7 @@ async function manage(proof:SessionMutationProof,employeeId:string,command:Calen
   const workspace=access?.workspace??await getWorkspace(executor),guards=calendarManagementGuards(proof,workspace,employeeId,manager,access?.authority);
   const authority=()=>manager?operationalScopeStatements(proof,workspace,{kind:'COMPANY'},access!.authority):managementSessionStatements(proof,proof.employee.id,['EMPLOYEE','LEAD']);
   const responseFence=async()=>{if(manager)await executor.transaction(calendarManagementGuards(proof,workspace,employeeId,true,access!.authority));};
-  const payload=calendarDigest(JSON.stringify([employeeId,command]));
+  const payload=calendarDigest(JSON.stringify(authenticated?[employeeId,command,'authenticated']:[employeeId,command]));
   // Pre-read only plans the batch. Its operation and generation guard are fresh
   // statements after employee/catalog locks, so a waiting writer cannot overwrite.
   const [current]=await executor.query<SubscriptionRow>(latestSql(employeeId,workspace.id));
@@ -75,7 +78,7 @@ async function manage(proof:SessionMutationProof,employeeId:string,command:Calen
   if(command.kind==='ISSUE'&&current&&!current.revoked_at)return {status:'conflict',reason:'link_exists'};
   const [scope]=await executor.query<{ids:string[]}>({text:`WITH allowed AS (${employeeAllowedLocationsSql()}) SELECT ARRAY(SELECT id FROM allowed ORDER BY id) AS ids`,values:[workspace.id,employeeId]});
   if(command.kind!=='REVOKE'&&!scope?.ids.length)return {status:'blocked',reason:'no_locations'};
-  const id=randomUUID(),generation=randomUUID(),credential=createCalendarToken();
+  const id=randomUUID(),generation=randomUUID(),credential=createCalendarToken(authenticated);
   const safeResult:CalendarManagementResult=command.kind==='REVOKE'
    ?current?{status:'revoked',operationId:command.operationId,id:current.id,generation:current.generation}:{status:'blocked',reason:'no_link'}
    :{status:'active_url_unavailable',operationId:command.operationId,id,generation};
@@ -89,7 +92,11 @@ async function manage(proof:SessionMutationProof,employeeId:string,command:Calen
   statements.push({text:'INSERT INTO calendar_operations(workspace_id,actor_employee_id,operation_id,authority,payload_hash,result) VALUES($1,$2,$3::uuid,$4,$5,$6::jsonb)',values:[workspace.id,proof.employee.id,command.operationId,command.authority,payload,JSON.stringify(safeResult)]},...authority());
   started=true;await executor.transaction(statements);
   await responseFence();
-  return command.kind==='REVOKE'?safeResult:{status:'created',operationId:command.operationId,id,generation,url:`/api/calendar/${await publicWorkspaceToken('CALENDAR',credential.token,Date.now()+20*366*86400000)}/schedule.ics`};
+  if(command.kind==='REVOKE')return safeResult;
+  const token=await publicWorkspaceToken('CALENDAR',credential.token,Date.now()+20*366*86400000);
+  return authenticated
+   ?{status:'credentials_created',operationId:command.operationId,id,generation,path:'/api/calendar/schedule.ics',username:'nevora',password:token}
+   :{status:'created',operationId:command.operationId,id,generation,url:`/api/calendar/${token}/schedule.ics`};
  }catch(error){
   if(denied(error))return {status:'blocked',reason:'access_denied'};
   const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';
@@ -98,6 +105,9 @@ async function manage(proof:SessionMutationProof,employeeId:string,command:Calen
  }
 }
 export function manageEmployeeCalendarSubscription(proof:SessionMutationProof,command:CalendarCommand,executor:SqlExecutor=neonNotificationExecutor()){return manage(proof,proof?.employee?.id,command,false,executor);}
+export function manageEmployeeCalendarCredentials(proof:SessionMutationProof,command:CalendarCommand,executor:SqlExecutor=neonNotificationExecutor()){
+ return manage(proof,proof?.employee?.id,command,false,executor,true);
+}
 export function revokeEmployeeCalendarSubscription(proof:SessionMutationProof,employeeId:string,command:CalendarCommand,executor:SqlExecutor=neonNotificationExecutor()){return manage(proof,employeeId,command,true,executor);}
 
 type FeedRow={sourceShiftId:string;date:string;startTime:string;endTime:string;timeZone:string;sequence:number;modifiedAt:string;status:'CONFIRMED'|'CANCELLED';location:string|null};
@@ -113,9 +123,9 @@ const event=(row:FeedRow,workspaceId:string,employeeId:string):CalendarEvent=>{
  * with the same stable UID and a newer publication sequence.
  * Source/size failures are unavailable, never an empty successful calendar.
  */
-export async function readCalendarFeed(token:string,executor:SqlExecutor=neonNotificationExecutor()):Promise<CalendarFeedRead>{
+export async function readCalendarFeed(token:string,executor:SqlExecutor=neonNotificationExecutor(),authenticated=false):Promise<CalendarFeedRead>{
  const unauthorized:CalendarFeedRead={state:'unauthorized',reason:'access_denied'};
- if(!validCalendarToken(token))return unauthorized;
+ if(!(authenticated?validAuthenticatedCalendarToken(token):validCalendarToken(token)))return unauthorized;
  try{
   const [subscription]=await executor.query<SubscriptionRow>({text:`SELECT ${subscriptionColumns} FROM calendar_subscriptions WHERE digest=$1 AND revoked_at IS NULL`,values:[calendarDigest(token)]});
   if(!subscription)return unauthorized;

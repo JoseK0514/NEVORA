@@ -36,6 +36,19 @@ it('registers a pending location-bound device and stores no plaintext enrollment
   expect(stored.credential_hash).toBeNull();
   expect(await q('SELECT kind FROM clocker_device_events')).toEqual([{ kind: 'REGISTERED' }]);
 });
+it('replays one native enrollment operation until redemption without extending expiry', async () => {
+  const input = { name: 'Native tablet', locationId: 'loc-1', operationId: 'fc213b70-f592-4eea-9ba7-7f8a3e936b91' };
+  const [first, retry] = await Promise.all([
+    registerClockerDevice(owner, input, db.executor),
+    registerClockerDevice(owner, input, db.executor),
+  ]);
+  expect(retry).toEqual(first);
+  expect(await q('SELECT kind FROM clocker_device_events')).toEqual([{ kind: 'REGISTERED' }]);
+  await expect(registerClockerDevice(owner, { ...input, name: 'Different tablet' }, db.executor)).rejects.toMatchObject({ code: 'STALE' });
+  await expect(registerClockerDevice(manager, input, db.executor)).rejects.toThrow(/Owner/);
+  await redeemClockerEnrollment({ enrollmentToken: first.enrollmentToken, locationKey: '2' }, db.executor);
+  await expect(registerClockerDevice(owner, input, db.executor)).rejects.toMatchObject({ code: 'STALE' });
+});
 it.each(['manager', 'forged-session', 'expired-session', 'inactive-owner'] as const)('rejects %s registration without any device/audit write', async kind => {
   let proof = owner;
   if (kind === 'manager') proof = manager;

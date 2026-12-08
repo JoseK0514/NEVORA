@@ -1,6 +1,7 @@
 import 'server-only';
 import {createPrivateKey, type KeyObject} from 'node:crypto';
 import {readNativeRegistrationConfig} from '../config';
+import {firstReleaseEnabled} from '../../first-release';
 import type {ApnsConfig} from './apns';
 import type {NativeProviderScope} from './types';
 import {validGoogleCredential, type GoogleAccessTokenConfig} from './oauth';
@@ -23,6 +24,9 @@ export function readNativeProviderConfig(env: Record<string, string | undefined>
   const off: NativeProviderConfig = {deliveryEnabled: false, testAccountIds: [], apns: null, fcm: null};
   const registration = readNativeRegistrationConfig(env);
   if (!registration || env.NATIVE_PUSH_DELIVERY_ENABLED !== 'true') return off;
+  const first = firstReleaseEnabled();
+  if (first && (registration.environment !== 'test' ||
+      env.NATIVE_PUSH_FIRST_RELEASE_SEND_APPROVED !== 'true')) return off;
   let testAccountIds: string[] = [];
   if (registration.environment === 'test') {
     const raw = env.NATIVE_PUSH_TEST_ACCOUNT_IDS;
@@ -37,6 +41,7 @@ export function readNativeProviderConfig(env: Record<string, string | undefined>
   const apns: ApnsConfig | null = provider !== 'fcm' && apnsKey?.type === 'private' && apnsKey.asymmetricKeyType === 'ec'
     && apnsKey.asymmetricKeyDetails?.namedCurve === 'prime256v1' && typeof teamId === 'string' && /^[A-Z0-9]{10}$/.test(teamId)
     && typeof keyId === 'string' && /^[A-Z0-9]{10}$/.test(keyId) ? {...scope, appId: registration.applications.ios.appId, provider, teamId, keyId, privateKey: apnsKey} : null;
+  if (first) return apns ? {deliveryEnabled: true, testAccountIds, apns, fcm: null} : off;
   const privateKey = key(env.NATIVE_FCM_PRIVATE_KEY), projectId = env.NATIVE_FCM_PROJECT_ID;
   const credential = privateKey && {clientEmail: env.NATIVE_FCM_CLIENT_EMAIL ?? '', keyId: env.NATIVE_FCM_KEY_ID ?? '', privateKey};
   const fcm = credential && typeof projectId === 'string' && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId) && validGoogleCredential(credential)

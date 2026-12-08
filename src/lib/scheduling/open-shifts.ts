@@ -25,6 +25,7 @@ export type OpenShiftView = {
   endTime: string;
   state: OpenShiftState;
   pendingOwnerConfirmation?: boolean;
+  claimant?: { id: string; name: string };
 };
 
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
