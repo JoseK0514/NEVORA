@@ -42,6 +42,7 @@ describe('Clocker owner copy', () => {
     expect(en.removeBody).toContain('stops right away'); expect(en.removeBody).toContain('Time already recorded stays');
     expect(en.replaceBody).toContain('stops working right away');
     expect(en.ticketValid('4:05 PM')).toBe('Good until 4:05 PM. It works one time.');
+    expect(es.ticketValid('17\u00A0nov, 4:05\u00A0p.\u00A0m.')).toBe('Válido hasta 17\u00A0nov, 4:05\u00A0p.\u00A0m. Sirve una sola vez.');
   });
   it('writes a time in the workplace zone for each language', () => {
     expect(clockerOwnerWhen('2026-11-17T20:05:00Z', 'America/Puerto_Rico')).toBe('Nov 17, 4:05 PM');

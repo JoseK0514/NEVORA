@@ -407,7 +407,8 @@ const es: ClockerOwnerCopy = {
   ticketStepsLabel: 'En la tableta',
   qrLabel: name => `Código de configuración de ${name}, como código QR`,
   qrTooLong: clockerDeviceManagerWords.es.thisCodeIsTooLongToDrawCopyThe,
-  ticketValid: when => `Válido hasta ${when}. Sirve una sola vez.`,
+  // A Spanish time ends in "p. m.": its period closes the sentence, so there's never "p. m..".
+  ticketValid: when => `Válido hasta ${when.replace(/\.$/, '')}. Sirve una sola vez.`,
   ticketPrivate: clockerDeviceManagerWords.es.anyoneWithThisCodeCanConnectATabletTo,
   copyLink: 'Copiar enlace',
   linkCopied: 'Enlace copiado',
