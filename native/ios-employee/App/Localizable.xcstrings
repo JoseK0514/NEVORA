@@ -18241,6 +18241,626 @@
           }
         }
       }
+    },
+    "Fill the week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llenar la semana"
+          }
+        }
+      }
+    },
+    "Fill open spots": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cubrir lo que falta"
+          }
+        }
+      }
+    },
+    "Build the whole week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear toda la semana"
+          }
+        }
+      }
+    },
+    "Build the draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear el borrador"
+          }
+        }
+      }
+    },
+    "NEVORA drafts shifts for %@ from your staffing needs, people’s availability and approved time off. Nothing is published: you review the draft first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA crea turnos en borrador para %@ según el personal que necesitas, la disponibilidad de cada persona y el tiempo libre aprobado. No se publica nada: tú revisas el borrador primero."
+          }
+        }
+      }
+    },
+    "Keeps every shift and adds people where you’re short.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja todos los turnos y añade personas donde falta personal."
+          }
+        }
+      }
+    },
+    "Plans the draft from your staffing needs. It can move or remove draft shifts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planifica el borrador según el personal que necesitas. Puede mover o quitar turnos en borrador."
+          }
+        }
+      }
+    },
+    "%@ is published, so NEVORA leaves it as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está publicada, así que NEVORA la deja como está."
+          }
+        }
+      }
+    },
+    "%@ are published, so NEVORA leaves them as they are.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ están publicadas, así que NEVORA las deja como están."
+          }
+        }
+      }
+    },
+    "See the draft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver el borrador"
+          }
+        }
+      }
+    },
+    "1 added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 añadido"
+          }
+        }
+      }
+    },
+    "%lld added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld añadidos"
+          }
+        }
+      }
+    },
+    "1 removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 quitado"
+          }
+        }
+      }
+    },
+    "%lld removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld quitados"
+          }
+        }
+      }
+    },
+    "1 kept": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 conservado"
+          }
+        }
+      }
+    },
+    "%lld kept": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld conservados"
+          }
+        }
+      }
+    },
+    "%@ of scheduled time is fully staffed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ del tiempo programado tiene todo el personal"
+          }
+        }
+      }
+    },
+    "No staffing needs set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay necesidades de personal configuradas"
+          }
+        }
+      }
+    },
+    "Still short": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta por cubrir"
+          }
+        }
+      }
+    },
+    "Show all %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver los %lld"
+          }
+        }
+      }
+    },
+    "Needs setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta configurar"
+          }
+        }
+      }
+    },
+    "A location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una localidad"
+          }
+        }
+      }
+    },
+    "NEVORA skipped these. Finish their setup on the web, under Schedule, then fill the week again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no las incluyó. Termina su configuración en la web, en Horario, y vuelve a llenar la semana."
+          }
+        }
+      }
+    },
+    "Check before you publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa antes de publicar"
+          }
+        }
+      }
+    },
+    "The schedule changed while NEVORA was working, so nothing was saved. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió mientras NEVORA trabajaba, así que no se guardó nada. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This week is published. Fill the week works only on a draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana está publicada. Llenar la semana solo funciona en un borrador."
+          }
+        }
+      }
+    },
+    "%@ is published. Fill the week works only on a draft, so choose another location.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está publicada. Llenar la semana solo funciona en un borrador, así que escoge otra localidad."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm whether the draft changed. Close this and check the week before you try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar si el borrador cambió. Cierra esto y revisa la semana antes de intentarlo de nuevo."
+          }
+        }
+      }
+    },
+    "You can’t change this schedule anymore. Nothing was filled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no puedes cambiar este horario. No se llenó nada."
+          }
+        }
+      }
+    },
+    "This week can’t be filled as it is. Close this, refresh the schedule and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta semana no se puede llenar así. Cierra esto, actualiza el horario e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Nothing was filled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se llenó nada."
+          }
+        }
+      }
+    },
+    "The draft is ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador está listo"
+          }
+        }
+      }
+    },
+    "Every staffing need is covered. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo el personal que necesitas está cubierto. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Nothing to fill": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada que llenar"
+          }
+        }
+      }
+    },
+    "The draft already covers every staffing need.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador ya cubre todo el personal que necesitas."
+          }
+        }
+      }
+    },
+    "No one could be added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo añadir a nadie"
+          }
+        }
+      }
+    },
+    "No one available fits the open spots. They’re listed below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie disponible encaja en lo que falta. Lo verás abajo."
+          }
+        }
+      }
+    },
+    "Draft saved, with spots still open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador guardado, pero falta por cubrir"
+          }
+        }
+      }
+    },
+    "Review what’s still short below, then publish when it’s ready.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa abajo lo que falta y publica cuando esté listo."
+          }
+        }
+      }
+    },
+    "Draft saved before NEVORA finished": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrador guardado antes de que NEVORA terminara"
+          }
+        }
+      }
+    },
+    "It reached its search limit. Review what’s still short below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó a su límite de búsqueda. Revisa abajo lo que falta."
+          }
+        }
+      }
+    },
+    "Nothing was filled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se llenó nada"
+          }
+        }
+      }
+    },
+    "These locations need setup first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estas localidades necesitan configuración primero."
+          }
+        }
+      }
+    },
+    "The draft was updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador se actualizó"
+          }
+        }
+      }
+    },
+    "Review the week before you publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa la semana antes de publicar."
+          }
+        }
+      }
+    },
+    "The draft changed: %lld added, %lld removed. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El borrador cambió: %lld añadidos, %lld quitados. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Added 1 shift to the draft. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió 1 turno al borrador. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "Added %lld shifts to the draft. Review the week, then publish.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadieron %lld turnos al borrador. Revisa la semana y luego publícala."
+          }
+        }
+      }
+    },
+    "1 more person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona más"
+          }
+        }
+      }
+    },
+    "%lld more people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas más"
+          }
+        }
+      }
+    },
+    "A position": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un puesto"
+          }
+        }
+      }
+    },
+    "%@: %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld más"
+          }
+        }
+      }
+    },
+    "Needs a lead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta un líder"
+          }
+        }
+      }
+    },
+    "Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza con los turnos de la semana pasada, deja que NEVORA cree el borrador según el personal que necesitas o añade turnos uno a uno."
+          }
+        }
+      }
+    },
+    "Set minimum staffing and the lead rule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura el personal mínimo y la regla de líder."
+          }
+        }
+      }
+    },
+    "Add at least one coverage period.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade al menos un período de cobertura."
+          }
+        }
+      }
+    },
+    "Fix a position in a coverage period.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrige un puesto en un período de cobertura."
+          }
+        }
+      }
+    },
+    "Choose who can work here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escoge quién puede trabajar aquí."
+          }
+        }
+      }
+    },
+    "Review the scheduling setup.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa la configuración del horario."
+          }
+        }
+      }
+    },
+    "The company isn’t active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La empresa no está activa."
+          }
+        }
+      }
+    },
+    "This location isn’t active.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta localidad no está activa."
+          }
+        }
+      }
+    },
+    "Back to the schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver al horario"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

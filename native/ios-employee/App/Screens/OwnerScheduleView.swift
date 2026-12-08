@@ -19,6 +19,7 @@ struct OwnerScheduleView: View {
     @State private var editor: EditorRequest?
     @State private var copying = false
     @State private var reviewing = false
+    @State private var filling = false
     @State private var deleting: OwnerShift?
     @State private var confirmingDelete = false
     /// A delete asked for from inside the editor, confirmed once the editor has closed.
@@ -112,6 +113,9 @@ struct OwnerScheduleView: View {
         }
         .sheet(isPresented: $copying) {
             if let monday { CopyWeekSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
+        }
+        .sheet(isPresented: $filling) {
+            if let monday, let value = store.week(monday).value { FillWeekSheet(week: value, store: store, report: { outcome = $0 }) }
         }
         .sheet(isPresented: $reviewing) {
             if let monday { PublishReviewSheet(weekStart: monday, store: store, report: { outcome = $0 }) }
@@ -221,18 +225,16 @@ struct OwnerScheduleView: View {
         if value.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
-                     detail: Text("Start from last week’s shifts, or add shifts one at a time."))
+                     detail: Text("Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time."))
                 VStack(spacing: 10) {
                     Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("owner.schedule.copy")
-                    Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
-                        HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
+                        VStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(busy)
-                    .accessibilityIdentifier("owner.schedule.addEmpty")
                 }
             }
             .card(padding: 18)
@@ -256,10 +258,10 @@ struct OwnerScheduleView: View {
                         .accessibilityIdentifier("owner.schedule.review")
                     if value.publish.draftLocations > 0 {
                         // The card's one main action is Review and publish; copying is the quieter surface action.
-                        Button { copying = true } label: { HStack(spacing: 6) { Icon("swap", size: 16); Text("Copy last week").fixedSize(horizontal: false, vertical: true) } }
-                            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
-                            .disabled(busy)
-                            .accessibilityIdentifier("owner.schedule.copy")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
+                            VStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
+                        }
                     }
                 }
             }
@@ -271,6 +273,37 @@ struct OwnerScheduleView: View {
                 .card(padding: 16)
                 .accessibilityIdentifier("owner.schedule.status")
         }
+    }
+
+    private func fillButton(busy: Bool, size: CGFloat) -> some View {
+        Button { filling = true } label: { HStack(spacing: 8) { Icon("fillWeek", size: size); Text("Fill the week") } }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.fill")
+    }
+
+    private func addEmptyButton(_ value: OwnerWeek, busy: Bool) -> some View {
+        Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
+            HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(busy)
+        .accessibilityIdentifier("owner.schedule.addEmpty")
+    }
+
+    // The draft card's one main action is Review and publish; copying and filling are the quieter surface actions.
+    private func draftCopyButton(busy: Bool) -> some View {
+        Button { copying = true } label: { HStack(spacing: 6) { Icon("swap", size: 16); Text("Copy last week") } }
+            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.copy")
+    }
+
+    private func draftFillButton(busy: Bool) -> some View {
+        Button { filling = true } label: { HStack(spacing: 6) { Icon("fillWeek", size: 16); Text("Fill the week") } }
+            .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
+            .disabled(busy)
+            .accessibilityIdentifier("owner.schedule.fill")
     }
 
     @ViewBuilder private func outcomeView(_ outcome: Outcome) -> some View {

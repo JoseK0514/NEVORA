@@ -25,6 +25,8 @@ export const ICONS = {
   briefcase: ['Briefcase'], mail: ['Envelope'], search: ['MagnifyingGlass'], filter: ['FunnelSimple', true],
   // Phase 4: Undo in the Day grid, the QR invite sheet
   undo: ['ArrowCounterClockwise'], qrCode: ['QrCode'], copy: ['Copy'], share: ['Export'],
+  // Dec 8, 2026: Fill the week (the planner drafts the week)
+  fillWeek: ['CalendarCheck'],
 };
 
 // A notice's mark sits in a tinted circle, so it is Phosphor's duotone cut (DESIGN.MD premium pass, "Icons in
