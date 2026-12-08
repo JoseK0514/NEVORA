@@ -184,11 +184,12 @@ describe('portal service worker source', () => {
   // Every kind the server can send, read from the server's own list, so a new kind can't be dropped silently again.
   it.each([...PUSH_KINDS])('accepts actual Task1 payload projection for %s', async kind => {
     const intent: NotificationIntent = { id: envelope.notificationId, employeeId: 'fictional-person', type: kind, title: 'private title', body: 'private detail', actionHref: '/private', eventKey: 'event-key', environment: 'test', source: kind === 'COMMUNICATION' ? { kind: 'COMMUNICATION', id: 'update', version: 'v1' } : { kind: 'SCHEDULE', id: 'week', version: 'v1' }, effectiveVersion: 'v1', purpose: 'EVENT', urgency: 'normal', dueAt: '2098-01-01T00:00:00Z', expiresAt: envelope.expiresAt };
+    if(kind==='CHECKLIST_DUE'||kind==='CHECKLIST_LATE'){intent.source={kind:'STAFF_TASK',id:'fictional-checklist',version:'1'};intent.purpose='REMINDER';}
     const h = harness(); await h.message('SET_OWNER'); await h.push(buildPushEnvelope(intent, generation));
     expect(h.notices).toHaveLength(1); expect(JSON.stringify(h.notices[0].data)).not.toContain('private');
   });
   // MISSED_CLOCK_IN (Dec 2, 2026) is new: it has only its current pair, never a legacy one.
-  const LEGACY_KINDS=PUSH_KINDS.filter(kind=>kind!=='MISSED_CLOCK_IN');
+  const LEGACY_KINDS=PUSH_KINDS.filter(kind=>!['MISSED_CLOCK_IN','CHECKLIST_DUE','CHECKLIST_LATE'].includes(kind));
   it.each([...LEGACY_KINDS])('retains exact legacy copy pairs for queued %s envelopes',async kind=>{
     const pair=kind==='COMMUNICATION'?['NEVORA update','Open NEVORA to review an update.']
       :['SCHEDULE_PUBLISHED','SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(kind)?['Your NEVORA Schedule Is Ready','Open NEVORA to review your schedule.']

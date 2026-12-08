@@ -266,6 +266,8 @@ struct InboxWords {
         case .availabilityReminder: String(localized: "Reminder about your availability")
         case .updateToConfirm: String(localized: "Confirm the team update")
         case .updateShared: String(localized: "A team update was shared with you")
+        case .checklistDue: String(localized: "Checklist due soon")
+        case .checklistLate: String(localized: "Checklist overdue")
         case .payStatementShared: String(localized: "A pay statement was shared with you")
         case .thingsWaiting: String(localized: "Things to do are waiting for you")
         case .payrollPreparation: String(localized: "Payroll preparation changed")

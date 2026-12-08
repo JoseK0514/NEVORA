@@ -1,3 +1,4 @@
+import {runChecklistMaintenance} from '../staff-tasks/maintenance.server';
 import {assertWorkerWorkspace} from '../workspace-routing/worker.server';
 import {notificationOperationalAllowedSql} from '../data/notification-operational-sql';
 import {runShiftChangeMaintenance} from '../data/shift-change-maintenance';
@@ -296,14 +297,15 @@ export async function runWorker(command: WorkerCommand, deps: WorkerDeps, option
     const scoped = deps.withSignal?.(limits.signal) ?? deps;
     try {
         const maintenance=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runShiftChangeMaintenance({...scoped,cursor:options.cursor})) : undefined;
-        if(!enabled(scoped.config))return {...emptyReport(),disabled:true,...(maintenance?{maintenance}:{})};
+        const checklists=options.maintenance!==false && scoped.config.workspace ? await limits.call(()=>runChecklistMaintenance(scoped,enabled(scoped.config))) : undefined;
+        if(!enabled(scoped.config))return {...emptyReport(),disabled:true,...(maintenance?{maintenance}:{}),...(checklists?{checklists}:{})};
         // Finding 50: shift-time alerts go first and take at most a quarter of the run. A failure here never
         // blocks routine reminders; the next run tries again (one stored alert per recipient per shift).
         const started=scoped.clock().getTime();
         let missedClockIn:WorkerReport['missedClockIn'];
         try{missedClockIn={stored:await limits.call(()=>runMissedClockInAlerts(scoped,()=>scoped.clock().getTime()-started<scoped.config.policy.budgetMs/4))};}
         catch{missedClockIn={stored:0,unavailable:true};}
-        return {...await limits.call(() => runReminders(scoped)),...(maintenance?{maintenance}:{}),missedClockIn};
+        return {...await limits.call(() => runReminders(scoped)),...(maintenance?{maintenance}:{}),missedClockIn,...(checklists?{checklists}:{})};
     }
     finally {
         limits.close();

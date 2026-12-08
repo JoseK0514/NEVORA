@@ -183,6 +183,7 @@ public final class OwnerChecklistsStore {
     /// While a new checklist's days are being added: how many rounds so far.
     public private(set) var addingDays = 0
     /// Repeated over an unknown answer, a new checklist keeps its IDs.
+    private var revisionOperation: StaffTaskCommand?
     private var draftOperation: (draft: ChecklistDraft, templateId: String, operation: UUID)?
     let app: AppModel
     var writer: StaffTaskWriter { StaffTaskWriter(app: app, owner: true) }
@@ -292,7 +293,23 @@ public final class OwnerChecklistsStore {
         return .success(())
     }
 
-    /// Stops a checklist from repeating. Days already added stay, with their results.
+    public func revise(_ template: ChecklistTemplate, draft: ChecklistDraft) async -> Result<Void, ChecklistProblem> {
+        guard writing == nil, draft.problems.isEmpty, let authority else { return .failure(.invalid) }
+        let action = StaffTaskAction.revise(templateId: template.id, revision: template.revision, draft: draft)
+        if revisionOperation?.action != action { revisionOperation = StaffTaskCommand(operationId: makeID(), authority: authority, action: action) }
+        writing = template.id
+        defer { writing = nil }
+        let result = await writer.settle(revisionOperation!)
+        switch result {
+        case .success: revisionOperation = nil; await load()
+        case .failure(let problem):
+            if problem != .offline && problem != .unconfirmed { revisionOperation = nil }
+            if problem == .changed { await load() }
+        }
+        return result.map { _ in () }
+    }
+
+    /// Stops a checklist from repeating. Today and any started day retain their results.
     public func archive(_ template: ChecklistTemplate) async -> Result<Void, ChecklistProblem> {
         await write(template.id, .archive(templateId: template.id, revision: template.revision))
     }

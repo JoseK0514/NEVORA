@@ -1,3 +1,9 @@
+import {readEmployeeNotificationList} from '../../lib/data/employee-notification-list.server';
+import {getWorkspace} from '../../lib/data/workspaces';
+import {runChecklistMaintenance,readChecklistReminderSource,checklistReminderIntent} from '../../lib/staff-tasks/maintenance.server';
+import {sqlNotificationStateRepository} from '../../lib/data/notification-state';
+import {DEFAULT_NOTIFICATION_POLICY} from '../../lib/notifications/policy';
+import type {NotificationConfig} from '../../lib/notifications/types';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {beforeEach,afterEach,expect,it,rs} from '@rstest/core';
@@ -125,6 +131,7 @@ it('migration upgrade grants only the recorded restricted APP enough staff acces
  // to reproduce a previously bootstrapped database receiving migration0061.
  expect(await q('SELECT * FROM staff_task_templates')).toHaveLength(0);
  await q('DROP FUNCTION staff_task_apply(text,text,text,jsonb,text,jsonb,jsonb,text[])');
+ await q('DROP FUNCTION staff_task_continue(text,uuid,integer,jsonb)');
  await q('DROP TABLE staff_task_reminder_acks,staff_task_operations,staff_task_events,staff_task_instances,staff_task_templates');
  await q('DROP FUNCTION staff_task_snapshot_guard(),staff_task_immutable()');
  await q(`CREATE ROLE "${appRole}" NOLOGIN NOINHERIT`);await q(`CREATE ROLE "${workerRole}" NOLOGIN NOINHERIT`);
@@ -139,6 +146,7 @@ it('migration upgrade grants only the recorded restricted APP enough staff acces
   await q(`GRANT SELECT(employee_id,must_change_password) ON employee_credentials TO "${appRole}"`);
   const attributes=()=>q('SELECT rolname,rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolcanlogin,rolreplication,rolbypassrls FROM pg_roles WHERE rolname=ANY($1::text[]) ORDER BY rolname',[[appRole,workerRole]]),before=await attributes();
   await q(await readFile('db/migrations/0061_staff_tasks.sql','utf8'));
+  await q(await readFile('db/migrations/0112_staff_task_continuation.sql','utf8'));
   const transaction:SqlExecutor['transaction']=async(statements,signal)=>(await db.executor.transaction([{text:`SET LOCAL ROLE "${appRole}"`,values:[]},...statements],signal)).slice(1);
   const ex:SqlExecutor={transaction,query:async<T>(statement:SqlStatement,signal?:AbortSignal)=>(await transaction([statement],signal))[0] as T[]};
   expect((await ex.query<{role:string}>({text:'SELECT current_user AS role',values:[]}))[0].role).toBe(appRole);
@@ -152,8 +160,20 @@ it('migration upgrade grants only the recorded restricted APP enough staff acces
   expect(await readStaffTask(self,list.tasks[0].id,ex)).toMatchObject({state:'ready',task:{assigneeId:'alice'}});
   for(const relation of relations){
    const rows=await q(`SELECT has_table_privilege($1,$3,'SELECT') AS read,has_table_privilege($1,$3,'INSERT') AS insert,has_table_privilege($1,$3,'UPDATE') AS update,has_table_privilege($1,$3,'DELETE') AS delete,has_table_privilege($1,$3,'TRUNCATE') AS truncate,has_table_privilege($1,$3,'REFERENCES') AS references,has_table_privilege($1,$3,'TRIGGER') AS trigger,has_table_privilege($1,$3,'SELECT WITH GRANT OPTION') AS grant_option,has_table_privilege($2,$3,'SELECT') AS worker_read,has_table_privilege($2,$3,'INSERT') AS worker_insert`,[appRole,workerRole,'public.'+relation]);
-   expect(rows[0]).toEqual({read:true,insert:true,update:['staff_task_templates','staff_task_instances'].includes(relation),delete:false,truncate:false,references:false,trigger:false,grant_option:false,worker_read:false,worker_insert:false});
+   expect(rows[0]).toEqual({read:true,insert:true,update:['staff_task_templates','staff_task_instances'].includes(relation),delete:false,truncate:false,references:false,trigger:false,grant_option:false,worker_read:relation!=='staff_task_operations',worker_insert:['staff_task_instances','staff_task_events'].includes(relation)});
   }
+  await q(`GRANT USAGE ON SCHEMA public TO "${workerRole}"`);
+  await q(`GRANT SELECT ON workspaces,employees,locations,employee_location_eligibility TO "${workerRole}"`);
+  for(const table of ['workspaces','employees','locations'])await q(`GRANT UPDATE(onboarding_worker_lock) ON ${table} TO "${workerRole}"`);
+  const workerTransaction:SqlExecutor['transaction']=async(statements,signal)=>(await db.executor.transaction([{text:`SET LOCAL ROLE "${workerRole}"`,values:[]},...statements],signal)).slice(1);
+  const workerExecutor:SqlExecutor={transaction:workerTransaction,query:async<T>(statement:SqlStatement,signal?:AbortSignal)=>(await workerTransaction([statement],signal))[0] as T[]};
+  const secondId=randomUUID();expect(await run(owner,{kind:'CREATE_TEMPLATE',templateId:secondId,draft:draft()},ex)).toMatchObject({status:'committed'});
+  const workspace=await getWorkspace(db.executor);
+  const config:NotificationConfig={workspace,featureEnabled:false,deliveryEnabled:false,testDeliveryEnabled:false,testAccountIds:[],environment:'test',portalOrigin:'https://fictional.invalid',policy:DEFAULT_NOTIFICATION_POLICY};
+  expect(await runChecklistMaintenance({executor:workerExecutor,config,clock:()=>new Date()},false)).toEqual({scanned:1,created:31,reminders:0});
+  await expect(workerExecutor.query({text:"UPDATE staff_task_instances SET status='COMPLETED'",values:[]})).rejects.toThrow('permission denied');
+  const legacyTemplateId=randomUUID();expect(await run(owner,{kind:'CREATE_TEMPLATE',templateId:legacyTemplateId,draft:draft()},ex)).toMatchObject({status:'committed'});
+  expect(await runChecklistMaintenance({executor:ex,config,clock:()=>new Date()},false)).toEqual({scanned:1,created:31,reminders:0});
   expect(await attributes()).toEqual(before);
   await expect(ex.query({text:"UPDATE staff_task_events SET kind='ERASE'",values:[]})).rejects.toThrow('permission denied');
   await expect(q("UPDATE staff_task_events SET kind='ERASE'")).rejects.toThrow('staff_task_immutable');
@@ -162,8 +182,22 @@ it('migration upgrade grants only the recorded restricted APP enough staff acces
   await q(`DROP OWNED BY "${appRole}","${workerRole}"`);await q(`DROP ROLE "${appRole}","${workerRole}"`);
  }
 });
+it('worker upgrade preserves historical NOLOGIN role without grants and rejects other legacy shapes',async()=>{
+ const migration=await readFile('db/migrations/0112_staff_task_continuation.sql','utf8');
+ const upgrade=migration.slice(migration.indexOf('DO $worker_upgrade$'),migration.indexOf('END $worker_upgrade$;')+'END $worker_upgrade$;'.length);
+ for(const [length,login,accepted] of [[20,false,true],[20,true,false],[22,false,false]] as const){
+  const role='nv_worker_'+randomUUID().replaceAll('-','').slice(0,length);
+  await q(`CREATE ROLE "${role}" ${login?'LOGIN':'NOLOGIN'} NOINHERIT`);
+  try{
+   await q("INSERT INTO onboarding_runtime_roles(kind,login_role) VALUES('WORKER',$1)",[role]);
+   if(accepted)await q(upgrade);else await expect(q(upgrade)).rejects.toThrow('staff_task_worker_role_invalid');
+   expect(await q("SELECT has_table_privilege($1,'staff_task_templates','SELECT') AS read,rolcanlogin FROM pg_roles WHERE rolname=$1",[role])).toEqual([{read:false,rolcanlogin:login}]);
+  }finally{await q('DELETE FROM onboarding_runtime_roles WHERE login_role=$1',[role]);await q(`DROP OWNED BY "${role}"`);await q(`DROP ROLE "${role}"`);}
+ }
+});
 it('migration upgrade fails closed for a malformed or missing recorded APP role',async()=>{
  await q('DROP FUNCTION staff_task_apply(text,text,text,jsonb,text,jsonb,jsonb,text[])');
+ await q('DROP FUNCTION staff_task_continue(text,uuid,integer,jsonb)');
  await q('DROP TABLE staff_task_reminder_acks,staff_task_operations,staff_task_events,staff_task_instances,staff_task_templates');
  await q('DROP FUNCTION staff_task_snapshot_guard(),staff_task_immutable()');
  const suffix=randomUUID().replaceAll('-','').slice(0,24),migration=await readFile('db/migrations/0061_staff_tasks.sql','utf8');
@@ -174,4 +208,61 @@ it('migration upgrade fails closed for a malformed or missing recorded APP role'
   expect(await q("SELECT to_regclass('public.staff_task_templates')::text AS relation")).toEqual([{relation:null}]);
   await q("DELETE FROM onboarding_runtime_roles WHERE kind='APP'");
  }
+});
+
+it('stopping a template hides untouched future copies but preserves today and work already started',async()=>{
+ const {templateId,task}=await setup();
+ const future=(await q('SELECT id,business_date::text AS date FROM staff_task_instances WHERE business_date>$1::date ORDER BY business_date LIMIT 3',[today]));
+ expect(await run(self,{kind:'CHECK_ITEM',taskId:future[0].id,expectedRevision:1,itemId,checked:true})).toMatchObject({status:'committed'});
+ expect(await run(self,{kind:'CHECK_ITEM',taskId:future[2].id,expectedRevision:1,itemId,checked:true})).toMatchObject({status:'committed'});
+ expect(await run(self,{kind:'COMPLETE',taskId:future[2].id,expectedRevision:2})).toMatchObject({status:'committed'});
+ expect(await run(owner,{kind:'ARCHIVE_TEMPLATE',templateId,expectedRevision:2})).toMatchObject({status:'committed'});
+ const read=await listStaffTasks(owner,{fromDate:today,toDate:String(future[2].date),view:'TEAM',locationId:null},db.executor);
+ expect(read.state).toBe('ready');if(read.state!=='ready')throw Error('read');
+ expect(read.tasks.map(t=>t.id).sort()).toEqual([task.id,future[0].id,future[2].id].sort());
+ expect(await q('SELECT * FROM staff_task_instances')).toHaveLength(31);
+});
+
+it('revision rewrites only untouched future days and records the original snapshot',async()=>{
+ const {templateId,task}=await setup();
+ const future=await q('SELECT id FROM staff_task_instances WHERE business_date>$1::date ORDER BY business_date LIMIT 2',[today]);
+ expect(await run(self,{kind:'CHECK_ITEM',taskId:future[0].id,expectedRevision:1,itemId,checked:true})).toMatchObject({status:'committed'});
+ const revised={...draft(),title:'Revised tomorrow',assigneeId:'bob'};
+ expect(await run(owner,{kind:'REVISE_TEMPLATE',templateId,expectedRevision:2,draft:revised})).toMatchObject({status:'committed'});
+ expect(await readStaffTask(owner,task.id,db.executor)).toMatchObject({state:'ready',task:{title:'Fictional closing',assigneeId:'alice'}});
+ expect(await readStaffTask(owner,String(future[0].id),db.executor)).toMatchObject({state:'ready',task:{title:'Fictional closing',status:'IN_PROGRESS'}});
+ expect(await readStaffTask(owner,String(future[1].id),db.executor)).toMatchObject({state:'ready',task:{title:'Revised tomorrow',assigneeId:'bob',revision:2}});
+ expect(await q("SELECT data->'before'->'snapshot'->>'title' AS title FROM staff_task_events WHERE task_id=$1 AND kind='REVISE_FUTURE'",[future[1].id])).toEqual([{title:'Fictional closing'}]);
+});
+
+it('scheduled continuation fills a bounded horizon once and late reminders deduplicate and retire on completion',async()=>{
+ const templateId=await create();
+ const workspace=await getWorkspace(db.executor);
+ const config:NotificationConfig={workspace,featureEnabled:true,deliveryEnabled:true,testDeliveryEnabled:true,testAccountIds:['alice'],environment:'test',portalOrigin:'https://fictional.invalid',policy:DEFAULT_NOTIFICATION_POLICY};
+ const deps={executor:db.executor,config,clock:()=>new Date()};
+ expect(await runChecklistMaintenance(deps,false)).toEqual({scanned:1,created:31,reminders:0});
+ expect(await runChecklistMaintenance(deps,false)).toEqual({scanned:0,created:0,reminders:0});
+ expect(await q('SELECT * FROM staff_task_instances WHERE template_id=$1',[templateId])).toHaveLength(31);
+ await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('reminder-schedule','loc-1',$1,'PUBLISHED','owner')",[weekStartFor(today)]);
+ await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('reminder-shift','reminder-schedule','alice',$1,'08:00','16:00')",[today]);
+ expect((await runChecklistMaintenance(deps,true)).reminders).toBe(1);
+ expect((await runChecklistMaintenance(deps,true)).reminders).toBe(0);
+ const notices=await q("SELECT id,type,source_id FROM notifications WHERE source_kind='STAFF_TASK'");expect(notices).toHaveLength(1);expect(notices[0].type).toBe('CHECKLIST_LATE');
+ const state=sqlNotificationStateRepository(db.executor,workspace),intent=await state.findIntent(String(notices[0].id));expect(intent).not.toBeNull();
+ expect(await state.check(intent!,'alice',new Date())).toMatchObject({deliverable:true,destination:'/app/checklists'});
+ expect(await readEmployeeNotificationList(self,'test',db.executor)).toMatchObject({state:'ready',coverage:'complete',items:[expect.objectContaining({eventType:'CHECKLIST_LATE',actionState:'required'})]});
+ const taskId=String(notices[0].source_id);
+ expect(await run(self,{kind:'CHECK_ITEM',taskId,expectedRevision:1,itemId,checked:true})).toMatchObject({status:'committed'});
+ expect(await run(self,{kind:'COMPLETE',taskId,expectedRevision:2})).toMatchObject({status:'committed'});
+ expect(await readChecklistReminderSource(taskId,db.executor)).toBeNull();
+ expect(await state.check(intent!,'alice',new Date())).toMatchObject({deliverable:false});
+});
+it('due-soon reminder expires at the due instant and late reminder has a distinct durable identity',async()=>{
+ const {task}=await setup();
+ await q("INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('due-schedule','loc-1',$1,'PUBLISHED','owner')",[weekStartFor(today)]);
+ await q("INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('due-shift','due-schedule','alice',$1,'08:00','16:00')",[today]);
+ const source=await readChecklistReminderSource(task.id,db.executor);expect(source).not.toBeNull();if(!source)throw Error('source');
+ const due=checklistReminderIntent(source,new Date(Date.parse(source.dueAt)-30*60000),'test'),late=checklistReminderIntent(source,new Date(Date.parse(source.dueAt)+1000),'test');
+ expect(due).toMatchObject({type:'CHECKLIST_DUE',expiresAt:source.dueAt});expect(late).toMatchObject({type:'CHECKLIST_LATE',expiresAt:source.expiresAt});expect(due?.eventKey).not.toBe(late?.eventKey);
+ await q("UPDATE employees SET active=false WHERE id='alice'");expect(await readChecklistReminderSource(task.id,db.executor)).toBeNull();
 });

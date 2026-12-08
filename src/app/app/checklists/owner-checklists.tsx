@@ -13,7 +13,7 @@ import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {CorpBody, CorpCard} from '@/components/corp/corp';
 import {BBusyLabel, BChip, BState} from '@/components/owner-b/b-kit';
 import {run} from './checklists-run';
-import type {StaffTask, TaskDraft, TaskTemplate} from '@/lib/staff-tasks/types';
+import type {StaffTask, StaffTaskCommand, TaskDraft, TaskTemplate} from '@/lib/staff-tasks/types';
 import type {PortalLang} from '@/lib/i18n/portal-lang';
 import {CHECKLISTS_COPY, type ChecklistsCopy} from './checklists-copy';
 import {addDays, checklistState, clean, clockAt, clockOf, dayLabel, draftProblems, isOverdue, longDay, needsDays, personName,
@@ -30,7 +30,7 @@ type Outcome = {tone: 'green' | 'amber' | 'red'; text: string};
 export function OwnerChecklists({data, authority, timeZone, date, today, lang, readAt}: {data: OwnerChecklistsData | null; authority: string; timeZone: string; date: string; today: string; lang: PortalLang; readAt: string}) {
   const t = CHECKLISTS_COPY[lang], router = useRouter();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [editing, setEditing] = useState(false), [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false), [editingTemplate, setEditingTemplate] = useState<TaskTemplate | null>(null), [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const outcomeRef = useRef<HTMLDivElement>(null), newButton = useRef<HTMLButtonElement>(null);
   const report = (o: Outcome) => { setOutcome(o); router.refresh(); requestAnimationFrame(() => outcomeRef.current?.focus()); };
@@ -92,19 +92,19 @@ export function OwnerChecklists({data, authority, timeZone, date, today, lang, r
         </div>) : <CorpBody><p className="ck-none">{t.noneThisDay}</p></CorpBody>}
       </CorpCard>
       <CorpCard id="checklists-templates" label={t.yours} count={templates.length || undefined}>
-        {editing ? <CorpBody><Editor t={t} lang={lang} places={data.places} people={data.people} today={today} authority={authority}
-          onDone={o => { setEditing(false); report(o); requestAnimationFrame(() => newButton.current?.focus()); }}
-          onCancel={() => { setEditing(false); requestAnimationFrame(() => newButton.current?.focus()); }}/></CorpBody>
+        {editing ? <CorpBody><Editor key={editingTemplate?.id ?? "new"} template={editingTemplate} t={t} lang={lang} places={data.places} people={data.people} today={today} authority={authority}
+          onDone={o => { setEditing(false); setEditingTemplate(null); report(o); requestAnimationFrame(() => newButton.current?.focus()); }}
+          onCancel={() => { setEditing(false); setEditingTemplate(null); requestAnimationFrame(() => newButton.current?.focus()); }}/></CorpBody>
         : <ul className="c-rows ck-rows"><li><button ref={newButton} type="button" className="c-row ck-new" onClick={() => { setEditing(true); setOutcome(null); }}>
             <span className="ck-new__plus" aria-hidden="true"><PlusIcon weight="bold"/></span>
             <span className="c-row__main"><span className="c-row__title">{t.newChecklist}</span><span className="c-row__detail"><span>{t.newLine}</span></span></span>
           </button></li></ul>}
-        <ul className="c-rows ck-rows" aria-label={t.yours}>
+        {!editing ? <ul className="c-rows ck-rows" aria-label={t.yours}>
           {templates.map(template => <li key={template.id}>
             <TemplateRow template={template} person={person(template.draft.assigneeId)} place={place(template.draft.locationId)} t={t} lang={lang} authority={authority}
-              open={open === template.id} onToggle={() => setOpen(open === template.id ? null : template.id)} report={report} fail={fail}/>
+              onEdit={() => { setEditingTemplate(template); setEditing(true); }} open={open === template.id} onToggle={() => setOpen(open === template.id ? null : template.id)} report={report} fail={fail}/>
           </li>)}
-        </ul>
+        </ul> : null}
       </CorpCard>
     </>}
   </>;
@@ -161,7 +161,7 @@ function TaskRow({task, person, doneBy, place, t, lang, timeZone, now, authority
 }
 
 /** One checklist: who, where, when, its items; Stop this checklist, asked first. */
-function TemplateRow({template, person, place, t, lang, authority, open, onToggle, report, fail}: RowProps & {template: TaskTemplate; person?: Person; place?: string}) {
+function TemplateRow({template, person, place, t, lang, authority, open, onToggle, report, fail, onEdit}: RowProps & {onEdit: () => void; template: TaskTemplate; person?: Person; place?: string}) {
   const id = useId(), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState<Outcome | null>(null);
   const trigger = useRef<HTMLButtonElement>(null), back = () => requestAnimationFrame(() => trigger.current?.focus());
   const d = template.draft;
@@ -189,7 +189,7 @@ function TemplateRow({template, person, place, t, lang, authority, open, onToggl
           <button type="button" className="c-btn c-btn--danger" disabled={busy} aria-busy={busy || undefined} onClick={stop} autoFocus><BBusyLabel busy={busy} busyLabel={t.saving}>{t.stopConfirm}</BBusyLabel></button>
           <button type="button" className="c-btn c-btn--secondary" disabled={busy} onClick={() => { setAsking(false); back(); }}>{t.keep}</button>
         </div>
-      </div> : <div className="ck-actions"><button ref={trigger} type="button" className="c-btn c-btn--secondary ck-danger" onClick={() => setAsking(true)}>{t.stop}</button></div>}
+      </div> : <div className="ck-actions"><button type="button" className="c-btn c-btn--secondary" onClick={onEdit}>{t.edit}</button><button ref={trigger} type="button" className="c-btn c-btn--secondary ck-danger" onClick={() => setAsking(true)}>{t.stop}</button></div>}
     </div> : null}
   </div>;
 }
@@ -199,14 +199,17 @@ const blankItem = (): Item => ({id: crypto.randomUUID(), label: ''});
 
 /** New checklist: a starter fills the name, time and four items; Location and Who does it keep to the people who work
  * there; Every day, Some days (Monday first) or Once; items in order. Field errors show after the first Create. */
-function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {t: ChecklistsCopy; lang: PortalLang; places: Place[]; people: Person[]; today: string; authority: string; onDone: (o: Outcome) => void; onCancel: () => void}) {
+function Editor({template, t, lang, places, people, today, authority, onDone, onCancel}: {template: TaskTemplate | null; t: ChecklistsCopy; lang: PortalLang; places: Place[]; people: Person[]; today: string; authority: string; onDone: (o: Outcome) => void; onCancel: () => void}) {
   const id = useId();
-  const [title, setTitle] = useState(''), [placeId, setPlaceId] = useState(places.length === 1 ? places[0].id : ''), [personId, setPersonId] = useState('');
-  const [frequency, setFrequency] = useState<'DAILY' | 'WEEKLY' | 'ONCE'>('DAILY'), [weekdays, setWeekdays] = useState<number[]>([]);
-  const [startDate, setStartDate] = useState(today), [dueTime, setDueTime] = useState('09:00');
-  const [items, setItems] = useState<Item[]>([blankItem()]), [note, setNote] = useState('');
+  const initial=template?.draft;
+  const [title, setTitle] = useState(initial?.title ?? ''), [placeId, setPlaceId] = useState(initial?.locationId ?? (places.length === 1 ? places[0].id : '')), [personId, setPersonId] = useState(initial?.assigneeId ?? '');
+  const [frequency, setFrequency] = useState<'DAILY' | 'WEEKLY' | 'ONCE'>(initial?.schedule.frequency ?? 'DAILY'), [weekdays, setWeekdays] = useState<number[]>(initial?.schedule.weekdays ?? []);
+  const [startDate, setStartDate] = useState(initial?.schedule.startDate ?? today), [dueTime, setDueTime] = useState(initial?.schedule.dueTime ?? '09:00');
+  const [reminder,setReminder]=useState<number|null>(initial ? initial.reminderMinutesBefore : 60);
+  const [items, setItems] = useState<Item[]>(initial?.checklist ?? [blankItem()]), [note, setNote] = useState(initial?.description ?? '');
   const [showErrors, setShowErrors] = useState(false), [phase, setPhase] = useState<'idle' | 'saving' | 'planning'>('idle'), [problem, setProblem] = useState<Outcome | null>(null);
-  const ids = useRef<{template: string | null}>({template: null});
+  const ids = useRef<{template: string | null; command?: StaffTaskCommand}>({template: template?.id ?? null});
+  const [unconfirmed,setUnconfirmed]=useState(false);
   const here = placeId ? people.filter(p => worksAt(p, placeId)) : [];
   const starter = (kind: 'opening' | 'closing') => {
     const names = [t.opening, t.closing], labels = t.starters[kind];
@@ -215,7 +218,7 @@ function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {
   };
   const draft: TaskDraft = {title: clean(title), description: clean(note, true), locationId: placeId, assigneeId: personId,
     checklist: items.map(i => ({id: i.id, label: clean(i.label)})).filter(i => i.label),
-    schedule: {frequency, startDate, endDate: null, weekdays: frequency === 'WEEKLY' ? [...weekdays].sort((a, b) => a - b) : [], dueTime}, reminderMinutesBefore: null};
+    schedule: {frequency, startDate, endDate: initial?.schedule.endDate ?? null, weekdays: frequency === 'WEEKLY' ? [...weekdays].sort((a, b) => a - b) : [], dueTime}, reminderMinutesBefore: reminder};
   const problems = draftProblems(draft);
   const err = (p: DraftProblem) => showErrors && problems.includes(p);
   const errLine = (p: DraftProblem, text: string) => err(p) ? <p className="c-field__error" id={`${id}-${p}-error`} role="alert"><WarningCircleIcon weight="fill" aria-hidden="true"/>{text}</p> : null;
@@ -229,11 +232,17 @@ function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {
     // The checklist's ID is kept until the server answers, so saving again after a lost answer saves it once.
     ids.current.template ??= crypto.randomUUID();
     const templateId = ids.current.template;
-    const created = await run({kind: 'CREATE_TEMPLATE', operationId: crypto.randomUUID(), authority, templateId, draft});
+    ids.current.command ??= template ? {kind:'REVISE_TEMPLATE',operationId:crypto.randomUUID(),authority,templateId,expectedRevision:template.revision,draft} : {kind:'CREATE_TEMPLATE',operationId:crypto.randomUUID(),authority,templateId,draft};
+    const created = await run(ids.current.command);
     if (!created.ok) {
-      if (created.problem !== 'unconfirmed' && created.problem !== 'offline') ids.current.template = null;
+      if(template && created.problem==='changed'){onDone({tone:'amber',text:problemText(created.problem,t,true)});return;}
+      const uncertain=created.problem === 'unconfirmed' || created.problem === 'offline';
+      setUnconfirmed(uncertain);
+      if (!uncertain) ids.current.command = undefined;
       setPhase('idle'); setProblem({tone: problemTone(created.problem), text: problemText(created.problem, t, true)}); return;
     }
+    setUnconfirmed(false);
+    if(template){onDone({tone:'green',text:t.updated});return;}
     setPhase('planning');
     let revision = created.revision;
     for (let round = 0; round < 3; round++) {
@@ -247,14 +256,15 @@ function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {
     onDone({tone: 'green', text: who ? t.createdFor(who) : t.created});
   }
   const busy = phase !== 'idle';
-  return <form id={`${id}-form`} className="ck-editor" noValidate onSubmit={save} aria-busy={busy || undefined} aria-label={t.newChecklist}>
-    <fieldset className="ck-editor__fields" disabled={busy}>
-      <legend className="ck-editor__title">{t.newChecklist}</legend>
+  return <form id={`${id}-form`} className="ck-editor" noValidate onSubmit={save} aria-busy={busy || undefined} aria-label={template ? t.edit : t.newChecklist}>
+    <fieldset className="ck-editor__fields" disabled={busy || unconfirmed}>
+      <legend className="ck-editor__title">{template ? t.edit : t.newChecklist}</legend>
+      {template ? <p className="ck-hint">{t.editLine}</p> : null}
       <div className="ck-starters" role="group" aria-label={t.startFrom}><span className="ck-label">{t.startFrom}</span>
         <button type="button" className="ck-chip" onClick={() => starter('opening')}>{t.opening}</button>
         <button type="button" className="ck-chip" onClick={() => starter('closing')}>{t.closing}</button></div>
       <div className="c-field"><label className="c-field__label" htmlFor={`${id}-name`}>{t.name}</label>
-        <input className="c-in" id={`${id}-name`} value={title} maxLength={120} placeholder={t.namePrompt} autoComplete="off" onChange={e => setTitle(e.target.value)} {...invalid('title')}/>{errLine('title', t.errors.title)}</div>
+        <input className="c-in" id={`${id}-name`} autoFocus={!!template} value={title} maxLength={120} placeholder={t.namePrompt} autoComplete="off" onChange={e => setTitle(e.target.value)} {...invalid('title')}/>{errLine('title', t.errors.title)}</div>
       <div className="ck-pair">
         <div className="c-field"><label className="c-field__label" htmlFor={`${id}-place`}>{t.location}</label>
           <select className="c-in" id={`${id}-place`} value={placeId} onChange={e => { setPlaceId(e.target.value); if (!people.some(p => p.id === personId && worksAt(p, e.target.value))) setPersonId(''); }} {...invalid('place')}>
@@ -275,7 +285,7 @@ function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {
       </div>{errLine('weekdays', t.errors.weekdays)}</div> : null}
       <div className="ck-pair">
         <div className="c-field"><label className="c-field__label" htmlFor={`${id}-start`}>{frequency === 'ONCE' ? t.day : t.starts}</label>
-          <input className="c-in" id={`${id}-start`} type="date" min={today} max={addDays(today, 365)} value={startDate} onChange={e => setStartDate(e.target.value || today)}/></div>
+          <input className="c-in" id={`${id}-start`} type="date" min={initial?.schedule.startDate ?? today} max={addDays(today, 365)} value={startDate} onChange={e => setStartDate(e.target.value || today)}/></div>
         <div className="c-field"><label className="c-field__label" htmlFor={`${id}-due`}>{t.dueTime}</label>
           <input className="c-in" id={`${id}-due`} type="time" step={300} value={dueTime} onChange={e => setDueTime(e.target.value || '09:00')}/></div>
       </div>
@@ -296,12 +306,16 @@ function Editor({t, lang, places, people, today, authority, onDone, onCancel}: {
         </ol>
         {items.length < 30 ? <button type="button" className="ck-add" onClick={() => { const n = blankItem(); setItems(l => [...l, n]); requestAnimationFrame(() => document.getElementById(`${id}-item-${n.id}`)?.focus()); }}><PlusIcon weight="bold" aria-hidden="true"/>{t.addItem}</button> : null}
         {errLine('items', t.errors.items)}{errLine('itemTooLong', t.errors.itemTooLong)}</div>
+      <div className="c-field"><label className="c-field__label" htmlFor={`${id}-reminder`}>{t.reminder}</label>
+        <select className="c-in" id={`${id}-reminder`} value={reminder ?? ''} onChange={e=>setReminder(e.target.value===''?null:Number(e.target.value))}>
+          <option value="">{t.noReminder}</option>{[15,30,60].map(minutes=><option value={minutes} key={minutes}>{t.reminderBefore(minutes)}</option>)}
+        </select></div>
       <div className="c-field"><label className="c-field__label" htmlFor={`${id}-note`}>{t.note} <span className="ck-opt">{t.optional}</span></label>
         <textarea className="c-in" id={`${id}-note`} rows={3} maxLength={2000} value={note} placeholder={t.notePrompt} onChange={e => setNote(e.target.value)} {...invalid('note')}/>{errLine('note', t.errors.note)}</div>
     </fieldset>
     {problem ? <ResultLine tone={problem.tone}>{problem.text}</ResultLine> : null}
     <div className="ck-actions">
-      <button className="c-btn" type="submit" disabled={busy} aria-busy={busy || undefined}><BBusyLabel busy={busy} busyLabel={phase === 'planning' ? t.planning : t.saving}>{t.create}</BBusyLabel></button>
+      <button className="c-btn" type="submit" disabled={busy} aria-busy={busy || undefined}><BBusyLabel busy={busy} busyLabel={phase === 'planning' ? t.planning : t.saving}>{template ? t.save : t.create}</BBusyLabel></button>
       <button className="c-btn c-btn--secondary" type="button" disabled={busy} onClick={onCancel}>{t.cancel}</button>
     </div>
   </form>;

@@ -8,7 +8,7 @@ import { FACE_ALERT_EVENT } from '@/lib/clocker/face-verification/contracts';
  * in the person's language, as the web list does. Nothing here grants access: every item came from the guarded read.
  */
 /** The item's fixed category. Owner-only kinds come from the Owner list's fixed labels, which name the source kind. */
-export type NativeInboxKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'SELF_TEST' | 'COMMUNICATION'
+export type NativeInboxKind = 'STAFF_TASK' | 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'SELF_TEST' | 'COMMUNICATION'
   | 'PAYROLL_STATEMENT' | 'MANAGER_SUMMARY' | 'PAYROLL_PREPARATION' | 'MISSED_CLOCK_IN' | 'CLOCKER_PHOTO';
 
 const OWNER_KINDS: Readonly<Record<string, NativeInboxKind>> = {
@@ -82,6 +82,7 @@ export function nativeDestination(path: string, role: 'OWNER' | 'EMPLOYEE'): Nat
   try { url = new URL(path, 'https://nevora.invalid'); } catch { return { screen: 'none' }; }
   const week = url.searchParams.get('week');
   switch (url.pathname) {
+    case '/app/checklists':
     case '/app':
     case '/app/inbox':
       return { screen: 'home' };

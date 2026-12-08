@@ -1,3 +1,4 @@
+import {checklistSourceSql} from '../staff-tasks/maintenance.server';
 import {notificationVisibleCandidateSql} from './notification-operational-sql';
 import {notificationListPresentation} from '../notifications/list-presentation';
 import {addDays,isValidIsoDate} from '../date-utils';
@@ -44,6 +45,7 @@ const ownTimeOffDetailSql=(p:string[])=>`SELECT jsonb_build_object('id',id,'stat
 type CommunicationStatus={version:string;requirement:string;acknowledged:boolean};
 export function projectNotificationDisplayState(source:SourceSnapshot,employeeId:string,read:boolean|null,communication:CommunicationStatus|null):Pick<EmployeeNotificationItem,'reviewState'|'actionState'>{
  const reviewState=read===null?'unavailable':read?'read':'unread';
+ if(source.kind==='STAFF_TASK')return {reviewState,actionState:'required'};
  if(source.kind==='SCHEDULE'){
   const ack=source.employeePublications?.[employeeId]?.acknowledgement;
   return !ack?{reviewState,actionState:'unavailable'}:ack.acknowledged?{reviewState:'confirmed',actionState:'complete'}:{reviewState,actionState:ack.needsAcknowledgement?'required':'none'};
@@ -71,6 +73,7 @@ type Template={name:string;args:number;sql:(args:string[])=>string;clockField?:'
 /** Finite canonical SELECT templates only. No SQL rewriting, arbitrary query
  * acceptance, mutation statements, or network/executor fallback during replay. */
 const templates:Template[]=[
+ {name:'checklist',args:1,sql:p=>checklistSourceSql+` AND i.id=${p[0]}::uuid`},
  {name:'presentationInstalled',args:0,sql:()=>"SELECT to_regclass('nevora_workspace_presentation_revisions') IS NOT NULL AS installed"},
  {name:'presentation',args:1,sql:p=>activePresentationSql(p[0])},
  {name:'ownReceipt',args:5,sql:ownReceiptSql},

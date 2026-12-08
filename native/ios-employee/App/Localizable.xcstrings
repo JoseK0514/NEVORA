@@ -20611,6 +20611,106 @@
           }
         }
       }
+    },
+    "Edit checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar lista"
+          }
+        }
+      }
+    },
+    "Checklist updated.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista actualizada."
+          }
+        }
+      }
+    },
+    "Changes apply to unstarted days from tomorrow. Today and work already started stay unchanged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios aplican desde mañana a los días sin empezar. Hoy y los días ya empezados se conservan."
+          }
+        }
+      }
+    },
+    "Future days that haven’t started will be removed. Today and work already started stay unchanged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitarán los días futuros sin empezar. Hoy y los días ya empezados se conservan."
+          }
+        }
+      }
+    },
+    "Checklist due soon": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista por vencer"
+          }
+        }
+      }
+    },
+    "Checklist overdue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista atrasada"
+          }
+        }
+      }
+    },
+    "Due reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorio de vencimiento"
+          }
+        }
+      }
+    },
+    "No advance reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin recordatorio anticipado"
+          }
+        }
+      }
+    },
+    "%lld minutes before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld minutos antes"
+          }
+        }
+      }
+    },
+    "Checklist stopped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista detenida."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

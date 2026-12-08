@@ -1,3 +1,4 @@
+import {readChecklistReminderSource} from '../staff-tasks/maintenance.server';
 import {notificationOperationalRecipientSql} from './notification-operational-sql';
 import {isOperationalReviewRecipient,operationalNotificationAllowed} from '../notifications/operational-access';
 import {communicationDevelopmentAllowedSql,communicationRecipientAllowedSql} from '../communications/sql';
@@ -98,7 +99,7 @@ export const notificationReadSql = {
       FROM schedule_week_settings WHERE week_start=${week}`,
 };
 
-const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MISSED_CLOCK_IN'];
+const SOURCE_KINDS: readonly SourceKind[] = ['SCHEDULE', 'TIME_OFF', 'EXCHANGE', 'CALLOUT', 'AVAILABILITY', 'MANAGER_SUMMARY', 'SELF_TEST', 'COMMUNICATION', 'PAYROLL_PREPARATION', 'PAYROLL_STATEMENT', 'MISSED_CLOCK_IN','STAFF_TASK'];
 function instant(value: unknown): string | null {
     const time = value instanceof Date ? value.getTime() : Date.parse(String(value));
     return Number.isFinite(time) ? new Date(time).toISOString() : null;
@@ -132,6 +133,7 @@ export function sqlNotificationStateRepository(executor: SqlExecutor = neonNotif
             return {...base,operationalCompany:!!access?.company&&access.id===base.employeeId&&access.role===base.role&&access.active,operationalAuthority:access?.authority};
         },
         async readSource(source) {
+            if(source.kind==='STAFF_TASK')return readChecklistReminderSource(source.id,executor);
             if(source.kind==='PAYROLL_PREPARATION'||source.kind==='PAYROLL_STATEMENT')return null; // Payroll checks use metadata-only authority queries.
             if (source.kind === 'TIME_OFF') {
                 const record = await getTimeOffRequest(source.id, executor);
@@ -299,7 +301,12 @@ export function evaluateNotificationSource(intent: NotificationIntent, recipient
     if (source.kind!==intent.source.kind || source.source.id!==intent.source.id) return rejected(intent,'source_mismatch');
     let expiry = Date.parse(intent.expiresAt);
     let effectiveVersion = source.source.version;
-    if (source.kind==='SCHEDULE') {
+    if (source.kind==='STAFF_TASK') {
+        if (source.employeeId!==recipient.employeeId || !recipient.allowedLocationIds.includes(source.locationId) || intent.purpose!=='REMINDER' || !['CHECKLIST_DUE','CHECKLIST_LATE'].includes(intent.type))return rejected(intent,'checklist_access_lost');
+        if(intent.type==='CHECKLIST_DUE' && (!source.reminderAt || now.getTime()<Date.parse(source.reminderAt) || now.getTime()>=Date.parse(source.dueAt)))return rejected(intent,'checklist_due_resolved');
+        if(intent.type==='CHECKLIST_LATE' && now.getTime()<Date.parse(source.dueAt))return rejected(intent,'checklist_not_late');
+        expiry=Math.min(expiry,Date.parse(intent.type==='CHECKLIST_DUE'?source.dueAt:source.expiresAt));
+    } else if (source.kind==='SCHEDULE') {
         if ([...source.previousShifts,...source.currentShifts].filter(s=>canAccessPublishedAssignment(recipient,s)).some(s=>!Number.isFinite(shiftStart(s)))) return rejected(intent,'invalid_source_boundary');
         const projection = source.employeePublications?.[recipient.employeeId];
         if (!projection) return rejected(intent,'publication_missing');

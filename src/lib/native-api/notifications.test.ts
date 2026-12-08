@@ -67,3 +67,9 @@ it('accepts only {operation: "open", id} with the web link’s id rule', () => {
     expect(parseOpenCommand(bad)).toBeNull();
   }
 });
+
+it('checklist reminders are visible native facts and open Today on Home',()=>{
+ expect(inboxKind(item({eventType:'CHECKLIST_DUE',label:'Checklist due soon'}))).toBe('STAFF_TASK');
+ expect(inboxKind(item({eventType:'CHECKLIST_LATE',label:'Checklist overdue'}))).toBe('STAFF_TASK');
+ expect(nativeDestination('/app/checklists','EMPLOYEE')).toEqual({screen:'home'});
+});
