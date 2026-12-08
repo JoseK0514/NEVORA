@@ -33,6 +33,8 @@ const en = {
   showingSome: (shown: number, total: number) => `Showing ${shown} of ${total} earlier entries`,
   mostRecentFirst: ' · most recent first.', noEarlierEntries: 'No earlier entries.',
   completed: 'Completed', inProgress: 'In progress', now: 'now',
+  // A punch a Clocker tablet saved during an outage and sent later (Dec 8, 2026).
+  recordedOffline: 'Recorded offline', offlineNote: 'A Clocker tablet saved this during an outage, by its own clock.',
   clockIn: 'Clock in', clockOut: 'Clock out', breakWord: 'Break', recordedBreak: ' recorded break', recordedBreakLabel: 'Recorded break', notRecordedYet: 'Not recorded yet',
   elapsed: (entry: string, breaks: string) => `Entry elapsed time: ${entry} · Breaks: ${breaks}`,
   // My time (signature view)
@@ -100,6 +102,7 @@ const es: typeof en = {
   showingSome: (shown: number, total: number) => `Se muestran ${shown} de ${total} registros anteriores`,
   mostRecentFirst: ' · los más recientes primero.', noEarlierEntries: approvedEmployeeTimePanel.es.noEarlierEntries,
   completed: approvedEmployeeTimePanel.es.completed, inProgress: approvedEmployeeTimePanel.es.inProgress, now: approvedEmployeeTimePanel.es.now,
+  recordedOffline: 'Registrado sin conexión', offlineNote: 'Una tableta Clocker lo guardó durante una interrupción, según su propio reloj.',
   clockIn: approvedEmployeeTimePanel.es.clockIn, clockOut: approvedEmployeeTimePanel.es.clockOut, breakWord: approvedEmployeeTimePanel.es.break, recordedBreak: ' de descanso registrado', recordedBreakLabel: approvedEmployeeTimeCorrections.es.recordedBreak, notRecordedYet: approvedEmployeeTimePanel.es.notRecordedYet,
   elapsed: (entry: string, breaks: string) => formatPortalCopy(approvedEmployeeTimePanel.es.entryElapsedTimeElapsedSecondsBreaksBreakSeconds, { elapsedSeconds: entry, breakSeconds: breaks }),
   pay: approvedEmployeeTimePanel.es.pay, timeEntry: approvedEmployeeTimePanel.es.timeEntry, since: ' desde las ', workedToday: approvedEmployeeTimePanel.es.workedToday, nowSep: ' ahora · ', thisWeek: approvedEmployeeTimePanel.es.thisWeek, timecards: approvedEmployeeTimePanel.es.timecards,
