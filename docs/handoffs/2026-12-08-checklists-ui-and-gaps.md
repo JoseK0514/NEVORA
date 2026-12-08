@@ -1,6 +1,6 @@
 # Checklists: screens done, and what's left (December 8, 2026)
 
-Status: open. Items 1 to 6 are for Codex, items 7 and 8 are Claude's, and item 9 waits on Jose. Codex: update this
+Status: open. Items 1 to 6 are for Codex, item 7 is done, item 8 is Claude's, and item 9 waits on Jose. Codex: update this
 line and each item when done.
 
 Contract followed: "Opening and closing checklists" (section 7 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md),
@@ -60,7 +60,12 @@ and the real server (no combined build yet).
 
 ## Next for Claude (UI)
 
-7. Web: sidebar and tab links hold the click while offline (section 9 of the gap picks).
+7. Done (web commit 881329cd6 on claude/clocker-offline-web, local only): offline, any link that would open another
+   NEVORA page (sidebar, tab bar, breadcrumbs, rows, menus, week arrows) and the finder stay on the page, and the
+   shell's offline line says to reconnect and open it again. No service worker needed. Checked in a browser at 1440 and
+   phone width with the browser's offline flag (tap, click, keyboard Enter, finder, hash link, back online). Not
+   covered: a connection that's down while the browser still reports online; that still falls to the browser's page
+   unless device alerts registered the service worker.
 8. Owner Home: claims waiting for confirmation (from the open shifts handoff).
 
 ## For Jose
