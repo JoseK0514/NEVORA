@@ -51,7 +51,7 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
  const [read,setRead]=useState<Read|null>(initial??null),[loading,setLoading]=useState(!initial);
  const sequence=useRef(0);
  const [writing,setWriting]=useState(false),[notice,setNotice]=useState<'failed'|'unknown'|null>(null);
- const command=useRef<OfflineReviewCommand|null>(null),busy=useRef(false);
+ const command=useRef<OfflineReviewCommand|null>(null),busy=useRef(false),refreshButton=useRef<HTMLButtonElement>(null);
  // Drops any read still on its way (leaving the window, or the card going away), so a late answer never reappears.
  const forget=useCallback(()=>{sequence.current++;},[]);
  const load=useCallback(async()=>{
@@ -82,7 +82,7 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
     headers:{'x-nevora-clocker-recovery':'1','content-type':'application/json'},body:JSON.stringify(selection)});
    if(response.status===200||response.status===409||response.status===404){
     command.current=null;
-    if(generation===sequence.current)await load();
+    if(generation===sequence.current){await load();refreshButton.current?.focus();}
    }else if(response.status===202||response.status>=500){
     if(generation===sequence.current)setNotice('unknown');
    }else{
@@ -114,7 +114,7 @@ export function ClockerOfflineReview({timeZone,lang='en',initial}:{timeZone:stri
    </div>}/>;
  };
  return <BCard id="clocker-offline-review" title={t.offlinePunchesTitle} count={ready?.items.length?ready.items.length:undefined}
-  chip={<button type="button" className="b-btn b-btn--quiet ck-text" disabled={loading} onClick={()=>void load()}>{t.refresh}</button>}>
+  chip={<button ref={refreshButton} type="button" className="b-btn b-btn--quiet ck-text" disabled={loading} onClick={()=>void load()}>{t.refresh}</button>}>
   {notice||command.current&&!writing?<p className="b-note" role="status">{notice==='failed'?t.offlineReviewFailed:t.offlineUnknown}
     {command.current?<button className="b-btn b-btn--quiet" type="button" disabled={writing}
       onClick={()=>{if(command.current)void decide(command.current);}}>{t.offlineRetry}</button>:null}</p>:null}

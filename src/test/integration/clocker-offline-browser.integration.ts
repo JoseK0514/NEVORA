@@ -38,7 +38,8 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
     production: true, portalHttpsOrigin: OWNED_COLLAB_ORIGIN, releaseProfile: 'first', clockerPinKey: pinKey.toString('hex'),
     clockerPunchEnabled: true, clockerOfflineEnabled: true, initializeDatabase: ({ executor }) => initialize(executor),
   });
-  const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url}).catch(async error=>{
+  let upstreamUnavailable=false;
+  const proxy=await startOwnedTlsProxy({[OWNED_COLLAB_ORIGIN]:app.url},()=>upstreamUnavailable).catch(async error=>{
     await app.close();
     throw error;
   });
@@ -107,7 +108,11 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
             return JSON.parse(new TextDecoder().decode(bytes)).admissions.some((entry: { picker?: unknown }) => !!entry.picker);
           } finally{db.close();}
         }, undefined, {timeout:5000});
-        await context.setOffline(true);
+        // WebKit’s proxy-backed offline emulation stops the navigation before
+        // service-worker dispatch. Cut the owned upstream instead to exercise
+        // the same worker fallback directly, with no network data available.
+        if(engine==='webkit')upstreamUnavailable=true;
+        else await context.setOffline(true);
         await page.reload({ waitUntil: 'load' });
         await page.locator('[data-clocker-public-shell]').waitFor();
         await select(givenName,'reload');
@@ -131,13 +136,14 @@ it('reloads and opens a fresh offline kiosk page, then verifies the enrolled pic
         expect(stored).toContain('data-clocker-public-shell');
         expect(stored).not.toMatch(/Avery|Blair|Casey|nev_dev_|offline-browser-owner/);
         await page.getByRole('button',{name:'Done',exact:true}).click();
-        await context.setOffline(false);
+        if(engine==='webkit')upstreamUnavailable=false;
+        else await context.setOffline(false);
         await expect.poll(() => app.database.executor.query({text:
           "SELECT action,outcome FROM clocker_offline_punches WHERE device_id=$1 ORDER BY tablet_recorded_at",values:[active.device.id]}),
-        {timeout:15000,interval:150}).toEqual([{action:'CLOCK_IN',outcome:'review_required'},{action:'CLOCK_OUT',outcome:'review_required'}]);
+        {timeout:30000,interval:150}).toEqual([{action:'CLOCK_IN',outcome:'review_required'},{action:'CLOCK_OUT',outcome:'review_required'}]);
         checks.push({ engine, reload: true, newPage: true, picker: true, durablePunches: 2 });
+        await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
       } finally { await browser.close(); }
     }
-    await writeFile(join(evidence,'clocker-reload.json'),JSON.stringify(checks,null,2));
   } finally { try { await proxy.close(); } finally { await app.close(); } }
 });

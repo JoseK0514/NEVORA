@@ -11,7 +11,7 @@ import { OWNED_CENTRAL_BILLING_ORIGIN, OWNED_COLLAB_ORIGIN } from './owned-colla
 
 /** Browser CONNECT proxy for the owned test origins only. The browser keeps its
  * real HTTPS origin, Secure cookies and CORS. This proxy never resolves DNS. */
-export async function startOwnedTlsProxy(mappings: Readonly<Record<string, string>>) {
+export async function startOwnedTlsProxy(mappings: Readonly<Record<string, string>>, unavailable?: () => boolean) {
   const routes = new Map<string, URL>();
   for (const [value, upstream] of Object.entries(mappings)) {
     const origin = new URL(value), socket = new URL(upstream);
@@ -69,6 +69,7 @@ export async function startOwnedTlsProxy(mappings: Readonly<Record<string, strin
         outgoing.writeHead(403).end();
         return;
       }
+      if (unavailable?.()) { outgoing.writeHead(503).end(); return; }
       const headers = { ...incoming.headers, 'x-forwarded-host': host, 'x-forwarded-proto': 'https',
         'x-forwarded-port': '443', 'x-forwarded-for': '127.0.0.1' };
       delete (headers as Record<string, unknown>).forwarded;

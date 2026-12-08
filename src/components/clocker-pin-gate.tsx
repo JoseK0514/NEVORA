@@ -295,6 +295,19 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,of
   if(offlineShell)setReconnectRequested(true);
  });
  useEffect(()=>{
+  if(!offlineShell||!connected||reconnectRequested)return;
+  let live=true;
+  const check=async()=>{
+   if(document.hidden)return;
+   try{
+    const response=await fetch(window.location.pathname,{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(live&&response.ok){void syncNow();setReconnectRequested(true);}
+   }catch{/* Continue offline. */}
+  };
+  const timer=window.setInterval(()=>void check(),5000);
+  return()=>{live=false;window.clearInterval(timer);};
+ },[offlineShell,connected,reconnectRequested,syncNow]);
+ useEffect(()=>{
   if(offlineShell&&reconnectRequested&&connected&&!holding&&!pending&&!offlinePerson&&!offlineStop){
    window.location.reload();
   }
