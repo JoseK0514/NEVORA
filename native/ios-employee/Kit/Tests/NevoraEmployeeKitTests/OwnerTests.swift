@@ -19,6 +19,9 @@ struct OwnerTests {
 
     @Test func decodesTodayWithWorkingNowInStartOrder() throws {
         let today = try JSONDecoder.nevora.decode(OwnerToday.self, from: Data(Self.today.utf8))
+        #expect(today.pendingOpenShiftClaims == nil)
+        let claims = Self.today.replacingOccurrences(of: "\"clockerRegistered\":true", with: "\"clockerRegistered\":true,\"pendingOpenShiftClaims\":3")
+        #expect(try JSONDecoder.nevora.decode(OwnerToday.self, from: Data(claims.utf8)).pendingOpenShiftClaims == 3)
         #expect(today.working.map(\.id) == ["s1", "s2"])
         #expect(today.missed.map(\.employeeName) == ["Rosa Díaz"])
         #expect(today.counts.notClockedIn == 1)

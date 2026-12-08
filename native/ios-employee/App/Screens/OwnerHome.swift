@@ -21,6 +21,7 @@ struct OwnerHomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Companies (by host and Owner) whose setup checklist the Owner put away.
     @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
+    @State private var openShifts: OpenShiftsStore?
     @State private var thisWeek: String?
     @State private var showingPlan = false
     @State private var addingTablet = false
@@ -47,7 +48,10 @@ struct OwnerHomeView: View {
         }
         .navigationDestination(isPresented: $showingPlan) { PlanView() }
         .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) { Task { await store.loadToday() } } }
-        .task { await refresh(initial: true) }
+        .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
+            await refresh(initial: true)
+        }
     }
 
     #if DEBUG
@@ -220,6 +224,19 @@ struct OwnerHomeView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("owner.needs.requests"))))
+        }
+        if let count = t.pendingOpenShiftClaims, count > 0, let openShifts {
+            asks.append(Ask(id: "openShifts", view: AnyView(
+                NavigationLink {
+                    OwnerOpenShiftsView(store: openShifts, schedule: schedule)
+                        .onDisappear { Task { await store.loadToday() } }
+                } label: {
+                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) },
+                            title: count == 1 ? Text("1 claimed shift to confirm") : Text("\(count) claimed shifts to confirm"),
+                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.needs.openShifts"))))
         }
         if fixes > 0 {
             asks.append(Ask(id: "fixes", view: AnyView(

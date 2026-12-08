@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "1 claimed shift to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno reclamado por confirmar"
+          }
+        }
+      }
+    },
+    "%lld claimed shifts to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos reclamados por confirmar"
+          }
+        }
+      }
+    },
     "%@": {
       "localizations": {
         "es": {

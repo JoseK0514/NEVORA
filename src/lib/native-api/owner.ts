@@ -33,6 +33,7 @@ export function projectOwnerToday(today: Extract<Today, { state: 'ready' }>) {
   return {
     state: 'ready' as const, observedAt: instant(today.observedAt), today: today.today, timeZone: today.timeZone,
     clockerRegistered: today.clockerRegistered ?? null,
+    pendingOpenShiftClaims: today.pendingOpenShiftClaims ?? null,
     counts: today.counts,
     shifts: today.shifts.map(shift),
     missed: today.missed.map(shift),

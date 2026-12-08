@@ -32,6 +32,7 @@ public struct OwnerToday: Codable, Equatable, Sendable {
     public let today: String
     public let timeZone: String
     public let clockerRegistered: Bool?
+    public let pendingOpenShiftClaims: Int?
     public let counts: Counts
     public let shifts: [Shift]
     public let missed: [Shift]

@@ -61,6 +61,11 @@ entry_rows AS (
 )
 SELECT jsonb_build_object('observedAt',o.at,'expiresAt',(SELECT expires_at FROM employee_sessions WHERE token_hash=$2),'timeZone',$3::text,'today',d.today::text,
  'clockerRegistered',rc.total>0,
+ 'pendingOpenShiftClaims',(SELECT count(*) FROM manager_open_shifts os
+   JOIN shifts sh ON sh.id=os.assignment_id AND sh.employee_id=os.claimed_by
+   WHERE os.workspace_id=$1 AND os.location_id IN (SELECT id FROM scope)
+     AND os.assignment_visibility='pending' AND sh.requires_owner_confirmation
+     AND NOT EXISTS(SELECT 1 FROM schedule_publication_revision_shifts r WHERE r.source_shift_id=os.assignment_id)),
  'setupProgress',jsonb_build_object(
   'teamSize',(SELECT count(*) FROM employees e WHERE e.active AND e.primary_location_id IN(SELECT id FROM scope)),
   'publishedSchedule',EXISTS(SELECT 1 FROM schedule_publication_revision_shifts sh WHERE sh.location_id IN(SELECT id FROM scope)),
