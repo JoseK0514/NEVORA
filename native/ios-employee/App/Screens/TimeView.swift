@@ -311,11 +311,8 @@ struct EntryRow: View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         HStack(alignment: .center, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 0) {
-                    Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
-                    Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(18, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
-                }
-                .frame(minWidth: 36)
+                // Schedule's day key, so the two week lists read the same ("MON 7", not "Mon 7" in a smaller size).
+                DayKey(day: day, today: false)
                 details.frame(maxWidth: .infinity, alignment: .leading)
             }
             Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
@@ -327,8 +324,9 @@ struct EntryRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+            RangeTitle(start: Format.clock(entry.startAt, timeZone: timeZone),
+                       end: entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))
+                .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
             (Text(verbatim: Format.duration(seconds: entry.seconds)).foregroundStyle(NV.Color.ink).fontWeight(.semibold)
                 + Text(verbatim: showsLocation ? " · \(entry.locationName)" : "").foregroundStyle(NV.Color.grey))
                 .font(NV.Font.meta).monospacedDigit().fixedSize(horizontal: false, vertical: true)

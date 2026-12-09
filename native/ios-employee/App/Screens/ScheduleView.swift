@@ -363,7 +363,7 @@ struct ShiftRow: View {
 
     private var time: some View {
         let callout = shift.calloutApproved == true
-        return Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
+        return RangeTitle(start: Format.time(shift.startTime), end: Format.time(shift.endTime))
             .font(NV.Font.rowTitle).monospacedDigit()
             .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
             .strikethrough(callout, color: NV.Color.grey)
