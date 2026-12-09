@@ -57,8 +57,6 @@ struct OwnerTabs: View {
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
                 .tag(OwnerTab.more)
         }
-        // The band's light follows the time of day, as on the Employee tabs (Owner round, Dec 8, 2026).
-        .environment(\.heroFollowsDay, true)
         .modifier(OwnerGlanceWriter(ownerId: owner.employee.id, store: store))
         .onChange(of: links.pending, initial: true) {
             switch links.take() {

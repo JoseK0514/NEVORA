@@ -484,7 +484,8 @@ final class OwnerHomeUITests: XCTestCase {
         report(found, "home-lateweek-audit")
     }
 
-    /// The band follows the time of day: Home under the morning and night light, busy day, audited in each.
+    /// Owner keeps the approved day band at every hour: with the morning or night light asked for (as Employee shows it),
+    /// Home still reads and passes its audit. The morning light's top put white text under 4.5:1 on Schedule.
     func test8MorningAndNight() throws {
         let found = Found()
         for light in ["morning", "night"] {
