@@ -1,6 +1,6 @@
 import { expect, it } from '@rstest/core';
 import type { TimecardItem } from '@/lib/timecards/read-model';
-import { parseTimeFix, parseTimecardApproval, parseWeekStart, projectOwnerTimecard, timecardFlags, weekOf } from './owner-timecards';
+import { parseTimeFix, parseTimecardApproval, parseWeekStart, projectOwnerTimecard, projectOwnerTimecardSummary, timecardFlags, weekOf } from './owner-timecards';
 
 const entry = (id: string, startAt: string, endAt: string | null) => ({
   id, locationId: 'loc-1', locationName: 'Calle Loíza', positionId: null, positionName: null, sourceKind: 'RECORDED' as const,
@@ -42,6 +42,13 @@ it('takes a Monday as the week and refuses any other day', () => {
   expect(parseWeekStart('2026-02-30')).toBeUndefined();
   expect(parseWeekStart('21/09/2026')).toBeUndefined();
   expect(weekOf('2026-12-28')).toEqual({ startDate: '2026-12-28', endDate: '2027-01-03' });
+});
+
+it('summarizes only cards still awaiting approval and sums minutes for the ready cards', () => {
+  const cards = [item({ employeeId: 'OWNER', recordedHours: 4 }), item({ state: 'NEEDS_REVIEW' }),
+    item({ issues: ['open_entry'] }), item({ state: 'APPROVED' }), item({ state: 'FINALIZED' })];
+  expect(projectOwnerTimecardSummary(cards, 'OWNER')).toEqual({ ready: 2, held: 1, recordedMinutes: 720 });
+  expect(projectOwnerTimecardSummary([], 'OWNER')).toEqual({ ready: 0, held: 0, recordedMinutes: 0 });
 });
 
 it('reads one approval bound to a revision and source hash, and nothing extra', () => {

@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Availability: when you can work, for one week or your usual week. Monday first, one card per day, each day with any
+/// Availability: when you can work, for one week or your usual week. Monday first, one shared card with a row per day, each day with any
 /// number of periods. Rows grow with the text instead of cropping (iPhone finding), and the save bar stays reachable.
 /// The server keeps the deadline, the lock and the basis check.
 struct AvailabilityView: View {
@@ -27,23 +27,26 @@ struct AvailabilityView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                Picker(selection: $mode) {
-                    Text("One week").tag(Mode.week)
-                    Text("Usual week").tag(Mode.usual)
-                } label: { Text("Which hours") }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("availability.mode")
+                // NEVORA's own switch, in Inter, that stacks at accessibility sizes (defect E-24).
+                QuietSegments(selection: $mode, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
+                    .accessibilityIdentifier("availability.mode")
 
                 if mode == .week, let week { weekBar(week) }
                 if let read {
                     status(read)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
-                    ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
-                        DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
-                            .arrive(day)
+                    // One card for the week, a hairline between days, like a settings list: seven separate cards read
+                    // as seven unrelated things.
+                    CardGroup(dividerInset: NV.Space.inset) {
+                        ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
+                            DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
+                                .arrive(day)
+                        }
                     }
-                } else if let error = selection.flatMap({ store.read($0).error }) {
-                    ScheduleProblem(error: error) { await load() }
+                // One week can't be picked until the usual week has been read (it names next week): if that read
+                // failed, its error shows here, with Try again, instead of a skeleton that never ends.
+                } else if let error = store.read(selection ?? "normal").error {
+                    ScheduleProblem(error: error, failed: Text("Your availability didn’t load.")) { await load() }
                 } else {
                     RowsSkeleton()
                 }
@@ -54,15 +57,14 @@ struct AvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
-        .refreshable { await load() }
+        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar.background(.regularMaterial) } }
+        .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
             Button("Save as unavailable", role: .destructive) { Task { await save(confirmEmpty: true) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
-            if store.read("normal").value == nil { await store.load("normal") }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
@@ -75,8 +77,14 @@ struct AvailabilityView: View {
     }
 
     private func load() async {
-        guard let selection else { return }
         message = nil
+        if selection == nil {
+            // One week needs the usual week first (it says which week is next).
+            await store.load("normal")
+            if week == nil { week = store.read("normal").value?.nextWeek }
+            return // Picking the week loads it (onChange of selection).
+        }
+        guard let selection else { return }
         await store.load(selection)
         adopt()
     }
@@ -126,6 +134,7 @@ struct AvailabilityView: View {
         VStack(spacing: 6) {
             if let problem {
                 Text(Self.problemText(problem)).font(NV.Font.meta).foregroundStyle(NV.Color.red).frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.inPlace)
             }
             Button { if draft.isEmpty { confirmEmpty = true } else { Task { await save(confirmEmpty: false) } } } label: {
                 CommandLabel(phase: phase) { Text("Save availability") }
@@ -136,7 +145,6 @@ struct AvailabilityView: View {
             StillWorking(busy: phase == .busy)
         }
         .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 10).padding(.bottom, 6)
-        .background(.regularMaterial)
     }
 
     private func save(confirmEmpty: Bool) async {
@@ -195,7 +203,7 @@ struct DayHours: View {
             .disabled(locked)
             .accessibilityIdentifier("availability.day.\(day)")
             ForEach(windows.indices, id: \.self) { i in
-                period(i).transition(.opacity.combined(with: .move(edge: .top)))
+                period(i).dropIn()
             }
             if !windows.isEmpty && !locked {
                 Button {
@@ -206,11 +214,14 @@ struct DayHours: View {
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("availability.add.\(day)")
+                .transition(.inPlace)
             }
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
-        .card(padding: 0)
-        .overlay(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous).strokeBorder(hasProblem ? NV.Color.red : .clear, lineWidth: 1.5))
+        // The day with a problem tints pale red inside the shared card; the save bar says what is wrong.
+        .background(hasProblem ? NV.Color.red50 : .clear)
+        .motion(Motion.arrive, value: hasProblem)
+        .rowCard()
     }
 
     private var hasProblem: Bool {

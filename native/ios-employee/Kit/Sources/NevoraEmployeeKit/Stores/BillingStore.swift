@@ -44,6 +44,8 @@ public final class BillingStore {
             await loadPrices(fresh)
         } catch let error as APIError {
             app.handle(error); billing = .failed(error, previous: billing.value)
+        } catch is CancellationError {
+            billing = .cancelled(previous: billing.value)
         } catch {
             billing = .failed(.unavailable, previous: billing.value)
         }

@@ -92,6 +92,9 @@ extension JSONDecoder {
 extension JSONEncoder {
     static let nevora: JSONEncoder = {
         let encoder = JSONEncoder()
+        // One order for the same fields every time, so a request saved on the phone goes out with the exact bytes of
+        // its first try (the server matches retries by operation ID and contents).
+        encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(ISO8601DateFormatter.fractional.string(from: date))

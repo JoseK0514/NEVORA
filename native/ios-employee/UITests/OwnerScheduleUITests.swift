@@ -72,9 +72,14 @@ final class OwnerScheduleUITests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -108,7 +113,7 @@ final class OwnerScheduleUITests: XCTestCase {
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < 80 || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -265,7 +270,7 @@ final class OwnerScheduleUITests: XCTestCase {
         XCTAssertFalse(el(app, "owner.schedule.editor.save").isEnabled, "Save stays off while a conflict blocks it")
         snapshot("schedule-07-editor-conflict")
         try audit(app, "Editor, blocking conflict", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // Edit the draft: make it the lead shift.
         shifts(app, containing: "Draft").firstMatch.tap()
@@ -427,7 +432,7 @@ final class OwnerScheduleUITests: XCTestCase {
         try audit(app, "ES XXXL editor", into: found)
         app.swipeUp(); snapshot("xxxl-es-07-editor-scrolled")
         app.swipeUp(); snapshot("xxxl-es-08-editor-bottom")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         app.swipeDown(); app.swipeDown()
         el(app, "owner.schedule.review").tap()
         XCTAssertTrue(el(app, "owner.schedule.publish.who").waitForExistence(timeout: 15))

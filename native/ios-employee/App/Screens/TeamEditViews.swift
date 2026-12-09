@@ -60,8 +60,8 @@ struct PositionChoice: View {
                 Button { toggle(position.id) } label: {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(on ? NV.Color.teal : NV.Color.card)
-                            .strokeBorder(on ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: 1.5)
+                            .fill(on ? NV.Color.tealFill : NV.Color.card)
+                            .strokeBorder(on ? NV.Color.tealFill : NV.Color.fieldEdge, lineWidth: 1.5)
                             .overlay { if on { Icon("check", size: 12).foregroundStyle(.white) } }
                             .frame(width: 22, height: 22)
                             .accessibilityHidden(true)
@@ -91,6 +91,7 @@ struct EditPersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: PersonEdit
     @State private var opened: PersonEdit
+    @State private var discarding = false
     @State private var fieldProblems: Set<PersonEdit.Field> = []
     @State private var problem: (tone: Tone, text: LocalizedStringKey)?
     @State private var refusals = 0
@@ -104,7 +105,7 @@ struct EditPersonSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: Text("Edit details"), close: { store.discardDraft(); dismiss() }) {
+        SheetScaffold(title: Text("Edit details"), close: { if draft != opened && !store.saving { discarding = true } else { store.discardDraft(); dismiss() } }) {
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
@@ -136,7 +137,7 @@ struct EditPersonSheet: View {
         }
         .motion(Motion.arrive, value: problem.map { "\($0.text)" })
         .feedback(.refused, trigger: refusals)
-        .interactiveDismissDisabled(store.saving || draft != opened)
+        .discardGuard(dirty: draft != opened, busy: store.saving, asking: $discarding) { store.discardDraft(); dismiss() }
         .onAppear { focus = focusEmail ? .email : nil }
         .onChange(of: draft) { old, new in
             if old.firstName != new.firstName { fieldProblems.remove(.firstName) }
@@ -225,7 +226,7 @@ struct EditPersonSheet: View {
     private func refuse(_ message: LocalizedStringKey?, tone: Tone = .warning) {
         refusals += 1
         withMotion(Motion.arrive) { problem = message.map { (tone, $0) } }
-        if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
+        message?.announce()
     }
 }
 
@@ -246,14 +247,14 @@ struct PersonStatusCard: View {
         let busy = store.changingStatus == person.id
         VStack(alignment: .leading, spacing: 0) {
             if !person.active {
-                CardHeader(title: Text("Still to review"))
+                CardHeader(title: Text("Still to review")).transition(.inPlace)
                 if person.followUp.isEmpty {
                     InsetNote(icon: "check", tone: .success, title: Text("Nothing left on the schedule"),
                               detail: Text("No future shifts, open time or corrections."))
                 } else {
                     ForEach(Array(person.followUp.enumerated()), id: \.offset) { index, item in
                         if index > 0 { RowDivider() }
-                        followUpRow(item)
+                        followUpRow(item).transition(.inPlace)
                     }
                 }
                 RowDivider()
@@ -264,6 +265,7 @@ struct PersonStatusCard: View {
                 if person.active {
                     Text("Deactivating signs \(person.firstName) out right away and keeps their history. Their future shifts, open time and final pay still need a look.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                     Button { confirm = true } label: {
                         CommandLabel(phase: busy ? .busy : .idle, tint: NV.Color.red) { Text("Deactivate \(person.firstName)") }
                     }
@@ -276,23 +278,29 @@ struct PersonStatusCard: View {
                     } message: {
                         Text("They’re signed out right away. Their history stays. You still need to review future shifts, open time and final pay.")
                     }
+                    .transition(.inPlace)
                 } else if person.canChangeStatus {
                     if person.locationId == nil, let team {
                         LocationChoice(locations: team.locations, selection: $locationId, identifier: "person.reactivateLocation")
+                            .transition(.inPlace)
                         Text(team.locations.isEmpty ? "An active location is needed before you can reactivate them." : "Their location was closed. Choose an active one first.")
                             .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .transition(.inPlace)
                     }
                     Text("They sign in again after this. Their history is kept.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                     Button { Task { await change(true) } } label: {
                         CommandLabel(phase: busy ? .busy : .idle, tint: NV.Color.ink) { Text("Reactivate \(person.firstName)") }
                     }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(busy || (person.locationId == nil && locationId.isEmpty))
                     .accessibilityIdentifier("person.reactivate")
+                    .transition(.inPlace)
                 } else {
                     Text("Reactivating a Manager isn’t available in the app yet.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                 }
             }
             .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
@@ -360,6 +368,6 @@ struct PersonStatusCard: View {
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
         withMotion(Motion.arrive) { result = (tone, text) }
-        UIAccessibility.post(notification: .announcement, argument: nil)
+        text.announce()
     }
 }

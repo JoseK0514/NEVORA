@@ -29,7 +29,7 @@ struct OwnerHistoryView: View {
         .navigationTitle(Text("History"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.swap, value: store?.kind)
         .navigationDestination(for: CoverRoute.self) { OwnerCoverView(calloutId: $0.calloutId, timeZone: $0.timeZone) }
         .task {
@@ -57,7 +57,7 @@ struct OwnerHistoryView: View {
                         .accessibilityIdentifier("owner.history.empty")
                 }
             } else {
-                list(results, timeZone: history.timeZone).arrive(1)
+                list(results, timeZone: history.timeZone).arrive(1).transition(.inPlace)
             }
             if history.olderTimeOffOnWeb && (store.kind == nil || store.kind == .timeOff) {
                 Button { openURL(app.client.webOrigin.endpoint("/app/requests/hub")) } label: {
@@ -69,6 +69,7 @@ struct OwnerHistoryView: View {
                 .card(padding: 0)
                 .accessibilityHint(Text("Opens in Safari"))
                 .accessibilityIdentifier("owner.history.web")
+                .transition(.inPlace)
             }
         } else if let error = store.history.error {
             LoadProblem(error: error, failed: Text("History didn’t load.")) { await store.load() }
@@ -90,6 +91,7 @@ struct OwnerHistoryView: View {
                         }
                         .buttonStyle(RowPressStyle())
                         .accessibilityHint(Text("Opens Find cover"))
+                        .transition(.inPlace)
                     } else {
                         HistoryRow(item: item, timeZone: timeZone, opens: false)
                     }
@@ -133,10 +135,10 @@ struct HistoryRow: View {
         let what: String = switch item.kind {
         case .timeOff:
             Dotted.join([String(localized: "Time off"), Format.dateRange(item.startDate, item.endDate),
-                         item.startTime.flatMap { s in item.endTime.map { Format.timeRange(s, $0) } }])
-        case .swap: Dotted.join([String(localized: "Swap"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
-        case .cover: Dotted.join([String(localized: "Cover"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
-        case .cantWork: Dotted.join([String(localized: "Can’t work"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
+                         item.startTime.flatMap { s in item.endTime.map { Format.shiftRange(s, $0) } }])
+        case .swap: Dotted.join([String(localized: "Swap"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
+        case .cover: Dotted.join([String(localized: "Cover"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
+        case .cantWork: Dotted.join([String(localized: "Can’t work"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
         case .other: String(localized: "Request")
         }
         let decided: String? = switch (item.ownChange, item.decidedAt, item.decidedBy) {
@@ -242,11 +244,11 @@ struct HistoryKindPicker: View {
         let on = kind == value
         return Button { withMotion(Motion.swap) { kind = value } } label: {
             Text(HistoryText.kind(value)).font(NV.Font.bodySmallStrong)
-                .foregroundStyle(on ? .white : NV.Color.ink)
+                .foregroundStyle(on ? NV.Color.card : NV.Color.ink)
                 .padding(.horizontal, 16).frame(minHeight: NV.target)
                 // The chosen filter is ink: teal means an action (DESIGN.MD).
                 .background(Capsule().fill(on ? NV.Color.ink : NV.Color.card))
-                .overlay(Capsule().strokeBorder(on ? NV.Color.ink : NV.Color.shadow.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(on ? NV.Color.ink : NV.Color.hairline.opacity(0.14)))
                 .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())

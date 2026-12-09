@@ -24,6 +24,7 @@ public struct OwnerToday: Codable, Equatable, Sendable {
         public let firstClockInAt: Date?
         public let late: Bool
         public let lateMinutes: Int?
+        public let minutesSinceStart: Int?
 
         public var isWorking: Bool { status == "clocked_in" || status == "on_break" }
     }

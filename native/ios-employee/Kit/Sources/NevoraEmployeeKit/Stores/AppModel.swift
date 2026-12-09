@@ -32,8 +32,18 @@ public final class AppModel {
         didSet {
             // Every way out (signed out here or elsewhere, password changed, account or company closed) deletes the
             // saved schedule, so the next person on this phone never sees it.
-            if case .signedOut = phase { offlineSchedule.clear(); savedSchedule = nil }
+            if case .signedOut(let reason) = phase {
+                offlineSchedule.clear(); savedSchedule = nil; pending = []
+                // Requests still waiting stay only when the server ended the session or the person changed their
+                // password: they go out when the same person signs in again. Any other way out deletes them.
+                if reason != .sessionEnded && reason != .passwordChanged { pendingStore.clear() }
+            }
             if phase != .unreachable { savedSchedule = nil }
+            // Requests left waiting on this phone come back for the same person only.
+            if case .signedIn(let me) = phase {
+                if case .signedIn(let before) = oldValue, before.employee.id == me.employee.id {} else { readPending() }
+            }
+            if case .signedInOwner = phase { pending = [] }
         }
     }
     public let client: APIClient
@@ -50,11 +60,20 @@ public final class AppModel {
     public let offlineSchedule: OfflineScheduleStore
     public private(set) var savedSchedule: OfflineSchedule?
 
+    /// Requests made with no signal, waiting to go out (time off, can't work, time fixes), oldest first.
+    public internal(set) var pending: [PendingRequest] = []
+    /// Counts requests that went out from the phone, so the lists they belong to reload.
+    public internal(set) var pendingDelivered = 0
+    let pendingStore: PendingRequestStore
+    var sendingPending = false
+
     public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory(),
-                offlineSchedule: OfflineScheduleStore = MemoryOfflineScheduleStore()) {
+                offlineSchedule: OfflineScheduleStore = MemoryOfflineScheduleStore(),
+                pendingRequests: PendingRequestStore = MemoryPendingRequestStore()) {
         self.client = client
         self.signInMemory = signInMemory
         self.offlineSchedule = offlineSchedule
+        self.pendingStore = pendingRequests
     }
 
     /// The workplace key the saved schedule is filed under: the company address when NEVORA hosts several, else nil.
@@ -75,7 +94,9 @@ public final class AppModel {
     public var shownId: String? { signedInId ?? savedSchedule?.employeeId }
 
     public func launch() async {
-        guard await client.hasSession else { phase = .signedOut(nil); return }
+        // No session saved. Requests waiting on this phone mean the last one ended (signing out deletes them), so the
+        // app opens as it would have when it ended: sign-in says they're waiting and keeps them for the same person.
+        guard await client.hasSession else { phase = .signedOut(unsentOnPhone > 0 ? .sessionEnded : nil); return }
         await confirm()
     }
 
@@ -100,6 +121,8 @@ public final class AppModel {
             phase = .unreachable
         }
         if phase == .unreachable { await readSavedSchedule() }
+        // NEVORA answered: anything left waiting on the phone goes out now.
+        if me != nil, pending.contains(where: \.isWaiting) { Task { await sendPending() } }
     }
 
     /// NEVORA can't be reached with an Employee's session saved: their kept schedule, if it is theirs and still current.

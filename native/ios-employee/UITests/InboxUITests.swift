@@ -123,10 +123,19 @@ final class InboxUITests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(2) // Let sheets, dialogs and the keyboard settle, so contrast is read from the settled screen.
         snapshot(name) // Before the audit: its text-size pass can move the scroll position.
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             let f = issue.element?.frame ?? .zero
             found.lines.append("\(name): \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "") · y \(Int(f.minY))–\(Int(f.maxY))")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }
@@ -217,7 +226,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "employee-3-list-lower", into: found)
 
         tap(app, "inbox.row.e-4")
-        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la app").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
+        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la aplicación").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
         try audit(app, "employee-4-web-only", into: found)
 
         app.swipeDown(velocity: .fast) // back to the top of the list

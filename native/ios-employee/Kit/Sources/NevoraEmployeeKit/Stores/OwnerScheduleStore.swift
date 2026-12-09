@@ -59,6 +59,7 @@ public final class OwnerScheduleStore {
         weeks[monday] = .loading(previous: previous)
         do { weeks[monday] = .loaded(try await app.client.ownerWeek(monday)) }
         catch let error as APIError { app.handle(error); weeks[monday] = .failed(error, previous: previous) }
+        catch is CancellationError { weeks[monday] = .cancelled(previous: previous) }
         catch { weeks[monday] = .failed(.unavailable, previous: previous) }
     }
 

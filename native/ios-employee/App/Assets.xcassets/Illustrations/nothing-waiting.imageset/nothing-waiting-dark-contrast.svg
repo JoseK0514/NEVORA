@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<!-- NEVORA illustration (dark, Increased Contrast): no requests waiting. Original SVG by Claude, Dec 7 2026. -->
+
+
+<path d="M30 170 C90 166 150 171 210 167" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="40" y="44" width="160" height="12" rx="6" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<path d="M40 50 L32 50 M200 50 L208 50" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M64 56 L65 68 C67 72 73 72 75 68 L76 56" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M98 56 L99 68 C101 72 107 72 109 68 L110 56" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M132 56 L133 68 C135 72 141 72 143 68 L144 56" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M166 56 L167 68 C169 72 175 72 177 68 L178 56" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<ellipse cx="120" cy="164" rx="30" ry="5" fill="#DCE3E1" opacity="0.12"/>
+<path d="M92 162 C92 156 148 156 148 162 C148 168 92 168 92 162 Z" fill="#D5A143" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 160 L120 92" fill="none" stroke="#DCE3E1" stroke-width="3" stroke-linecap="round"/>
+<path d="M96 148 L142 140 L146 156 L100 162 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94 134 L140 130 L142 146 L96 150 Z" fill="#5C3D37" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M98 120 L144 124 L142 138 L96 136 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104 128 L134 130 M106 144 L130 141" fill="none" stroke="#DCE3E1" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
+<path d="M172 168 L168 146 L192 146 L188 168 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M176 146 L173 112 M184 146 L189 108" fill="none" stroke="#DCE3E1" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M176 146 L173 112" fill="none" stroke="#3FA89E" stroke-width="2" stroke-linecap="round"/>
+<path d="M184 146 L189 108" fill="none" stroke="#5C3D37" stroke-width="2" stroke-linecap="round"/>
+
+</svg>

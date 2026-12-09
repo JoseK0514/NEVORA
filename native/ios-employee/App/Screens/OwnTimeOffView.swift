@@ -24,7 +24,7 @@ struct OwnTimeOffView: View {
         .navigationTitle(Text("Your time off"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.list.value)
         .motion(Motion.arrive, value: saved)
         .feedback(.done, trigger: saved) { _, now in now }
@@ -58,16 +58,18 @@ struct OwnTimeOffView: View {
                     .accessibilityIdentifier("ownTimeOff.saved")
             }
             if list.enabled {
-                add.arrive(0)
+                add.arrive(0).transition(.inPlace)
             } else {
                 InsetNote(icon: "info", title: Text("Time off is turned off for your company."), detail: Text("Turn it on from NEVORA on the web."))
                     .card(padding: 0).arrive(0).accessibilityIdentifier("ownTimeOff.disabled")
+                    .transition(.inPlace)
             }
             let rows = (list.waiting + list.decided).sorted { $0.startDate > $1.startDate }
             if rows.isEmpty {
                 if list.enabled {
                     Moment(art: .timeOffApproved, title: Text("No time off saved"), message: Text("Time off you add for yourself shows here."))
                         .arrive(1).accessibilityIdentifier("ownTimeOff.empty")
+                        .transition(.inPlace)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -77,12 +79,14 @@ struct OwnTimeOffView: View {
                         Button { opened = request } label: { TimeOffRow(request: request) }
                             .buttonStyle(RowPressStyle())
                             .accessibilityIdentifier("ownTimeOff.row.\(request.id)")
+                            .transition(.inPlace)
                     }
                     Spacer().frame(height: 6)
                 }
                 .card(padding: 0).arrive(1)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("ownTimeOff.list")
+                .transition(.inPlace)
             }
         } else if let error = store.list.error {
             LoadProblem(error: error, failed: Text("Your time off didn’t load.")) { await store.load() }

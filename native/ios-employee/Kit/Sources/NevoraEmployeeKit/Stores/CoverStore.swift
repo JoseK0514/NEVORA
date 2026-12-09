@@ -19,6 +19,7 @@ public final class CoverStore {
         cover = .loading(previous: cover.value)
         do { cover = .loaded(try await app.client.ownerCover(calloutId: calloutId)) }
         catch let error as APIError { app.handle(error); cover = .failed(error, previous: cover.value) }
+        catch is CancellationError { cover = .cancelled(previous: cover.value) }
         catch { cover = .failed(.unavailable, previous: cover.value) }
     }
 

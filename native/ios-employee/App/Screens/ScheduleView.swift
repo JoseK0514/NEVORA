@@ -18,8 +18,8 @@ struct ScheduleView: View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar()
-                    HeroTitle(title: Text("Schedule"), sub: Text(verbatim: " ")).padding(.top, 10)
+                    HeroTopBar(help: "confirm")
+                    HeroTitle(title: Text("Schedule"), reserveSub: true).padding(.top, 10)
                 } content: {
                     if let error = store.lastError { ScheduleProblem(error: error, drawing: true) { await store.start() } } else { WeekSkeleton() }
                 }
@@ -46,7 +46,7 @@ struct ScheduleView: View {
                 .scrollPosition(id: $visible)
                 // Each page draws its own hero up through the status bar.
                 .scrollClipDisabled()
-                .background(Color(hex: 0x06403C).ignoresSafeArea())
+                .background(NV.Color.Band.deep.ignoresSafeArea())
             }
         }
         .feedback(.selection, trigger: pageTurns)
@@ -97,13 +97,13 @@ struct DayStrip: View {
                 let works = week?.workedShifts.contains { $0.date == day } ?? false
                 VStack(spacing: 3) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                        .foregroundStyle(on ? NV.Color.teal : .white)
+                        .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                     Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, .semibold, relativeTo: .body)).monospacedDigit()
-                        .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
-                    Circle().fill(works ? (on ? NV.Color.teal : Color.white.opacity(0.55)) : .clear).frame(width: 5, height: 5)
+                        .foregroundStyle(on ? NV.Color.Band.dayInk : .white)
+                    Circle().fill(works ? (on ? NV.Color.bandPillInk : Color.white.opacity(0.55)) : .clear).frame(width: 5, height: 5)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? NV.Color.bandPill : .clear))
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the list below carries the same days at any size.
@@ -136,12 +136,13 @@ struct WeekPage: View {
     var body: some View {
         let state = store.week(weekStart)
         HeroScreen(refresh: { await store.show(weekStart); await openShifts?.load() }) {
-            HeroTopBar()
-            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
+            HeroTopBar(help: "confirm")
+            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             weekCard(state.value).padding(.top, 16)
         } content: {
             if let week = state.value {
-                if let error = state.error, error != .offline {
+                // A real drop says so, with what loaded earlier still showing. (A cancelled read is no error at all.)
+                if let error = state.error {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 let marks = store.marks(week)
@@ -150,7 +151,7 @@ struct WeekPage: View {
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
                 // Open shifts sit on this week and the weeks ahead, never on a week that's over.
                 if let openShifts, let current = store.currentWeekStart, weekStart >= current {
-                    OpenShiftsEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "") { EmployeeOpenShiftsView(store: openShifts) }
+                    PickUpEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "")
                         .arrive(1)
                 }
                 // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week). It
@@ -179,45 +180,17 @@ struct WeekPage: View {
     private func weekCard(_ week: ScheduleWeek?) -> some View {
         let pages = store.pages
         let index = pages.firstIndex(of: weekStart)
-        let current = store.currentWeekStart
         return VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
-                        .foregroundStyle(.white).monospacedDigit()
-                    if weekStart == current {
-                        Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                    } else if let current {
-                        Button { turn(current) } label: {
-                            HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
-                        }
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                        .accessibilityIdentifier(visible ? "schedule.thisWeek" : "")
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                pageButton("caretLeft", label: "Previous week", to: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil })
-                pageButton("caretRight", label: "Next week", to: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil })
-            }
-            .padding(.leading, 8)
+            WeekPager(weekStart: weekStart, current: store.currentWeekStart,
+                      previous: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil },
+                      next: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil },
+                      ids: visible ? "schedule" : nil, turn: turn)
+                .padding(.leading, 8)
             DayStrip(weekStart: weekStart, week: week)
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func pageButton(_ icon: String, label: LocalizedStringKey, to target: String?) -> some View {
-        Button { if let target { turn(target) } } label: {
-            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
-                .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(target == nil ? 0.04 : 0.12)))
-                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(target == nil)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "schedule.previous" : "schedule.next") : "")
+        // Schedule's one feature card (Employee depth B + C, Dec 8): the week you're looking at, in deep teal.
+        .featureCard(padding: 0)
     }
 
     /// What changed for you comes before what might still change. A changed week leads with "Confirm this week": the
@@ -239,12 +212,13 @@ struct WeekPage: View {
                     .disabled(busy)
                     .accessibilityIdentifier(visible ? "schedule.confirm" : "")
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                    .transition(.inPlace)
                 } else if confirmed {
                     CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("Confirmed"),
                             detail: Text("Your manager can see you confirmed this week."), trailing: { EmptyView() })
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier(visible ? "schedule.confirmed" : "")
-                        .transition(.opacity)
+                        .transition(.inPlace)
                 }
                 if (changed || confirmed) && !removed.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
                 if !removed.isEmpty { RemovedShifts(slots: removed) }
@@ -311,7 +285,7 @@ struct DayList: View {
                         Text("Day off").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                         Spacer()
                     }
-                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 56)
+                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                     .accessibilityElement(children: .combine)
                 } else {
                     ForEach(Array(shifts.enumerated()), id: \.element.id) { i, shift in
@@ -391,7 +365,8 @@ struct ShiftRow: View {
 
     private var time: some View {
         let callout = shift.calloutApproved == true
-        return Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
+        return RangeTitle(start: Format.time(shift.startTime),
+                          end: Format.endsNextDay(shift.startTime, shift.endTime) ? "\(Format.time(shift.endTime))\u{00A0}\(Format.nextDay)" : Format.time(shift.endTime))
             .font(NV.Font.rowTitle).monospacedDigit()
             .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
             .strikethrough(callout, color: NV.Color.grey)
@@ -434,8 +409,8 @@ struct ChangeLine: View {
         guard change.kind == .changed else { return Text("New shift") }
         guard let before = change.before else { return Text("Changed") }
         if before.date != shift.date || before.startTime != shift.startTime || before.endTime != shift.endTime {
-            let when = before.date == shift.date ? Format.timeRange(before.startTime, before.endTime)
-                : "\(Format.longDay(before.date)) · \(Format.timeRange(before.startTime, before.endTime))"
+            let when = before.date == shift.date ? Format.shiftRange(before.startTime, before.endTime)
+                : "\(Format.longDay(before.date)) · \(Format.shiftRange(before.startTime, before.endTime))"
             return Text("Changed · was \(when)")
         }
         if !before.locationName.isEmpty, before.locationName != shift.locationName { return Text("Changed · was at \(before.locationName)") }
@@ -455,7 +430,7 @@ struct RemovedShifts: View {
 
     private var detail: Text {
         let lines = slots.map { slot in
-            Dotted.join([Format.longDay(slot.date), Format.timeRange(slot.startTime, slot.endTime), slot.locationName])
+            Dotted.join([Format.longDay(slot.date), Format.shiftRange(slot.startTime, slot.endTime), slot.locationName])
         }
         return Text(verbatim: lines.joined(separator: "\n"))
     }
@@ -465,9 +440,11 @@ struct ScheduleProblem: View {
     let error: APIError
     /// Only Schedule shows the offline drawing; Time and Availability keep the plain panel.
     var drawing = false
+    /// What didn't load, in the worker's words: Time loads hours and Availability loads availability.
+    var failed = Text("Your schedule didn’t load.")
     var retry: () async -> Void
     var body: some View {
-        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), drawing: drawing, retry: retry)
+        LoadProblem(error: error, failed: failed, drawing: drawing, retry: retry)
     }
 }
 

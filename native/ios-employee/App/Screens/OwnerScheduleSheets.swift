@@ -23,6 +23,9 @@ struct ShiftEditorSheet: View {
     @State private var problem: Problem?
     /// The shift was deleted by someone else while this sheet was open.
     @State private var gone = false
+    /// The values the sheet opened with, to ask before discarding typed changes.
+    @State private var opened: ShiftDraft?
+    @State private var discarding = false
 
     init(request: EditorRequest, week: OwnerWeek, store: OwnerScheduleStore, report: @escaping (Outcome) -> Void, delete: @escaping (OwnerShift) -> Void) {
         self.request = request; self.store = store; self.report = report; self.delete = delete
@@ -53,10 +56,11 @@ struct ShiftEditorSheet: View {
 
     private var blocking: Bool { issues?.contains { $0.blocking } ?? false }
     private var unchanged: Bool { base.map { $0.draft == draft } ?? false }
+    private var dirty: Bool { !gone && phase == .idle && opened.map { $0 != draft } ?? false }
     private var canSave: Bool { draft.isComplete && !blocking && !unchanged && !gone && phase == .idle }
 
     var body: some View {
-        SheetScaffold(title: title, close: { dismiss() }) {
+        SheetScaffold(title: title, close: { if dirty { discarding = true } else { dismiss() } }) {
             if case .move = request.kind {
                 Text("Choose the new day or person. The times stay the same unless you change them.")
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
@@ -88,7 +92,8 @@ struct ShiftEditorSheet: View {
         .motion(Motion.swap, value: issues)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
-        .interactiveDismissDisabled(phase != .idle)
+        .discardGuard(dirty: dirty, busy: phase != .idle, asking: $discarding) { dismiss() }
+        .onAppear { if opened == nil { opened = draft } }
         .task(id: draft) { await check() }
     }
 
@@ -253,6 +258,7 @@ struct ShiftEditorSheet: View {
             if !draft.isComplete {
                 Text(draft.employeeId.isEmpty ? "Choose a person and a day to check this shift." : "Choose a day to check this shift.")
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             } else if checkFailed {
                 Notice(tone: .info, icon: "offline", text: Text("The checks didn’t run. They run again when you save."))
             } else if let issues {
@@ -274,10 +280,12 @@ struct ShiftEditorSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("owner.schedule.issue.\(issue.code)")
+                        .transition(.inPlace)
                     }
                 }
             } else {
                 Text("Checking the schedule").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             }
         }
         .card(padding: 16)
@@ -319,6 +327,7 @@ struct ShiftEditorSheet: View {
                 if let base, let fresh = latest.shifts.first(where: { $0.id == base.id }) {
                     self.base = fresh
                     draft = fresh.draft
+                    opened = fresh.draft
                     problem = .refused(String(localized: "Someone changed this shift while you were editing. The editor now shows their version."))
                 } else {
                     gone = true
@@ -426,7 +435,7 @@ struct CopyWeekSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: row.employeeName ?? String(localized: "Open shift")).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                     Text(verbatim: Dotted.join([row.date.map { Format.weekday($0, style: .abbreviated) },
-                                                row.startTime.flatMap { s in row.endTime.map { Format.timeRange(s, $0) } }, row.locationName]))
+                                                row.startTime.flatMap { s in row.endTime.map { Format.shiftRange(s, $0) } }, row.locationName]))
                         .font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Icon(blocking ? "prohibit" : "warning", size: 13).foregroundStyle(blocking ? NV.Color.red : NV.Color.amber)
@@ -594,7 +603,7 @@ struct PublishReviewSheet: View {
 
     static func line(_ line: ShiftLine, week: OwnerWeek?) -> String {
         let location = (week?.locations.count ?? 0) > 1 ? week?.location(line.locationId)?.shortName : nil
-        return Dotted.join(["\(Format.weekday(line.date, style: .abbreviated)) \(Format.timeRange(line.startTime, line.endTime))", location])
+        return Dotted.join(["\(Format.weekday(line.date, style: .abbreviated)) \(Format.shiftRange(line.startTime, line.endTime))", location])
     }
 
     private func publish(_ value: PublishReview) async {

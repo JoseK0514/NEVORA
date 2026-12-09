@@ -15,8 +15,14 @@ struct OwnerTabs: View {
     @State private var inbox: InboxStore?
     @State private var schedule: OwnerScheduleStore?
     @State private var checklists: OwnerChecklistsStore?
+    /// One open shifts list for Home and Schedule, so a claim confirmed on Schedule leaves Home at once.
+    @State private var openShifts: OpenShiftsStore?
     /// A week a notification asked to open.
     @State private var openWeek: String?
+    /// A day Home's Today card asked to open, in Schedule's day view.
+    @State private var openDay: String?
+    /// Help, opened from a tab's top bar to that tab's topic.
+    @State private var helping: HelpRequest?
     @State private var showingInbox = false
     @State private var turn = PageTurn()
     /// Raised by Home's setup checklist to open Add person on the Team tab.
@@ -25,15 +31,19 @@ struct OwnerTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                if let store, let team, let inbox, let schedule, let checklists {
-                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, checklists: checklists, tab: $tab, inbox: inbox,
+                if let store, let team, let inbox, let schedule, let checklists, let openShifts {
+                    OwnerHomeView(owner: owner, store: store, schedule: schedule, team: team, checklists: checklists, openShifts: openShifts,
+                                  tab: $tab, inbox: inbox,
                                   openInbox: { showingInbox = true }, addPerson: { teamAdds += 1; tab = .team },
-                                  openWeek: { openWeek = $0; tab = .schedule })
+                                  openWeek: { openWeek = $0; tab = .schedule },
+                                  openDay: { openDay = $0; tab = .schedule })
                 }
             }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(OwnerTab.home)
-            NavigationStack { if let schedule { OwnerScheduleView(owner: owner, store: schedule, tab: $tab, openWeek: $openWeek) } }
+            NavigationStack {
+                if let schedule, let openShifts { OwnerScheduleView(owner: owner, store: schedule, openShifts: openShifts, tab: $tab, openWeek: $openWeek, openDay: $openDay) }
+            }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(OwnerTab.schedule)
             NavigationStack { if let store, let schedule { OwnerRequestsView(store: store, schedule: schedule) } }
@@ -62,6 +72,7 @@ struct OwnerTabs: View {
             if inbox == nil { inbox = InboxStore(app: app, owner: true) }
             if schedule == nil { schedule = OwnerScheduleStore(app: app) }
             if checklists == nil { checklists = OwnerChecklistsStore(app: app) }
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox {
@@ -75,6 +86,9 @@ struct OwnerTabs: View {
                 }
             }
         }
+        // Help from each tab's top bar, opened to that tab's topic.
+        .environment(\.openHelp) { helping = HelpRequest(id: $0) }
+        .sheet(item: $helping) { HelpView(role: .owner, topic: $0.id.isEmpty ? nil : $0.id) }
         .environment(\.pageTurn, turn)
         .onChange(of: tab) { old, new in
             let order = OwnerTab.allCases

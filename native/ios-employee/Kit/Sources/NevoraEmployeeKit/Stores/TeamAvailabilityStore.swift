@@ -19,6 +19,7 @@ public final class TeamAvailabilityStore {
             weekStart = read.weekStart
             week = .loaded(read)
         } catch let error as APIError { app.handle(error); week = .failed(error, previous: week.value) }
+        catch is CancellationError { week = .cancelled(previous: week.value) }
         catch { week = .failed(.unavailable, previous: week.value) }
     }
 
@@ -57,6 +58,7 @@ public final class TimeOffBalanceStore {
         balance = .loading(previous: balance.value)
         do { balance = .loaded(try await app.client.timeOffBalance(employeeId: employeeId)) }
         catch let error as APIError { app.handle(error); balance = .failed(error, previous: balance.value) }
+        catch is CancellationError { balance = .cancelled(previous: balance.value) }
         catch { balance = .failed(.unavailable, previous: balance.value) }
     }
 

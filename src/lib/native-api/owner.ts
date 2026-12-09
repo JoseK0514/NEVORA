@@ -25,11 +25,15 @@ function instant(value: string | null | undefined): string | null {
 
 /** Today: who is working now and who missed a clock-in, from the same read as the web's Today. */
 export function projectOwnerToday(today: Extract<Today, { state: 'ready' }>) {
-  const shift = (s: TodayShift) => ({
-    id: s.id, employeeId: s.employeeId, employeeName: s.employeeName, locationName: s.locationName,
-    positionName: s.positionName ?? null, startAt: instant(s.startAt), endAt: instant(s.endAt), status: s.status,
-    firstClockInAt: instant(s.firstClockInAt), late: s.late, lateMinutes: s.lateMinutes ?? null,
-  });
+  const shift = (s: TodayShift) => {
+    const elapsed = Math.floor((Date.parse(today.observedAt) - Date.parse(s.startAt)) / 60_000);
+    return {
+      id: s.id, employeeId: s.employeeId, employeeName: s.employeeName, locationName: s.locationName,
+      positionName: s.positionName ?? null, startAt: instant(s.startAt), endAt: instant(s.endAt), status: s.status,
+      firstClockInAt: instant(s.firstClockInAt), late: s.late, lateMinutes: s.lateMinutes ?? null,
+      ...(s.status === 'not_clocked_in' && elapsed > 0 ? { minutesSinceStart: elapsed } : {}),
+    };
+  };
   return {
     state: 'ready' as const, observedAt: instant(today.observedAt), today: today.today, timeZone: today.timeZone,
     clockerRegistered: today.clockerRegistered ?? null,

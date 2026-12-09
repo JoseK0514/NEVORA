@@ -92,9 +92,14 @@ final class Phase2OwnerUITests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -116,7 +121,20 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 15), what)
         for _ in 0..<6 where !element.isHittable { app.swipeUp() }
         clearOfBar(app, element)
+        clearOfTop(app, element)
         element.tap()
+    }
+
+    /// Scrolls down a little while the control sits just under the navigation bar: a tap there can reach Back, whose
+    /// touch area reaches below the bar (seen after Back restored a scrolled page in Spanish at the largest size).
+    private func clearOfTop(_ app: XCUIApplication, _ element: XCUIElement) {
+        let bar = app.navigationBars.firstMatch
+        guard bar.exists else { return }
+        for _ in 0..<3 where element.frame.midY < bar.frame.maxY + 30 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
     }
 
     /// Scrolls until the control sits clear of the floating tab bar, which otherwise takes a tap on its lower edge.
@@ -138,9 +156,11 @@ final class Phase2OwnerUITests: XCTestCase {
     }
 
     /// Drags down from near the top of the content, twice: the first reaches the top, the second refreshes.
-    private func pullToRefresh(_ app: XCUIApplication) {
+    /// `times: 1` when the page is already at the top: a second pull while the first refresh is still out cancels it,
+    /// and the app reports a cancelled request as offline until the Kit fix lands (main session, after the merge).
+    private func pullToRefresh(_ app: XCUIApplication, times: Int = 2) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        for _ in 0..<2 {
+        for _ in 0..<times {
             start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
                         withVelocity: .default, thenHoldForDuration: 0.4)
         }
@@ -183,12 +203,18 @@ final class Phase2OwnerUITests: XCTestCase {
         // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
         // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
         let lower = screen.minY + (bar - screen.minY) * 0.65
+        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's.
+        let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            if let frame = issue.element?.frame, !keyboard.isNull, keyboard.intersects(frame) {
+                found.lines.append("\(name) (the system keyboard): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -456,7 +482,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "Sent for review").waitForExistence(timeout: 15), "Sent for review")
         snapshot("p2-10-fix-sent")
         try audit(app, "Fix time, sent", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(1)
         back(app)
 
@@ -471,12 +497,12 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "review.recorded").waitForExistence(timeout: 10), "A receipt already on the timecard")
         try audit(app, "Clocker check, recorded", into: found)
         // The review is a sheet: close it, not the screen behind it.
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         tapInView(app, el(app, "recovery.r2"), "A check where the Clocker recorded nothing")
         XCTAssertTrue(el(app, "review.nothing").waitForExistence(timeout: 10), "Nothing recorded")
         snapshot("p2-11b-recovery-nothing")
         try audit(app, "Clocker check, nothing recorded", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         // Show older: Luis's check, where the Clocker didn't know which punch it was, has nothing to open.
         tapInView(app, el(app, "recovery.older"), "Show older")
         let r0 = el(app, "recovery.r0")
@@ -721,7 +747,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "You’re offline. Nothing was saved.").waitForExistence(timeout: 25), "Offline save")
         snapshot("p2-25-deadline-offline")
         knob(["offline": NSNull()])
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
 
         // Export offline: no file.
@@ -777,7 +803,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-09-fix")
         try audit(app, "ES XXXL Fix time", into: found)
         app.swipeUp(); snapshot("xxxl-es-10-fix-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.timecards.recovery"), "Revisiones del Clocker")
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15))
@@ -809,7 +835,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-15-deadline-sheet")
         try audit(app, "ES XXXL Deadline sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-16-deadline-sheet-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.manage.export"), "Exportar horas")
         XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 10))
@@ -828,7 +854,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-21-adjust")
         try audit(app, "ES XXXL Adjust sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-22-adjust-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "person.signInHelp"), "Ayúdale a entrar")
         XCTAssertTrue(el(app, "signInHelp.pin.start").waitForExistence(timeout: 15))
@@ -873,7 +899,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'by you'")).firstMatch.waitForExistence(timeout: 10), "Approved by you")
         XCTAssertFalse(el(app, "timeOff.withdraw").exists, "Nothing to withdraw")
         try audit(app, "Your time off, detail", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // The same days again: the server refuses the overlap and the form says why.
         tapInView(app, el(app, "ownTimeOff.add"), "Add time off again")
@@ -883,7 +909,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "You already have approved time off on these days.").waitForExistence(timeout: 15), "The overlap, in words")
         snapshot("own-04-time-off-overlap")
         try audit(app, "Add time off, overlap", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // History marks it as the Owner's own change.
         back(app)
@@ -918,7 +944,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(text(app, "Sent for review").exists)
         snapshot("own-07-own-fix-saved")
         try audit(app, "Fix time, saved", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(1)
         XCTAssertTrue(el(app, "timecard.fixSent").waitForExistence(timeout: 10), "The person page says it's saved")
         tapInView(app, el(app, "timecard.approve"), "Approve week")
@@ -952,7 +978,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "Clock-out saved").waitForExistence(timeout: 20), "Clock-out saved")
         snapshot("own-10-clock-out-saved")
         try audit(app, "Add clock-out, saved", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(2)
         XCTAssertTrue(until(el(app, "timecard.issues"), "exists == false", 15), "Nothing left to fix before approving")
         XCTAssertTrue(el(app, "timecard.approve").exists, "Pedro's week can be approved now")
@@ -995,7 +1021,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertEqual(el(app, "ownerFix.send").label, "Guardar corrección")
         snapshot("own-es-04-own-fix")
         try audit(app, "ES XXXL Fix time, your own", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         el(app, "week.next").tap(); sleep(2)
         tapInView(app, el(app, "owner.timecard.3"), "Pedro")
@@ -1030,6 +1056,16 @@ final class Phase2OwnerUITests: XCTestCase {
         let found = Found()
         let app = launch()
         try signIn(app)
+        // Home: the claim waits for the Owner, with who took which shift; the row opens Open shifts.
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits for the Owner")
+        XCTAssertTrue(claims.label.contains("Confirm an open shift claim") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
+        snapshot("os-00-home-claim")
+        try audit(app, "Home with a claim to confirm", into: found)
+        tapInView(app, claims, "Confirm an open shift claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "The row opens Open shifts")
+        back(app)
+        XCTAssertTrue(claims.waitForExistence(timeout: 10), "Back on Home")
         tab(app, 1)
         let entry = el(app, "openShifts.entry")
         XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
@@ -1106,6 +1142,11 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "openShifts.settled.os-3").label.contains("Taken by Sofía Marrero"))
         snapshot("os-09-confirmed")
         try audit(app, "Open shifts, confirmed", into: found)
+        // Home and Schedule share one list: the confirmed claim has left Home too.
+        tab(app, 0)
+        XCTAssertTrue(until(el(app, "owner.needs.claims"), "exists == false", 10), "Nothing waits on Home once published")
+        tab(app, 1)
+        XCTAssertTrue(el(app, "openShifts.settled.os-3").waitForExistence(timeout: 10), "Back on Open shifts")
 
         // Turned off for the workspace: Schedule reloads when it shows again and drops the row.
         knob(["deny": "open-shifts"])
@@ -1122,6 +1163,12 @@ final class Phase2OwnerUITests: XCTestCase {
         let found = Found()
         let app = launch(Self.spanishLargest)
         try signIn(app)
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits")
+        XCTAssertTrue(claims.label.contains("Confirma un turno tomado") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
+        for _ in 0..<6 where !claims.isHittable { app.swipeUp(); usleep(400_000) }
+        snapshot("os-es-00-home-claim")
+        try audit(app, "ES XXXL Home with a claim", into: found)
         tab(app, 1)
         let entry = el(app, "openShifts.entry")
         XCTAssertTrue(entry.waitForExistence(timeout: 20))
@@ -1243,7 +1290,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(el(app, "owner.fill.gaps").exists || el(app, "owner.fill.setup").exists, "Nothing short")
         snapshot("fw-08-complete")
         try audit(app, "Fill the week, complete", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         XCTAssertTrue(until(result, "exists == false", 10))
         report(found, "fill-week-audit")
     }
@@ -1760,7 +1807,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("ck-20-empty")
         try audit(app, "Checklists, none yet", into: found)
         knob(["checklists": "unsupported"])
-        pullToRefresh(app)
+        pullToRefresh(app, times: 1)
         XCTAssertTrue(el(app, "checklists.unsupported").waitForExistence(timeout: 15), "An older backend")
         XCTAssertFalse(el(app, "checklists.new").isEnabled, "New checklist is off")
         snapshot("ck-21-unsupported")

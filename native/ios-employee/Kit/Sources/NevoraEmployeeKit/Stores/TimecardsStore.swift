@@ -31,6 +31,7 @@ public final class TimecardsStore {
             loadedAt = Date()
             week = .loaded(read)
         } catch let error as APIError { app.handle(error); week = .failed(error, previous: week.value) }
+        catch is CancellationError { week = .cancelled(previous: week.value) }
         catch { week = .failed(.unavailable, previous: week.value) }
     }
 
@@ -140,6 +141,7 @@ public final class TimecardsStore {
         recovery = .loading(previous: recovery.value)
         do { recovery = .loaded(try await app.client.clockerRecovery()) }
         catch let error as APIError { app.handle(error); recovery = .failed(error, previous: recovery.value) }
+        catch is CancellationError { recovery = .cancelled(previous: recovery.value) }
         catch { recovery = .failed(.unavailable, previous: recovery.value) }
     }
 
@@ -149,6 +151,7 @@ public final class TimecardsStore {
         do { offline = .loaded(try await app.client.offlinePunchReview()) }
         catch APIError.notFound { offline = .loaded(.empty) }
         catch let error as APIError { app.handle(error); offline = .failed(error, previous: offline.value) }
+        catch is CancellationError { offline = .cancelled(previous: offline.value) }
         catch { offline = .failed(.unavailable, previous: offline.value) }
     }
 
@@ -159,6 +162,7 @@ public final class TimecardsStore {
             let older = try await app.client.clockerRecovery(after: cursor)
             recovery = .loaded(ClockerRecoveryPage(requests: page.requests + older.requests, nextCursor: older.nextCursor))
         } catch let error as APIError { app.handle(error); recovery = .failed(error, previous: page) }
+        catch is CancellationError { recovery = .cancelled(previous: page) }
         catch { recovery = .failed(.unavailable, previous: page) }
     }
 

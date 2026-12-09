@@ -7,6 +7,8 @@ import NevoraEmployeeKit
 struct TimecardsView: View {
     /// The workplace's zone: the week's times are read in it.
     let timeZone: String
+    /// The Monday to open on (Home's "Approve timecards" opens last week); nil opens this week.
+    var startWeek: String? = nil
     @Environment(AppModel.self) private var app
     @State private var store: TimecardsStore?
     @State private var confirmingAll = false
@@ -26,13 +28,15 @@ struct TimecardsView: View {
         .navigationTitle(Text("Timecards"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load(); await store?.loadOffline() }
+        .refreshable { await Task { await store?.load(); await store?.loadOffline() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.week.value)
         .motion(Motion.arrive, value: batch?.text)
         .feedback(.done, trigger: approvedAll)
         .task {
             if store == nil { store = TimecardsStore(app: app) }
-            if store?.week.value == nil { await store?.load() }
+            if store?.week.value == nil {
+                if let startWeek { await store?.show(week: startWeek) } else { await store?.load() }
+            }
             // Read here too, so the Clocker checks row can count what's waiting.
             if store?.offline.value == nil { await store?.loadOffline() }
         }
@@ -67,8 +71,8 @@ struct TimecardsView: View {
                 StatePanel(tone: .info, icon: "clock", title: Text("No time recorded this week"))
                     .accessibilityIdentifier("owner.timecards.empty")
             } else {
-                approveAll(week, store: store).arrive(1)
-                people(week, store: store).arrive(2)
+                approveAll(week, store: store).arrive(1).transition(.inPlace)
+                people(week, store: store).arrive(2).transition(.inPlace)
             }
             NavigationLink { ClockerRecoveryView(store: store, timeZone: timeZone) } label: {
                 CardRow(leading: { RowGlyph(name: "timer") }, title: Text("Clocker checks"), detail: Text("Help requests and punches saved offline"), trailing: {
@@ -82,6 +86,7 @@ struct TimecardsView: View {
             .accessibilityValue((store.offline.value?.items.count ?? 0) > 0 ? Text("\(store.offline.value?.items.count ?? 0) to check") : Text(verbatim: ""))
             .card(padding: 0).arrive(3)
             .accessibilityIdentifier("owner.timecards.recovery")
+            .transition(.inPlace)
             StillWorking(busy: !store.approving.isEmpty)
         } else if let error = store.week.error {
             LoadProblem(error: error, failed: Text("Timecards didn’t load.")) { await store.load() }
@@ -115,6 +120,7 @@ struct TimecardsView: View {
                 } message: {
                     Text(verbatim: ListFormatter.localizedString(byJoining: confirmed.map(\.name)))
                 }
+                .transition(.inPlace)
             }
         }
         .card(padding: 18)
@@ -335,7 +341,7 @@ struct TimecardPersonView: View {
                 if let person {
                     header(person).arrive(0)
                     if let fixSent { Notice(tone: .success, text: Text(verbatim: fixSent)).dropIn().accessibilityIdentifier("timecard.fixSent") }
-                    if !person.issues.isEmpty { issues(person).arrive(1) }
+                    if !person.issues.isEmpty { issues(person).arrive(1).transition(.inPlace) }
                     entries(person).arrive(2)
                     if let problem { ProblemNote(problem: problem).dropIn() }
                     action(person).arrive(3)
@@ -354,7 +360,7 @@ struct TimecardPersonView: View {
         .navigationTitle(Text(verbatim: person?.name ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: person)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: done) { _, now in now }
@@ -437,8 +443,10 @@ struct TimecardPersonView: View {
             } message: {
                 Text("\(Format.duration(seconds: person.recordedMinutes * 60)) recorded.")
             }
+            .transition(.inPlace)
         } else if person.blockedBy == .yours {
             InsetNote(icon: "profile", title: Text("This is your own time, so someone else approves it.")).card(padding: 0)
+                .transition(.inPlace)
         }
     }
 
@@ -470,10 +478,7 @@ struct FlowChips: View {
     var body: some View {
         let chips = TimecardText.chips(person, issues: false, own: own)
         if !chips.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
-                VStack(alignment: .leading, spacing: 4) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
-            }
+            FlowRow(spacing: 14, lineGap: 4) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
         }
     }
 }
@@ -512,6 +517,7 @@ struct TimecardEntryRow: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(Text("Add clock-out, \(Format.instantDayLong(entry.startAt, timeZone: timeZone))"))
                     .accessibilityIdentifier("timecard.close.\(entry.id)")
+                    .transition(.inPlace)
                 }
                 if canFix {
                     Button(action: fix) {
@@ -521,6 +527,7 @@ struct TimecardEntryRow: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(Text("Fix time, \(Format.instantDayLong(entry.startAt, timeZone: timeZone))"))
                     .accessibilityIdentifier("timecard.fix.\(entry.id)")
+                    .transition(.inPlace)
                 }
             }
             Spacer(minLength: 0)
@@ -532,7 +539,8 @@ struct TimecardEntryRow: View {
     private var range: String {
         let start = Self.unbroken(Format.clock(entry.startAt, timeZone: timeZone))
         guard let end = entry.endAt else { return String(localized: "\(start), not clocked out") }
-        return "\(start)\(Format.rangeDash)\(Self.unbroken(Format.clock(end, timeZone: timeZone)))"
+        let next = Format.instantISODay(entry.startAt, timeZone: timeZone) != Format.instantISODay(end, timeZone: timeZone)
+        return "\(start)\(Format.rangeDash)\(Self.unbroken(Format.clock(end, timeZone: timeZone)))" + (next ? "\u{00A0}\(Format.nextDay)" : "")
     }
 
     /// One time never splits across lines ("12:00 p. m." stays whole); the range can still break at the dash.
@@ -572,9 +580,9 @@ struct OwnerFixTimeSheet: View {
             } else if finished {
                 SentPanel(title: "Sent for review", detail: "Someone other than you and \(person.name) reviews it. Nothing changes on the timecard until then.") { dismiss() }
             } else {
-                DetailRow(label: "Recorded", value: Text(verbatim: recorded)).card(padding: 0)
-                if !entry.breaks.isEmpty { targetPicker }
-                form
+                DetailRow(label: "Recorded", value: Text(verbatim: recorded)).card(padding: 0).transition(.inPlace)
+                if !entry.breaks.isEmpty { targetPicker.transition(.inPlace) }
+                form.transition(.inPlace)
                 if let problem { ProblemNote(problem: problem).dropIn() }
                 Button { Task { await send() } } label: {
                     CommandLabel(phase: store.fixing ? .busy : .idle) { own ? Text("Save fix") : Text("Send for review") }
@@ -582,8 +590,10 @@ struct OwnerFixTimeSheet: View {
                 .buttonStyle(PrimaryButtonStyle(busy: store.fixing))
                 .disabled(store.fixing || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("ownerFix.send")
+                .transition(.inPlace)
                 if own {
                     Text("It’s approved when you save it.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill).frame(maxWidth: .infinity)
+                        .transition(.inPlace)
                 }
                 StillWorking(busy: store.fixing)
             }
@@ -598,7 +608,10 @@ struct OwnerFixTimeSheet: View {
     private var recorded: String {
         let day = Format.instantDayLong(entry.startAt, timeZone: timeZone)
         let s = Format.clock(entry.startAt, timeZone: timeZone)
-        let e = entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "not clocked out")
+        let e = entry.endAt.map { end in
+            Format.clock(end, timeZone: timeZone)
+                + (Format.instantISODay(entry.startAt, timeZone: timeZone) != Format.instantISODay(end, timeZone: timeZone) ? "\u{00A0}\(Format.nextDay)" : "")
+        } ?? String(localized: "not clocked out")
         return "\(day), \(s)\(Format.rangeDash)\(e)"
     }
 
@@ -723,18 +736,19 @@ struct ClockerRecoveryView: View {
                         StatePanel(tone: .success, icon: "checkCircle", title: Text("No Clocker checks"))
                             .accessibilityIdentifier("recovery.empty")
                     } else if !page.requests.isEmpty {
-                        list(page).arrive(0)
+                        list(page).arrive(0).transition(.inPlace)
                         if page.nextCursor != nil {
                             Button("Show older") { Task { await store.loadOlderRecovery() } }
                                 .buttonStyle(QuietButtonStyle())
                                 .accessibilityIdentifier("recovery.older")
+                                .transition(.inPlace)
                         }
                     }
                     if let held, !held.items.isEmpty {
                         if let error = store.offline.error {
                             StaleNote(error: error, stale: Text("Offline punches didn’t refresh.")) { await store.loadOffline() }
                         }
-                        OfflinePunchList(store: store, review: held, timeZone: held.timeZone ?? timeZone).arrive(1)
+                        OfflinePunchList(store: store, review: held, timeZone: held.timeZone ?? timeZone).arrive(1).transition(.inPlace)
                     } else if held == nil, let error = store.offline.error {
                         StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
                                    title: error == .offline ? Text("You’re offline.") : Text("Offline punches didn’t load."),
@@ -755,7 +769,7 @@ struct ClockerRecoveryView: View {
         .navigationTitle(Text("Clocker checks"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.loadRecovery(); await store.loadOffline() }
+        .refreshable { await Task { await store.loadRecovery(); await store.loadOffline() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.recovery.value)
         .motion(Motion.arrive, value: store.offline.value)
         .sheet(item: $reviewing) { ClockerReviewSheet(store: store, request: $0, timeZone: timeZone) }
@@ -822,6 +836,7 @@ struct OfflinePunchList: View {
                 .buttonStyle(RowPressStyle())
                 .accessibilityHint(Text("Opens their timecard for that week."))
                 .accessibilityIdentifier("offline.\(item.commandId)")
+                .transition(.inPlace)
             }
             if review.more {
                 RowDivider()

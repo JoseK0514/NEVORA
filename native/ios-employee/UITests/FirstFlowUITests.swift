@@ -37,8 +37,11 @@ final class FirstFlowUITests: XCTestCase {
             return
         }
         home.tap()
-        // A saved Owner session (three tabs) from an earlier test: these tests need the Employee.
-        if app.tabBars.buttons.count < 5 { signOut(app); signIn(app) }
+        // Both roles have five tabs. The Owner's Today card identifies a saved Owner session.
+        if app.descendants(matching: .any)["owner.today.strip"].exists {
+            signOut(app)
+            signIn(app)
+        }
     }
 
     /// The "Delete your NEVORA account?" dialog: waits until its button can take the tap, and taps again only if the
@@ -123,7 +126,7 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("09a-requests-waiting")
         let switchStarted = Date()
         app.buttons["requests.decided"].tap()
-        XCTAssertTrue(app.staticTexts["Decided"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Decided"].exists, "Decided is visible as soon as the tap settles")
         let switchSeconds = Date().timeIntervalSince(switchStarted)
         XCTContext.runActivity(named: "Decided switch took \(String(format: "%.2f", switchSeconds)) s") { _ in }
         XCTAssertLessThan(switchSeconds, 1.5, "Switching to Decided needs no network round trip")
@@ -143,9 +146,7 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(withdraw.waitForExistence(timeout: 10))
         snapshot("09d-request-detail")
         withdraw.tap()
-        let confirm = app.buttons.matching(identifier: "Withdraw request").allElementsBoundByIndex.last!
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmAlert("Withdraw request", in: app)
         waitForSheetToClose(app, "Detail closed after the server withdrew it")
         app.buttons["requests.decided"].tap()
         XCTAssertTrue(app.staticTexts["Withdrawn"].waitForExistence(timeout: 10), "Withdrawn request is decided")
@@ -197,9 +198,7 @@ final class FirstFlowUITests: XCTestCase {
         let signOutButton = app.buttons["more.signOut"]
         for _ in 0..<4 where !signOutButton.isHittable { app.swipeDown() }
         signOutButton.tap()
-        let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmAlert("Sign out", in: app)
         XCTAssertTrue(app.textFields["signIn.employeeId"].waitForExistence(timeout: 20))
         snapshot("08-signed-out")
         app.terminate()
@@ -214,13 +213,17 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sheet.close"].exists, message)
     }
 
+    private func confirmAlert(_ label: String, in app: XCUIApplication) {
+        let confirm = app.alerts.buttons[label]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "The confirmation offers " + label)
+        confirm.tap()
+    }
+
     private func signOut(_ app: XCUIApplication) {
         app.tabBars.buttons["More"].tap()
         XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
         app.buttons["more.signOut"].tap()
-        let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmAlert("Sign out", in: app)
         XCTAssertTrue(app.textFields["signIn.employeeId"].waitForExistence(timeout: 20))
     }
 
@@ -312,11 +315,11 @@ final class FirstFlowUITests: XCTestCase {
         let cancel = app.buttons["shiftChange.CANCEL_CALLOUT"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 15))
         cancel.tap()
-        let confirm = app.buttons.matching(identifier: "Withdraw request").allElementsBoundByIndex.last!
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmAlert("Withdraw request", in: app)
         waitForSheetToClose(app, "Detail closed after the server cancelled it")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'requests.row.' AND label CONTAINS %@", day)).firstMatch.exists, "The cancelled request left Waiting")
+        let removed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
+        wait(for: [removed], timeout: 10)
+        XCTAssertFalse(row.exists, "The cancelled request left Waiting")
         snapshot("11e-cancelled")
     }
 
@@ -447,9 +450,7 @@ final class FirstFlowUITests: XCTestCase {
         let signOutButton = relaunched.buttons["more.signOut"]
         XCTAssertTrue(signOutButton.waitForExistence(timeout: 10))
         signOutButton.tap()
-        let confirm = relaunched.sheets.buttons["Sign out"].exists ? relaunched.sheets.buttons["Sign out"] : relaunched.buttons.matching(identifier: "Sign out").element(boundBy: 1)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmAlert("Sign out", in: relaunched)
         XCTAssertTrue(relaunched.textFields["signIn.employeeId"].waitForExistence(timeout: 20), "Owner signed out")
     }
 
@@ -531,11 +532,10 @@ final class FirstFlowUITests: XCTestCase {
         approveRow.tap()
         let approve = app.buttons["owner.decision.approve"]
         XCTAssertTrue(approve.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true AND isHittable == true"), evaluatedWith: approve)], timeout: 10)
         snapshot("15d-owner-decision")
         approve.tap()
-        let confirmApprove = app.buttons.matching(identifier: "Approve").allElementsBoundByIndex.last!
-        XCTAssertTrue(confirmApprove.waitForExistence(timeout: 5))
-        confirmApprove.tap()
+        confirmAlert("Approve", in: app)
         waitForSheetToClose(app, "Sheet closed after the server approved")
         XCTAssertTrue(app.descendants(matching: .any)["owner.requests.decided"].waitForExistence(timeout: 10), "Approval confirmed on the list")
         XCTAssertFalse(approveRow.exists, "The approved request left the queue")
@@ -551,9 +551,7 @@ final class FirstFlowUITests: XCTestCase {
         note.tap(); note.typeText("UI test: we need you that day")
         snapshot("15f-owner-decline-note")
         app.buttons["owner.decision.confirmDecline"].tap()
-        let confirmDecline = app.buttons.matching(identifier: "Decline").allElementsBoundByIndex.last!
-        XCTAssertTrue(confirmDecline.waitForExistence(timeout: 5))
-        confirmDecline.tap()
+        confirmAlert("Decline", in: app)
         waitForSheetToClose(app, "Sheet closed after the server declined")
         XCTAssertFalse(declineRow.exists, "The declined request left the queue")
         snapshot("15g-owner-declined")

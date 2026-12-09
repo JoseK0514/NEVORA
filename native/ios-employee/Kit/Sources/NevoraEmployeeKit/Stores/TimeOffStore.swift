@@ -13,25 +13,41 @@ public final class TimeOffStore {
 
     public init(app: AppModel, own: Bool = false) { self.app = app; self.own = own }
 
+    /// Only the newest read writes the list: a send reloads it while the screen may be reloading too, and the read that
+    /// started before the send landed can answer last.
+    private var reads = 0
+
     public func load() async {
+        reads += 1
+        let read = reads
         list = .loading(previous: list.value)
         let clock = ContinuousClock(), started = clock.now
+        let next: Loadable<TimeOffList>
         do {
-            list = .loaded(try await own ? app.client.ownTimeOff() : app.client.timeOff())
+            next = .loaded(try await own ? app.client.ownTimeOff() : app.client.timeOff())
             lastLoadDuration = clock.now - started
         } catch let error as APIError {
             app.handle(error)
-            list = .failed(error, previous: list.value)
+            next = .failed(error, previous: list.value)
+        } catch is CancellationError {
+            next = .cancelled(previous: list.value)
         } catch {
-            list = .failed(.unavailable, previous: list.value)
+            next = .failed(.unavailable, previous: list.value)
         }
+        if read == reads { list = next }
     }
 
     /// Sends the draft, retrying an unknown outcome with the same request ID, then reloads so the list shows the
     /// server's record rather than an assumed one.
+    /// With no signal, an Employee's request waits on the phone (see `isWaiting`) and goes out on its own later.
     public func submit(_ draft: TimeOffDraft) async -> Result<CommandOutcome, APIError> {
-        await run(key: draft.requestId) { [own] in own ? try await self.app.client.requestOwnTimeOff(draft) : try await self.app.client.requestTimeOff(draft) }
+        let result = await run(key: draft.requestId) { [own] in own ? try await self.app.client.requestOwnTimeOff(draft) : try await self.app.client.requestTimeOff(draft) }
+        if case .failure(.offline) = result, !own { app.keepPending { try .timeOff(draft, at: .now) } }
+        return result
     }
+
+    /// True when this request is waiting on the phone to go out.
+    public func isWaiting(_ requestId: String) -> Bool { app.isPending(requestId) }
 
     public func withdraw(_ request: TimeOffRequest) async -> Result<CommandOutcome, APIError> {
         await run(key: request.id) { try await self.app.client.withdrawTimeOff(request.id) }

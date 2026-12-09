@@ -81,9 +81,14 @@ final class Phase4InviteCodeUITests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -240,7 +245,7 @@ final class Phase4InviteCodeUITests: XCTestCase {
         // The code is gone: the sheet can be captured and audited again.
         snapshot("p4-qr-02-after-leaving")
         try audit(app, "QR sheet after leaving", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         XCTAssertTrue(el(app, "person.details").waitForExistence(timeout: 10), "Back on Rosa's page")
         report(found, "p4-qr-audit")
     }

@@ -225,6 +225,9 @@ final class AccountExtrasUITests: XCTestCase {
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
         let held = Held()
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             // More's initials circle (MoreView's hero, unchanged here) keeps its letters inside a fixed circle; listed
             // apart for a follow-up.
@@ -313,6 +316,12 @@ final class AccountExtrasUITests: XCTestCase {
             if let element { found.lines.append("    element: \(element.debugDescription.split(separator: "\n").prefix(3).joined(separator: " | "))") }
             return true
         }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
+        }
         // Our text counts as covered only where the bubble's frame overlaps it; anything else still counts.
         for finding in held.contrast {
             if held.bubbles.contains(where: { $0.intersects(finding.frame) }) {
@@ -385,7 +394,7 @@ final class AccountExtrasUITests: XCTestCase {
         try signIn(app)
         openMore(app)
         let row = reveal(app, "more.calendar")
-        XCTAssertTrue(row.label.contains("Añadir turnos a tu calendario"), "The calendar row, in Spanish: \(row.label)")
+        XCTAssertTrue(row.label.contains("Turnos en tu calendario"), "The calendar row, in Spanish: \(row.label)")
         checkTarget(row, "The calendar row")
         snapshot("extras-xxxl-es-01-more-calendar")
         try audit(app, "ES XXXL More, calendar row", into: found)
@@ -497,7 +506,7 @@ final class AccountExtrasUITests: XCTestCase {
         try signIn(app)
         openMore(app)
         openCalendar(app)
-        waitFor(text(app, containing: "could not be checked"), "The status read failed")
+        waitFor(text(app, containing: "calendar link didn’t load"), "The status read failed")
         snapshot("extras-en-10-calendar-loadfail")
         try audit(app, "EN calendar, status failed", into: found)
         mode("none")
@@ -507,11 +516,11 @@ final class AccountExtrasUITests: XCTestCase {
         // The outcome is unknown: Retry sends the same operation, which had gone through, so the link isn't shown.
         mode("calunknown")
         el(app, "calendar.create").tap()
-        waitFor(text(app, containing: "The result is unknown"), "The unknown outcome")
+        waitFor(text(app, containing: "couldn’t confirm this"), "The unknown outcome")
         snapshot("extras-en-11-calendar-unknown")
         try audit(app, "EN calendar, unknown", into: found)
-        app.buttons["Retry original request"].firstMatch.tap()
-        waitFor(text(app, containing: "earlier request went through"), "The retried request went through earlier")
+        app.buttons["Try again"].firstMatch.tap()
+        waitFor(text(app, containing: "shown only once"), "The retried request went through earlier")
         XCTAssertFalse(el(app, "calendar.subscribe").exists, "A link that went through earlier isn't shown")
         XCTAssertTrue(text(app, containing: "Turned on").exists, "One link, active")
         snapshot("extras-en-12-calendar-earlier")
@@ -521,17 +530,17 @@ final class AccountExtrasUITests: XCTestCase {
         mode("caloffline")
         reveal(app, "calendar.rotate").tap()
         confirm(app, ["Get a new link"])
-        waitFor(text(app, containing: "may not have arrived"), "The offline note keeps the request")
+        waitFor(text(app, containing: "may not have gone through"), "The offline note keeps the request")
         snapshot("extras-en-13-calendar-offline")
         try audit(app, "EN calendar, offline", into: found)
-        app.buttons["Retry original request"].firstMatch.tap()
-        waitFor(text(app, containing: "earlier request went through"), "The retried rotate went through earlier")
+        app.buttons["Try again"].firstMatch.tap()
+        waitFor(text(app, containing: "shown only once"), "The retried rotate went through earlier")
 
         // Changed elsewhere: nothing is overwritten.
         mode("calchanged")
         reveal(app, "calendar.revoke").tap()
         confirm(app, ["Turn off link"])
-        waitFor(text(app, containing: "The link or your access changed"), "The change made elsewhere")
+        waitFor(text(app, containing: "Your link changed since you opened this"), "The change made elsewhere")
         XCTAssertTrue(text(app, containing: "Turned on").exists, "The link is still on")
         snapshot("extras-en-14-calendar-changed")
         try audit(app, "EN calendar, changed elsewhere", into: found)
@@ -545,7 +554,7 @@ final class AccountExtrasUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
         openCalendar(app)
-        waitFor(text(app, containing: "No eligible work location"), "No work location")
+        waitFor(text(app, containing: "need a work location"), "No work location")
         XCTAssertFalse(el(app, "calendar.create").exists, "No Create button without a work location")
         snapshot("extras-en-15-calendar-no-locations")
         try audit(app, "EN calendar, no work location", into: found)
@@ -560,7 +569,7 @@ final class AccountExtrasUITests: XCTestCase {
         openMore(app)
         reveal(app, "more.help").tap()
         waitFor(el(app, "help.confirm"), "Help's how-to")
-        for id in ["help.timeOff", "help.swap", "help.fixTime", "help.calendar", "help.password"] {
+        for id in ["help.clock", "help.timeOff", "help.swap", "help.pickUp", "help.fixTime", "help.availability", "help.calendar", "help.password"] {
             XCTAssertTrue(el(app, id).exists, "\(id) is an Employee topic")
         }
         XCTAssertFalse(el(app, "help.publish").exists, "No Owner topic for an Employee")
@@ -571,8 +580,8 @@ final class AccountExtrasUITests: XCTestCase {
         waitFor(el(app, "help.swap.steps"), "Swap's steps")
         XCTAssertEqual(el(app, "help.swap").value as? String, "Expanded", "The open topic says so")
         el(app, "help.fixTime").tap()
-        waitFor(el(app, "help.fixTime.steps"), "Change my hours steps")
-        XCTAssertTrue(el(app, "help.fixTime").label.hasPrefix("Change my hours"), "The topic matches the Home action: \(el(app, "help.fixTime").label)")
+        waitFor(el(app, "help.fixTime.steps"), "Fix my time steps")
+        XCTAssertTrue(el(app, "help.fixTime").label.hasPrefix("Fix my time"), "The topic matches the Home action: \(el(app, "help.fixTime").label)")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Choose Ask to change these times'")).firstMatch.exists,
                       "The steps name the punch sheet's button")
         XCTAssertFalse(el(app, "help.swap.steps").exists, "One topic open at a time")

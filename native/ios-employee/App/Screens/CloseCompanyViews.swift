@@ -15,9 +15,9 @@ struct SoleOwnerExit: View {
 
     var body: some View {
         switch choice {
-        case nil: chooser
-        case .transfer?: OwnerTransferForm(status: status, back: back, transferred: transferred, reload: reload)
-        case .close?: CloseCompanyForm(status: status, timeZone: timeZone, back: back, reload: reload)
+        case nil: chooser.transition(.inPlace)
+        case .transfer?: OwnerTransferForm(status: status, back: back, transferred: transferred, reload: reload).transition(.inPlace)
+        case .close?: CloseCompanyForm(status: status, timeZone: timeZone, back: back, reload: reload).transition(.inPlace)
         }
     }
 

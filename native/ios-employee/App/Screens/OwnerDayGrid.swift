@@ -23,6 +23,7 @@ struct OwnerDayGrid: View {
 
     @ScaledMetric(relativeTo: .footnote) private var hour: CGFloat = 60
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: Drag?
     @GestureState private var holding = false
 
@@ -64,12 +65,14 @@ struct OwnerDayGrid: View {
             lines(hours)
             ForEach(shifts) { shift in
                 placed(shift, span: spans[shift.id]!, place: places[shift.id] ?? DayGrid.Place(column: 0, columns: 1), hours: hours, lane: lane)
+                    .transition(.inPlace)
             }
             if let drag, let place = places[drag.id] {
                 liveLabel(drag.span)
                     .offset(x: axis + CGFloat(place.column) * lane / CGFloat(place.columns), y: max(0, y(drag.span.start, hours) - 34))
                     .zIndex(3)
                     .allowsHitTesting(false)
+                    .transition(.inPlace)
             }
         }
     }
@@ -127,25 +130,26 @@ struct OwnerDayGrid: View {
         let saving = placing[shift.id] != nil
         let pending = shift.state != .published
         return VStack(alignment: .leading, spacing: 1) {
-            ViewThatFits(in: .horizontal) {
-                Text(verbatim: Format.timeRange(span.startTime, span.endTime))
-                Text(verbatim: Format.time(span.startTime))
-            }
+            // A block is as wide as its column: the range, or the start alone at accessibility sizes. In a narrow column
+            // (shifts side by side) it wraps onto a second line rather than cutting the end time.
+            Text(verbatim: typeSize.isAccessibilitySize ? Format.time(span.startTime) : Format.shiftRange(span.startTime, span.endTime))
             .font(NV.Font.inter(13, .semibold, relativeTo: .footnote)).foregroundStyle(NV.Color.ink).monospacedDigit()
-            .lineLimit(1)
+            .lineLimit(2)
             .strikethrough(shift.calledOut, color: NV.Color.grey)
             if height >= 52 {
                 Text(verbatim: shift.employeeName).font(NV.Font.inter(12.5, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.ink2).lineLimit(1)
+                    .transition(.inPlace)
             }
             if height >= 74, let word = stateWord(shift) {
                 Text(word).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption2)).foregroundStyle(shift.state == .changed ? NV.Color.amber : NV.Color.grey)
                     .lineLimit(1)
+                    .transition(.inPlace)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lifted ? NV.Color.teal50 : Color.white))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lifted ? NV.Color.teal50 : NV.Color.card))
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 2, style: .continuous).fill(NV.Color.teal).frame(width: 3).padding(.vertical, 6).padding(.leading, 2)
         }
@@ -156,7 +160,7 @@ struct OwnerDayGrid: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NV.Color.hairline.opacity(0.14), lineWidth: 1)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -231,19 +235,13 @@ struct OwnerDayGrid: View {
         let hours = Format.hours(minutes: span.length)
         return HStack(spacing: 6) {
             Icon("clock", size: 13)
-            Group {
-                if span.endsNextDay {
-                    Text("\(Format.timeRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h · next day")
-                } else {
-                    Text("\(Format.timeRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h")
-                }
-            }
+            Text(verbatim: "\(Format.shiftRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h")
             .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).monospacedDigit()
             .lineLimit(1).fixedSize()
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 10).frame(height: 28)
-        .background(Capsule().fill(NV.Color.teal))
+        .padding(.horizontal, 10).padding(.vertical, 5).frame(minHeight: 28)
+        .background(Capsule().fill(NV.Color.tealFill))
         .accessibilityHidden(true)
     }
 
@@ -258,7 +256,7 @@ struct OwnerDayGrid: View {
     }
 
     private func label(_ shift: OwnerShift) -> Text {
-        var parts = [Format.timeRange(shift.startTime, shift.endTime), shift.employeeName]
+        var parts = [Format.shiftRange(shift.startTime, shift.endTime), shift.employeeName]
         if let place = location(shift) { parts.append(place) }
         if let position = shift.positionName { parts.append(position) }
         switch shift.state {

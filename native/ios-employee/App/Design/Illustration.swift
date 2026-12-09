@@ -74,6 +74,7 @@ struct Moment: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28).padding(.horizontal, 22)
         .card(padding: 0)
+        .transition(.inPlace)
     }
 }
 

@@ -73,6 +73,16 @@ export function projectOwnerTimecard(item: TimecardItem, actorId: string, maximu
   };
 }
 
+export function projectOwnerTimecardSummary(cards: readonly TimecardItem[], actorId: string) {
+  const waiting = cards.filter(item => item.state !== 'APPROVED' && item.state !== 'FINALIZED');
+  const ready = waiting.filter(item => batchExclusion(item, actorId, 'APPROVE', true) === null);
+  return {
+    ready: ready.length,
+    held: waiting.length - ready.length,
+    recordedMinutes: ready.reduce((total, { card }) => total + minutes(card.recordedNanoseconds), 0),
+  };
+}
+
 const DATE = /^\d{4}-\d\d-\d\d$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID = /^[A-Za-z0-9_.:-]{1,200}$/;

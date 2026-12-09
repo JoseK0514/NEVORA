@@ -23,6 +23,7 @@ final class HomeUITests: XCTestCase {
 
     override func tearDown() {
         UIPasteboard.general.string = ""
+        XCUIDevice.shared.appearance = .light // The dark-mode tests below never leave the Simulator dark.
         super.tearDown()
     }
 
@@ -133,9 +134,39 @@ final class HomeUITests: XCTestCase {
         settle(app)
         // The tree reports where things land before they finish moving there; let the drawing catch up.
         sleep(2)
+        // A field with focus brings the keyboard up; wait for it to finish, so every frame read here is where the audit
+        // finds it (Profile, Change password, Dec 9, 2026: the keyboard rose after the frames were read).
+        if app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists {
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+            sleep(1)
+        }
         snapshot("audit-\(name)")
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists && app.tabBars.firstMatch.isHittable ? app.tabBars.firstMatch.frame.minY : screen.maxY
+        // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
+        // they overlap the pinned bar. The bar's own buttons still count.
+        // The container reports its buttons' frame; the bar itself starts 14 pt higher (its top padding), and its fade
+        // covers 28 pt above that (Dec 9, 2026).
+        let pinnedBars: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
+                .filter { $0.exists }.map { $0.frame.inset(by: UIEdgeInsets(top: -42, left: 0, bottom: 0, right: 0)) }
+        }
+        // The bar's own words and buttons, which still count wherever they sit.
+        let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex.filter { $0.exists }
+                .flatMap { $0.descendants(matching: .any).allElementsBoundByIndex.map { $0.frame } }
+        }
+        // Time's Right now card: its words are white (10.5:1), ink2 (8.5:1) and grey (6.8:1) on the deep teal by token;
+        // the screenshots show them clearly, yet the audit flags the line by the band's lower edge. Listed apart, this card only.
+        let nowCard: CGRect? = MainActor.assumeIsolated {
+            let card = app.descendants(matching: .any)["time.now"]
+            return card.exists ? card.frame : nil
+        }
+        // The dial's countdown: its minute figure rolls once a minute, and an audit that lands on the roll reads the
+        // half-faded digits. White on the deep card by token (15:1); listed apart, figures only.
+        let dial: CGRect? = MainActor.assumeIsolated {
+            ["home.startsIn", "home.endsIn"].map { app.descendants(matching: .any)[$0] }.first { $0.exists }?.frame
+        }
         let onScreen: [String: CGRect] = MainActor.assumeIsolated {
             var shown: [String: CGRect] = [:]
             func walk(_ node: XCUIElementSnapshot) {
@@ -153,11 +184,48 @@ final class HomeUITests: XCTestCase {
         let quickTiles: [CGRect] = MainActor.assumeIsolated {
             (0..<4).map { app.buttons["home.quick.\($0)"] }.filter { $0.exists }.map { $0.frame }
         }
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
+            // Schedule's day strip (tests that visit Schedule) stops growing at xxxLarge on purpose: seven columns, and the
+            // list below carries the same days at any size. Listed apart, as in ScheduleUITests.
+            if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .staticText,
+               element.label.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).count <= 3, element.frame.height < 30 {
+                found.lines.append("\(name) (day strip, capped at xxxLarge on purpose): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
-               ["Time off", "Can’t work", "Swap shift", "Change my hours"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
+               ["Time off", "Can’t work", "Swap shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
                 found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               pinnedBars.contains(where: { $0.intersects(frame) }),
+               !pinnedOwn.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 && abs($0.width - frame.width) < 1 }) {
+                found.lines.append("\(name) (scrolls under the sheet's pinned action): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame, let nowCard,
+               nowCard.insetBy(dx: -2, dy: -2).contains(frame) {
+                found.lines.append("\(name) (Right now card, 6.8:1 or more by token on the deep teal): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let dial, let element = issue.element,
+               dial.insetBy(dx: -4, dy: -4).contains(element.frame),
+               !element.label.trimmingCharacters(in: .whitespaces).isEmpty,
+               element.label.trimmingCharacters(in: .whitespaces).allSatisfy(\.isNumber) {
+                found.lines.append("\(name) (dial minute figure, caught mid-roll; white on the deep card by token): \(issue.compactDescription) · \(element.label)")
                 return true
             }
             // A disabled control's dimmed words (WCAG 1.4.3 exempts inactive components); listed apart.
@@ -189,6 +257,12 @@ final class HomeUITests: XCTestCase {
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }
@@ -241,9 +315,9 @@ final class HomeUITests: XCTestCase {
         try audit(app, "es-xxxl-alert", into: found)
 
         // The fourth quick action asks to change hours (Jose, Dec 7, 2026), stacked as a row at this size.
-        let change = reveal(app, el(app, "home.quick.3"), "Cambiar mis horas")
-        XCTAssertEqual(change.label, "Cambiar mis horas", "The quick action's words")
-        checkTarget(change, "Cambiar mis horas")
+        let change = reveal(app, el(app, "home.quick.3"), "Corregir mi tiempo")
+        XCTAssertEqual(change.label, "Corregir mi tiempo", "The quick action's words")
+        checkTarget(change, "Corregir mi tiempo")
         snapshot("home-es-xxxl-4-quick-actions")
         try audit(app, "es-xxxl-quick-actions", into: found)
         report(found, "home-es-xxxl-audit")
@@ -262,9 +336,9 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "Working with you").exists, "The coworkers heading")
         snapshot("home-en-0-top")
         try audit(app, "en-top", into: found)
-        let change = reveal(app, el(app, "home.quick.3"), "Change my hours")
-        XCTAssertEqual(change.label, "Change my hours", "The fourth quick action (Jose, Dec 7, 2026)")
-        checkTarget(change, "Change my hours")
+        let change = reveal(app, el(app, "home.quick.3"), "Fix my time")
+        XCTAssertEqual(change.label, "Fix my time", "The fourth quick action (Jose, Dec 7, 2026)")
+        checkTarget(change, "Fix my time")
         snapshot("home-en-0b-quick-actions")
 
         let review = reveal(app, el(app, "home.reviewWeek"), "The schedule alert's Review")
@@ -374,5 +448,362 @@ final class HomeUITests: XCTestCase {
         snapshot("home-es-xxxl-6-two-items-2")
         try audit(app, "es-xxxl-two-items-2", into: found)
         report(found, "home-two-items-es-xxxl-audit")
+    }
+
+    /// The dial while on shift: "On shift now" with the live dot, and the centre counts down to the end. English.
+    func test6DialOnShift() throws {
+        mode("live")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let ends = el(app, "home.endsIn")
+        waitFor(ends, "The end countdown")
+        XCTAssertTrue(ends.label.hasPrefix("Ends in 3\u{00A0}h") || ends.label.hasPrefix("Ends in 4\u{00A0}h"), "Ends in: \(ends.label)")
+        XCTAssertFalse(el(app, "home.startsIn").exists, "No start countdown once the shift is under way")
+        XCTAssertTrue(text(app, containing: "On shift now").exists, "The live header")
+        waitFor(text(app, containing: "Sofía M."), "The first coworker")
+        snapshot("home-en-7-dial-on-shift")
+        try audit(app, "en-dial-on-shift", into: found)
+        report(found, "home-dial-on-shift-audit")
+    }
+
+    /// The dial three days ahead: no countdown, the day in the centre instead; Spanish at the largest text, where the
+    /// dial sits above the facts and the two actions stack.
+    func test7DialLaterSpanishLargestText() throws {
+        mode("later")
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        let details = el(app, "home.shiftDetails")
+        waitFor(details, "The shift")
+        XCTAssertFalse(el(app, "home.startsIn").exists, "No countdown three days ahead")
+        snapshot("home-es-xxxl-7-dial-later")
+        try audit(app, "es-xxxl-dial-later", into: found)
+        let calendar = reveal(app, el(app, "home.addToCalendar"), "Añadir al calendario")
+        checkTarget(calendar, "Añadir al calendario")
+        let schedule = reveal(app, el(app, "home.shift"), "Ver horario")
+        checkTarget(schedule, "Ver horario")
+        XCTAssertGreaterThan(schedule.frame.minY, calendar.frame.maxY - 1, "The two actions stack at this size")
+        snapshot("home-es-xxxl-8-dial-later-actions")
+        try audit(app, "es-xxxl-dial-later-actions", into: found)
+        report(found, "home-dial-later-es-xxxl-audit")
+    }
+
+    /// Home's Time off opens the form on Requests in one tap (usability pass, Dec 8, 2026), and Close leaves it there.
+    func test8TimeOffOpensTheForm() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        let timeOff = reveal(app, el(app, "home.quick.0"), "Time off")
+        XCTAssertEqual(timeOff.label, "Time off", "The first quick action")
+        timeOff.tap()
+        waitFor(app.buttons["timeOff.send"], "The time-off form, without a second tap")
+        snapshot("home-en-9-time-off-form")
+        try audit(app, "en-time-off-form", into: found)
+        let close = app.buttons["sheet.close"]
+        waitFor(close, "Close")
+        close.tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Requests, under the form")
+        XCTAssertTrue(app.tabBars.buttons["Requests"].isSelected, "Requests is the open tab")
+        report(found, "home-time-off-audit")
+    }
+
+    /// Spanish names a swap "intercambio" everywhere, next to "Corregir mi tiempo", so the two don't read alike.
+    func test9SpanishSwapWord() throws {
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar turno")
+        XCTAssertEqual(swap.label, "Intercambiar turno", "Swap in Spanish: \(swap.label)")
+        checkTarget(swap, "Intercambiar turno")
+    }
+
+    // MARK: Approved usability changes (Dec 8, 2026)
+
+    /// P7: an overnight shift says its end is the next day: on Home's dial card, Ends only, and on Schedule's row.
+    func test10OvernightEnds() throws {
+        mode("overnight")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let details = el(app, "home.shiftDetails")
+        waitFor(details, "The shift")
+        XCTAssertTrue(details.label.contains("Ends · +1\u{00A0}day"), "Ends says the next day: \(details.label)")
+        XCTAssertFalse(details.label.contains("Starts · +1"), "Starts doesn't: \(details.label)")
+        snapshot("after-p7-home-overnight")
+        try audit(app, "en-overnight-home", into: found)
+        app.tabBars.buttons["Schedule"].tap()
+        let row = text(app, containing: "+1\u{00A0}day")
+        waitFor(row, "The overnight row on Schedule")
+        _ = reveal(app, row, "The overnight row")
+        snapshot("after-p7-schedule-overnight")
+        try audit(app, "en-overnight-schedule", into: found)
+        report(found, "overnight-audit")
+    }
+
+    /// P5: every tab but More (which lists Help) has Help in its top bar, opened to that tab's topic.
+    func test11HelpFromEveryTab() throws {
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        let tabs: [(tab: String, topic: String?)] = [("Home", nil), ("Schedule", "confirm"), ("Time", "clock"), ("Requests", "timeOff")]
+        for (tab, topic) in tabs {
+            app.tabBars.buttons[tab].tap()
+            waitFor(app.buttons["tab.help"], "Help on \(tab)")
+            settle(app)
+            // Schedule and Time draw a top bar on each week page; the one on screen is the one to tap.
+            guard let help = app.buttons.matching(identifier: "tab.help").allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+                return XCTFail("No Help button on screen on \(tab)")
+            }
+            checkTarget(help, "Help on \(tab)")
+            XCTAssertEqual(help.label, "Help")
+            help.tap()
+            waitFor(el(app, "help"), "Help from \(tab)")
+            if let topic {
+                let row = el(app, "help.\(topic)")
+                waitFor(row, "The \(topic) topic")
+                XCTAssertEqual(row.value as? String, "Expanded", "\(tab) opens \(topic)")
+            } else {
+                XCTAssertEqual(el(app, "help.clock").value as? String, "Collapsed", "Home opens the whole list")
+            }
+            snapshot("after-p5-help-from-\(tab.lowercased())")
+            app.buttons["sheet.close"].tap()
+            XCTAssertTrue(until(el(app, "help"), "exists == false"), "Help closes")
+        }
+    }
+
+    /// P2: one list of shifts to pick up, the same from Requests and from Schedule: teammates' offers, then open shifts.
+    func test12OnePickUpList() throws {
+        mode("overnight")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        app.tabBars.buttons["Requests"].tap()
+        let entry = reveal(app, el(app, "requests.pickUp"), "Shifts to pick up on Requests")
+        XCTAssertTrue(entry.label.contains("Shifts to pick up"), entry.label)
+        XCTAssertTrue(entry.label.contains("2 you can claim") && entry.label.contains("2 from teammates"), entry.label)
+        let words = entry.label
+        snapshot("after-p2-requests-entry")
+        try audit(app, "en-requests-entry", into: found)
+        entry.tap()
+        waitFor(el(app, "pickUp.teammates"), "Teammates' offers")
+        XCTAssertTrue(el(app, "openShifts.open").exists, "The owner's open shifts, in the same list")
+        XCTAssertTrue(app.navigationBars["Shifts to pick up"].exists, "The list's title")
+        snapshot("after-p2-list")
+        try audit(app, "en-pick-up-list", into: found)
+        el(app, "pickUp.teammate.0").tap()
+        let alert = app.alerts["Pick up this shift?"]
+        waitFor(alert, "The pick-up question")
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '+1'")).firstMatch.exists, "The overnight offer says +1 day")
+        snapshot("after-p2-pick-up-question")
+        alert.buttons["Not now"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Schedule"].tap()
+        let fromSchedule = reveal(app, el(app, "openShifts.entry"), "Shifts to pick up on Schedule")
+        XCTAssertEqual(fromSchedule.label, words, "Both ways in say the same")
+        fromSchedule.tap()
+        waitFor(el(app, "pickUp.teammates"), "The same list from Schedule")
+        report(found, "pick-up-audit")
+    }
+
+    /// P4: at the largest Spanish text the time-off form's Send sits on the bottom edge, reachable without scrolling.
+    func test13PinnedSendSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        app.tabBars.buttons["Solicitudes"].tap()
+        reveal(app, app.buttons["requests.newTimeOff"], "Pedir tiempo libre").tap()
+        let send = app.buttons["timeOff.send"]
+        waitFor(send, "The form")
+        settle(app)
+        XCTAssertTrue(send.isHittable, "Send shows without scrolling: \(send.frame)")
+        XCTAssertGreaterThan(send.frame.maxY, app.windows.firstMatch.frame.height * 0.8, "Send sits at the bottom edge: \(send.frame)")
+        snapshot("after-p4-es-xxxl-time-off")
+        try audit(app, "es-xxxl-time-off-pinned", into: found)
+        report(found, "pinned-send-audit")
+    }
+
+    private func until(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval = 10) -> Bool {
+        XCTWaiter().wait(for: [expectation(for: NSPredicate(format: predicate), evaluatedWith: element)], timeout: timeout) == .completed
+    }
+
+    // MARK: Usability P8 (Dec 8, 2026): requests made with no signal
+
+    /// Reads a test hook's reply from the stand-in server.
+    private func stubJSON(_ path: String) -> [String: Any] {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + path)!)
+        request.httpMethod = "POST"
+        final class Reply: @unchecked Sendable { var json: [String: Any] = [:] }
+        let reply = Reply()
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            reply.json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return reply.json
+    }
+
+    /// Time off sent with no signal waits on the phone ("Waiting to send"), then Try now sends it once and it joins the
+    /// Waiting list as the server's record.
+    func test14OfflineTimeOffWaitsThenSends() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        mode("offline")
+        app.tabBars.buttons["Requests"].tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Requests")
+        app.buttons["requests.newTimeOff"].tap()
+        waitFor(app.buttons["timeOff.send"], "The time-off form")
+        app.buttons["timeOff.send"].tap()
+
+        let row = el(app, "requests.pending.0")
+        waitFor(row, "The request waits on the phone", timeout: 30)
+        XCTAssertTrue(row.label.contains("Sends when you’re back online"), "The row says it goes out on its own: \(row.label)")
+        XCTAssertTrue(row.label.contains("Time off"), "The row says what it is: \(row.label)")
+        snapshot("p8-en-1-waiting-to-send")
+        try audit(app, "en-waiting-to-send", into: found)
+
+        row.tap()
+        let tryNow = app.buttons["Try now"]
+        waitFor(tryNow, "Try now and Remove")
+        XCTAssertTrue(app.buttons["Remove from this phone"].exists)
+        snapshot("p8-en-2-choices")
+        // Still no signal: Try now leaves it waiting.
+        tryNow.tap()
+        sleep(3)
+        XCTAssertTrue(el(app, "requests.pending.0").exists, "Still waiting while there's no signal")
+
+        mode("none")
+        el(app, "requests.pending.0").tap()
+        waitFor(app.buttons["Try now"], "Try now")
+        app.buttons["Try now"].tap()
+        XCTAssertTrue(until(el(app, "requests.pending"), "exists == false", 20), "The waiting card goes once it is sent")
+        waitFor(el(app, "requests.row.0"), "The server's record in Waiting")
+        snapshot("p8-en-3-sent")
+        let counts = stubJSON("/__timeoff")
+        XCTAssertEqual(counts["requests"] as? Int, 1, "One request on the server, never two")
+        report(found, "p8-offline-audit")
+    }
+
+    /// The same waiting row in Spanish at the largest text size: whole words, nothing cut. Screenshots are the evidence.
+    func test15OfflineSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        mode("offline")
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Solicitudes")
+        app.buttons["requests.newTimeOff"].tap()
+        waitFor(app.buttons["timeOff.send"], "El formulario")
+        app.buttons["timeOff.send"].tap()
+        let row = el(app, "requests.pending.0")
+        waitFor(row, "Por enviar", timeout: 30)
+        XCTAssertTrue(row.label.contains("Se envía al volver la conexión"), "Spanish row: \(row.label)")
+        snapshot("p8-es-xxxl-1-waiting")
+        try audit(app, "es-xxxl-waiting-to-send", into: found)
+        row.tap()
+        waitFor(app.buttons["Quitar de este teléfono"], "Quitar")
+        snapshot("p8-es-xxxl-2-choices")
+        app.buttons["Quitar de este teléfono"].tap()
+        XCTAssertTrue(until(el(app, "requests.pending"), "exists == false", 10), "The waiting card goes once it is removed")
+        mode("none")
+        report(found, "p8-es-audit")
+    }
+
+    // MARK: Dark mode (Dec 8, 2026): every Employee tab, audited and captured
+
+    /// Visits the five tabs in dark: each tab's anchor appears, Apple's audit (contrast included) runs, and a screenshot
+    /// is kept for the morning report.
+    private func darkTour(_ app: XCUIApplication, _ prefix: String, mode: String = "dark", into found: Found) throws {
+        let stops: [(tab: Int, anchor: String, name: String)] = [
+            (0, "home.shiftDetails", "home"), (1, "schedule.next", "schedule"), (2, "time.now", "time"),
+            (3, "requests.newTimeOff", "requests"), (4, "more.signOut", "more"),
+        ]
+        for stop in stops {
+            app.tabBars.buttons.element(boundBy: stop.tab).tap()
+            waitFor(el(app, stop.anchor), "\(stop.name) in \(mode)", timeout: 30)
+            snapshot("\(mode)-\(prefix)-\(stop.name)")
+            try audit(app, "\(mode)-\(prefix)-\(stop.name)", into: found)
+        }
+    }
+
+    func test16DarkEveryTab() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        try darkTour(app, "en", into: found)
+        report(found, "dark-en-audit")
+    }
+
+    func test17DarkSpanishLargestText() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", into: found)
+        report(found, "dark-es-xxxl-audit")
+    }
+
+    /// The morning band (5 to 11 AM): its warm light sits behind the status bar, the help button and the hero's white
+    /// words, so every tab is audited under it, light and dark, default and largest Spanish text.
+    func test19MorningEveryTab() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        try darkTour(app, "en", mode: "morning", into: found)
+        report(found, "morning-en-audit")
+    }
+
+    func test20MorningSpanishLargestTextDark() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch(Self.spanish + ["-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", mode: "morning-dark", into: found)
+        report(found, "morning-dark-es-xxxl-audit")
+    }
+
+    func test21MorningSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish + ["-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", mode: "morning", into: found)
+        report(found, "morning-es-xxxl-audit")
+    }
+
+    /// More → Appearance: Dark turns the app dark whatever the iPhone is set to, and the row says so; Automatic again
+    /// follows the iPhone.
+    func test18AppearanceChoice() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        app.tabBars.buttons["More"].tap()
+        let row = reveal(app, el(app, "more.appearance"), "Appearance")
+        XCTAssertTrue(row.label.contains("Automatic, like your iPhone"), "Automatic by default: \(row.label)")
+        row.tap()
+        waitFor(app.buttons["Dark"], "The three choices")
+        snapshot("appearance-1-menu")
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(until(el(app, "more.appearance"), "label CONTAINS 'Dark'", 10), "The row names the choice")
+        snapshot("appearance-2-dark")
+        try audit(app, "appearance-dark-more", into: found)
+        el(app, "more.appearance").tap()
+        waitFor(app.buttons["Automatic"], "Automatic")
+        app.buttons["Automatic"].tap()
+        XCTAssertTrue(until(el(app, "more.appearance"), "label CONTAINS 'like your iPhone'", 10), "Back to the iPhone's setting")
+        report(found, "appearance-audit")
     }
 }

@@ -24,19 +24,23 @@ struct MoreView: View {
                            email: details.map { $0.email.isEmpty ? nil : $0.email } ?? me.profile.email,
                            phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? me.profile.phone,
                            pendingEmail: details?.pending?.email, edit: { editing = $0 })
-            PasswordRow { changingPassword = true }
-            FaceIDRow()
-            NavigationLink { AvailabilityView(store: availability) } label: {
-                CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
-                })
+            // Related rows share a card, split by hairlines: signing in, then your work week (no stack of one-row cards).
+            CardGroup {
+                PasswordRow { changingPassword = true }
+                FaceIDRow()
             }
-            .buttonStyle(RowPressStyle())
-            .card(padding: 0)
-            .accessibilityIdentifier("more.availability")
-            CalendarLinkRow()
-            NotificationsRow(owner: false)
-            LockScreenShiftRow()
+            CardGroup {
+                NavigationLink { AvailabilityView(store: availability) } label: {
+                    CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("more.availability")
+                CalendarLinkRow()
+                NotificationsRow(owner: false)
+                LockScreenShiftRow()
+            }
             AccountSections(employeeId: me.employee.id, howTo: .employee)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
@@ -75,7 +79,7 @@ struct OwnerMoreView: View {
 
     var body: some View {
         HeroScreen(refresh: { await contact?.load() }) {
-            HeroTopBar()
+            HeroTopBar(help: "")
             ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
                           sub: Text("Owner · \(owner.profile.workspace)"))
         } content: {
@@ -108,13 +112,14 @@ struct ProfileHeader: View {
     let lastName: String
     let sub: Text
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The circle grows with the initials, so nothing caps the text size (it sits above the name at large sizes).
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 60
 
     var body: some View {
         (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))) {
             Text(verbatim: "\(firstName.prefix(1))\(lastName.prefix(1))".uppercased())
                 .font(NV.Font.inter(20, .bold, relativeTo: .title3)).foregroundStyle(.white)
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                .frame(width: 60, height: 60).heroGlass(Circle())
+                .frame(width: side, height: side).heroGlass(Circle())
                 .accessibilityHidden(true)
             HeroTitle(title: Text(verbatim: name), sub: sub)
         }
@@ -207,7 +212,7 @@ struct PasswordRow: View {
             })
         }
         .buttonStyle(RowPressStyle())
-        .card(padding: 0)
+        .rowCard()
         .accessibilityIdentifier("more.password")
     }
 }
@@ -249,6 +254,11 @@ struct AccountSections: View {
                 Task { await app.signOut() }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            // Signing out on purpose deletes requests still waiting on this phone; say so before it happens.
+            let waiting = app.pending.filter(\.isWaiting).count
+            if waiting == 1 { Text("1 request on this phone hasn’t been sent yet. Signing out deletes it.") }
+            else if waiting > 1 { Text("\(waiting) requests on this phone haven’t been sent yet. Signing out deletes them.") }
         }
         Button { deleting = true } label: {
             Text("Delete my account").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)
@@ -294,12 +304,14 @@ struct AccountSections: View {
             .accessibilityHint(Text("Opens Settings"))
             .accessibilityIdentifier("more.language")
             RowDivider(inset: NV.Space.inset + 48)
+            AppearanceRow()
+            RowDivider(inset: NV.Space.inset + 48)
             Button { emailSupport() } label: {
                 CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },
                         title: Text("Email support"),
                         detail: copied ? Text("Address copied") : Text(verbatim: Self.supportEmail),
                         trailing: { Icon("external", size: 15).foregroundStyle(NV.Color.chevron) })
-                    .contentTransition(.opacity)
+                    .contentTransition(.interpolate) // The detail's words change in place (E-26).
             }
             .buttonStyle(RowPressStyle())
             .contextMenu {
@@ -313,10 +325,8 @@ struct AccountSections: View {
     /// Privacy Policy and Terms of Use, always visible at the foot of More, then the version.
     private var legal: some View {
         VStack(spacing: 2) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { privacyLink; Text(verbatim: "·").foregroundStyle(NV.Color.greyOnFill).accessibilityHidden(true); termsLink }
-                VStack(spacing: 0) { privacyLink; termsLink }
-            }
+            // Side by side when both fit at their full size, else one above the other; one copy of each link.
+            CenteredInlineOrStacked(spacing: 12) { privacyLink; termsLink }
             Text(verbatim: "NEVORA \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 .font(NV.Font.caption).foregroundStyle(NV.Color.greyOnFill)
         }
@@ -391,5 +401,41 @@ struct AccessibilityHelpView: View {
             detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Light, Dark, or the iPhone's setting (the default). Kept on this phone only; the app root applies it.
+enum AppearanceChoice: String, CaseIterable, Identifiable {
+    case automatic, light, dark
+    static let key = "nevora.appearance"
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self { case .automatic: "Automatic"; case .light: "Light"; case .dark: "Dark" }
+    }
+    var scheme: ColorScheme? {
+        switch self { case .automatic: nil; case .light: .light; case .dark: .dark }
+    }
+}
+
+/// More's Appearance row: a menu with the three choices, the current one checked.
+struct AppearanceRow: View {
+    @AppStorage(AppearanceChoice.key) private var stored = AppearanceChoice.automatic.rawValue
+    private var choice: AppearanceChoice { AppearanceChoice(rawValue: stored) ?? .automatic }
+
+    var body: some View {
+        Menu {
+            Picker(selection: $stored) {
+                ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0.rawValue) }
+            } label: { Text("Appearance") }
+            .pickerStyle(.inline)
+        } label: {
+            CardRow(leading: { RowGlyph(name: "appearance") }, title: Text("Appearance"),
+                    detail: choice == .automatic ? Text("Automatic, like your iPhone") : Text(choice.title),
+                    trailing: { Icon("caretDown", size: 14).foregroundStyle(NV.Color.chevron) })
+                .contentTransition(.interpolate)
+        }
+        .buttonStyle(RowPressStyle())
+        .accessibilityIdentifier("more.appearance")
+        .feedback(.selection, trigger: stored)
     }
 }

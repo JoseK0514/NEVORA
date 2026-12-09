@@ -89,7 +89,7 @@ struct CheckBox: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .strokeBorder(checked ? Color.clear : (locked ? NV.Color.chevron : NV.Color.fieldEdge), lineWidth: 1.5)
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(locked ? NV.Color.greyOnFill : NV.Color.teal)
+                .fill(locked ? NV.Color.greyFill : NV.Color.tealFill)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.4).opacity(checked ? 1 : 0)
             Icon("check", size: 15).foregroundStyle(.white)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.3).opacity(checked ? 1 : 0)
@@ -204,12 +204,13 @@ struct ChecklistView: View {
                 }
             }
             .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+            .motion(Motion.arrive, value: store.today.value == nil) // Skeleton to list, not a hard cut (E-17).
         }
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Checklist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.problems[taskId])
         .problemFeedback(store.problems[taskId].map { ChecklistWords.problem($0, owner: false) })
         .feedback(.done, trigger: justDone) { _, new in new }
@@ -223,9 +224,9 @@ struct ChecklistView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: task.title).font(NV.Font.title).foregroundStyle(NV.Color.ink)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 10) {
+            InlineOrStacked(spacing: 10, lineGap: 6) { // Due time and status stack at large text (defect E-25).
                 Text(verbatim: ChecklistWords.due(task, timeZone: store.timeZone)).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
-                Spacer(minLength: 8)
+                    .fixedSize(horizontal: false, vertical: true)
                 StatusChip(text: chip, tone: tone)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -237,9 +238,10 @@ struct ChecklistView: View {
                     }
                 }
                 .frame(height: 6)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: checked)
+                .motion(Motion.settle, value: checked)
                 Text(verbatim: ChecklistWords.progress(checked, of: total)).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText(value: Double(checked)))
+                    .motion(Motion.settle, value: checked)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: ChecklistWords.progress(checked, of: total)))
@@ -303,12 +305,14 @@ struct ChecklistView: View {
                     if store.saving.contains(taskId) && phase == .idle {
                         HStack(spacing: 8) { ProgressView().controlSize(.mini); Text("Saving") }
                             .accessibilityIdentifier("checklist.saving")
+                            .transition(.inPlace)
                     } else if !ready {
-                        Text("Check every item to mark it done.")
+                        Text("Check every item to mark it done.").transition(.inPlace)
                     }
                 }
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                .motion(Motion.settle, value: store.saving.contains(taskId))
                 .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 4)

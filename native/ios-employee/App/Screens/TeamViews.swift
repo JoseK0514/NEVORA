@@ -27,10 +27,11 @@ struct TeamView: View {
             HStack(spacing: 4) {
                 Wordmark(color: .white, width: 104).accessibilityHidden(true)
                 Spacer(minLength: 12)
+                HelpButton(topic: "team")
                 if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
             }
             .frame(minHeight: 48)
-            HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary").padding(.top, 10)
+            HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary", reserveSub: true).padding(.top, 10)
             if let team = store.team.value, team.people.count > 1 {
                 TeamFinder(query: $query, filter: $filter).padding(.top, 16).arrive(1)
             }
@@ -65,8 +66,8 @@ struct TeamView: View {
     }
 
     /// "8 active · 2 no longer active": the counts once, here; the cards below don't repeat them.
-    private var subtitle: Text {
-        guard let people = store.team.value?.people else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard let people = store.team.value?.people else { return nil }
         let active = people.filter(\.active).count, former = people.count - active
         return Text(verbatim: Dotted.join([
             active == 1 ? String(localized: "1 active") : String(localized: "\(active) active"),
@@ -91,6 +92,7 @@ struct TeamView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("team.people")
             .arrive(2)
+            .transition(.inPlace)
         } else if active.isEmpty && former.isEmpty {
             StatePanel(tone: .info, title: noMatch)
                 .arrive(2)
@@ -105,6 +107,7 @@ struct TeamView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("team.people")
                 .arrive(2)
+                .transition(.inPlace)
             }
             if !former.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -115,6 +118,7 @@ struct TeamView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("team.former")
                 .arrive(3)
+                .transition(.inPlace)
             }
         }
     }
@@ -136,6 +140,7 @@ struct TeamView: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("team.person.\(member.id)")
+            .transition(.inPlace)
         }
     }
 }
@@ -238,9 +243,9 @@ struct TeamFilterMenu: View {
             .pickerStyle(.inline)
         } label: {
             Icon(on ? "filter.fill" : "filter", size: 18)
-                .foregroundStyle(on ? NV.Color.tealPress : .white)
+                .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                 .frame(width: NV.target, height: NV.target)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(on ? 1 : 0)))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(NV.Color.bandPill.opacity(on ? 1 : 0)))
                 .heroGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -277,8 +282,8 @@ struct Initials: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(4)
-            // The darker teal keeps small letters well clear of 4.5:1 on the tinted circle.
-            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.tealPress)
+            // Teal words on the tinted circle: about 5.3:1 in light, 7:1 in dark.
+            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
             .frame(width: diameter, height: diameter)
             .background(Circle().fill(muted ? NV.Color.quiet : NV.Color.teal.opacity(0.1)))
             .accessibilityHidden(true)
@@ -306,13 +311,17 @@ struct AddPersonSheet: View {
     let added: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewPerson()
+    @State private var opened: NewPerson?
+    @State private var discarding = false
     @State private var fieldProblems: Set<NewPerson.Field> = []
     @State private var problem: LocalizedStringKey?
     @State private var refusals = 0
     @FocusState private var focus: NewPerson.Field?
 
+    private var dirty: Bool { !store.adding && opened.map { $0 != draft } ?? false }
+
     var body: some View {
-        SheetScaffold(title: Text("Add a person"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Add a person"), close: { if dirty { discarding = true } else { dismiss() } }) {
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
@@ -341,10 +350,12 @@ struct AddPersonSheet: View {
         }
         .motion(Motion.arrive, value: problem.map { "\($0)" })
         .feedback(.refused, trigger: refusals)
-        .interactiveDismissDisabled(store.adding)
+        .discardGuard(dirty: dirty, busy: store.adding, asking: $discarding) { dismiss() }
         .onAppear {
             if draft.id.isEmpty { draft.id = team.suggestedId ?? "" }
             if draft.locationId.isEmpty, team.locations.count == 1 { draft.locationId = team.locations[0].id }
+            // What the sheet fills in itself isn't a change to ask about.
+            if opened == nil { opened = draft }
             focus = .firstName
         }
         .onChange(of: draft) { old, new in
@@ -454,7 +465,7 @@ struct AddPersonSheet: View {
     private func refuse(_ message: LocalizedStringKey?) {
         refusals += 1
         withMotion(Motion.arrive) { problem = message }
-        if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
+        message?.announce()
     }
 }
 
@@ -526,7 +537,7 @@ struct PersonView: View {
                 }
             }
         }
-        .refreshable { await store.loadPerson(id) }
+        .refreshable { await Task { await store.loadPerson(id) }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: sent)
         .feedback(.done, trigger: savedNote) { _, new in new }
         .task {
@@ -594,6 +605,7 @@ struct PersonView: View {
                                 .buttonStyle(SecondaryButtonStyle())
                                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)
                                 .accessibilityIdentifier("person.addEmail")
+                                .transition(.inPlace)
                         }
                     case .inactive?:
                         InsetNote(icon: "prohibit", title: Text("Not active"), detail: Text("People who aren’t active can’t get an invitation."))
@@ -618,6 +630,7 @@ struct PersonView: View {
                         .inviteStyle(primary: !resend || status.deliveryFailed, busy: busy)
                         .disabled(busy)
                         .accessibilityIdentifier("person.invite")
+                        .transition(.inPlace)
                     }
                     if status.canSend {
                         // For setting someone up in person. Teal words on the card, the quiet way beside the email.
@@ -647,9 +660,11 @@ struct PersonView: View {
                                 Button("Cancel invitation", role: .destructive) { Task { await cancel() } }
                                 Button("Keep it", role: .cancel) {}
                             } message: { Text("The link in the email stops working. You can send a new one later.") }
+                            .transition(.inPlace)
                     }
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)
+                .transition(.inPlace)
             }
             Spacer().frame(height: 14)
         }
@@ -724,7 +739,7 @@ struct PersonView: View {
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
         withMotion(Motion.arrive) { result = (tone, text) }
-        UIAccessibility.post(notification: .announcement, argument: nil)
+        text.announce()
     }
 }
 

@@ -18,6 +18,7 @@ struct SignupView: View {
                 Text("Step \(number) of 5").font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
                     .padding(.top, -8)
                     .accessibilityIdentifier("signup.step")
+                    .transition(.inPlace)
             }
             Group {
                 switch signup.progress.step {
@@ -131,8 +132,8 @@ private struct EmailStep: View {
                 Button { agreed.toggle(); missingConsent = false } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(agreed ? NV.Color.teal : NV.Color.card)
-                            .strokeBorder(agreed ? NV.Color.teal : (missingConsent ? NV.Color.red : NV.Color.fieldEdge), lineWidth: agreed ? 0 : 1.5)
+                            .fill(agreed ? NV.Color.tealFill : NV.Color.card)
+                            .strokeBorder(agreed ? NV.Color.tealFill : (missingConsent ? NV.Color.red : NV.Color.fieldEdge), lineWidth: agreed ? 0 : 1.5)
                             .frame(width: 24, height: 24)
                         if agreed { Icon("check", size: 14).foregroundStyle(.white) }
                     }
@@ -258,6 +259,7 @@ private struct BusinessStep: View {
                           capitalization: .never)
                     if !signup.fieldProblems.contains(.workplaceAddress) {
                         Text(addressHint).font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                            .transition(.inPlace)
                     }
                 }
                 field(.locationName, "First location", text: $details.locationName, content: .location)
@@ -412,7 +414,7 @@ private struct SettingUpStep: View {
         let done = index < reached || (index == 2 && signup.progress.step > .settingUp), current = index == reached && !done
         return CardRow(leading: {
             ZStack {
-                Circle().fill(done ? NV.Color.green : current ? NV.Color.teal50 : NV.Color.quiet).frame(width: 32, height: 32)
+                Circle().fill(done ? NV.Color.greenFill : current ? NV.Color.teal50 : NV.Color.quiet).frame(width: 32, height: 32)
                 if done { Icon("check", size: 15).foregroundStyle(.white).transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity)) }
                 else if current && signup.working { ProgressView().controlSize(.small).tint(NV.Color.teal) }
             }

@@ -81,9 +81,14 @@ final class Phase4ScheduleUITests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -103,7 +108,7 @@ final class Phase4ScheduleUITests: XCTestCase {
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < 80 || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -246,9 +251,12 @@ final class Phase4ScheduleUITests: XCTestCase {
         openMonday(app)
         let block = el(app, luis)
         XCTAssertTrue(block.label.hasPrefix("7:00"), "Luis starts at 7:00: \(block.label)")
-        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
         snapshot("p4-schedule-01-day-grid")
         try audit(app, "Day grid", into: found)
+        // The status card and the Open shifts row sit above the grid, so 7:00 starts below the tab bar: bring it up
+        // after the audit, which reads the screen at rest from the top.
+        bring(app, { block.frame.minY })
+        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
 
         // Move: an hour later.
         drag(app, block, at: 120, by: 60)

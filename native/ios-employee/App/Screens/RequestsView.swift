@@ -6,17 +6,25 @@ import NevoraEmployeeKit
 struct RequestsView: View {
     let store: TimeOffStore
     let schedule: ScheduleStore
+    /// Set by Home's Time off action: Requests opens the time-off form as it appears.
+    var askTimeOff: Binding<Bool> = .constant(false)
     @Environment(ShiftChangeStore.self) private var shifts
+    @Environment(AppModel.self) private var app
+    /// For the way into Shifts to pick up, the same list Schedule opens.
+    @State private var openShifts: OpenShiftsStore?
     @State private var filter: Filter = .waiting
     @State private var opened: TimeOffRequest?
     @State private var openedChange: ShiftChangeSummary?
     @State private var picking: PickMode?
-    @State private var pickingUp: PickUpShift?
     @State private var composing = false
-    @State private var sentNote: LocalizedStringKey?
-    @State private var pickUpProblem: String?
+    @State private var sentNote: String?
+    /// Saved on this phone, not sent: an info row with the offline mark and no success beat (recheck N4).
+    @State private var sentWaits = false
     @State private var successes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Time off and can't-work requests saved on this phone, not sent yet.
+    private var onPhone: Int { app.pending.filter { $0.kind == .timeOff || $0.kind == .callout }.count }
 
     enum Filter: Hashable { case waiting, decided }
     struct PickMode: Identifiable { let id: String }
@@ -30,26 +38,28 @@ struct RequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: reload) {
-            HeroTopBar()
-            HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
+            HeroTopBar(help: "timeOff")
+            HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
             filterSwitch.padding(.top, 16)
         } content: {
             if let sentNote {
-                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(sentNote), detail: nil, trailing: { EmptyView() })
+                CardRow(leading: { RowGlyph(name: sentWaits ? "offline" : "checkCircle", tone: sentWaits ? .info : .success) }, title: Text(verbatim: sentNote), detail: nil, trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
                     .dropIn()
                     .accessibilityIdentifier("requests.sent")
             }
+            PendingCard(kinds: [.timeOff, .callout], timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier, prefix: "requests")
+                .transition(.inPlace)
             if let list = store.list.value {
-                if let error = store.list.error ?? shifts.list.error, error != .offline {
+                if let error = store.list.error ?? shifts.list.error {
                     StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await reload() }
                 }
                 let changes = shifts.list.value
                 if !(changes?.incoming.isEmpty ?? true) { incomingCard(changes!).arrive(0).dropIn() }
                 AskCard(timeOff: list.enabled, shiftChanges: changes.map { $0.enabled && $0.intakeOpen } ?? false,
                         newTimeOff: { composing = true }, pick: { picking = PickMode(id: $0) }).arrive(0)
-                if let changes, changes.enabled, !changes.pickUp.isEmpty { pickUpCard(changes).arrive(1).dropIn() }
+                if let openShifts { PickUpEntry(store: openShifts, identifier: "requests.pickUp").arrive(1).dropIn() }
                 listCard(items(list, changes)).arrive(1)
             } else if let error = store.list.error {
                 LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await reload() }
@@ -57,16 +67,30 @@ struct RequestsView: View {
                 RequestsSkeleton()
             }
         }
+        .motion(Motion.arrive, value: app.pending)
+        // A request that waited on the phone went out: show NEVORA's record of it.
+        .onChange(of: app.pendingDelivered) { _, _ in Task { await reload() } }
         .motion(Motion.arrive, value: shifts.list.value)
         .motion(Motion.arrive, value: store.list.value)
-        .motion(Motion.arrive, value: pickUpProblem)
         .feedback(.done, trigger: successes)
-        .feedback(.refused, trigger: pickUpProblem) { _, now in now != nil }
-        .feedback(.threshold, trigger: pickingUp) { _, now in now != nil }
         .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: false) }
             async let a: Void = store.list == .idle ? store.load() : ()
             async let b: Void = shifts.list == .idle ? shifts.load() : ()
-            _ = await (a, b)
+            async let c: Void = openShifts?.load() ?? ()
+            _ = await (a, b, c)
+        }
+        // Home's Time off lands here with the form open, one step instead of two. The form waits for the list so it
+        // knows whether time off is on; when it's off, the ask card already says what the person can do.
+        // The flag resets last: changing the task's id earlier would cancel the load it waits on.
+        .task(id: askTimeOff.wrappedValue) {
+            guard askTimeOff.wrappedValue else { return }
+            if store.list == .idle { await store.load() }
+            while case .loading = store.list {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { askTimeOff.wrappedValue = false; return }
+            }
+            if store.list.value?.enabled ?? false { composing = true }
+            askTimeOff.wrappedValue = false
         }
         .sheet(item: $opened) { request in
             TimeOffDetail(request: store.list.value.flatMap { find(request.id, in: $0) } ?? request, timeZone: store.list.value?.timeZone ?? "UTC", store: store)
@@ -74,25 +98,24 @@ struct RequestsView: View {
         .sheet(item: $openedChange, onDismiss: { Task { await shifts.load() } }) { ShiftChangeDetailSheet(summary: $0) }
         .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
         .sheet(isPresented: $composing) {
-            TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier) {
+            TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier,
+                        waiting: {
+                            filter = .waiting
+                            // On screen as well as spoken, as Can't work and time fixes do.
+                            show(String(localized: "Saved on this phone. It goes out on its own when you’re back online."), waits: true)
+                        }) {
                 filter = .waiting
-                show("Request sent. Your manager will review it.")
+                show(String(localized: "Request sent. Your manager will review it."))
             }
-        }
-        .confirmation(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } })) {
-            if let shift = pickingUp {
-                Button("Pick up") { Task { await pickUp(shift) } }
-                Button("Not now", role: .cancel) {}
-            }
-        } message: {
-            if let shift = pickingUp { Text(verbatim: Dotted.join([Format.longDay(shift.date), Format.timeRange(shift.startTime, shift.endTime), shift.location])) }
         }
     }
 
     private func reload() async {
+        await app.sendPending()
         async let a: Void = store.load()
         async let b: Void = shifts.load()
-        _ = await (a, b)
+        async let c: Void = openShifts?.load() ?? ()
+        _ = await (a, b, c)
     }
 
     private func items(_ list: TimeOffList, _ changes: ShiftChanges?) -> [Item] {
@@ -109,47 +132,58 @@ struct RequestsView: View {
         return (store.list.value?.waiting.count ?? 0) + (shifts.list.value?.activity.filter { $0.isWaiting && !incoming.contains($0.id) }.count ?? 0)
     }
 
-    private var subtitle: Text {
-        guard store.list.value != nil else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard store.list.value != nil else { return nil }
         let answers = shifts.list.value?.incoming.count ?? 0
         if answers == 1 { return Text("1 needs your answer") }
         if answers > 1 { return Text("\(answers) need your answer") }
         let n = waitingCount
+        if n == 0, onPhone > 0 { return onPhone == 1 ? Text("1 waiting to send") : Text("\(onPhone) waiting to send") }
         return n == 0 ? Text("Nothing waiting") : n == 1 ? Text("1 waiting for a decision") : Text("\(n) waiting for a decision")
     }
 
+    /// Side by side; at accessibility sizes the two segments stack, so "Pendientes" and "Decididas" keep whole words at
+    /// full size (defect E-13: they shrank, then ended in "…").
     private var filterSwitch: some View {
-        HStack(spacing: 4) {
-            segment(.waiting, title: Text("Waiting"), count: store.list.value == nil ? nil : waitingCount)
-            segment(.decided, title: Text("Decided"), count: nil)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            segment(.waiting, title: Text(LocalizedStringResource("requests.filter.waiting", defaultValue: "Waiting")),
+                    count: store.list.value == nil ? nil : waitingCount)
+            segment(.decided, title: Text(LocalizedStringResource("requests.filter.decided", defaultValue: "Decided")), count: nil)
         }
         .padding(4)
         // One white pill that slides under the segments. Inserting a new pill on each side made it fade in grey
         // while it moved; this one stays solid the whole way. Under Reduce Motion nothing travels (DESIGN.MD): a pill
         // sits under each side and the chosen one fades in.
-        .background(alignment: .leading) {
+        .background(alignment: .topLeading) {
             GeometryReader { box in
-                let width = max((box.size.width - 12) / 2, 0)
+                let width = stacked ? max(box.size.width - 8, 0) : max((box.size.width - 12) / 2, 0)
+                let height = stacked ? max((box.size.height - 12) / 2, 0) + 8 : box.size.height
+                let step: (Filter) -> CGSize = { side in
+                    guard side == .decided else { return .zero }
+                    return stacked ? CGSize(width: 0, height: height - 8 + 4) : CGSize(width: width + 4, height: 0)
+                }
                 if reduceMotion {
                     ForEach([Filter.waiting, .decided], id: \.self) { side in
-                        pill(width: width, height: box.size.height)
-                            .offset(x: 4 + (side == .decided ? width + 4 : 0), y: 4)
+                        pill(width: width, height: height)
+                            .offset(x: 4 + step(side).width, y: 4 + step(side).height)
                             .opacity(filter == side ? 1 : 0)
                     }
                 } else {
-                    pill(width: width, height: box.size.height)
-                        .offset(x: 4 + (filter == .decided ? width + 4 : 0), y: 4)
+                    pill(width: width, height: height)
+                        .offset(x: 4 + step(filter).width, y: 4 + step(filter).height)
                 }
             }
             .accessibilityHidden(true)
         }
-        .heroGlass(Capsule())
+        .heroGlass(RoundedRectangle(cornerRadius: stacked ? 26 : 100, style: .continuous))
         .accessibilityElement(children: .contain)
         .feedback(.selection, trigger: filter) // Once for the switch, not once per segment.
     }
 
     private func pill(width: CGFloat, height: CGFloat) -> some View {
-        Capsule().fill(.white).shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        Capsule().fill(NV.Color.bandPill).shadow(color: .black.opacity(0.12), radius: 6, y: 2)
             .frame(width: width, height: max(height - 8, 0))
     }
 
@@ -160,7 +194,7 @@ struct RequestsView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.page) { filter = value }
         } label: {
             HStack(spacing: 6) {
-                title.lineLimit(1).minimumScaleFactor(0.6) // Never splits a word across lines.
+                title.lineLimit(1) // Whole words: at accessibility sizes the segments stack instead of shrinking.
                 if let count, count > 0 {
                     // A count inside a segment is a plain numeral, no bubble (DESIGN.MD).
                     Text("\(count)").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).monospacedDigit()
@@ -169,8 +203,8 @@ struct RequestsView: View {
                 }
             }
             .font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(selected ? NV.Color.teal : .white)
-            .frame(maxWidth: .infinity, minHeight: 40)
+            .foregroundStyle(selected ? NV.Color.bandPillInk : .white)
+            .frame(maxWidth: .infinity, minHeight: NV.target) // 44 pt (defect E-12).
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -196,54 +230,17 @@ struct RequestsView: View {
                 Button { openedChange = change } label: { ShiftChangeRow(change: change, answer: true) }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("requests.incoming.\(index)")
+                    .transition(.inPlace)
             }
             Spacer().frame(height: 4)
         }
         .card(padding: 0)
-    }
-
-    /// Shifts a teammate offered that the server says you can take. The whole row opens the pick-up question (no pill on
-    /// each row, Jose, Dec 7, 2026); a row the server won't let you take says why and opens nothing.
-    private func pickUpCard(_ changes: ShiftChanges) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Shifts you can pick up"))
-            ForEach(Array(changes.pickUp.enumerated()), id: \.element.id) { index, shift in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
-                let busy = shifts.working.contains(shift.id)
-                let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
-                                  detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
-                    if busy { ProgressView().controlSize(.small).tint(NV.Color.grey).transition(.opacity) }
-                    else if shift.eligible { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
-                })
-                if shift.eligible {
-                    Button { pickUpProblem = nil; pickingUp = shift } label: { row.animation(.easeOut(duration: 0.15), value: busy) }
-                        .buttonStyle(RowPressStyle())
-                        .disabled(busy)
-                        .accessibilityHint(Text("Asks before you pick it up"))
-                        .accessibilityIdentifier("requests.pickUp.\(index)")
-                } else {
-                    row.accessibilityElement(children: .combine)
-                }
-            }
-            if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
-            Spacer().frame(height: 4)
-        }
-        .card(padding: 0)
-    }
-
-    private func pickUp(_ shift: PickUpShift) async {
-        switch await shifts.send(.respond("ACCEPT", requestId: shift.id, revision: shift.revision), key: shift.id) {
-        case .success(.done): filter = .waiting; show("Picked up. Your manager will confirm it.")
-        case .success(.changed): pickUpProblem = String(localized: "This shift changed or was taken. The list is up to date now.")
-        case .success(.refused(let code)): pickUpProblem = ShiftChangeText.refusal(code)
-        case .failure(.offline): pickUpProblem = String(localized: "You’re offline. Nothing was sent.")
-        default: pickUpProblem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
-        }
     }
 
     @ViewBuilder private func listCard(_ rows: [Item]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text(filter == .waiting ? "Waiting" : "Decided"))
+            CardHeader(title: filter == .waiting ? Text(LocalizedStringResource("requests.filter.waiting", defaultValue: "Waiting"))
+                                                 : Text(LocalizedStringResource("requests.filter.decided", defaultValue: "Decided")))
             listBody(rows)
                 .id(filter)
                 .transition(listSwap)
@@ -259,15 +256,19 @@ struct RequestsView: View {
             if rows.isEmpty {
                 VStack(spacing: 6) {
                     // The drawing only when nothing at all waits on the Employee, not beside a coworker's swap request.
-                    if filter == .waiting && (shifts.list.value?.incoming.isEmpty ?? true) {
+                    // Not while a request waits on the phone: the card above already says where it is.
+                    if filter == .waiting && onPhone == 0 && (shifts.list.value?.incoming.isEmpty ?? true) {
                         Illustration(art: .nothingWaiting, width: 150).entrance().padding(.bottom, 8)
                     }
-                    Text(filter == .waiting ? "Nothing waiting" : "No decisions yet").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                    Text(filter == .waiting ? "Requests you send stay here until your manager decides." : "Approved and declined requests show here.")
+                    Text(filter == .decided ? "No decisions yet" : onPhone > 0 ? "Nothing with your manager yet" : "Nothing waiting")
+                        .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                    Text(filter == .decided ? "Approved and declined requests show here."
+                         : onPhone > 0 ? "Once a saved request is sent, it waits here for your manager." : "Requests you send stay here until your manager decides.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 22)
                 .accessibilityElement(children: .combine)
+                .transition(.inPlace)
             } else {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
@@ -279,6 +280,7 @@ struct RequestsView: View {
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("requests.row.\(index)")
+                    .transition(.inPlace)
                 }
                 Spacer().frame(height: 4)
             }
@@ -289,13 +291,16 @@ struct RequestsView: View {
         (list.waiting + list.decided).first { $0.id == id }
     }
 
-    private func show(_ note: LocalizedStringKey) {
-        successes += 1
+    private func show(_ note: String, waits: Bool = false) {
+        if !waits { successes += 1 }
+        sentWaits = waits
         withMotion(Motion.arrive) { sentNote = note }
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "Request sent"))
+        // VoiceOver hears the line that shows, not a fixed "Request sent" (a pick-up isn't a request).
+        UIAccessibility.post(notification: .announcement, argument: note)
         Task {
-            try? await Task.sleep(for: .seconds(5))
-            withMotion(Motion.leave) { sentNote = nil }
+            // A saved-not-sent note stays longer; the waiting card under it keeps saying so after it goes.
+            try? await Task.sleep(for: .seconds(waits ? 8 : 5))
+            if sentNote == note { withMotion(Motion.leave) { sentNote = nil } }
         }
     }
 }
@@ -323,9 +328,10 @@ struct AskCard: View {
 
     private func row(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
+            // One circle per row: the glyph. The way on is the chevron every row that opens something carries, as on
+            // Home's Quick actions, not a second circle.
             CardRow(leading: { RowGlyph(name: icon, tone: .info) }, title: Text(title), detail: Text(detail), trailing: {
-                Icon("plus", size: 16).foregroundStyle(NV.Color.teal)
-                    .frame(width: 36, height: 36).background(Circle().fill(NV.Color.teal50))
+                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
             })
         }
         .buttonStyle(RowPressStyle())
@@ -416,7 +422,7 @@ struct RequestsSkeleton: View {
             ForEach(0..<4, id: \.self) { index in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 11).fill(NV.Color.quiet).frame(width: 40, height: 40)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(NV.Color.quiet).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 8) {
                         Capsule().fill(NV.Color.quiet).frame(width: 130, height: 12)
                         Capsule().fill(NV.Color.quiet).frame(width: 90, height: 10)

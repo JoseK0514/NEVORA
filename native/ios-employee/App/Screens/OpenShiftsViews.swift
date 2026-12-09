@@ -10,10 +10,17 @@ import NevoraEmployeeKit
 enum OpenShiftWords {
     /// "Fri, Dec 12 · 2:00 PM – 8:00 PM", unbroken inside the day and the times.
     static func when(_ shift: OpenShift) -> String {
-        "\(Format.unbroken(Format.longDay(shift.date))) · \(Format.timeRange(shift.startTime, shift.endTime))"
+        "\(Format.unbroken(Format.longDay(shift.date))) · \(Format.shiftRange(shift.startTime, shift.endTime))"
     }
 
     static func place(_ shift: OpenShift) -> String { Dotted.join([shift.positionName, shift.locationName]) }
+
+    /// The Employee rows lead with the hours, like Schedule and the swap sheet, and put the day with the place beneath:
+    /// "Wednesday, Dec 16 · 9:00 AM – 3:00 PM" as one title broke after its dot on a phone.
+    static func hours(_ shift: OpenShift) -> String { Format.timeRange(shift.startTime, shift.endTime) }
+    static func dayAndPlace(_ shift: OpenShift) -> String {
+        Dotted.join([Format.unbroken(Format.longDay(shift.date)), shift.positionName, shift.locationName])
+    }
 
     static func outcome(_ outcome: OpenShiftOutcome, owner: Bool) -> Outcome {
         switch outcome {
@@ -133,16 +140,16 @@ struct OwnerOpenShiftsView: View {
                                    message: Text("Turn on Shift swaps and cover on the web, in Settings, to post shifts here."))
                             .accessibilityIdentifier("openShifts.off")
                     } else {
-                        if !board.waiting.isEmpty { waitingCard(board).arrive(0) }
-                        postAction(board).arrive(1)
+                        if !board.waiting.isEmpty { waitingCard(board).arrive(0).transition(.inPlace) }
+                        postAction(board).arrive(1).transition(.inPlace)
                         if board.shifts.isEmpty {
                             Moment(art: .noOpenShifts, title: Text("No open shifts"),
                                    message: Text("Post a shift no one has. People who can work it claim it, and you see who took it."))
                                 .padding(.top, 12)
                                 .accessibilityIdentifier("openShifts.empty")
                         } else {
-                            if !board.open.isEmpty { openCard(board).arrive(2) }
-                            if !board.settled.isEmpty { settledCard(board).arrive(3) }
+                            if !board.open.isEmpty { openCard(board).arrive(2).transition(.inPlace) }
+                            if !board.settled.isEmpty { settledCard(board).arrive(3).transition(.inPlace) }
                         }
                     }
                 } else if let error = store.board.error {
@@ -157,7 +164,7 @@ struct OwnerOpenShiftsView: View {
         .navigationTitle(Text("Open shifts"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.board.value)
         .motion(Motion.arrive, value: outcome)
         .feedback(.done, trigger: outcome) { _, new in if case .done = new { true } else { false } }
@@ -214,6 +221,7 @@ struct OwnerOpenShiftsView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(schedule.writing != nil)
                     .accessibilityIdentifier("openShifts.review.\(week)")
+                    .transition(.inPlace)
                 }
             }
             .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 16)
@@ -305,6 +313,7 @@ struct OwnerOpenShiftsView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("openShifts.more")
+                .transition(.inPlace)
             }
             Spacer().frame(height: 6)
         }
@@ -348,11 +357,15 @@ struct PostOpenShiftSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var app
     @State private var draft = OpenShiftDraft()
+    @State private var opened: OpenShiftDraft?
+    @State private var discarding = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
 
+    private var dirty: Bool { phase == .idle && opened.map { $0 != draft } ?? false }
+
     var body: some View {
-        SheetScaffold(title: Text("Post an open shift"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Post an open shift"), close: { if dirty { discarding = true } else { dismiss() } }) {
             Text("People who can work this position at this location see it on their Schedule and can claim it.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
             fields
@@ -369,12 +382,14 @@ struct PostOpenShiftSheet: View {
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
-        .interactiveDismissDisabled(phase != .idle)
+        .discardGuard(dirty: dirty, busy: phase != .idle, asking: $discarding) { dismiss() }
         .onAppear {
             if draft.locationId.isEmpty, board.locations.count == 1 { draft.locationId = board.locations[0].id }
             if draft.positionId.isEmpty, board.positions.count == 1 { draft.positionId = board.positions[0].id }
             // After the default start has passed today, the form opens on tomorrow.
             if draft.date.isEmpty { draft.date = draft.startTime <= nowClock ? Self.iso(Self.nextDay(today)) : today }
+            // What the sheet fills in itself isn't a change to ask about.
+            if opened == nil { opened = draft }
         }
     }
 
@@ -560,8 +575,11 @@ struct PostOpenShiftSheet: View {
 
 // MARK: - Employee
 
+/// Every shift an Employee can take, in one list reached from Schedule and from Requests (usability pass, Dec 8, 2026):
+/// shifts a teammate offered, and open shifts the owner posted, with claims waiting for the owner.
 struct EmployeeOpenShiftsView: View {
     let store: OpenShiftsStore
+    @Environment(ShiftChangeStore.self) private var shifts
     @State private var claiming: OpenShift?
     @State private var confirmingClaim = false
     @State private var outcome: Outcome?
@@ -569,20 +587,30 @@ struct EmployeeOpenShiftsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                if let board = store.board.value {
-                    if let error = store.board.error {
-                        StaleNote(error: error, stale: Text("Open shifts didn’t refresh.")) { await store.load() }
+                let offers = TeammatePickUps.offers(shifts.list.value)
+                if store.board.value != nil, let error = store.board.error {
+                    StaleNote(error: error, stale: Text("Open shifts didn’t refresh.")) { await store.load() }
+                }
+                if let outcome { OpenShiftResult(outcome: outcome).dropIn().accessibilityIdentifier("openShifts.outcome") }
+                if !offers.isEmpty {
+                    TeammatePickUps(offers: offers) { text in
+                        outcome = .done(text)
+                        UIAccessibility.post(notification: .announcement, argument: text)
                     }
-                    if let outcome { OpenShiftResult(outcome: outcome).dropIn().accessibilityIdentifier("openShifts.outcome") }
+                    .arrive(0).transition(.inPlace)
+                }
+                if let board = store.board.value {
                     if store.off {
-                        StatePanel(tone: .info, icon: "prohibit", title: Text("Open shifts are turned off"),
-                                   message: Text("Your workplace doesn’t post open shifts right now."))
-                            .accessibilityIdentifier("openShifts.off")
+                        if offers.isEmpty {
+                            StatePanel(tone: .info, icon: "prohibit", title: Text("Open shifts are turned off"),
+                                       message: Text("Your workplace doesn’t post open shifts right now."))
+                                .accessibilityIdentifier("openShifts.off")
+                        }
                     } else {
-                        if !board.waiting.isEmpty { waitingCard(board).arrive(0) }
+                        if !board.waiting.isEmpty { waitingCard(board).arrive(0).transition(.inPlace) }
                         if !board.open.isEmpty {
-                            openCard(board).arrive(1)
-                        } else {
+                            openCard(board).arrive(1).transition(.inPlace)
+                        } else if offers.isEmpty {
                             Moment(art: .noOpenShifts, title: Text("No open shifts right now"),
                                    message: Text("When the owner posts a shift you can work, it shows here."))
                                 .padding(.top, 12)
@@ -598,15 +626,16 @@ struct EmployeeOpenShiftsView: View {
             .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
         }
         .background(NV.Color.canvas.ignoresSafeArea())
-        .navigationTitle(Text("Open shifts"))
+        .navigationTitle(Text("Shifts to pick up"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.board.value)
+        .motion(Motion.arrive, value: shifts.list.value)
         .motion(Motion.arrive, value: outcome)
         .feedback(.done, trigger: outcome) { _, new in if case .done = new { true } else { false } }
         .problemFeedback(problem)
-        .task { await store.load() }
+        .task { await load() }
         .confirmation(Text("Claim this shift?"), isPresented: $confirmingClaim) {
             Button("Claim shift") { if let shift = claiming { Task { await claim(shift) } } }
             Button("Not now", role: .cancel) { claiming = nil }
@@ -618,16 +647,22 @@ struct EmployeeOpenShiftsView: View {
 
     private var problem: Problem? { if case .problem(let problem) = outcome { problem } else { nil } }
 
+    private func load() async {
+        async let board: Void = store.load()
+        async let offers: Void = shifts.load()
+        _ = await (board, offers)
+    }
+
     private func waitingCard(_ board: OpenShiftBoard) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Waiting for the owner"), stacksTrailing: true) { CountPill(count: board.waiting.count) }
             Text("You claimed these. They go on your schedule once the owner confirms them.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
-            ForEach(board.waiting) { shift in
-                RowDivider()
-                CardRow(leading: { RowGlyph(name: "hourglass", tone: .warning) }, title: Text(verbatim: OpenShiftWords.when(shift)),
-                        detail: Text(verbatim: OpenShiftWords.place(shift))) { EmptyView() }
+            ForEach(Array(board.waiting.enumerated()), id: \.element.id) { index, shift in
+                RowDivider(inset: index == 0 ? NV.Space.inset : NV.Space.inset + 48)
+                CardRow(leading: { RowGlyph(name: "hourglass", tone: .warning) }, title: Text(verbatim: OpenShiftWords.hours(shift)),
+                        detail: Text(verbatim: OpenShiftWords.dayAndPlace(shift))) { EmptyView() }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("openShifts.waiting.\(shift.id)")
             }
@@ -643,13 +678,10 @@ struct EmployeeOpenShiftsView: View {
             CardHeader(title: Text("You can claim"), stacksTrailing: true) { CountPill(count: board.open.count) }
             ForEach(Array(board.open.enumerated()), id: \.element.id) { index, shift in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text(verbatim: OpenShiftWords.when(shift)),
-                        detail: Text(verbatim: OpenShiftWords.place(shift)), stacksTrailing: true) {
+                CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text(verbatim: OpenShiftWords.hours(shift)),
+                        detail: Text(verbatim: OpenShiftWords.dayAndPlace(shift)), stacksTrailing: true) {
                     Button { outcome = nil; claiming = shift; confirmingClaim = true } label: {
-                        ZStack {
-                            Text("Claim").opacity(store.writing == shift.id ? 0 : 1)
-                            if store.writing == shift.id { ProgressView().controlSize(.small).tint(NV.Color.teal) }
-                        }
+                        CommandLabel(phase: store.writing == shift.id ? .busy : .idle, tint: NV.Color.teal) { Text("Claim") }
                     }
                     .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
                     .disabled(store.writing != nil)
@@ -673,5 +705,112 @@ struct EmployeeOpenShiftsView: View {
         case .failure(let error): outcome = OpenShiftWords.failure(error, owner: false)
         }
         if let outcome, case .done(let text) = outcome { UIAccessibility.post(notification: .announcement, argument: text) }
+    }
+}
+
+// MARK: - Shifts to pick up, the way in (Employee)
+
+/// One row on Schedule and on Requests: "Shifts to pick up", what's there, and the way to the one list. Hidden when there's
+/// nothing to pick up, claim or wait for.
+struct PickUpEntry: View {
+    let store: OpenShiftsStore
+    /// Only the page on screen carries the identifier, so UI tests find exactly one.
+    var identifier = "openShifts.entry"
+    @Environment(ShiftChangeStore.self) private var shifts
+
+    var body: some View {
+        let board = store.off ? nil : store.board.value
+        let open = board?.open.count ?? 0, waiting = board?.waiting.count ?? 0
+        let offers = TeammatePickUps.offers(shifts.list.value).count
+        if open + waiting + offers > 0 {
+            NavigationLink { EmployeeOpenShiftsView(store: store) } label: {
+                CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text("Shifts to pick up"),
+                        detail: detail(open: open, offers: offers, waiting: waiting)) {
+                    HStack(spacing: 10) {
+                        CountPill(count: open + offers + waiting)
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    }
+                }
+            }
+            .buttonStyle(RowPressStyle())
+            .card(padding: 0)
+            .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private func detail(open: Int, offers: Int, waiting: Int) -> Text {
+        let parts: [Text] = [open == 0 ? nil : open == 1 ? Text("1 you can claim") : Text("\(open) you can claim"),
+                             offers == 0 ? nil : offers == 1 ? Text("1 from a teammate") : Text("\(offers) from teammates"),
+                             waiting == 0 ? nil : Text("\(waiting) waiting for the owner")].compactMap { $0 }
+        guard let first = parts.first else { return Text("None right now") }
+        return parts.dropFirst().reduce(first) { $0 + Text(verbatim: " · ") + $1 }
+    }
+}
+
+/// Shifts a teammate offered that the server says this person can see. The whole row opens the pick-up question (no pill
+/// on each row, Jose, Dec 7, 2026); a row the server won't let them take says why and opens nothing. Moved here from
+/// Requests so every shift to pick up sits in one list.
+struct TeammatePickUps: View {
+    let offers: [PickUpShift]
+    let done: (String) -> Void
+    @Environment(ShiftChangeStore.self) private var shifts
+    @State private var pickingUp: PickUpShift?
+    @State private var problem: String?
+
+    static func offers(_ changes: ShiftChanges?) -> [PickUpShift] {
+        guard let changes, changes.enabled else { return [] }
+        return changes.pickUp
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("From teammates"), stacksTrailing: true) { CountPill(count: offers.count) }
+            ForEach(Array(offers.enumerated()), id: \.element.id) { index, shift in
+                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                let busy = shifts.working.contains(shift.id)
+                let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),
+                                  detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
+                    if busy { ProgressView().controlSize(.small).tint(NV.Color.grey).transition(.opacity) }
+                    else if shift.eligible { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
+                })
+                if shift.eligible {
+                    Button { problem = nil; pickingUp = shift } label: { row.animation(.easeOut(duration: 0.15), value: busy) }
+                        .buttonStyle(RowPressStyle())
+                        .disabled(busy)
+                        .accessibilityHint(Text("Asks before you pick it up"))
+                        .accessibilityIdentifier("pickUp.teammate.\(index)")
+                        .transition(.inPlace)
+                } else {
+                    row.accessibilityElement(children: .combine)
+                        .transition(.inPlace)
+                }
+            }
+            if let problem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: problem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
+            Spacer().frame(height: 4)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pickUp.teammates")
+        .motion(Motion.arrive, value: problem)
+        .feedback(.refused, trigger: problem) { _, now in now != nil }
+        .feedback(.threshold, trigger: pickingUp) { _, now in now != nil }
+        .confirmation(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } })) {
+            if let shift = pickingUp {
+                Button("Pick up") { Task { await pickUp(shift) } }
+                Button("Not now", role: .cancel) {}
+            }
+        } message: {
+            if let shift = pickingUp { Text(verbatim: Dotted.join([Format.longDay(shift.date), Format.shiftRange(shift.startTime, shift.endTime), shift.location])) }
+        }
+    }
+
+    private func pickUp(_ shift: PickUpShift) async {
+        switch await shifts.send(.respond("ACCEPT", requestId: shift.id, revision: shift.revision), key: shift.id) {
+        case .success(.done): done(String(localized: "Picked up. Your manager will confirm it."))
+        case .success(.changed): problem = String(localized: "This shift changed or was taken. The list is up to date now.")
+        case .success(.refused(let code)): problem = ShiftChangeText.refusal(code)
+        case .failure(.offline): problem = String(localized: "You’re offline. Nothing was sent.")
+        default: problem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
+        }
     }
 }

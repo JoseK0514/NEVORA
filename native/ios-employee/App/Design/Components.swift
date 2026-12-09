@@ -88,16 +88,19 @@ extension View {
 
 // MARK: Loading
 
-/// A soft light band that sweeps across placeholders while content loads. Off under Reduce Motion.
+/// A soft light band that sweeps across placeholders while content loads. Off under Reduce Motion. In dark it is a faint
+/// sheen, so the bones never flash brighter than the text that replaces them.
 struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var phase: CGFloat = -1
+    @Environment(\.surfaceInk) private var surface
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !reduceMotion {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, .white.opacity(surface.onFeature || scheme != .dark ? surface.shimmer : 0.10), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.6)
                             .offset(x: phase * proxy.size.width * 1.3)
                     }
@@ -116,38 +119,67 @@ struct Bone: View {
     var width: CGFloat? = nil
     var height: CGFloat = 14
     var radius: CGFloat = 7
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(NV.Color.quiet)
+        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(surface.quiet)
             .frame(width: width, height: height)
     }
 }
 
-/// Placeholder shaped like the shift card it stands in for, so nothing jumps when the real card arrives.
+/// The Next shift card while Home loads, in the card's own shape: header, the dial's ring beside Starts and Ends, the
+/// coworkers band and the actions bar. Same footprint as the real card, so nothing jumps when it arrives.
 struct ShiftCardSkeleton: View {
+    /// Stands in for a feature card: the same deep teal, so nothing flashes white when the card arrives.
+    var feature = false
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 136
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack { Bone(width: 84, height: 12); Spacer(); Bone(width: 64, height: 22, radius: 11) }
-            Bone(width: 190, height: 22)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 120, height: 18) }
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 104, height: 18) }
+        let large = typeSize.isAccessibilitySize
+        let side = large ? min(max(scaled, 168), 200) : min(scaled, 152)
+        let ink = feature ? SurfaceInk.feature : SurfaceInk.card
+        VStack(alignment: .leading, spacing: 0) {
+            HStack { Bone(width: 96, height: 16); Spacer(); Bone(width: 60, height: 12) }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 6)
+            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))) {
+                Circle().stroke(ink.quiet, lineWidth: 10).frame(width: side, height: side)
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
+                    VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
+                    Bone(width: 120, height: 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Bone(width: 150, height: 12)
+            .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 20)
+            Rectangle().fill(ink.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
+            VStack(alignment: .leading, spacing: 10) { Bone(width: 110, height: 11); Bone(width: 200, height: 13) }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 16)
+            Rectangle().fill(ink.line).frame(height: 1)
+            Color.clear.frame(height: 54)
         }
         .modifier(Shimmer())
-        .card()
+        .modifier(SkeletonSurface(feature: feature, padding: 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
+        .transition(.inPlace)
+    }
+}
+
+private struct SkeletonSurface: ViewModifier {
+    let feature: Bool
+    var padding: CGFloat = NV.Space.inset
+    func body(content: Content) -> some View {
+        if feature { content.featureCard(padding: padding) } else { content.card(padding: padding) }
     }
 }
 
 struct RowsSkeleton: View {
     var rows = 3
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(0..<rows, id: \.self) { i in
                 HStack(spacing: 12) {
-                    Circle().fill(NV.Color.quiet).frame(width: 36, height: 36)
+                    Bone(width: 20, height: 20).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 8) { Bone(width: i == 1 ? 150 : 200, height: 13); Bone(width: 96, height: 11) }
                 }
             }
@@ -155,6 +187,7 @@ struct RowsSkeleton: View {
         .modifier(Shimmer())
         .card()
         .accessibilityHidden(true)
+        .transition(.inPlace)
     }
 }
 
@@ -213,18 +246,20 @@ struct Note: View {
     var glyph: String? = nil
     let title: Text
     var detail: Text? = nil
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         HStack(alignment: detail == nil ? .center : .top, spacing: 12) {
             NoteMark(tone: tone, glyph: glyph)
             VStack(alignment: .leading, spacing: 3) {
-                title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
-                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
+                title.font(NV.Font.bodyStrong).foregroundStyle(surface.ink)
+                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(surface.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, detail == nil ? 0 : 7)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 
@@ -260,6 +295,7 @@ struct StatePanel: View {
         }
         .card(padding: 16)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: nil) }
+        .transition(.inPlace)
     }
 }
 
@@ -276,6 +312,7 @@ struct Notice: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 
@@ -294,7 +331,7 @@ struct FreshnessLine: View {
                 .font(NV.Font.caption).foregroundStyle(offline ? NV.Color.amber : NV.Color.greyOnFill) // Sits on the canvas, not a card.
                 .monospacedDigit()
             }
-            .transition(.opacity)
+            .transition(.inPlace)
         }
     }
 }
@@ -325,6 +362,8 @@ enum CommandPhase: Equatable { case idle, busy, done }
 struct CommandLabel<Label: View>: View {
     let phase: CommandPhase
     var tint: Color = .white
+    /// What VoiceOver hears while the spinner shows.
+    var busyLabel: LocalizedStringKey = "Sending"
     @ViewBuilder var label: Label
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What the button shows, which trails `phase` by the timing rules above.
@@ -336,7 +375,7 @@ struct CommandLabel<Label: View>: View {
             label.opacity(shown == .idle ? 1 : 0).scaleEffect(shown == .idle || reduceMotion ? 1 : 0.94)
             if shown == .busy {
                 ProgressView().controlSize(.small).tint(tint).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
-                    .accessibilityLabel(Text("Sending"))
+                    .accessibilityLabel(Text(busyLabel))
             }
             if shown == .done {
                 Icon("check", size: 20).foregroundStyle(tint).transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
@@ -367,19 +406,24 @@ struct CommandLabel<Label: View>: View {
     }
 }
 
-/// A step inside a sheet slides in from the trailing edge, like a page turning forward. Fade only under Reduce Motion.
+/// A step inside a sheet slides in from the trailing edge, like a page turning forward, and the step it replaces is
+/// gone at once, so the two never show on top of each other. Fade in only under Reduce Motion.
 struct StepIn: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+        content.transition(.asymmetric(insertion: reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity),
+                                       removal: .leaveAtOnce))
     }
 }
 
-/// Messages and new cards drop in from just above and fade; fade only under Reduce Motion.
+/// Messages and new cards settle from 8 pt above with a fade, the same rise as `Arrive`, so they never pass over what
+/// sits above them. They leave at once, so they never fade over the rows moving into their place. Fade only under
+/// Reduce Motion.
 struct DropIn: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+        content.transition(.asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)),
+                                       removal: .leaveAtOnce))
     }
 }
 

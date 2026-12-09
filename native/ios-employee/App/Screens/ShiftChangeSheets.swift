@@ -12,22 +12,30 @@ struct ShiftFlow: View {
     @State private var loading: String?
     @State private var problem: String?
 
-    enum Step: Equatable { case menu, callout(ShiftChangeStart), swap(ShiftChangeStart), sent(LocalizedStringKey, LocalizedStringKey) }
+    /// A can't-work with no start is one made with no signal: it waits on the phone and the rules are read when it goes.
+    enum Step: Equatable { case menu, callout(ShiftChangeStart?), swap(ShiftChangeStart), sent(LocalizedStringKey, LocalizedStringKey) }
 
     var body: some View {
-        SheetScaffold(title: title, close: { dismiss() }) {
-            ShiftSummaryCard(date: shift.date, start: shift.startTime, end: shift.endTime, detail: Dotted.join([shift.positionName, shift.locationName]))
+        // The two forms carry their own sheet, so their Send button can sit pinned at the bottom edge.
+        Group {
             switch step {
-            case .menu:
-                menu.stepIn()
             case .callout(let start):
-                CalloutForm(start: start) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }.stepIn()
+                CalloutForm(start: start, shift: shift, close: { dismiss() },
+                            waiting: { step = .sent("Saved on this phone", "There’s no signal right now. It goes to your manager on its own when you’re back online.") }) {
+                    step = .sent("Sent to your manager", "They’ll find cover or let you know.")
+                }
             case .swap(let start):
-                SwapForm(start: start) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }.stepIn()
-            case .sent(let title, let detail):
-                SentPanel(title: title, detail: detail) { dismiss() }.stepIn()
+                SwapForm(start: start, shift: shift, close: { dismiss() }) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }
+            default:
+                SheetScaffold(title: title, close: { dismiss() }) {
+                    summary
+                    switch step {
+                    case .sent(let title, let detail): SentPanel(title: title, detail: detail) { dismiss() }.stepIn()
+                    default: menu.stepIn()
+                    }
+                    if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
+                }
             }
-            if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
         .motion(Motion.arrive, value: step)
         .motion(Motion.arrive, value: problem)
@@ -35,13 +43,9 @@ struct ShiftFlow: View {
         .task { if let mode, step == .menu { await open(mode) } }
     }
 
-    private var title: Text {
-        switch step {
-        case .callout: Text("Can’t work")
-        case .swap: Text("Swap shift")
-        default: Text(verbatim: Format.longDay(shift.date))
-        }
-    }
+    private var title: Text { Text(verbatim: Format.longDay(shift.date)) }
+
+    private var summary: some View { ShiftSummaryCard(shift: shift) }
 
     private var menu: some View {
         VStack(spacing: 0) {
@@ -74,6 +78,8 @@ struct ShiftFlow: View {
             if !start.enabled { problem = String(localized: "Shift changes are turned off at your workplace.") }
             else if !start.allowed || start.source == nil { problem = start.notice ?? String(localized: "This shift can’t be changed right now.") }
             else { step = mode == "callout" ? .callout(start) : .swap(start) }
+        // With no signal a can't-work can still be written: it waits on the phone (P8). A swap needs the teammates' shifts.
+        case .failure(.offline) where mode == "callout": step = .callout(nil)
         case .failure(.offline): problem = String(localized: "You’re offline. Try again when you’re back online.")
         case .failure: problem = String(localized: "This shift couldn’t be checked. Try again.")
         }
@@ -90,7 +96,7 @@ struct ShiftSummaryCard: View {
         HStack(spacing: 14) {
             DateKey(iso: date)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Format.timeRange(start, end)).font(NV.Font.inter(19, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
+                Text(verbatim: Format.shiftRange(start, end)).font(NV.Font.inter(19, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
                 Text(verbatim: Dotted.join([Format.longDay(date), detail])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
             Spacer(minLength: 0)
@@ -100,8 +106,19 @@ struct ShiftSummaryCard: View {
     }
 }
 
+extension ShiftSummaryCard {
+    init(shift: Shift) {
+        self.init(date: shift.date, start: shift.startTime, end: shift.endTime, detail: Dotted.join([shift.positionName, shift.locationName]))
+    }
+}
+
 struct CalloutForm: View {
-    let start: ShiftChangeStart
+    /// Nil when there was no signal to read the shift's rules: Send saves it on the phone.
+    let start: ShiftChangeStart?
+    let shift: Shift
+    let close: () -> Void
+    /// Sent with no signal: it waits on the phone and goes out on its own.
+    var waiting: () -> Void = {}
     let sent: () -> Void
     @Environment(ShiftChangeStore.self) private var store
     @State private var reason: CalloutReason?
@@ -112,6 +129,14 @@ struct CalloutForm: View {
 
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
+        SheetScaffold(title: Text("Can’t work"), close: close) {
+        // First, above the shift, so it's seen before Send at the largest text sizes too (recheck N3).
+        if start == nil {
+            StatePanel(tone: .info, icon: "offline", title: Text("No signal right now"),
+                       message: Text("You can still send it. It waits on this phone and goes to your manager on its own when you’re back online."))
+                .accessibilityIdentifier("callout.noSignal")
+        }
+        ShiftSummaryCard(shift: shift)
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Why can’t you work?"))
             ForEach(Array(CalloutReason.allCases.enumerated()), id: \.element) { index, item in
@@ -143,7 +168,7 @@ struct CalloutForm: View {
         }
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
-
+        } action: {
         Button { Task { await send() } } label: {
             CommandLabel(phase: busy ? .busy : .idle) { Text("Send to your manager") }
         }
@@ -152,6 +177,9 @@ struct CalloutForm: View {
         .accessibilityIdentifier("callout.send")
         .feedback(.refused, trigger: refusals)
         StillWorking(busy: busy)
+        }
+        // A swipe down doesn't drop words the person typed; Close still leaves on purpose (as Ask to change these times).
+        .interactiveDismissDisabled(busy || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private func label(_ r: CalloutReason) -> LocalizedStringKey {
@@ -166,16 +194,21 @@ struct CalloutForm: View {
     }
 
     private func send() async {
-        guard let reason, let source = start.source else { return refuse(String(localized: "Choose a reason.")) }
+        guard let reason else { return refuse(String(localized: "Choose a reason.")) }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if reason == .other && trimmed.count < 3 { return refuse(String(localized: "Add a few words about what happened.")) }
         if trimmed.count > 300 { return refuse(String(localized: "Keep the details to 300 characters.")) }
         problem = nil
+        guard let source = start?.source else {
+            if store.saveForLater(shift, reason: reason, note: note, operationId: operationId) { return waiting() }
+            return refuse(String(localized: "You’re offline. Nothing was sent."))
+        }
         let command = ShiftChangeCommand.callout(source, reason: reason, note: note, operationId: operationId)
-        switch await store.send(command, key: operationId.uuidString) {
+        switch await store.send(command, key: operationId.uuidString, waitsFor: source) {
         case .success(.done): sent()
         case .success(.refused(let code)): refuse(ShiftChangeText.refusal(code))
         case .success(.changed): refuse(String(localized: "This shift changed. Close and open it again."))
+        case .failure(.offline) where store.isWaiting(command): waiting()
         case .failure(.offline): refuse(String(localized: "You’re offline. Nothing was sent."))
         default: refuse(String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
         }
@@ -190,6 +223,8 @@ struct CalloutForm: View {
 
 struct SwapForm: View {
     let start: ShiftChangeStart
+    let shift: Shift
+    let close: () -> Void
     let sent: (String) -> Void
     @Environment(ShiftChangeStore.self) private var store
     @State private var chosen: ReviewedShift?
@@ -197,8 +232,17 @@ struct SwapForm: View {
     @State private var problem: String?
     @State private var refusals = 0
 
+    /// The button's words: what to do next, then whom it asks (defect E-15).
+    private var swapTitle: Text {
+        guard let chosen else { return Text("Choose a shift") }
+        if let person = chosen.person, !person.isEmpty { return Text("Ask \(person) to swap") }
+        return Text("Ask for the swap")
+    }
+
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
+        SheetScaffold(title: Text("Swap shift"), close: close) {
+        ShiftSummaryCard(shift: shift)
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Swap with"))
             if start.targets.isEmpty {
@@ -210,7 +254,7 @@ struct SwapForm: View {
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 Button { chosen = target; operationId = UUID() } label: {
                     CardRow(leading: { DateKey(iso: target.date) }, title: Text(verbatim: target.person ?? ""),
-                            detail: Text(verbatim: Dotted.join([Format.timeRange(target.startTime, target.endTime), target.location])), trailing: {
+                            detail: Text(verbatim: Dotted.join([Format.shiftRange(target.startTime, target.endTime), target.location])), trailing: {
                         RadioMark(selected: chosen == target)
                     })
                 }
@@ -225,12 +269,11 @@ struct SwapForm: View {
         .feedback(.selection, trigger: chosen)
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
-
+        } action: {
         if !start.targets.isEmpty {
             Button { Task { await send() } } label: {
                 CommandLabel(phase: busy ? .busy : .idle) {
-                    Group { if let chosen { Text("Ask \(chosen.person ?? "") to swap") } else { Text("Choose a shift") } }
-                        .contentTransition(.opacity)
+                    swapTitle.contentTransition(.interpolate).motion(Motion.settle, value: chosen)
                 }
             }
             .buttonStyle(PrimaryButtonStyle(busy: busy))
@@ -238,6 +281,7 @@ struct SwapForm: View {
             .accessibilityIdentifier("swap.send")
             .feedback(.refused, trigger: refusals)
             StillWorking(busy: busy)
+        }
         }
     }
 
@@ -272,7 +316,7 @@ struct SentPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             Icon("check", size: 28).foregroundStyle(.white)
-                .frame(width: 64, height: 64).background(Circle().fill(NV.Color.green))
+                .frame(width: 64, height: 64).background(Circle().fill(NV.Color.greenFill))
                 .background {
                     if !reduceMotion {
                         Circle().stroke(NV.Color.green.opacity(0.4), lineWidth: 2)
@@ -472,10 +516,10 @@ struct ShiftPicker: View {
                 if !shifts.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(shifts.enumerated()), id: \.element.id) { index, shift in
-                            if index > 0 { RowDivider(inset: NV.Space.inset + 54) }
+                            if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                             let asked = waiting.contains(shift.date)
                             Button { chosen = shift } label: {
-                                CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
+                                CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),
                                         detail: Text(verbatim: Dotted.join([Format.longDay(shift.date), shift.positionName, shift.locationName])), trailing: {
                                     if asked { StatusChip(text: "Already asked", tone: .wait) }
                                     else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
@@ -507,6 +551,7 @@ struct ShiftPicker: View {
                 async let list: Void = changes.list == .idle ? changes.load() : ()
                 _ = await (weeks, list)
             }
+            .transition(.inPlace)
         }
         }
         .motion(Motion.arrive, value: chosen)
@@ -532,7 +577,10 @@ struct ShiftPicker: View {
     private var upcoming: [Shift] {
         weeks.flatMap { week in
             let today = Format.today(in: week.timeZone)
-            return week.shifts.filter { $0.date >= today && $0.calloutApproved != true }
+            // A shift that has started can't be called out, swapped or given away (recheck N6).
+            return week.shifts.filter {
+                $0.date >= today && $0.calloutApproved != true && ($0.interval(timeZone: week.timeZone)?.start ?? .distantFuture) > .now
+            }
         }
         .sorted { ($0.date, $0.startTime) < ($1.date, $1.startTime) }
     }

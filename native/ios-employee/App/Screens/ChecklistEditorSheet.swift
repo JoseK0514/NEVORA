@@ -24,6 +24,7 @@ struct ChecklistEditorSheet: View {
     @State private var showErrors = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
+    @State private var discarding = false
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case title, item(String), note }
@@ -36,7 +37,9 @@ struct ChecklistEditorSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: template == nil ? Text("New checklist") : Text("Edit checklist"), close: { dismiss() }) {
+        SheetScaffold(title: template == nil ? Text("New checklist") : Text("Edit checklist"), close: {
+            if touched && phase == .idle { discarding = true } else { dismiss() }
+        }) {
             if context == nil {
                 if let error = store.context.error {
                     LoadProblem(error: error, failed: Text("Your locations and team didn’t load.")) { await store.loadContext() }
@@ -75,7 +78,7 @@ struct ChecklistEditorSheet: View {
         .motion(Motion.arrive, value: showErrors)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
-        .interactiveDismissDisabled(phase != .idle || touched)
+        .discardGuard(dirty: touched && phase == .idle, busy: phase != .idle, asking: $discarding) { dismiss() }
         .onAppear {
             if !loadedInitial, let draft = template?.draft {
                 title = draft.title; placeId = draft.locationId; personId = draft.assigneeId
@@ -91,13 +94,20 @@ struct ChecklistEditorSheet: View {
             if placeId.isEmpty, places.count == 1 { placeId = places[0].id }
         }
         .onChange(of: placeId) {
+            guard context != nil else { return }
             if !personId.isEmpty, !people.contains(where: { $0.id == personId }) { personId = "" }
             if personId.isEmpty, people.count == 1 { personId = people[0].id }
         }
     }
 
-    /// Typed something: a swipe down doesn't throw it away.
-    private var touched: Bool { !title.isEmpty || items.contains { !$0.label.isEmpty } || !note.isEmpty }
+    private var touched: Bool {
+        guard let draft = template?.draft else { return !title.isEmpty || items.contains { !$0.label.isEmpty } || !note.isEmpty }
+        guard loadedInitial else { return false }
+        return title != draft.title || placeId != draft.locationId || personId != draft.assigneeId
+            || frequency != draft.schedule.frequency || weekdays != Set(draft.schedule.weekdays)
+            || startDate != draft.schedule.startDate || dueTime != draft.schedule.dueTime
+            || items != draft.checklist || note != draft.description || reminder != (draft.reminderMinutesBefore ?? -1)
+    }
 
     // MARK: Starters
 
@@ -254,9 +264,10 @@ struct ChecklistEditorSheet: View {
                 } label: {
                     Text(verbatim: ChecklistWords.shortDay(day))
                         .font(NV.Font.bodySmallStrong).foregroundStyle(on ? .white : NV.Color.ink)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: NV.target)
-                        .background(Capsule().fill(on ? NV.Color.teal : NV.Color.card))
+                        .background(Capsule().fill(on ? NV.Color.tealFill : NV.Color.card))
                         .overlay(Capsule().strokeBorder(on ? Color.clear : NV.Color.fieldEdge.opacity(0.6), lineWidth: 1))
                         .contentShape(Capsule())
                 }
@@ -336,7 +347,7 @@ struct ChecklistEditorSheet: View {
                 }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 30) }
-                    itemRow(index, item)
+                    itemRow(index, item).transition(.inPlace)
                 }
                 if items.count < 30 {
                     RowDivider()
@@ -350,6 +361,7 @@ struct ChecklistEditorSheet: View {
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("checklistEditor.addItem")
+                    .transition(.inPlace)
                 }
             }
             .card(padding: 0)
@@ -382,8 +394,7 @@ struct ChecklistEditorSheet: View {
                 .accessibilityIdentifier("checklistEditor.item.\(index)")
             if items.count > 1 {
                 Button { remove(item) } label: {
-                    Icon("minus", size: 14).foregroundStyle(NV.Color.ink2)
-                        .frame(width: 26, height: 26).background(Circle().fill(NV.Color.quiet))
+                    Icon("minus", size: 16).foregroundStyle(NV.Color.ink2)
                         .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
                 }
                 .buttonStyle(BareButtonStyle())

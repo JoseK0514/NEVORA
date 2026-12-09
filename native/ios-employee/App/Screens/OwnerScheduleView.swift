@@ -8,9 +8,13 @@ import NevoraEmployeeKit
 struct OwnerScheduleView: View {
     let owner: OwnerMe
     let store: OwnerScheduleStore
+    /// Open shifts: posted, claimed, and claims waiting for the Owner's confirmation. Shared with Home (OwnerTabs).
+    let openShifts: OpenShiftsStore
     @Binding var tab: OwnerTab
     /// A week to open, from a notification.
     @Binding var openWeek: String?
+    /// A day to open in the day view, from Home's Today card.
+    var openDay: Binding<String?> = .constant(nil)
     @State private var week: String?
     @State private var mode: ScheduleMode = .week
     @State private var day: String?
@@ -35,8 +39,6 @@ struct OwnerScheduleView: View {
     /// The problem Undo ran into, so its panel offers Undo again.
     @State private var undoProblem: Problem?
     @State private var undoing = false
-    /// Open shifts: posted, claimed, and claims waiting for the Owner's confirmation.
-    @State private var openShifts: OpenShiftsStore?
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -44,8 +46,8 @@ struct OwnerScheduleView: View {
         let monday = week ?? store.currentWeek
         let state: Loadable<OwnerWeek> = monday.map { store.week($0) } ?? .idle
         HeroScreen(refresh: refresh) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more })
-            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, help: "publish")
+            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             if let monday { weekCard(monday, state.value).padding(.top, 16) }
         } content: {
             if let monday, let value = state.value {
@@ -54,13 +56,11 @@ struct OwnerScheduleView: View {
                 }
                 if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
                 // Right after a publish, the result line already says the week is published; the card would repeat it.
-                if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0) }
-                if let openShifts {
-                    OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1)
-                }
+                if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0).transition(.inPlace) }
+                OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1).transition(.inPlace)
                 // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
                 if !value.isEmpty {
-                    controls(value).arrive(1)
+                    controls(value).arrive(1).transition(.inPlace)
                     Group {
                         switch mode {
                         case .week: weekList(value)
@@ -71,6 +71,7 @@ struct OwnerScheduleView: View {
                     }
                     .arrive(2)
                     .id("\(monday)-\(mode)")
+                    .transition(.inPlace)
                 }
             } else if let monday, let error = state.error {
                 LoadProblem(error: error, failed: Text("The schedule didn’t load.")) { await store.load(monday) }
@@ -88,15 +89,20 @@ struct OwnerScheduleView: View {
         .problemFeedback(gridProblem)
         .onDisappear { store.forgetUndo() }
         .task {
-            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
             let open = openShifts
-            Task { await open?.load() }
+            Task { await open.load() }
             await start()
         }
         .onChange(of: openWeek, initial: true) { _, target in
             guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
             openWeek = nil
             if monday != week { go(to: monday) }
+        }
+        .onChange(of: openDay.wrappedValue, initial: true) { _, target in
+            guard let target, let monday = OwnerScheduleStore.monday(of: target) else { return }
+            openDay.wrappedValue = nil
+            if monday != week { go(to: monday) }
+            withMotion(Motion.swap) { mode = .day; day = target }
         }
         .task(id: week) {
             guard let week, store.week(week).value == nil else { return }
@@ -142,7 +148,7 @@ struct OwnerScheduleView: View {
 
     private func refresh() async {
         if let monday = week ?? store.currentWeek { await store.load(monday) } else { await start() }
-        await openShifts?.load()
+        await openShifts.load()
     }
 
     private func go(to target: String?) {
@@ -183,6 +189,7 @@ struct OwnerScheduleView: View {
                         .accessibilityAddTraits(.isHeader)
                     if monday == current {
                         Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                            .transition(.inPlace)
                     } else if let current {
                         Button { go(to: current) } label: {
                             HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
@@ -191,6 +198,7 @@ struct OwnerScheduleView: View {
                         }
                         .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                         .accessibilityIdentifier("owner.schedule.thisWeek")
+                        .transition(.inPlace)
                     }
                 }
                 Spacer(minLength: 8)
@@ -204,7 +212,7 @@ struct OwnerScheduleView: View {
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .weekWell(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func pageButton(_ icon: String, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
@@ -231,15 +239,13 @@ struct OwnerScheduleView: View {
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("owner.schedule.copy")
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
-                        VStack(spacing: 10) { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
-                    }
+                    PairOrStack { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
                 }
             }
             .card(padding: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
+            .transition(.inPlace)
         } else if value.publish.needed {
             let held = value.publish.heldChanges
             VStack(alignment: .leading, spacing: 14) {
@@ -258,20 +264,20 @@ struct OwnerScheduleView: View {
                         .accessibilityIdentifier("owner.schedule.review")
                     if value.publish.draftLocations > 0 {
                         // The card's one main action is Review and publish; copying is the quieter surface action.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
-                            VStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
-                        }
+                        PairOrStack { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
+                        .transition(.inPlace)
                     }
                 }
             }
             .card(padding: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
+            .transition(.inPlace)
         } else {
             Note(tone: .success, glyph: "checkCircle", title: Text("Published"), detail: Text("Everyone on the schedule sees this week."))
                 .card(padding: 16)
                 .accessibilityIdentifier("owner.schedule.status")
+                .transition(.inPlace)
         }
     }
 
@@ -415,6 +421,7 @@ struct OwnerScheduleView: View {
                     let gone = removed.filter { $0.date == date }
                     if onDay.isEmpty && gone.isEmpty {
                         Text("No shifts").font(NV.Font.body).foregroundStyle(NV.Color.grey).frame(minHeight: 40)
+                            .transition(.inPlace)
                     }
                     ForEach(onDay) { shift in shiftButton(shift, value: value, who: true) }
                     ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
@@ -435,6 +442,7 @@ struct OwnerScheduleView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if shifts.isEmpty && gone.isEmpty {
                     Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey).padding(.vertical, 6)
+                        .transition(.inPlace)
                 }
                 ForEach(shifts) { shift in shiftButton(shift, value: value, who: true) }
                 ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
@@ -457,6 +465,7 @@ struct OwnerScheduleView: View {
                 if gone.isEmpty {
                     Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                         .padding(.horizontal, NV.Space.inset).padding(.vertical, 6)
+                        .transition(.inPlace)
                 }
             } else {
                 Text("Hold a shift, then drag it to move it. Drag its top or bottom edge to change its times.")
@@ -464,6 +473,7 @@ struct OwnerScheduleView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 14)
                     .accessibilityHidden(true)
+                    .transition(.inPlace)
                 OwnerDayGrid(
                     shifts: shifts,
                     location: { value.locations.count > 1 ? value.location($0.locationId)?.shortName : nil },
@@ -480,12 +490,14 @@ struct OwnerScheduleView: View {
                 .padding(.leading, 4).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 14)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("owner.schedule.dayGrid")
+                .transition(.inPlace)
             }
             if !gone.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
                 }
                 .padding(.horizontal, 12).padding(.bottom, 14)
+                .transition(.inPlace)
             }
         }
         .card(padding: 0)
@@ -501,6 +513,7 @@ struct OwnerScheduleView: View {
             if people.isEmpty {
                 Text("No one works at this location yet.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                    .transition(.inPlace)
             }
             ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
                 if index > 0 { RowDivider() }
@@ -516,6 +529,7 @@ struct OwnerScheduleView: View {
                     .accessibilityAddTraits(.isHeader)
                     if theirs.isEmpty {
                         Text("No shifts this week").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .transition(.inPlace)
                     }
                     ForEach(theirs) { shift in shiftButton(shift, value: value, who: false) }
                     ForEach(Array(value.removed.filter { $0.employeeId == person.id && (locationId == nil || $0.locationId == locationId) }.enumerated()), id: \.offset) { _, shift in
@@ -523,6 +537,7 @@ struct OwnerScheduleView: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 12)
+                .transition(.inPlace)
             }
         }
         .card(padding: 0)
@@ -551,6 +566,7 @@ struct OwnerScheduleView: View {
         .accessibilityAction(named: Text("Delete")) { deleting = shift; confirmingDelete = true }
         .accessibilityHint(Text("Opens the shift to edit it"))
         .accessibilityIdentifier("owner.schedule.shift.\(shift.id)")
+        .transition(.inPlace)
     }
 
     // MARK: Drag and undo
@@ -573,7 +589,7 @@ struct OwnerScheduleView: View {
         case .success(.saved(_, let warnings)):
             withMotion(Motion.swap) { placing[shift.id] = nil }
             landed += 1
-            let range = Format.timeRange(span.startTime, span.endTime)
+            let range = Format.shiftRange(span.startTime, span.endTime)
             var text = shift.state == .draft ? String(localized: "Shift changed to \(range).")
                                              : String(localized: "Shift changed to \(range). People see it after you publish.")
             if let warning = warnings.first { text += " " + String(localized: "Check: \(ShiftWords.reason(warning)).") }
@@ -625,7 +641,7 @@ struct OwnerScheduleView: View {
         switch result {
         case .success(.saved):
             landed += 1
-            withMotion { outcome = .done(String(localized: "Change undone. The shift is back to \(Format.timeRange(before.startTime, before.endTime)).")) }
+            withMotion { outcome = .done(String(localized: "Change undone. The shift is back to \(Format.shiftRange(before.startTime, before.endTime)).")) }
             return
         case .success(.changed):
             problem = .refused(String(localized: "Someone changed this shift after your change, so it wasn’t undone. The schedule shows their version."))
@@ -710,8 +726,8 @@ struct ModePicker: View {
             Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(on ? NV.Color.ink : NV.Color.ink2)
                 .fixedSize()
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(thumb.fill(on ? Color.white : .clear)
+                .frame(maxWidth: .infinity, minHeight: NV.target)
+                .background(thumb.fill(on ? NV.Color.thumb : .clear)
                     .shadow(color: NV.Color.shadow.opacity(on ? 0.10 : 0), radius: 3, y: 1))
                 .contentShape(Rectangle())
         }
@@ -753,16 +769,16 @@ struct OwnerDayStrip: View {
             Button { pick(day) } label: {
                 VStack(spacing: 3) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                        .foregroundStyle(on ? NV.Color.teal : .white)
+                        .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                     Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, today ? .heavy : .semibold, relativeTo: .body)).monospacedDigit()
-                        .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
+                        .foregroundStyle(on ? NV.Color.Band.dayInk : .white)
                         .underline(today && !on, color: .white)
-                    Circle().fill(count > 0 ? (on ? NV.Color.teal : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
+                    Circle().fill(count > 0 ? (on ? NV.Color.bandPillInk : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
                 }
                 .fixedSize()
                 .padding(.horizontal, fill ? 0 : 12)
                 .frame(maxWidth: fill ? .infinity : nil, minHeight: NV.target).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? NV.Color.bandPill : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
@@ -806,8 +822,8 @@ struct OwnerShiftRow: View {
         let pending = shift.state != .published
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: who ? Format.timeRange(shift.startTime, shift.endTime)
-                                   : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.timeRange(shift.startTime, shift.endTime))")
+                Text(verbatim: who ? Format.shiftRange(shift.startTime, shift.endTime)
+                                   : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.shiftRange(shift.startTime, shift.endTime))")
                     .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
                     .strikethrough(shift.calledOut, color: NV.Color.grey)
                 if who { Text(verbatim: shift.employeeName).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink2) }
@@ -821,14 +837,14 @@ struct OwnerShiftRow: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(minHeight: NV.touch)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NV.Color.card))
         .overlay {
             if pending {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber,
                                   style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             } else {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.12), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.hairline.opacity(0.12), lineWidth: 1)
             }
         }
         .opacity(busy ? 0.6 : 1)
@@ -839,10 +855,11 @@ struct OwnerShiftRow: View {
     @ViewBuilder private var chips: some View {
         let words = chipWords
         if !words.isEmpty {
-            HStack(spacing: 12) {
+            FlowRow(spacing: 12, lineGap: 6) {
                 ForEach(Array(words.enumerated()), id: \.offset) { _, chip in StatusChip(text: chip.0, tone: chip.1) }
             }
             .padding(.top, 2)
+            .transition(.inPlace)
         }
     }
 
@@ -865,8 +882,8 @@ struct RemovedRow: View {
     let who: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: who ? Format.timeRange(shift.startTime, shift.endTime)
-                               : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.timeRange(shift.startTime, shift.endTime))")
+            Text(verbatim: who ? Format.shiftRange(shift.startTime, shift.endTime)
+                               : "\(Format.weekday(shift.date, style: .abbreviated)) \(Format.shiftRange(shift.startTime, shift.endTime))")
                 .font(NV.Font.rowTitle).foregroundStyle(NV.Color.grey).monospacedDigit()
                 .strikethrough(true, color: NV.Color.grey)
             if who { Text(verbatim: shift.employeeName).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.grey) }
@@ -876,6 +893,7 @@ struct RemovedRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.amber, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 

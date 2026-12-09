@@ -206,8 +206,9 @@ public actor APIClient {
     // MARK: Writes
 
     public func sendShiftChange(_ command: ShiftChangeCommand) async throws -> CommandOutcome {
-        try await self.command("api/mobile/v1/employee/shift-changes", body: command)
+        try await self.command(Self.shiftChangesPath, body: command)
     }
+    static let shiftChangesPath = "api/mobile/v1/employee/shift-changes"
 
     public func decide(_ decision: OwnerDecision) async throws -> CommandOutcome {
         try await command("api/mobile/v1/owner/requests", body: decision)
@@ -306,6 +307,16 @@ public actor APIClient {
         try await get(week.map { "api/mobile/v1/owner/timecards/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/timecards")
     }
 
+    public func ownerTimecardSummary(week: String) async throws -> OwnerTimecardSummary {
+        do {
+            return try await get("api/mobile/v1/owner/timecards/summary/\(Self.pathSegment(week))")
+        } catch APIError.notFound {
+            let cards = try await ownerTimecards(week: week)
+            return OwnerTimecardSummary(week: cards.week, ready: cards.clean.count,
+                                        recordedMinutes: cards.clean.reduce(0) { $0 + $1.recordedMinutes })
+        }
+    }
+
     /// Approves one person's week, bound to the revision and source the Owner looked at. One operation ID per tap.
     public func approveTimecard(_ person: OwnerTimecardWeek.Person, weekStart: String, operationId: UUID) async throws -> CommandOutcome {
         struct Body: Encodable { let operationId: String; let employeeId: String; let weekStart: String; let expectedRevision: Int; let expectedSourceHash: String }
@@ -392,8 +403,9 @@ public actor APIClient {
     }
 
     public func requestTimeOff(_ draft: TimeOffDraft) async throws -> CommandOutcome {
-        try await command("api/mobile/v1/employee/time-off", body: draft)
+        try await command(Self.timeOffPath, body: draft)
     }
+    static let timeOffPath = "api/mobile/v1/employee/time-off"
 
     public func withdrawTimeOff(_ requestId: String) async throws -> CommandOutcome {
         struct Empty: Encodable {}
@@ -432,8 +444,17 @@ public actor APIClient {
 
     /// A time fix, checked against the basis the person saw. The draft's operation ID makes a retry replay, not repeat.
     public func requestCorrection(_ draft: CorrectionDraft, basis: String) async throws -> CommandOutcome {
-        struct Body: Encodable { let basis: String; let command: CorrectionDraft }
-        return try await command("api/mobile/v1/employee/hours/corrections", body: Body(basis: basis, command: draft))
+        try await command(Self.correctionsPath, body: CorrectionBody(basis: basis, command: draft))
+    }
+    static let correctionsPath = "api/mobile/v1/employee/hours/corrections"
+    struct CorrectionBody: Encodable { let basis: String; let command: CorrectionDraft }
+
+    /// Sends a request kept on the phone exactly as it was first sent: the same path, bytes and operation ID, so the
+    /// server replays the first result if the first try got through.
+    func resend(_ path: String, body: Data) async throws -> CommandOutcome {
+        struct NoBody: Encodable {}
+        let (data, status) = try await perform(path, method: "POST", body: nil as NoBody?, rawBody: body, authorized: true)
+        return try Self.outcome(status: status, data: data)
     }
 
     /// "normal" for the usual week, or a Monday.
@@ -551,7 +572,7 @@ public actor APIClient {
         }
     }
 
-    func perform<B: Encodable>(_ path: String, method: String, body: B?, authorized: Bool, bearer: String? = nil,
+    func perform<B: Encodable>(_ path: String, method: String, body: B?, rawBody: Data? = nil, authorized: Bool, bearer: String? = nil,
                                to target: Target = .company, headers: [String: String] = [:], query: [URLQueryItem] = []) async throws -> (Data, Int) {
         var url = base(target, authorized: authorized).endpoint(path)
         if !query.isEmpty { url.append(queryItems: query) }
@@ -567,9 +588,16 @@ public actor APIClient {
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder.nevora.encode(body)
+        } else if let rawBody {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = rawBody
         }
         let data: Data, response: HTTPURLResponse
-        do { (data, response) = try await transport.send(request) } catch { throw APIError.offline }
+        do { (data, response) = try await transport.send(request) } catch {
+            // A cancelled request (the screen went away, a newer pull replaced it) isn't the phone being offline.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled { throw CancellationError() }
+            throw APIError.offline
+        }
         if authorized, bearer == nil, response.statusCode == 401 { tokens.clear() }
         return (data, response.statusCode)
     }

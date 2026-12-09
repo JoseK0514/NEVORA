@@ -1,15 +1,17 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Owner Home: Today in words on the band, then the setup checklist while the company isn't ready, what needs the
-/// Owner, who is clocked in, and the week at a glance. The company's facts live on More. Today is read-only; punches
-/// stay on the Clocker.
+/// Owner Home (mock v2, Direction B, Jose's pick on Dec 8, 2026): the band, the setup checklist while the company isn't
+/// ready, Today on deep teal (how many are in, who, and the one person who needs a look), then "For you today", every
+/// decision and job in one ordered list. The company's facts live on More. Today is read-only; punches stay on the Clocker.
 struct OwnerHomeView: View {
     let owner: OwnerMe
     let store: OwnerStore
     let schedule: OwnerScheduleStore
     let team: TeamStore
     let checklists: OwnerChecklistsStore
+    /// Shared with Schedule (OwnerTabs): a claim waiting for the Owner shows here until a publish confirms it.
+    let openShifts: OpenShiftsStore
     @Binding var tab: OwnerTab
     let inbox: InboxStore
     let openInbox: () -> Void
@@ -17,40 +19,53 @@ struct OwnerHomeView: View {
     let addPerson: () -> Void
     /// Opens the Schedule tab on a week.
     let openWeek: (String) -> Void
+    /// Opens the Schedule tab on one day, in the day view.
+    let openDay: (String) -> Void
     @Environment(AppModel.self) private var app
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// Companies (by host and Owner) whose setup checklist the Owner put away.
     @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
-    @State private var openShifts: OpenShiftsStore?
     @State private var thisWeek: String?
     @State private var showingPlan = false
     @State private var addingTablet = false
+    /// Last week's timecards, for "Approve timecards".
+    @State private var timecards: OwnerTimecardSummary?
+    @State private var pushed: OwnerHomePush?
 
     var body: some View {
         #if DEBUG
         let _ = Self.resetsSetup
         #endif
         HeroScreen(refresh: refresh) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox))
-            HeroTitle(eyebrow: Text(verbatim: Format.longDay(Format.today(in: owner.profile.timeZone))),
-                      title: Text("Hi, \(owner.employee.firstName)"), sub: Text(verbatim: owner.profile.workspace))
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox), help: "")
+            HeroTitle(eyebrow: Text(verbatim: Dotted.join([Format.longDay(Format.today(in: owner.profile.timeZone)), owner.profile.workspace])),
+                      title: Text("Hi, \(owner.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
-            strip.padding(.top, 18).arrive(1)
         } content: {
-            if let setup, showsSetup(setup) { checklist(setup).arrive(1) }
-            needsYou.arrive(1)
-            working.arrive(1)
-            weekGlance.arrive(2)
+            if let setup, showsSetup(setup) { checklist(setup).arrive(1).transition(.inPlace) }
+            todayCard.arrive(1)
+            forYou.arrive(2)
             PushPrompt(owner: true).arrive(2)
             if let t = store.today.value {
                 FreshnessLine(updated: t.observedAt, offline: store.today.error == .offline).frame(maxWidth: .infinity)
             }
         }
         .navigationDestination(isPresented: $showingPlan) { PlanView() }
+        .navigationDestination(item: $pushed) { screen in
+            switch screen {
+            case .claims: OwnerOpenShiftsView(store: openShifts, schedule: schedule)
+            case .checklists: OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone)
+            case .timecards(let week): TimecardsView(timeZone: owner.profile.timeZone, startWeek: week)
+            }
+        }
         .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) { Task { await store.loadToday() } } }
-        .task {
-            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: true) }
-            await refresh(initial: true)
+        .task { await refresh(initial: true) }
+        .onChange(of: pushed) { old, new in
+            guard let old, new == nil else { return }
+            switch old {
+            case .claims: Task { await loadClaimCount() }
+            case .timecards: Task { await loadTimecards() }
+            case .checklists: break
+            }
         }
     }
 
@@ -64,7 +79,7 @@ struct OwnerHomeView: View {
     private func refresh() async { await refresh(initial: false) }
     private func refresh(initial: Bool) async {
         if initial && store.today.value != nil { return }
-        async let t: Void = store.loadToday()
+        async let t: Void = loadClaimCount()
         async let r: Void = store.loadRequests()
         async let n: Void = inbox.load()
         async let p: Void = team.load()
@@ -73,53 +88,50 @@ struct OwnerHomeView: View {
         if !initial { await app.confirm() }
         let (_, _, _, _, week, _) = await (t, r, n, p, w, c)
         if let week { thisWeek = week }
+        async let next: Void = loadNextWeek()
+        async let cards: Void = loadTimecards()
+        _ = await (next, cards)
+    }
+
+    private func loadClaimCount() async {
+        await store.loadToday()
+        if store.today.value?.pendingOpenShiftClaims == nil { await openShifts.load() }
     }
 
     private var initials: String { "\(owner.employee.firstName.prefix(1))\(owner.employee.lastName.prefix(1))".uppercased() }
     private var access: WorkspaceAccess? { app.access ?? owner.access }
     private var week: OwnerWeek? { thisWeek.flatMap { schedule.week($0).value } }
+    private var nextMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(1, to: $0) } }
+    private var lastMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(-1, to: $0) } }
+    private var nextWeek: OwnerWeek? { nextMonday.flatMap { schedule.week($0).value } }
 
-    // MARK: Today, in words
+    private func loadNextWeek() async {
+        guard let nextMonday else { return }
+        await schedule.load(nextMonday)
+    }
 
-    /// One sentence on the band for who is working now, and one for the day's shifts. Never a row of zeros.
-    private var strip: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let t = store.today.value {
-                headline(t).font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
-                    .fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
-                if let detail = detail(t) {
-                    detail.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand)
-                        .monospacedDigit().fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
-                }
-            } else if store.today.error != nil {
-                Text("Today didn’t load.").font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
-            } else {
-                RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16)).frame(width: 200, height: 20).padding(.vertical, 2)
-                    .modifier(Shimmer())
-                RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16)).frame(width: 140, height: 16).padding(.vertical, 2)
-                    .modifier(Shimmer())
-            }
+    /// Last week's timecards: the week an Owner approves once it's over. A failed read leaves the row out.
+    private func loadTimecards() async {
+        guard let lastMonday else { return }
+        timecards = try? await app.client.ownerTimecardSummary(week: lastMonday)
+    }
+
+    // MARK: Today
+
+    @ViewBuilder private var todayCard: some View {
+        if let t = store.today.value {
+            OwnerTodayCard(today: t, nextShiftDay: nextShiftDay(t), openDay: openDay)
+        } else if let error = store.today.error {
+            OwnerTodayProblem(error: error) { await store.loadToday() }
+        } else {
+            OwnerTodaySkeleton()
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .motion(Motion.settle, value: store.today.value.map { [$0.counts.clockedIn, $0.shifts.count] }) // Counts roll.
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("owner.today.strip")
     }
 
-    private func headline(_ t: OwnerToday) -> Text {
-        let n = t.counts.clockedIn
-        if n == 0 { return t.shifts.isEmpty ? Text("No shifts today") : Text("No one is clocked in right now") }
-        return n == 1 ? Text("1 person is clocked in") : Text("\(n) people are clocked in")
-    }
-
-    private func detail(_ t: OwnerToday) -> Text? {
-        if t.shifts.isEmpty { return t.counts.clockedIn == 0 ? nil : Text("No shifts today") }
-        let count = t.shifts.count == 1 ? String(localized: "1 shift today") : String(localized: "\(t.shifts.count) shifts today")
-        let next = t.shifts.filter { $0.startAt > .now }.map(\.startAt).min()
-            .map { String(localized: "Next starts at \(Format.clock($0, timeZone: t.timeZone))") }
-        return Text(verbatim: Dotted.join([count, next]))
+    /// The next day after today with shifts, this week or next.
+    private func nextShiftDay(_ t: OwnerToday) -> String? {
+        let days = [week, nextWeek].compactMap { $0 }.flatMap(\.shifts).map(\.date).filter { $0 > t.today }
+        return days.min()
     }
 
     // MARK: Setup
@@ -152,13 +164,17 @@ struct OwnerHomeView: View {
             step("Publish your first week", icon: "calendar", done: setup.published, id: "owner.setup.publish") { tab = .schedule }
             RowDivider(inset: NV.Space.inset + 48)
             step("Choose a plan", icon: "checkCircle", done: setup.plan, id: "owner.setup.plan") { showingPlan = true }
+            // Teal words, 44 pt tall, built like Schedule's Add shift (which the audit reads at its true 6:1), centred
+            // under the steps with white all round.
             Button { withMotion(Motion.leave) { firstStepHidden += setupKey } } label: {
-                Text("Not now").font(NV.Font.bodySmallStrong)
-                    .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+                Text("Hide this list").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                    .padding(.horizontal, 4).frame(minHeight: NV.target)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(BareButtonStyle())
-            .padding(.bottom, 6)
+            .buttonStyle(PressableStyle())
             .accessibilityIdentifier("owner.setup.hide")
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4).padding(.bottom, 10)
         }
         .card(padding: 0)
         .accessibilityElement(children: .contain)
@@ -181,192 +197,112 @@ struct OwnerHomeView: View {
         })
     }
 
-    // MARK: Needs you
+    // MARK: For you today
 
-    private struct Ask: Identifiable { let id: String; let view: AnyView }
-
-    @ViewBuilder private var needsYou: some View {
-        if let t = store.today.value, let requests = store.requests.value {
-            VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("Needs you"))
-                let asks = asks(t, approvals: requests.timeOff.items.count + requests.shiftChanges.items.count,
-                                fixes: requests.timeFixes.items.count)
-                if asks.isEmpty {
-                    Text("Nothing needs you right now.")
-                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
-                        .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
-                        .accessibilityIdentifier("owner.needs.none")
-                }
-                ForEach(Array(asks.enumerated()), id: \.element.id) { index, ask in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    ask.view
-                }
-            }
-            .card(padding: 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("owner.needs")
-        } else if let error = store.today.error ?? store.requests.error {
-            LoadProblem(error: error, failed: Text("Today didn’t load.")) { await refresh() }
-        } else {
-            RowsSkeleton(rows: 2)
-        }
-    }
-
-    /// Approvals and time fixes, then a week to publish, then shifts nobody clocked in for.
-    private func asks(_ t: OwnerToday, approvals: Int, fixes: Int) -> [Ask] {
-        var asks: [Ask] = []
-        if approvals > 0 {
-            asks.append(Ask(id: "requests", view: AnyView(
-                Button { tab = .requests } label: {
-                    CardRow(leading: { RowGlyph(name: "requests", tone: .warning) },
-                            title: approvals == 1 ? Text("1 request to answer") : Text("\(approvals) requests to answer"),
-                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-                }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.needs.requests"))))
-        }
-        if let count = t.pendingOpenShiftClaims, count > 0, let openShifts {
-            asks.append(Ask(id: "openShifts", view: AnyView(
-                NavigationLink {
-                    OwnerOpenShiftsView(store: openShifts, schedule: schedule)
-                        .onDisappear { Task { await store.loadToday() } }
-                } label: {
-                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) },
-                            title: count == 1 ? Text("1 claimed shift to confirm") : Text("\(count) claimed shifts to confirm"),
-                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-                }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.needs.openShifts"))))
-        }
-        if fixes > 0 {
-            asks.append(Ask(id: "fixes", view: AnyView(
-                Button { tab = .requests } label: {
-                    CardRow(leading: { RowGlyph(name: "clock", tone: .warning) },
-                            title: fixes == 1 ? Text("1 time fix to review") : Text("\(fixes) time fixes to review"),
-                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-                }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.needs.fixes"))))
-        }
-        if let week, week.publish.needed {
-            let drafts = week.draftCount, held = week.publish.heldChanges
-            let detail = Dotted.join([drafts == 0 ? nil : drafts == 1 ? String(localized: "1 draft shift") : String(localized: "\(drafts) draft shifts"),
-                                      held == 0 ? nil : held == 1 ? String(localized: "1 change people haven’t seen") : String(localized: "\(held) changes people haven’t seen")])
-            asks.append(Ask(id: "publish", view: AnyView(
-                Button { openWeek(week.weekStart) } label: {
-                    CardRow(leading: { RowGlyph(name: "calendar", tone: .warning) }, title: Text("Publish this week"),
-                            detail: detail.isEmpty ? nil : Text(verbatim: detail),
-                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-                }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.needs.publish"))))
-        }
-        if t.clockerRegistered == false, let setup, !showsSetup(setup) {
-            asks.append(Ask(id: "clocker", view: AnyView(
-                step("Set up the Clocker", icon: "clock", done: false, id: "owner.today.noClocker") { addingTablet = true })))
-        }
-        let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
-        let late = checklists.date == today ? checklists.tasks.filter { $0.isOverdue() } : []
-        if !late.isEmpty {
-            asks.append(Ask(id: "checklists", view: AnyView(
-                NavigationLink { OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone) } label: {
-                    CardRow(leading: { RowGlyph(name: "checklist", tone: .warning) },
-                            title: late.count == 1 ? Text("1 checklist is late") : Text("\(late.count) checklists are late"),
-                            detail: Text(verbatim: late.prefix(3).map(\.title).joined(separator: ", ")),
-                            trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-                }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.needs.checklists"))))
-        }
-        for shift in t.missed {
-            asks.append(Ask(id: "missed.\(shift.id)", view: AnyView(
-                CardRow(leading: { RowGlyph(name: "warning", tone: .warning) },
-                        title: Text("\(shift.employeeName) hasn’t clocked in"),
-                        detail: Text("Shift started \(Format.clock(shift.startAt, timeZone: t.timeZone)) · \(shift.locationName)"), trailing: { EmptyView() })
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("owner.needs.missed"))))
-        }
-        return asks
-    }
-
-    // MARK: Clocked in
-
-    /// Names only: the band already says how many.
-    @ViewBuilder private var working: some View {
-        if let t = store.today.value, !t.working.isEmpty || t.counts.clockedIn > t.working.count {
-            VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("Clocked in now"))
-                ForEach(Array(t.working.enumerated()), id: \.element.id) { index, shift in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    CardRow(leading: { RowGlyph(name: "clock", tone: .success) }, title: Text(verbatim: shift.employeeName),
-                            detail: Text(verbatim: Dotted.join([shift.firstClockInAt.map { String(localized: "Since \(Format.clock($0, timeZone: t.timeZone))") }, shift.locationName])),
-                            trailing: { if shift.status == "on_break" { StatusChip(text: "On break", tone: .wait) } })
-                        .accessibilityElement(children: .combine)
-                }
-                let unscheduled = max(0, t.counts.clockedIn - t.working.count)
-                if unscheduled > 0 {
-                    if !t.working.isEmpty { RowDivider(inset: NV.Space.inset) }
-                    Text(unscheduled == 1 ? "1 more person is clocked in without a shift today." : "\(unscheduled) more people are clocked in without a shift today.")
-                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
-                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 14)
-                        .accessibilityIdentifier("owner.today.unscheduled")
-                }
-            }
-            .card(padding: 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("owner.today.working")
-        }
-    }
-
-    // MARK: The week
-
-    @ViewBuilder private var weekGlance: some View {
-        if let week {
-            VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("This week")) {
-                    Text(verbatim: Format.weekRange(week.weekStart)).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                }
-                ForEach(Array((0..<7).compactMap { CalendarMath.addDays($0, to: week.weekStart) }.enumerated()), id: \.element) { index, day in
-                    if index > 0 { RowDivider(inset: NV.Space.inset) }
-                    dayRow(day, week: week)
-                }
-            }
-            .padding(.bottom, 6)
-            .card(padding: 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("owner.week")
-        } else if let error = schedule.firstLoadError ?? thisWeek.flatMap({ schedule.week($0).error }) {
-            LoadProblem(error: error, failed: Text("This week didn’t load.")) { thisWeek = await schedule.loadCurrent() ?? thisWeek }
-        } else if store.today.value != nil {
+    @ViewBuilder private var forYou: some View {
+        if let requests = store.requests.value, store.today.value != nil {
+            OwnerForYouCard(todos: todos(requests)) { pushed = $0 }
+        } else if let error = store.requests.error, store.today.value != nil {
+            LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
+        } else if store.today.error == nil {
             RowsSkeleton(rows: 3)
         }
     }
 
-    /// The day, its shifts and hours, and a Draft chip while any of them isn't published. Opens the week on Schedule.
-    private func dayRow(_ day: String, week: OwnerWeek) -> some View {
-        let shifts = week.shifts.filter { $0.date == day }
-        let today = day == week.today
-        let hours = Format.hours(minutes: shifts.reduce(0) { $0 + $1.minutes })
-        let summary: Text = shifts.isEmpty ? Text("No shifts") : shifts.count == 1 ? Text("1 shift · \(hours)\u{00A0}h") : Text("\(shifts.count) shifts · \(hours)\u{00A0}h")
-        let name = Text(verbatim: "\(Format.weekday(day, style: .abbreviated)) \(Format.dayNumber(day))")
-        let large = typeSize.isAccessibilitySize
-        return Button { openWeek(week.weekStart) } label: {
-            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))) {
-                HStack(spacing: 6) {
-                    name.font(today ? NV.Font.bodySmallStrong : NV.Font.bodySmall).foregroundStyle(today ? NV.Color.tealPress : NV.Color.ink)
-                    if today { Text("Today").font(NV.Font.meta).foregroundStyle(NV.Color.tealPress) }
-                }
-                .frame(minWidth: large ? nil : 104, alignment: .leading)
-                summary.font(NV.Font.bodySmall).foregroundStyle(shifts.isEmpty ? NV.Color.grey : NV.Color.ink2).monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if shifts.contains(where: { $0.state != .published }) { StatusChip(text: "Draft", tone: .wait) }
-            }
-            .padding(.horizontal, NV.Space.inset).frame(minHeight: NV.target)
-            .contentShape(Rectangle())
+    /// People waiting on an answer first (time off, shift changes, time fixes, claims, late checklists), then the Owner's own
+    /// jobs (publish, timecards, next week, the Clocker).
+    private func todos(_ requests: OwnerRequests) -> [OwnerTodo] {
+        var list: [OwnerTodo] = []
+        let timeOff = requests.timeOff.items, changes = requests.shiftChanges.items, fixes = requests.timeFixes.items
+        if !timeOff.isEmpty {
+            list.append(OwnerTodo(id: "requests", kind: .waiting,
+                                  title: timeOff.count == 1 ? Text("Answer a time off request") : Text("Answer time off"),
+                                  detail: Self.names(timeOff.map(\.employeeName)), count: timeOff.count,
+                                  destination: .action { tab = .requests }))
         }
-        .buttonStyle(RowPressStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Opens this week on Schedule"))
-        .accessibilityIdentifier("owner.week.\(day)")
+        if !changes.isEmpty {
+            let cantWork = changes.allSatisfy(\.isCantWork), swaps = changes.allSatisfy { !$0.isCantWork }
+            let title: Text = cantWork ? (changes.count == 1 ? Text("Answer a can’t work") : Text("Answer can’t work"))
+                : swaps ? (changes.count == 1 ? Text("Answer a swap") : Text("Answer swaps"))
+                : Text("Answer swaps and can’t work")
+            list.append(OwnerTodo(id: "changes", kind: .waiting, title: title,
+                                  detail: Self.names(changes.map(\.employeeName)), count: changes.count,
+                                  destination: .action { tab = .requests }))
+        }
+        if !fixes.isEmpty {
+            list.append(OwnerTodo(id: "fixes", kind: .waiting,
+                                  title: fixes.count == 1 ? Text("Review a time fix") : Text("Review time fixes"),
+                                  detail: Self.names(fixes.map(\.employeeName)), count: fixes.count,
+                                  destination: .action { tab = .requests }))
+        }
+        // Today counts claims waiting for the Owner. Earlier backends give us the count through the Open shifts board.
+        let waiting = openShifts.off ? [] : (openShifts.board.value?.waiting ?? [])
+        let claims = store.today.value?.pendingOpenShiftClaims ?? waiting.count
+        if claims > 0 {
+            list.append(OwnerTodo(id: "claims", kind: .waiting,
+                                  title: claims == 1 ? Text("Confirm an open shift claim") : Text("Confirm open shift claims"),
+                                  detail: waiting.count == claims ? Self.names(waiting.compactMap { $0.claimant?.name }) : "",
+                                  count: claims,
+                                  destination: .push(.claims)))
+        }
+        let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
+        let late = checklists.date == today ? checklists.tasks.filter { $0.isOverdue() } : []
+        if !late.isEmpty {
+            list.append(OwnerTodo(id: "checklists", kind: .waiting,
+                                  title: late.count == 1 ? Text("1 checklist is late") : Text("\(late.count) checklists are late"),
+                                  detail: Format.names(late.prefix(3).map(\.title)), count: late.count,
+                                  destination: .push(.checklists)))
+        }
+        if let week, week.publish.needed {
+            list.append(OwnerTodo(id: "publish", kind: .yours, title: Text("Publish this week"),
+                                  detail: Self.unseen(week), destination: .action { openWeek(week.weekStart) }))
+        }
+        if let cards = timecards, cards.week.startDate == lastMonday, cards.ready > 0 {
+            let hours = Format.hours(minutes: cards.recordedMinutes)
+            list.append(OwnerTodo(id: "timecards", kind: .yours,
+                                  title: cards.ready == 1 ? Text("Approve a timecard") : Text("Approve timecards"),
+                                  detail: Dotted.join([String(localized: "Last week"),
+                                                       cards.ready == 1 ? String(localized: "1 ready") : String(localized: "\(cards.ready) ready"),
+                                                       "\(hours)\u{00A0}h"]),
+                                  count: cards.ready, destination: .push(.timecards(week: cards.week.startDate))))
+        }
+        if let week, let nextMonday, let next = nextWeek, Self.dayIndex(of: week.today, in: week.weekStart) >= 3 {
+            if next.shifts.isEmpty {
+                list.append(OwnerTodo(id: "nextWeek", kind: .yours, title: Text("Build next week"),
+                                      detail: Dotted.join([Format.weekRange(nextMonday), String(localized: "Not started")]),
+                                      destination: .action { openWeek(nextMonday) }))
+            } else if next.publish.needed {
+                list.append(OwnerTodo(id: "nextWeek", kind: .yours, title: Text("Publish next week"),
+                                      detail: Self.unseen(next), destination: .action { openWeek(nextMonday) }))
+            }
+        }
+        if store.today.value?.clockerRegistered == false, let setup, !showsSetup(setup) {
+            list.append(OwnerTodo(id: "clocker", kind: .yours, title: Text("Set up the Clocker"),
+                                  detail: String(localized: "So people can clock in on a tablet"),
+                                  destination: .action { addingTablet = true }))
+        }
+        return list
+    }
+
+    /// "Luis Ortiz, Pedro Santiago" or "Luis Ortiz, Pedro Santiago and 2 more": each name once, in order.
+    static func names(_ all: [String]) -> String? {
+        let unique = all.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        guard !unique.isEmpty else { return nil }
+        // "Luis and Pedro"; past two, "Luis, Pedro and 2 more".
+        guard unique.count > 2 else { return Format.names(unique) }
+        return String(localized: "\(unique.prefix(2).joined(separator: ", ")) and \(unique.count - 2) more")
+    }
+
+    /// "2 shifts people can’t see yet · 1 change people haven’t seen".
+    static func unseen(_ week: OwnerWeek) -> String? {
+        let drafts = week.draftCount, held = week.publish.heldChanges
+        let line = Dotted.join([drafts == 0 ? nil : drafts == 1 ? String(localized: "1 shift people can’t see yet") : String(localized: "\(drafts) shifts people can’t see yet"),
+                                held == 0 ? nil : held == 1 ? String(localized: "1 change people haven’t seen") : String(localized: "\(held) changes people haven’t seen")])
+        return line.isEmpty ? nil : line
+    }
+
+    /// Monday is 0.
+    static func dayIndex(of day: String, in monday: String) -> Int {
+        CalendarMath.weekDates(monday).firstIndex(of: day) ?? 0
     }
 }

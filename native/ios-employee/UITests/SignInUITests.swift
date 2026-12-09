@@ -118,6 +118,9 @@ final class SignInUITests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(1)
         let screen = app.windows.firstMatch.frame
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             // The teal band and the blur below it (the top 140 pt) are measured through the blur; listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minY < 140 || !screen.contains(frame) {
@@ -147,6 +150,12 @@ final class SignInUITests: XCTestCase {
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }

@@ -9,7 +9,7 @@ import type { SessionMutationProof } from '@/lib/shift-changes/types';
 import { submitDelegatedTimeCorrection } from '@/lib/time-corrections/service';
 import { mutateTimecard, readTimecards } from '@/lib/timecards/service';
 import { companyRefusal } from './owner-access.server';
-import { projectOwnerTimecard, weekOf, type OwnerTimecardApproval, type OwnerTimeFix } from './owner-timecards';
+import { projectOwnerTimecard, projectOwnerTimecardSummary, weekOf, type OwnerTimecardApproval, type OwnerTimeFix } from './owner-timecards';
 import type { Reply } from './owner-schedule.server';
 
 const reply = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
@@ -29,7 +29,7 @@ async function maximumWeeklyHours(employeeIds: string[], ex: SqlExecutor): Promi
  * GET /owner/timecards[/weeks/{monday}] (default: this week in the company's time zone). The web's timecards
  * under the web's company-access check, one row per person. The view goes stale after validForMs, as on the web.
  */
-export async function readOwnerTimecards(proof: SessionMutationProof, weekStart: string | null, ex: SqlExecutor = neonNotificationExecutor()): Promise<Reply> {
+export async function readOwnerTimecards(proof: SessionMutationProof, weekStart: string | null, ex: SqlExecutor = neonNotificationExecutor(), view: 'week' | 'summary' = 'week'): Promise<Reply> {
   try {
     const start = weekStart ?? weekStartFor(Temporal.Now.zonedDateTimeISO((await getWorkspace(ex)).timeZone).toPlainDate().toString());
     const week = weekOf(start);
@@ -40,6 +40,7 @@ export async function readOwnerTimecards(proof: SessionMutationProof, weekStart:
       if (result.reason === 'calendar_reconciliation' || result.reason === 'calendar_date_reconciliation') return reply(422, { state: 'refused', reason: 'review_on_web' });
       return unavailable();
     }
+    if (view === 'summary') return reply(200, { state: 'ready', week, ...projectOwnerTimecardSummary(result.cards, proof.employee.id) });
     const maxima = await maximumWeeklyHours(result.cards.map(c => c.card.employeeId), ex);
     return reply(200, {
       state: 'ready', observedAt: result.observedAt, validForMs: result.validForMs, week,

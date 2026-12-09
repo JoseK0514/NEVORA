@@ -17,6 +17,7 @@ struct FillWeekSheet: View {
     @State private var problem: Problem?
     @State private var result: FillResult?
     @State private var allGaps = false
+    @State private var confirmingBuild = false
 
     init(week: OwnerWeek, store: OwnerScheduleStore, report: @escaping (Outcome) -> Void) {
         self.week = week; self.store = store; self.report = report
@@ -30,13 +31,18 @@ struct FillWeekSheet: View {
     private var open: [WeekLocation] { week.locations.filter { $0.status != .published } }
     private var published: [WeekLocation] { week.locations.filter { $0.status == .published } }
     private var allowsAll: Bool { published.isEmpty }
+    /// Draft shifts that Build the whole week may move or remove, in the location it will work on.
+    private var replacing: Int {
+        guard mode == .buildWeek else { return 0 }
+        return week.shifts.filter { $0.state == .draft && (locationId == nil || $0.locationId == locationId) }.count
+    }
 
     var body: some View {
         SheetScaffold(title: Text("Fill the week"), close: { dismiss() }) {
             if let result {
-                resultView(result).transition(.opacity)
+                resultView(result).transition(.inPlace)
             } else {
-                form
+                form.transition(.inPlace)
             }
         }
         .motion(Motion.arrive, value: problem)
@@ -44,6 +50,13 @@ struct FillWeekSheet: View {
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .interactiveDismissDisabled(phase == .busy)
+        .confirmation(Text("Rebuild the draft?"), isPresented: $confirmingBuild) {
+            Button("Build the draft") { Task { await fill() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            replacing == 1 ? Text("1 draft shift can move or be removed. Published shifts don’t change.")
+                : Text("\(replacing) draft shifts can move or be removed. Published shifts don’t change.")
+        }
     }
 
     // MARK: Before
@@ -64,7 +77,7 @@ struct FillWeekSheet: View {
         if week.locations.count > 1 { locationField }
         if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("owner.fill.problem") }
         VStack(spacing: 10) {
-            Button { Task { await fill() } } label: {
+            Button { if replacing > 0 { confirmingBuild = true } else { Task { await fill() } } } label: {
                 CommandLabel(phase: phase) { mode == .fillGaps ? Text("Fill open spots") : Text("Build the draft") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
@@ -185,7 +198,7 @@ struct FillWeekSheet: View {
             ForEach(Array(shown.enumerated()), id: \.offset) { index, gap in
                 if index > 0 { RowDivider() }
                 CardRow(leading: { RowGlyph(name: gap.missingLead ? "lead" : "team", tone: .warning) },
-                        title: Text(verbatim: "\(Format.weekday(gap.date, style: .abbreviated)) · \(Format.timeRange(gap.startTime, gap.endTime))"),
+                        title: Text(verbatim: "\(Format.weekday(gap.date, style: .abbreviated)) · \(Format.shiftRange(gap.startTime, gap.endTime))"),
                         detail: Text(verbatim: FillWords.gap(gap, week: week))) { EmptyView() }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("owner.fill.gap.\(index)")
@@ -200,6 +213,7 @@ struct FillWeekSheet: View {
                 }
                 .buttonStyle(BareButtonStyle())
                 .accessibilityIdentifier("owner.fill.gaps.all")
+                .transition(.inPlace)
             }
             Spacer().frame(height: 6)
         }
