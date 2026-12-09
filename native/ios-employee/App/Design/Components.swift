@@ -92,12 +92,13 @@ extension View {
 struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: CGFloat = -1
+    @Environment(\.surfaceInk) private var surface
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !reduceMotion {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, .white.opacity(surface.shimmer), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.6)
                             .offset(x: phase * proxy.size.width * 1.3)
                     }
@@ -116,39 +117,50 @@ struct Bone: View {
     var width: CGFloat? = nil
     var height: CGFloat = 14
     var radius: CGFloat = 7
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(NV.Color.quiet)
+        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(surface.quiet)
             .frame(width: width, height: height)
     }
 }
 
 /// Placeholder shaped like the shift card it stands in for, so nothing jumps when the real card arrives.
 struct ShiftCardSkeleton: View {
+    /// Stands in for a feature card: the same deep teal, so nothing flashes white when the card arrives.
+    var feature = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack { Bone(width: 84, height: 12); Spacer(); Bone(width: 64, height: 22, radius: 11) }
             Bone(width: 190, height: 22)
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 120, height: 18) }
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 104, height: 18) }
+                HStack(spacing: 12) { Circle().fill((feature ? SurfaceInk.feature : SurfaceInk.card).quiet).frame(width: 10, height: 10); Bone(width: 120, height: 18) }
+                HStack(spacing: 12) { Circle().fill((feature ? SurfaceInk.feature : SurfaceInk.card).quiet).frame(width: 10, height: 10); Bone(width: 104, height: 18) }
             }
             Bone(width: 150, height: 12)
         }
         .modifier(Shimmer())
-        .card()
+        .modifier(SkeletonSurface(feature: feature))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
         .transition(.inPlace)
     }
 }
 
+private struct SkeletonSurface: ViewModifier {
+    let feature: Bool
+    func body(content: Content) -> some View {
+        if feature { content.featureCard() } else { content.card() }
+    }
+}
+
 struct RowsSkeleton: View {
     var rows = 3
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(0..<rows, id: \.self) { i in
                 HStack(spacing: 12) {
-                    Circle().fill(NV.Color.quiet).frame(width: 36, height: 36)
+                    Circle().fill(surface.quiet).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 8) { Bone(width: i == 1 ? 150 : 200, height: 13); Bone(width: 96, height: 11) }
                 }
             }
@@ -215,12 +227,13 @@ struct Note: View {
     var glyph: String? = nil
     let title: Text
     var detail: Text? = nil
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         HStack(alignment: detail == nil ? .center : .top, spacing: 12) {
             NoteMark(tone: tone, glyph: glyph)
             VStack(alignment: .leading, spacing: 3) {
-                title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
-                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
+                title.font(NV.Font.bodyStrong).foregroundStyle(surface.ink)
+                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(surface.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, detail == nil ? 0 : 7)

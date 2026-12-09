@@ -208,16 +208,17 @@ struct StatusChip: View {
     enum Tone { case info, wait, done, stop }
     let text: LocalizedStringKey
     let tone: Tone
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         let ink: Color = switch tone {
-        case .info: NV.Color.teal
-        case .wait: NV.Color.amber
-        case .done: NV.Color.green
+        case .info: surface.accent
+        case .wait: surface.warning
+        case .done: surface.success
         case .stop: NV.Color.red
         }
         HStack(spacing: 6) {
             Circle().fill(ink).frame(width: 6, height: 6).accessibilityHidden(true)
-            Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
+            Text(text).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(surface.ink2)
         }
         .frame(minHeight: 22)
     }

@@ -5,32 +5,11 @@ import SwiftUI
 // its lower edge. The status bar sits on teal at all times, so it stays legible while cards scroll under it.
 
 /// The hero surface: a 160° teal ramp with a soft light from the top right, a deep shade from the bottom left and faint
-/// ruled lines (mock `.hero`).
+/// ruled lines (mock `.hero`). On Employee screens its light follows the time of day (Depth.swift).
 struct HeroBackground: View {
     var body: some View {
-        ZStack {
-            LinearGradient(stops: [.init(color: Color(hex: 0x0E7A74), location: 0),
-                                   .init(color: Color(hex: 0x0B6E69), location: 0.4),
-                                   .init(color: Color(hex: 0x06403C), location: 1)],
-                           startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1))
-            RadialGradient(colors: [Color(hex: 0x3FB3A8).opacity(0.3), .clear], center: .topTrailing, startRadius: 0, endRadius: 340)
-            RadialGradient(colors: [Color(hex: 0x05302E).opacity(0.85), .clear], center: .bottomLeading, startRadius: 0, endRadius: 300)
-            Rules().stroke(Color.white.opacity(0.05), lineWidth: 1)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4), .init(color: .clear, location: 1)],
-                                     startPoint: .top, endPoint: .bottom))
-        }
-        .accessibilityHidden(true)
-    }
-
-    private struct Rules: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            var y: CGFloat = 28
-            while y < rect.maxY {
-                path.move(to: CGPoint(x: rect.minX, y: y)); path.addLine(to: CGPoint(x: rect.maxX, y: y)); y += 28
-            }
-            return path
-        }
+        HeroLightReader { light in HeroLightLayers(light: light) }
+            .accessibilityHidden(true)
     }
 }
 
@@ -181,7 +160,7 @@ struct HeroScreen<Hero: View, Content: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(HeroBackground())
                         // Pulling down past the top shows more teal, not canvas.
-                        .background(alignment: .top) { Color(hex: 0x0E7A74).frame(height: 800).offset(y: -800) }
+                        .background(alignment: .top) { HeroLightReader { $0.top }.frame(height: 800).offset(y: -800) }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     VStack(alignment: .leading, spacing: NV.Space.cardGap) { content }
                         .turnsWithTab(1)
@@ -218,13 +197,14 @@ struct CardHeader<Trailing: View>: View {
     var stacksTrailing = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.surfaceInk) private var surface
     init(title: Text, stacksTrailing: Bool = false, @ViewBuilder trailing: () -> Trailing) {
         self.title = title; self.stacksTrailing = stacksTrailing; self.trailing = trailing()
     }
     var body: some View {
         let below = stacksTrailing && typeSize.isAccessibilitySize
         (below ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))) {
-            title.font(NV.Font.cardTitle).tracking(-0.2).foregroundStyle(NV.Color.ink).accessibilityAddTraits(.isHeader)
+            title.font(NV.Font.cardTitle).tracking(-0.2).foregroundStyle(surface.ink).accessibilityAddTraits(.isHeader)
             if !below { Spacer(minLength: 8) }
             trailing
         }

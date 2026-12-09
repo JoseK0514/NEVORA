@@ -83,7 +83,7 @@ struct HomeView: View {
         } else if let error = store.home.error {
             LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }
         } else {
-            ShiftCardSkeleton()
+            ShiftCardSkeleton(feature: true)
             RowsSkeleton(rows: 2)
         }
     }
@@ -97,6 +97,8 @@ struct NextShiftCard: View {
     var store: HomeStore? = nil
     var open: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// This card is always the feature card; `featureCard()` sets the colours for its children, not for this view.
+    private let surface = SurfaceInk.feature
 
     var body: some View {
         let shift = home.currentShift ?? home.nextShift
@@ -106,7 +108,7 @@ struct NextShiftCard: View {
                 if live {
                     LiveChip()
                 } else if let shift, let when = Format.relativeDay(shift.date, timeZone: home.timeZone) {
-                    Text(when).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.teal)
+                    Text(when).font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(surface.accent)
                         .frame(minHeight: 24)
                 }
             }
@@ -118,7 +120,7 @@ struct NextShiftCard: View {
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 20)
                 // The dial, then who's with you, then the actions: three bands split by hairlines, one rhythm.
-                Rectangle().fill(NV.Color.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
+                Rectangle().fill(surface.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
                 VStack(alignment: .leading, spacing: 16) {
                     if let store { CoworkersList(store: store, shift: shift) }
                     unpublished
@@ -128,8 +130,8 @@ struct NextShiftCard: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("No upcoming shifts").font(NV.Font.title).foregroundStyle(NV.Color.ink)
-                        Text("New shifts show up here once they’re published.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                        Text("No upcoming shifts").font(NV.Font.title).foregroundStyle(surface.ink)
+                        Text("New shifts show up here once they’re published.").font(NV.Font.bodySmall).foregroundStyle(surface.grey)
                     }
                     .accessibilityElement(children: .combine)
                     unpublished
@@ -140,7 +142,7 @@ struct NextShiftCard: View {
                 .padding(.horizontal, NV.Space.inset).padding(.top, 8).padding(.bottom, NV.Space.inset)
             }
         }
-        .card(padding: 0)
+        .featureCard(padding: 0)
     }
 
     private var large: Bool { typeSize.isAccessibilitySize }
@@ -155,14 +157,14 @@ struct NextShiftCard: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
-                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
+                    .font(NV.Font.bodySmall).foregroundStyle(surface.ink2).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: Dotted.join([shift.positionName, shift.locationName]))
-                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .font(NV.Font.bodySmall).foregroundStyle(surface.grey)
                     .fixedSize(horizontal: false, vertical: true)
                 if shift.designatedLead {
                     Label { Text("Lead for this shift") } icon: { Icon("lead", size: 15) }
-                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).padding(.top, 4)
+                        .font(NV.Font.bodySmall).foregroundStyle(surface.ink2).padding(.top, 4)
                 }
             }
         }
@@ -173,10 +175,10 @@ struct NextShiftCard: View {
 
     private func time(_ caption: Text, _ hhmm: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
+            caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(surface.grey)
             Text(verbatim: Format.time(hhmm))
                 .font(NV.Font.inter(20, .bold, relativeTo: .title3)).tracking(-0.3).monospacedDigit()
-                .foregroundStyle(NV.Color.ink)
+                .foregroundStyle(surface.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -194,11 +196,12 @@ struct NextShiftCard: View {
 struct LiveChip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(NV.Color.green).frame(width: 7, height: 7)
-                .overlay(Circle().stroke(NV.Color.green.opacity(0.35), lineWidth: 5).scaleEffect(pulse ? 1.7 : 0.8).opacity(pulse ? 0 : 1))
-            Text("Now").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
+            Circle().fill(surface.success).frame(width: 7, height: 7)
+                .overlay(Circle().stroke(surface.success.opacity(0.35), lineWidth: 5).scaleEffect(pulse ? 1.7 : 0.8).opacity(pulse ? 0 : 1))
+            Text("Now").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(surface.ink2)
         }
         .frame(minHeight: 24)
         // Two pulses to say "live", then still: a dot that never stops reads as an alert, and keeps the screen busy.
@@ -378,9 +381,10 @@ struct QuickActions: View {
 
 /// Rows don't shrink when pressed; they take a faint wash instead (mock `.row.press:active`).
 struct RowPressStyle: ButtonStyle {
+    @Environment(\.surfaceInk) private var surface
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Color(red: 16 / 255, green: 24 / 255, blue: 32 / 255).opacity(0.04) : .clear)
+            .background(configuration.isPressed ? surface.press : .clear)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

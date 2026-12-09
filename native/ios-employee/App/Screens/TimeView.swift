@@ -221,6 +221,8 @@ struct TimeWeekPage: View {
 /// The shift running now with a live clock, or today's recorded total.
 struct NowCard: View {
     let now: HoursNow
+    /// Time's feature card; `featureCard()` sets the colours for its children, not for this view.
+    private let surface = SurfaceInk.feature
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Right now")) {
@@ -234,10 +236,10 @@ struct NowCard: View {
                     let elapsed = Int(context.date.timeIntervalSince(current.startAt))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: Format.duration(seconds: max(elapsed, current.seconds)))
-                            .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+                            .font(NV.Font.figure).foregroundStyle(surface.ink).monospacedDigit()
                             .contentTransition(.numericText())
                         Text("Since \(Format.clock(current.startAt, timeZone: now.timeZone)) · \(current.locationName)")
-                            .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .font(NV.Font.meta).foregroundStyle(surface.grey)
                     }
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
@@ -247,11 +249,11 @@ struct NowCard: View {
                     if now.todaySeconds > 0 { Text("Not clocked in. \(Format.duration(seconds: now.todaySeconds)) recorded today.") }
                     else { Text("Not clocked in. No time recorded today.") }
                 }
-                .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                .font(NV.Font.bodySmall).foregroundStyle(surface.ink)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
             }
         }
-        .card(padding: 0)
+        .featureCard(padding: 0)
     }
 }
 

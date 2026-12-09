@@ -419,6 +419,41 @@ B and C together. All five use only Direction B colours, and text keeps AA contr
 **Files:** `App/Design/Hero.swift` (A, B) and a new `FeatureCard` surface in `App/Design/` (C). Both are shared, so
 every Employee screen can use them.
 
+### Built: B and C (Jose's pick, December 8)
+
+**What changed in the app:**
+
+- **B, the band follows the day:** `App/Design/Depth.swift` holds the three lights.
+  - The Employee tabs (`MainTabs`) turn it on. Owner screens, sign-in and paused stay on the approved day band.
+  - The light is read each minute by the phone's clock: morning 5 to 11, day 11 to 5, night after that.
+  - A change of light crossfades over 1.2 s, or happens at once under Reduce Motion.
+  - Pulling the page down shows the light's own top colour.
+- **C, one feature card:** `featureCard()` gives Home's next shift and Time's "Right now" a deep teal surface.
+  - The surface has a soft mint light, a lit top rim and a deeper shadow.
+  - The pieces inside (header, dial, coworkers, actions, notes, status, skeleton bones) take their colours from a
+    shared `SurfaceInk`. White cards keep the kit's exact tokens.
+  - Home's loading placeholder is deep teal too, so nothing flashes white when the card arrives.
+- **Accessibility:** Reduce Transparency and Increased Contrast drop the morning and night glows and make the card
+  solid `#0A4744` with a firmer rim.
+- **Debug launch argument:** `-nevora-hero-light morning|day|night` picks a light for screenshots and tests. It only
+  works in Debug builds.
+
+**The morning light, as built:** warm light laid over teal mixes to sage unless it's strong, and strong warm light
+washes out the white bell, initials and battery that sit in that corner.
+
+- The built glow is the mock's wide, low ellipse, started just above the screen.
+- Measured white-on-band contrast in the Simulator:
+
+  | Spot | Day (approved) | Morning | Night |
+  |---|---|---|---|
+  | Bell chip | 4.22:1 | 4.38:1 | 6.15:1 |
+  | Initials chip edge | 3.27 to 4.37:1 | 3.31 to 4.61:1 | 4.19 to 5.97:1 |
+  | Status bar corner | 4.70:1 | 3.84:1 | 6.95:1 |
+
+- Morning matches or beats the approved band at every text spot. The status bar corner stays above the 3:1 needed
+  for icons.
+- The glow reads as a soft warm light in the corner, quieter than the HTML mock.
+
 ## What to build first
 
 - **Now, with no backend work:**
