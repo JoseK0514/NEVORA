@@ -11232,16 +11232,6 @@
         }
       }
     },
-    "Shifts you can pick up": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turnos que puedes tomar"
-          }
-        }
-      }
-    },
     "Show": {
       "localizations": {
         "es": {
@@ -20382,16 +20372,6 @@
         }
       }
     },
-    "Open Schedule and choose Open shifts. Choose a shift, then Claim shift.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Horario y elige Turnos disponibles. Elige un turno y luego Tomar turno."
-          }
-        }
-      }
-    },
     "Open Time to see what was recorded. It updates after each punch.": {
       "localizations": {
         "es": {
@@ -20428,16 +20408,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usa el Clocker de tu trabajo para ponchar entrada, empezar y terminar tu descanso y ponchar salida."
-          }
-        }
-      }
-    },
-    "When a teammate asks for cover, it shows in Requests under Shifts you can pick up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando alguien del equipo pide que lo cubran, aparece en Solicitudes, en Turnos que puedes tomar."
           }
         }
       }
@@ -20518,6 +20488,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "+1 día"
+          }
+        }
+      }
+    },
+    "Shifts to pick up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turnos para tomar"
+          }
+        }
+      }
+    },
+    "From teammates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De tu equipo"
+          }
+        }
+      }
+    },
+    "1 from a teammate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 de tu equipo"
+          }
+        }
+      }
+    },
+    "%lld from teammates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tu equipo"
+          }
+        }
+      }
+    },
+    "Open Schedule or Requests and choose Shifts to pick up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Horario o Solicitudes y elige Turnos para tomar."
+          }
+        }
+      }
+    },
+    "Shifts from teammates come first: choose one, then Pick up. For a shift the owner posted, choose Claim, then Claim shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos de tu equipo salen primero: elige uno y luego Tomar. Para un turno que publicó el dueño, elige Tomar y luego Tomar turno."
           }
         }
       }

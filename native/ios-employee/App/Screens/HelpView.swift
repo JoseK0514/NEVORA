@@ -51,8 +51,8 @@ struct HelpView: View {
             "The shift stays yours until your manager approves the change.",
         ]),
         Topic(id: "pickUp", title: "Pick up a shift", glyph: "pickUp", steps: [
-            "Open Schedule and choose Open shifts. Choose a shift, then Claim shift.",
-            "When a teammate asks for cover, it shows in Requests under Shifts you can pick up.",
+            "Open Schedule or Requests and choose Shifts to pick up.",
+            "Shifts from teammates come first: choose one, then Pick up. For a shift the owner posted, choose Claim, then Claim shift.",
             "The app says whether it’s yours right away or waits for your manager to confirm it.",
         ]),
         Topic(id: "fixTime", title: "Change my hours", glyph: "fixTime", steps: [

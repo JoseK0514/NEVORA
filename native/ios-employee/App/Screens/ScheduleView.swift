@@ -150,7 +150,7 @@ struct WeekPage: View {
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
                 // Open shifts sit on this week and the weeks ahead, never on a week that's over.
                 if let openShifts, let current = store.currentWeekStart, weekStart >= current {
-                    OpenShiftsEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "") { EmployeeOpenShiftsView(store: openShifts) }
+                    PickUpEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "")
                         .arrive(1)
                 }
                 // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week). It
