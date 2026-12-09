@@ -179,45 +179,16 @@ struct WeekPage: View {
     private func weekCard(_ week: ScheduleWeek?) -> some View {
         let pages = store.pages
         let index = pages.firstIndex(of: weekStart)
-        let current = store.currentWeekStart
         return VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
-                        .foregroundStyle(.white).monospacedDigit()
-                    if weekStart == current {
-                        Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                    } else if let current {
-                        Button { turn(current) } label: {
-                            HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
-                        }
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                        .accessibilityIdentifier(visible ? "schedule.thisWeek" : "")
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                pageButton("caretLeft", label: "Previous week", to: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil })
-                pageButton("caretRight", label: "Next week", to: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil })
-            }
-            .padding(.leading, 8)
+            WeekPager(weekStart: weekStart, current: store.currentWeekStart,
+                      previous: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil },
+                      next: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil },
+                      ids: visible ? "schedule" : nil, turn: turn)
+                .padding(.leading, 8)
             DayStrip(weekStart: weekStart, week: week)
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
         .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func pageButton(_ icon: String, label: LocalizedStringKey, to target: String?) -> some View {
-        Button { if let target { turn(target) } } label: {
-            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
-                .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(target == nil ? 0.04 : 0.12)))
-                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(target == nil)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "schedule.previous" : "schedule.next") : "")
     }
 
     /// What changed for you comes before what might still change. A changed week leads with "Confirm this week": the
@@ -312,7 +283,7 @@ struct DayList: View {
                         Text("Day off").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                         Spacer()
                     }
-                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 56)
+                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                     .accessibilityElement(children: .combine)
                 } else {
                     ForEach(Array(shifts.enumerated()), id: \.element.id) { i, shift in
@@ -392,7 +363,7 @@ struct ShiftRow: View {
 
     private var time: some View {
         let callout = shift.calloutApproved == true
-        return Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
+        return RangeTitle(start: Format.time(shift.startTime), end: Format.time(shift.endTime))
             .font(NV.Font.rowTitle).monospacedDigit()
             .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
             .strikethrough(callout, color: NV.Color.grey)

@@ -170,7 +170,7 @@ struct NotificationsRow: View {
                         detail: detail, trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
             }
             .buttonStyle(RowPressStyle())
-            .card(padding: 0)
+            .rowCard()
             .accessibilityIdentifier("more.notifications")
         }
     }

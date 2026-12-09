@@ -172,44 +172,20 @@ struct TimeWeekPage: View {
     }
 
     private var weekCard: some View {
-        let pages = store.pages, index = pages.firstIndex(of: weekStart), current = store.currentWeekStart
-        return HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
-                    .foregroundStyle(.white).monospacedDigit()
-                if isThisWeek {
-                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                } else if let current {
-                    Button { turn(current) } label: { HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) } }
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                        .accessibilityIdentifier(visible ? "time.thisWeek" : "")
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            pageButton("caretLeft", label: "Previous week", to: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil })
-            pageButton("caretRight", label: "Next week", to: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil })
-        }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func pageButton(_ icon: String, label: LocalizedStringKey, to target: String?) -> some View {
-        Button { if let target { turn(target) } } label: {
-            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
-                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-        }
-        .disabled(target == nil)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "time.previous" : "time.next") : "")
+        let pages = store.pages, index = pages.firstIndex(of: weekStart)
+        return WeekPager(weekStart: weekStart, current: store.currentWeekStart,
+                         previous: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil },
+                         next: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil },
+                         ids: visible ? "time" : nil, turn: turn)
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
+            .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     @ViewBuilder private func fixCard(_ week: HoursWeek) -> some View {
         if week.status != .finalized {
             Button { fix(.missing(day: min(Format.today(in: week.timeZone), week.end))) } label: {
                 CardRow(leading: { RowGlyph(name: "plus") }, title: Text("Add missed time"),
-                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey) })
+                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
             }
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
@@ -335,11 +311,8 @@ struct EntryRow: View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         HStack(alignment: .center, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 0) {
-                    Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
-                    Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(18, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
-                }
-                .frame(minWidth: 36)
+                // Schedule's day key, so the two week lists read the same ("MON 7", not "Mon 7" in a smaller size).
+                DayKey(day: day, today: false)
                 details.frame(maxWidth: .infinity, alignment: .leading)
             }
             Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
@@ -351,8 +324,9 @@ struct EntryRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+            RangeTitle(start: Format.clock(entry.startAt, timeZone: timeZone),
+                       end: entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))
+                .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
             (Text(verbatim: Format.duration(seconds: entry.seconds)).foregroundStyle(NV.Color.ink).fontWeight(.semibold)
                 + Text(verbatim: showsLocation ? " · \(entry.locationName)" : "").foregroundStyle(NV.Color.grey))
                 .font(NV.Font.meta).monospacedDigit().fixedSize(horizontal: false, vertical: true)
@@ -403,7 +377,7 @@ struct FixesCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: Text("Your change requests")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, fix in
-                    if index > 0 { RowDivider() }
+                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { open(fix) } label: {
                         CardRow(leading: { RowGlyph(name: "fixTime") }, title: Text(verbatim: Format.instantDayLong(fix.proposedStartAt, timeZone: list.timeZone)),
                                 detail: Text(verbatim: "\(Format.clock(fix.proposedStartAt, timeZone: list.timeZone))\(Format.rangeDash)\(Format.clock(fix.proposedEndAt, timeZone: list.timeZone)) · \(fix.locationName)"),

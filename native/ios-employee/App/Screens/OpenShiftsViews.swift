@@ -15,6 +15,13 @@ enum OpenShiftWords {
 
     static func place(_ shift: OpenShift) -> String { Dotted.join([shift.positionName, shift.locationName]) }
 
+    /// The Employee rows lead with the hours, like Schedule and the swap sheet, and put the day with the place beneath:
+    /// "Wednesday, Dec 16 · 9:00 AM – 3:00 PM" as one title broke after its dot on a phone.
+    static func hours(_ shift: OpenShift) -> String { Format.timeRange(shift.startTime, shift.endTime) }
+    static func dayAndPlace(_ shift: OpenShift) -> String {
+        Dotted.join([Format.unbroken(Format.longDay(shift.date)), shift.positionName, shift.locationName])
+    }
+
     static func outcome(_ outcome: OpenShiftOutcome, owner: Bool) -> Outcome {
         switch outcome {
         case .posted: .done(String(localized: "Open shift posted. People who can work it can claim it now."))
@@ -626,10 +633,10 @@ struct EmployeeOpenShiftsView: View {
             Text("You claimed these. They go on your schedule once the owner confirms them.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 6)
-            ForEach(board.waiting) { shift in
-                RowDivider()
-                CardRow(leading: { RowGlyph(name: "hourglass", tone: .warning) }, title: Text(verbatim: OpenShiftWords.when(shift)),
-                        detail: Text(verbatim: OpenShiftWords.place(shift))) { EmptyView() }
+            ForEach(Array(board.waiting.enumerated()), id: \.element.id) { index, shift in
+                RowDivider(inset: index == 0 ? NV.Space.inset : NV.Space.inset + 48)
+                CardRow(leading: { RowGlyph(name: "hourglass", tone: .warning) }, title: Text(verbatim: OpenShiftWords.hours(shift)),
+                        detail: Text(verbatim: OpenShiftWords.dayAndPlace(shift))) { EmptyView() }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("openShifts.waiting.\(shift.id)")
             }
@@ -645,8 +652,8 @@ struct EmployeeOpenShiftsView: View {
             CardHeader(title: Text("You can claim"), stacksTrailing: true) { CountPill(count: board.open.count) }
             ForEach(Array(board.open.enumerated()), id: \.element.id) { index, shift in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text(verbatim: OpenShiftWords.when(shift)),
-                        detail: Text(verbatim: OpenShiftWords.place(shift)), stacksTrailing: true) {
+                CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text(verbatim: OpenShiftWords.hours(shift)),
+                        detail: Text(verbatim: OpenShiftWords.dayAndPlace(shift)), stacksTrailing: true) {
                     Button { outcome = nil; claiming = shift; confirmingClaim = true } label: {
                         ZStack {
                             Text("Claim").opacity(store.writing == shift.id ? 0 : 1)

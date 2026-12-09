@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Availability: when you can work, for one week or your usual week. Monday first, one card per day, each day with any
+/// Availability: when you can work, for one week or your usual week. Monday first, one shared card with a row per day, each day with any
 /// number of periods. Rows grow with the text instead of cropping (iPhone finding), and the save bar stays reachable.
 /// The server keeps the deadline, the lock and the basis check.
 struct AvailabilityView: View {
@@ -38,9 +38,13 @@ struct AvailabilityView: View {
                 if let read {
                     status(read)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
-                    ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
-                        DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
-                            .arrive(day)
+                    // One card for the week, a hairline between days, like a settings list: seven separate cards read
+                    // as seven unrelated things.
+                    CardGroup(dividerInset: NV.Space.inset) {
+                        ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
+                            DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
+                                .arrive(day)
+                        }
                     }
                 } else if let error = selection.flatMap({ store.read($0).error }) {
                     ScheduleProblem(error: error) { await load() }
@@ -211,8 +215,10 @@ struct DayHours: View {
             }
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
-        .card(padding: 0)
-        .overlay(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous).strokeBorder(hasProblem ? NV.Color.red : .clear, lineWidth: 1.5))
+        // The day with a problem tints pale red inside the shared card; the save bar says what is wrong.
+        .background(hasProblem ? NV.Color.red50 : .clear)
+        .motion(Motion.arrive, value: hasProblem)
+        .rowCard()
     }
 
     private var hasProblem: Bool {

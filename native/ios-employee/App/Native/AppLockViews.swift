@@ -197,9 +197,9 @@ struct FaceIDRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(16)
-            .frame(minHeight: NV.target)
-            .card(padding: 0)
+            .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+            .frame(minHeight: 64)
+            .rowCard()
         }
     }
 
@@ -255,9 +255,9 @@ struct LockScreenShiftRow: View {
                 .accessibilityHint(Text("Opens Settings"))
             }
         }
-        .padding(16)
-        .frame(minHeight: NV.target)
-        .card(padding: 0)
+        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+        .frame(minHeight: 64)
+        .rowCard()
         .onAppear { shifts.refreshAuthorization() }
     }
 }

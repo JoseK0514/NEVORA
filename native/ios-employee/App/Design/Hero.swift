@@ -162,6 +162,53 @@ struct HeroFigures: View {
     }
 }
 
+/// The week on the hero's glass, shared by Schedule and Time so both turn weeks the same way: the range, "This week" or
+/// the way back to it, then ‹ › in glass circles. `ids` is the identifier prefix ("schedule", "time") on the page on
+/// screen, and nil on the pages beside it, so UI tests find exactly one.
+struct WeekPager: View {
+    let weekStart: String
+    let current: String?
+    let previous: String?
+    let next: String?
+    var ids: String? = nil
+    let turn: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
+                    .foregroundStyle(.white).monospacedDigit()
+                if weekStart == current {
+                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                } else if let current {
+                    Button { turn(current) } label: {
+                        HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
+                    }
+                    .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                    .accessibilityIdentifier(ids.map { "\($0).thisWeek" } ?? "")
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            button("caretLeft", label: "Previous week", to: previous, id: "previous")
+            button("caretRight", label: "Next week", to: next, id: "next")
+        }
+    }
+
+    private func button(_ icon: String, label: LocalizedStringKey, to target: String?, id: String) -> some View {
+        Button { if let target { turn(target) } } label: {
+            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
+                .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(target == nil ? 0.04 : 0.12)))
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(target == nil)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(ids.map { "\($0).\(id)" } ?? "")
+    }
+}
+
 /// A scrolling Direction B screen: hero first, cards lifting over it.
 struct HeroScreen<Hero: View, Content: View>: View {
     var refresh: () async -> Void
@@ -287,6 +334,57 @@ struct CardRow<Leading: View, Trailing: View>: View {
 struct RowDivider: View {
     var inset: CGFloat = NV.Space.inset
     var body: some View { Rectangle().fill(NV.Color.line).frame(height: 1).padding(.leading, inset).transition(.inPlace) }
+}
+
+/// A time range as a row's title: one line when it fits; when it can't (the largest text, Spanish "a. m."), it breaks
+/// after the dash, "9:00 a. m. –" over "5:00 p. m.", instead of leaving the dash alone on a line between the two times.
+struct RangeTitle: View {
+    let start: String
+    let end: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: start + Format.rangeDash + end).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            Text(verbatim: start + "\u{00A0}–\n" + end).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// True inside a `CardGroup`, so a row that would draw its own card leaves the card to the group.
+    @Entry var inCardGroup = false
+}
+
+/// Rows that belong together in one card, split by hairlines at the row text, instead of a stack of one-row cards
+/// (DESIGN.MD "facts between hairlines"). A row that hides itself (Face ID on a phone without it) leaves no gap or
+/// hairline behind.
+struct CardGroup<Content: View>: View {
+    var dividerInset: CGFloat = NV.Space.inset + 48
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { RowDivider(inset: dividerInset) }
+                    row
+                }
+            }
+        }
+        .environment(\.inCardGroup, true)
+        .card(padding: 0)
+    }
+}
+
+/// A row's own card, or none inside a `CardGroup`.
+struct RowCard: ViewModifier {
+    @Environment(\.inCardGroup) private var grouped
+    func body(content: Content) -> some View {
+        if grouped { content } else { content.card(padding: 0) }
+    }
+}
+
+extension View {
+    func rowCard() -> some View { modifier(RowCard()) }
 }
 
 /// 36 pt tinted circle. Grey by default; colour only when it means something (mock `.ico`).

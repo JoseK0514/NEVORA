@@ -328,9 +328,10 @@ struct AskCard: View {
 
     private func row(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
+            // One circle per row: the glyph. The way on is the chevron every row that opens something carries, as on
+            // Home's Quick actions, not a second circle.
             CardRow(leading: { RowGlyph(name: icon, tone: .info) }, title: Text(title), detail: Text(detail), trailing: {
-                Icon("plus", size: 16).foregroundStyle(NV.Color.teal)
-                    .frame(width: 36, height: 36).background(Circle().fill(NV.Color.teal50))
+                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
             })
         }
         .buttonStyle(RowPressStyle())
