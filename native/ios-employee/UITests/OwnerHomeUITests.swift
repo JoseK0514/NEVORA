@@ -47,9 +47,14 @@ final class OwnerHomeUITests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(home.waitForExistence(timeout: 30), "Owner Home")
