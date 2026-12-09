@@ -386,6 +386,39 @@ with fictional data.
 - **Score:** 9, below the bar.
 - **Revisit:** if NEVORA ever issues employee IDs or store access.
 
+## Depth and atmosphere (after Jose's feedback, December 8)
+
+**Jose, on the prototypes:** "looks nice, but the fact that is just like a plane white background and nothing else, i
+mean dont get me wrong i like it is clean but i dont know".
+
+**The cause:** below the band, every screen is white cards on a flat `#F2F5F4`. Nothing has depth, and no single
+thing pulls the eye. The prototype `p5-depth` shows the same Home five ways: as it is now, with A, B or C, and with
+B and C together. All five use only Direction B colours, and text keeps AA contrast.
+
+| Option | What changes | Effort | U | F | T | A | B | D | C | Co | Total |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A · Atmosphere | The band's teal light carries down the canvas as a soft wash, and the dial's ring sits in the band as a 7% watermark | S | 1 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 14 |
+| B · The band follows the day | One MeshGradient in `HeroBackground`: a warm coral glow in the morning, plain teal by day, deep teal with a cool glow at night, by the clock at the work location | S | 1 | 1 | 2 | 2 | 2 | 1 | 2 | 2 | 13 |
+| C · One feature card | The screen's main card (on Home, the next shift) sits on deep teal with a lit rim and a glowing dial. The rest stay white | S–M | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 1 | 14 |
+
+**Recommendation:** B and C together, with A underneath if it still feels flat.
+
+- **C does the most.** It gives each screen one focal point, as a Wallet card or a banking app's balance card does.
+- **B makes NEVORA's colour feel alive.** It's tied to the thing the app is about, time, and no competitor does it.
+- **C is your call.** It changes the surface of the dial card you approved today, though not its layout.
+
+**Rules each option keeps:**
+
+- No illustration on Home, and no glass on content.
+- Reduce Transparency and Increased Contrast drop the glows: the band becomes the flat teal ramp, and the card becomes
+  solid `#0A4744`.
+- White text on the card stays well above 4.5:1.
+- The dark-mode session's adaptive tokens apply. In dark mode, B's night light and C's card are already the natural
+  styles.
+
+**Files:** `App/Design/Hero.swift` (A, B) and a new `FeatureCard` surface in `App/Design/` (C). Both are shared, so
+every Employee screen can use them.
+
 ## What to build first
 
 - **Now, with no backend work:**
