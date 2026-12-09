@@ -90,6 +90,7 @@ struct CoworkersList: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.coworkers")
+        .motion(Motion.arrive, value: phase)
     }
 
     @ViewBuilder private var content: some View {
@@ -117,8 +118,19 @@ struct CoworkersList: View {
         } else if state.error != nil {
             retry(state.error == .offline ? Text("You’re offline. Coworkers didn’t load.") : Text("Coworkers didn’t load."))
         } else {
-            RowsSkeleton(rows: 1)
+            VStack(alignment: .leading, spacing: 8) { Bone(width: 180, height: 13); Bone(width: 120, height: 13) }
+                .padding(.vertical, 11)
+                .modifier(Shimmer())
+                .accessibilityHidden(true)
+                .transition(.inPlace)
         }
+    }
+
+    /// Which of loading, list, nobody or retry is showing, so the swap between them animates.
+    private var phase: Int {
+        let state = store.coworkersShift == shift.id ? store.coworkers : .idle
+        if let read = state.value { return (read.coworkers.isEmpty ? 2 : 1) + (state.error == nil ? 0 : 10) }
+        return state.error == nil ? 0 : 3
     }
 
     /// One line per person, like a pass's detail table: the name and role on the left, the hours aligned on the right.
@@ -187,6 +199,7 @@ struct ShiftDial: View {
                 DialArc(start: Self.fraction(shift.startTime), length: Self.length(shift.startTime, shift.endTime), radius: outer)
                     .trim(from: 0, to: drawn)
                     .stroke(NV.Color.teal, style: StrokeStyle(lineWidth: Self.ring, lineCap: .round))
+                    .animation(reduceMotion ? nil : Motion.settle, value: shift.id)
                 if let at = nowFraction(now) {
                     nowDot(at, radius: outer)
                         .animation(reduceMotion ? nil : Motion.settle, value: at)
@@ -206,11 +219,13 @@ struct ShiftDial: View {
     /// "starts in 2 h / 15 min", "ends in …" while on shift, or the weekday and date when the shift is a day or more away.
     @ViewBuilder private func centre(_ now: Date) -> some View {
         let interval = shift.interval(timeZone: timeZone)
-        if live, let end = interval?.end, let left = Countdown.until(end, from: now) {
+        // Under way counts as live even in the minutes before Home reloads and says so.
+        let underway = live || interval.map { $0.start <= now && now < $0.end } == true
+        if underway, let end = interval?.end, let left = Countdown.until(end, from: now) {
             countdown(caption: Text("ends in"), left: left)
                 .accessibilityLabel(Text("Ends in \(StartsIn.duration(left))"))
                 .accessibilityIdentifier("home.endsIn")
-        } else if !live, let start = interval?.start, let left = Countdown.until(start, from: now) {
+        } else if !underway, let start = interval?.start, let left = Countdown.until(start, from: now) {
             countdown(caption: Text("starts in"), left: left)
                 .accessibilityLabel(Text("Starts in \(StartsIn.duration(left))"))
                 .accessibilityIdentifier("home.startsIn")
@@ -228,28 +243,25 @@ struct ShiftDial: View {
         }
     }
 
-    /// The caption, then the time left on one line: figures bold, units light ("2 h 15 min").
+    /// The caption, then the time left with figures bold and units light: hours over minutes ("2 h" / "15 min"), so
+    /// every value fits the ring at one steady size and nothing rescales from one tick to the next. The ring stops
+    /// growing past xxxLarge, so the centre does too; the card's Starts and Ends times carry the facts at full size.
     private func countdown(caption: Text, left: (hours: Int, minutes: Int)) -> some View {
         let figure = NV.Font.inter(24, .bold, relativeTo: .title2)
         let unit = NV.Font.inter(14, .semibold, relativeTo: .footnote)
-        var line = Text(verbatim: "")
-        if left.hours > 0 {
-            line = line + Text(verbatim: "\(left.hours)").font(figure).foregroundColor(NV.Color.ink)
-                + Text(verbatim: "\u{00A0}h").font(unit).foregroundColor(NV.Color.grey)
+        func part(_ value: Int, _ suffix: String) -> Text {
+            Text(verbatim: "\(value)").font(figure).foregroundColor(NV.Color.ink)
+                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(NV.Color.grey)
         }
-        if left.minutes > 0 || left.hours == 0 {
-            if left.hours > 0 { line = line + Text(verbatim: " ") }
-            line = line + Text(verbatim: "\(left.minutes)").font(figure).foregroundColor(NV.Color.ink)
-                + Text(verbatim: "\u{00A0}min").font(unit).foregroundColor(NV.Color.grey)
-        }
-        return VStack(spacing: 2) {
+        return VStack(spacing: 0) {
             caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
-            line.tracking(-0.3).monospacedDigit()
-                .contentTransition(.numericText(countsDown: true))
+                .padding(.bottom, 2)
+            if left.hours > 0 { part(left.hours, "h").contentTransition(.numericText(countsDown: true)) }
+            if left.minutes > 0 || left.hours == 0 { part(left.minutes, "min").contentTransition(.numericText(countsDown: true)) }
         }
+        .tracking(-0.3).monospacedDigit()
         .lineLimit(1)
-        .minimumScaleFactor(0.5) // The ring grows with the text size too; past that the words shrink to fit.
-        .padding(.horizontal, 20)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? nil : Motion.settle, value: left.hours * 60 + left.minutes)
         .accessibilityElement(children: .ignore)
     }
@@ -310,9 +322,15 @@ struct ShiftDial: View {
 
 /// An arc on the dial: from `start` (a share of the day, midnight at the top) clockwise for `length`.
 struct DialArc: Shape {
-    let start: Double
-    let length: Double
+    var start: Double
+    var length: Double
     let radius: CGFloat
+
+    /// Animatable, so a new next shift sweeps the arc to its place.
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(start, length) }
+        set { start = newValue.first; length = newValue.second }
+    }
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -343,7 +361,7 @@ struct ShiftActions: View {
                             .foregroundStyle(added ? NV.Color.green : NV.Color.teal)
                             .contentTransition(.opacity)
                             .accessibilityHidden(true)
-                        Group { if added { Text("In your calendar") } else { Text("Add to Calendar") } }
+                        Group { if added { Text("In your calendar").transition(.inPlace) } else { Text("Add to Calendar").transition(.inPlace) } }
                             .font(NV.Font.bodySmallStrong)
                             .foregroundStyle(added ? NV.Color.green : NV.Color.teal)
                     }

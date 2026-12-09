@@ -125,19 +125,35 @@ struct Bone: View {
 }
 
 /// Placeholder shaped like the shift card it stands in for, so nothing jumps when the real card arrives.
+/// The Next shift card while Home loads, in the card's own shape: header, the dial's ring beside Starts and Ends, the
+/// coworkers band and the actions bar. Same footprint as the real card, so nothing jumps when it arrives.
 struct ShiftCardSkeleton: View {
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 136
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack { Bone(width: 84, height: 12); Spacer(); Bone(width: 64, height: 22, radius: 11) }
-            Bone(width: 190, height: 22)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 120, height: 18) }
-                HStack(spacing: 12) { Circle().fill(NV.Color.quiet).frame(width: 10, height: 10); Bone(width: 104, height: 18) }
+        let large = typeSize.isAccessibilitySize
+        let side = large ? min(max(scaled, 168), 200) : min(scaled, 152)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack { Bone(width: 96, height: 16); Spacer(); Bone(width: 60, height: 12) }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 6)
+            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))) {
+                Circle().stroke(NV.Color.quiet, lineWidth: 10).frame(width: side, height: side)
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
+                    VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
+                    Bone(width: 120, height: 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Bone(width: 150, height: 12)
+            .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 20)
+            Rectangle().fill(NV.Color.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
+            VStack(alignment: .leading, spacing: 10) { Bone(width: 110, height: 11); Bone(width: 200, height: 13) }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 16)
+            Rectangle().fill(NV.Color.line).frame(height: 1)
+            Color.clear.frame(height: 54)
         }
         .modifier(Shimmer())
-        .card()
+        .card(padding: 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
         .transition(.inPlace)
