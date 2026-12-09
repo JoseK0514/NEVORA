@@ -36,6 +36,12 @@ Each session's own state note:
 
 ## 1. Main session work already in
 
+**Baseline (Jose, Dec 8 night):** "we are using the new green dashboard that will replace the one we did of the clock".
+- The deep-green "Next shift" feature card, with the dial inside, is Home's dashboard.
+- Reference: `docs/product/employee-premium-direction-2026-12-08/screens/phase2/after-en-day.png`.
+- The countdown stays on one line as he saw it. It wraps only when it can't fit, and never shrinks.
+- Owner gets a matching green dashboard.
+
 - [x] The Employee Home dial card (c62e7d197), approved by Jose ("Looks good").
 - [x] Exits never show text through text: `.transition(.inPlace)` (ec8f48aa1).
   - [ ] Video check of the Owner cover note.

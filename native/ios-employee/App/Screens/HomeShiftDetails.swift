@@ -245,25 +245,26 @@ struct ShiftDial: View {
         }
     }
 
-    /// The caption, then the time left with figures bold and units light: hours over minutes ("2 h" / "15 min"), so
-    /// every value fits the ring at one steady size and nothing rescales from one tick to the next.
+    /// The caption, then the time left with figures bold and units light: "2 h 13 min" on one line, as Jose approved on
+    /// the green card. When a value can't fit the ring at full size (long times, large text) the minutes move under the
+    /// hours instead; nothing ever shrinks, so the size never jumps from one tick to the next (defect E-06).
     private func countdown(caption: Text, left: (hours: Int, minutes: Int)) -> some View {
         let figure = NV.Font.inter(24, .bold, relativeTo: .title2)
         let unit = NV.Font.inter(14, .semibold, relativeTo: .footnote)
-        func part(_ value: Int, _ suffix: String) -> Text {
-            Text(verbatim: "\(value)").font(figure).foregroundColor(surface.ink)
-                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(surface.grey)
+        func part(_ value: Int, _ suffix: String) -> some View {
+            (Text(verbatim: "\(value)").font(figure).foregroundColor(surface.ink)
+                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(surface.grey))
+                .tracking(-0.3).monospacedDigit().lineLimit(1).fixedSize()
+                .contentTransition(.numericText(countsDown: true))
         }
-        return VStack(spacing: 0) {
+        return VStack(spacing: 2) {
             caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(surface.grey)
-                .padding(.bottom, 2)
-            if left.hours > 0 { part(left.hours, "h").contentTransition(.numericText(countsDown: true)) }
-            if left.minutes > 0 || left.hours == 0 { part(left.minutes, "min").contentTransition(.numericText(countsDown: true)) }
+            CenteredInlineOrStacked(spacing: 5) {
+                if left.hours > 0 { part(left.hours, "h") }
+                if left.minutes > 0 || left.hours == 0 { part(left.minutes, "min") }
+            }
         }
-        .tracking(-0.3).monospacedDigit()
-        .lineLimit(1)
-        // Two short lines fit the ring at every standard size; at accessibility sizes they may shrink a little to fit.
-        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
+        .padding(.horizontal, 18)
         .animation(reduceMotion ? nil : Motion.settle, value: left.hours * 60 + left.minutes)
         .accessibilityElement(children: .ignore)
     }
@@ -441,6 +442,48 @@ struct InlineOrStacked: Layout {
             let a = subviews[0].sizeThatFits(column)
             subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: column)
             subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + a.height + lineGap), proposal: column)
+        }
+    }
+}
+
+/// One or two views centred on a line when they fit side by side at their natural size; otherwise centred one above the
+/// other. Never scales text, so a countdown keeps one size from tick to tick.
+struct CenteredInlineOrStacked: Layout {
+    var spacing: CGFloat = 5
+    var lineGap: CGFloat = 0
+
+    private func sizes(_ subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
+    private func inline(_ sizes: [CGSize], width: CGFloat?) -> Bool {
+        guard sizes.count > 1 else { return true }
+        let total = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(sizes.count - 1)
+        return width.map { total <= $0 } ?? true
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = sizes(subviews)
+        guard !all.isEmpty else { return .zero }
+        if inline(all, width: proposal.width) {
+            return CGSize(width: all.reduce(0) { $0 + $1.width } + spacing * CGFloat(all.count - 1), height: all.map(\.height).max() ?? 0)
+        }
+        return CGSize(width: all.map(\.width).max() ?? 0, height: all.reduce(0) { $0 + $1.height } + lineGap * CGFloat(all.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let all = sizes(subviews)
+        if inline(all, width: bounds.width) {
+            let total = all.reduce(0) { $0 + $1.width } + spacing * CGFloat(all.count - 1)
+            var x = bounds.midX - total / 2
+            for (view, size) in zip(subviews, all) {
+                // Baselines line up when both parts share a font, which they do; centre each vertically on the line.
+                view.place(at: CGPoint(x: x, y: bounds.midY - size.height / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+        } else {
+            var y = bounds.minY
+            for (view, size) in zip(subviews, all) {
+                view.place(at: CGPoint(x: bounds.midX - size.width / 2, y: y), proposal: ProposedViewSize(size))
+                y += size.height + lineGap
+            }
         }
     }
 }
