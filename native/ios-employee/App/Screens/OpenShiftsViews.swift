@@ -10,7 +10,7 @@ import NevoraEmployeeKit
 enum OpenShiftWords {
     /// "Fri, Dec 12 · 2:00 PM – 8:00 PM", unbroken inside the day and the times.
     static func when(_ shift: OpenShift) -> String {
-        "\(Format.unbroken(Format.longDay(shift.date))) · \(Format.timeRange(shift.startTime, shift.endTime))"
+        "\(Format.unbroken(Format.longDay(shift.date))) · \(Format.shiftRange(shift.startTime, shift.endTime))"
     }
 
     static func place(_ shift: OpenShift) -> String { Dotted.join([shift.positionName, shift.locationName]) }

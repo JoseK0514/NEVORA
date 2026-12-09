@@ -90,7 +90,7 @@ struct ShiftSummaryCard: View {
         HStack(spacing: 14) {
             DateKey(iso: date)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Format.timeRange(start, end)).font(NV.Font.inter(19, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
+                Text(verbatim: Format.shiftRange(start, end)).font(NV.Font.inter(19, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
                 Text(verbatim: Dotted.join([Format.longDay(date), detail])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
             Spacer(minLength: 0)
@@ -212,7 +212,7 @@ struct SwapForm: View {
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 Button { chosen = target; operationId = UUID() } label: {
                     CardRow(leading: { DateKey(iso: target.date) }, title: Text(verbatim: target.person ?? ""),
-                            detail: Text(verbatim: Dotted.join([Format.timeRange(target.startTime, target.endTime), target.location])), trailing: {
+                            detail: Text(verbatim: Dotted.join([Format.shiftRange(target.startTime, target.endTime), target.location])), trailing: {
                         RadioMark(selected: chosen == target)
                     })
                 }
@@ -477,7 +477,7 @@ struct ShiftPicker: View {
                             if index > 0 { RowDivider(inset: NV.Space.inset + 54) }
                             let asked = waiting.contains(shift.date)
                             Button { chosen = shift } label: {
-                                CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
+                                CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),
                                         detail: Text(verbatim: Dotted.join([Format.longDay(shift.date), shift.positionName, shift.locationName])), trailing: {
                                     if asked { StatusChip(text: "Already asked", tone: .wait) }
                                     else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }

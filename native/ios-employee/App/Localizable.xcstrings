@@ -20511,6 +20511,16 @@
           }
         }
       }
+    },
+    "+1 day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+1 día"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

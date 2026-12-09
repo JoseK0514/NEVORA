@@ -130,7 +130,7 @@ struct CoworkersList: View {
         }
         return InlineOrStacked {
             who.fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: Format.timeRange(person.startTime, person.endTime))
+            Text(verbatim: Format.shiftRange(person.startTime, person.endTime))
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
         }

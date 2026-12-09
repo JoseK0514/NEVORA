@@ -155,7 +155,9 @@ struct NextShiftCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 time(Text("Starts"), shift.startTime)
-                time(Text("Ends"), shift.endTime)
+                // An overnight end says so in the caption, in the caption's own style (Jose, Dec 8, 2026).
+                time(Format.endsNextDay(shift.startTime, shift.endTime) ? Text("Ends") + Text(verbatim: " · \(Format.nextDay)") : Text("Ends"),
+                     shift.endTime)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
