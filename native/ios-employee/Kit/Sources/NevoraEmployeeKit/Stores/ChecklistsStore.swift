@@ -86,7 +86,8 @@ public final class ChecklistsStore {
             app.handle(error)
             // A refusal means these may no longer be the person's to see.
             today = .failed(error, previous: error == .denied ? nil : today.value)
-        } catch { today = .failed(.unavailable, previous: today.value) }
+        } catch is CancellationError { today = .cancelled(previous: today.value) }
+        catch { today = .failed(.unavailable, previous: today.value) }
     }
 
     /// What the box shows: the tap, until the server answers.
@@ -217,7 +218,8 @@ public final class OwnerChecklistsStore {
         } catch let error as APIError {
             app.handle(error)
             day = .failed(error, previous: error == .denied ? nil : day.value)
-        } catch { day = .failed(.unavailable, previous: day.value) }
+        } catch is CancellationError { day = .cancelled(previous: day.value) }
+        catch { day = .failed(.unavailable, previous: day.value) }
         await places
     }
 
@@ -225,6 +227,7 @@ public final class OwnerChecklistsStore {
         context = .loading(previous: context.value)
         do { context = .loaded(try await app.client.staffTaskContext(owner: true)) }
         catch let error as APIError { app.handle(error); context = .failed(error, previous: context.value) }
+        catch is CancellationError { context = .cancelled(previous: context.value) }
         catch { context = .failed(.unavailable, previous: context.value) }
     }
 

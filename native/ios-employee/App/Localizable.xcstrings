@@ -1071,6 +1071,16 @@
         }
       }
     },
+    "%lld waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por enviar"
+          }
+        }
+      }
+    },
     "%lld h": {
       "localizations": {
         "es": {
@@ -1387,6 +1397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 espera una decisión"
+          }
+        }
+      }
+    },
+    "1 waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 por enviar"
           }
         }
       }
@@ -1926,7 +1946,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añadir turnos a tu calendario"
+            "value": "Turnos en tu calendario"
           }
         }
       }
@@ -2252,6 +2272,16 @@
         }
       }
     },
+    "Appearance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        }
+      }
+    },
     "Apple bills it, so closing %@ doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions.": {
       "localizations": {
         "es": {
@@ -2542,6 +2572,16 @@
         }
       }
     },
+    "Ask for the swap": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir el intercambio"
+          }
+        }
+      }
+    },
     "Ask for time off": {
       "localizations": {
         "es": {
@@ -2628,6 +2668,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los registros de asistencia y pago se guardan por el tiempo que exige la ley y luego se borran."
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática"
+          }
+        }
+      }
+    },
+    "Automatic, like your iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática, como tu iPhone"
           }
         }
       }
@@ -3097,7 +3157,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia el idioma de la app en Configuración"
+            "value": "Cambia el idioma de NEVORA en Configuración"
           }
         }
       }
@@ -3578,6 +3638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige una contraseña diferente de la actual."
+          }
+        }
+      }
+    },
+    "Choose a password to finish setting up your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña para terminar de configurar tu cuenta."
           }
         }
       }
@@ -4468,6 +4538,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contraseña actual"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oscura"
           }
         }
       }
@@ -6542,6 +6622,16 @@
         }
       }
     },
+    "It goes out on its own when you’re back online. If you remove it, it won’t be sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía sola cuando vuelvas a tener conexión. Si la quitas, no se enviará."
+          }
+        }
+      }
+    },
     "It shows in %@’s history with your note.": {
       "localizations": {
         "es": {
@@ -6918,6 +7008,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Líder · %@"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clara"
           }
         }
       }
@@ -7408,6 +7508,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no respondió"
+          }
+        }
+      }
+    },
+    "NEVORA didn’t take this request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no aceptó esta solicitud"
           }
         }
       }
@@ -8442,6 +8552,16 @@
         }
       }
     },
+    "Nothing with your manager yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu gerente todavía no tiene nada"
+          }
+        }
+      }
+    },
     "Nothing you sent was lost. Try again in a moment.": {
       "localizations": {
         "es": {
@@ -8752,6 +8872,16 @@
         }
       }
     },
+    "Once a saved request is sent, it waits here for your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se envíe una solicitud guardada, quedará aquí hasta que tu gerente decida."
+          }
+        }
+      }
+    },
     "Once you confirm, we’ll let your current address know your sign-in email changed.": {
       "localizations": {
         "es": {
@@ -9058,6 +9188,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Intercambiar y No puedo trabajar"
+          }
+        }
+      }
+    },
+    "Opens Try now and Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Intentar ahora y Quitar"
           }
         }
       }
@@ -9902,6 +10042,16 @@
         }
       }
     },
+    "Remove from this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de este teléfono"
+          }
+        }
+      }
+    },
     "Remove the deadline?": {
       "localizations": {
         "es": {
@@ -10412,6 +10562,26 @@
         }
       }
     },
+    "Saved on this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono"
+          }
+        }
+      }
+    },
+    "Saved on this phone. It goes out on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono. Se envía sola cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
     "Saved time off": {
       "localizations": {
         "es": {
@@ -10768,6 +10938,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviando solicitud"
+          }
+        }
+      }
+    },
+    "Sends when you’re back online": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía al volver la conexión"
           }
         }
       }
@@ -11732,6 +11912,16 @@
         }
       }
     },
+    "Something changed since you asked. Remove it, then ask again if you still need it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo cambió desde que la pediste. Quítala y vuelve a pedirla si todavía la necesitas."
+          }
+        }
+      }
+    },
     "Something changed. Check the dates and save again.": {
       "localizations": {
         "es": {
@@ -11832,12 +12022,96 @@
         }
       }
     },
+    "There’s no signal right now. It goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal. Le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "This request is waiting on your phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud está esperando en tu teléfono"
+          }
+        }
+      }
+    },
+    "Try now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intentar ahora"
+          }
+        }
+      }
+    },
+    "Waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enviar"
+          }
+        }
+      }
+    },
+    "Your invitation is open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu invitación está abierta"
+          }
+        }
+      }
+    },
     "ends in": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "termina en"
+          }
+        }
+      }
+    },
+    "requests.filter.decided": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decided"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decididas"
+          }
+        }
+      }
+    },
+    "requests.filter.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendientes"
           }
         }
       }

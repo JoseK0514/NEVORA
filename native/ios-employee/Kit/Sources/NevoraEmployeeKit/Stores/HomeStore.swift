@@ -31,6 +31,8 @@ public final class HomeStore {
             app.handle(error)
             guard coworkersShift == shift.id else { return }
             coworkers = .failed(error, previous: coworkers.value)
+        } catch is CancellationError {
+            coworkers = .cancelled(previous: coworkers.value)
         } catch {
             coworkers = .failed(.unavailable, previous: coworkers.value)
         }
@@ -45,6 +47,8 @@ public final class HomeStore {
         } catch let error as APIError {
             app.handle(error)
             home = .failed(error, previous: home.value)
+        } catch is CancellationError {
+            home = .cancelled(previous: home.value)
         } catch {
             home = .failed(.unavailable, previous: home.value)
         }

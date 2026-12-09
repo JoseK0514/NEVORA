@@ -50,7 +50,7 @@ struct PushPrompt: View {
     }
 
     private func notNow(wide: Bool) -> some View {
-        Button { withAnimation(Motion.arrive) { push.dismissPrompt() } } label: { Text("Not now").frame(maxWidth: wide ? .infinity : nil) }
+        Button { withMotion(Motion.arrive) { push.dismissPrompt() } } label: { Text("Not now").frame(maxWidth: wide ? .infinity : nil) }
             .buttonStyle(SurfaceButtonStyle())
             .disabled(push.working)
             .accessibilityIdentifier("push.notNow")

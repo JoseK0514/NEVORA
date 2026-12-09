@@ -18,6 +18,7 @@ public final class ContactStore {
         state = .loading(previous: state.value)
         do { state = .loaded(owner ? try await app.client.ownerAccount() : try await app.client.contact()) }
         catch let error as APIError { app.handle(error); state = .failed(error, previous: state.value) }
+        catch is CancellationError { state = .cancelled(previous: state.value) }
         catch { state = .failed(.unavailable, previous: state.value) }
     }
 

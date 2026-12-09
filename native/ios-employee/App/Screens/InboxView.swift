@@ -5,6 +5,7 @@ import NevoraEmployeeKit
 struct InboxBell: View {
     let unread: Int
     let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button(action: open) {
             Icon("notifications", size: 18).foregroundStyle(.white)
@@ -18,7 +19,8 @@ struct InboxBell: View {
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
                             .background(Capsule().fill(NV.Color.bandPill))
                             .offset(x: 6, y: -4)
-                            .transition(.scale.combined(with: .opacity))
+                            .contentTransition(.numericText(value: Double(unread)))
+                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
                     }
                 }
                 .frame(width: NV.target, height: NV.target).contentShape(Rectangle())

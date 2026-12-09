@@ -20,6 +20,9 @@ struct RequestsView: View {
     @State private var sentNote: String?
     @State private var successes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Time off and can't-work requests saved on this phone, not sent yet.
+    private var onPhone: Int { app.pending.filter { $0.kind == .timeOff || $0.kind == .callout }.count }
 
     enum Filter: Hashable { case waiting, decided }
     struct PickMode: Identifiable { let id: String }
@@ -34,7 +37,7 @@ struct RequestsView: View {
     var body: some View {
         HeroScreen(refresh: reload) {
             HeroTopBar(help: "timeOff")
-            HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
+            HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
             filterSwitch.padding(.top, 16)
         } content: {
             if let sentNote {
@@ -44,6 +47,8 @@ struct RequestsView: View {
                     .dropIn()
                     .accessibilityIdentifier("requests.sent")
             }
+            PendingCard(kinds: [.timeOff, .callout], timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier, prefix: "requests")
+                .transition(.inPlace)
             if let list = store.list.value {
                 if let error = store.list.error ?? shifts.list.error, error != .offline {
                     StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await reload() }
@@ -60,6 +65,9 @@ struct RequestsView: View {
                 RequestsSkeleton()
             }
         }
+        .motion(Motion.arrive, value: app.pending)
+        // A request that waited on the phone went out: show NEVORA's record of it.
+        .onChange(of: app.pendingDelivered) { _, _ in Task { await reload() } }
         .motion(Motion.arrive, value: shifts.list.value)
         .motion(Motion.arrive, value: store.list.value)
         .feedback(.done, trigger: successes)
@@ -88,7 +96,8 @@ struct RequestsView: View {
         .sheet(item: $openedChange, onDismiss: { Task { await shifts.load() } }) { ShiftChangeDetailSheet(summary: $0) }
         .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
         .sheet(isPresented: $composing) {
-            TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier) {
+            TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier,
+                        waiting: { filter = .waiting }) {
                 filter = .waiting
                 show(String(localized: "Request sent. Your manager will review it."))
             }
@@ -96,6 +105,7 @@ struct RequestsView: View {
     }
 
     private func reload() async {
+        await app.sendPending()
         async let a: Void = store.load()
         async let b: Void = shifts.load()
         async let c: Void = openShifts?.load() ?? ()
@@ -116,41 +126,52 @@ struct RequestsView: View {
         return (store.list.value?.waiting.count ?? 0) + (shifts.list.value?.activity.filter { $0.isWaiting && !incoming.contains($0.id) }.count ?? 0)
     }
 
-    private var subtitle: Text {
-        guard store.list.value != nil else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard store.list.value != nil else { return nil }
         let answers = shifts.list.value?.incoming.count ?? 0
         if answers == 1 { return Text("1 needs your answer") }
         if answers > 1 { return Text("\(answers) need your answer") }
         let n = waitingCount
+        if n == 0, onPhone > 0 { return onPhone == 1 ? Text("1 waiting to send") : Text("\(onPhone) waiting to send") }
         return n == 0 ? Text("Nothing waiting") : n == 1 ? Text("1 waiting for a decision") : Text("\(n) waiting for a decision")
     }
 
+    /// Side by side; at accessibility sizes the two segments stack, so "Pendientes" and "Decididas" keep whole words at
+    /// full size (defect E-13: they shrank, then ended in "…").
     private var filterSwitch: some View {
-        HStack(spacing: 4) {
-            segment(.waiting, title: Text("Waiting"), count: store.list.value == nil ? nil : waitingCount)
-            segment(.decided, title: Text("Decided"), count: nil)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            segment(.waiting, title: Text(LocalizedStringResource("requests.filter.waiting", defaultValue: "Waiting")),
+                    count: store.list.value == nil ? nil : waitingCount)
+            segment(.decided, title: Text(LocalizedStringResource("requests.filter.decided", defaultValue: "Decided")), count: nil)
         }
         .padding(4)
         // One white pill that slides under the segments. Inserting a new pill on each side made it fade in grey
         // while it moved; this one stays solid the whole way. Under Reduce Motion nothing travels (DESIGN.MD): a pill
         // sits under each side and the chosen one fades in.
-        .background(alignment: .leading) {
+        .background(alignment: .topLeading) {
             GeometryReader { box in
-                let width = max((box.size.width - 12) / 2, 0)
+                let width = stacked ? max(box.size.width - 8, 0) : max((box.size.width - 12) / 2, 0)
+                let height = stacked ? max((box.size.height - 12) / 2, 0) + 8 : box.size.height
+                let step: (Filter) -> CGSize = { side in
+                    guard side == .decided else { return .zero }
+                    return stacked ? CGSize(width: 0, height: height - 8 + 4) : CGSize(width: width + 4, height: 0)
+                }
                 if reduceMotion {
                     ForEach([Filter.waiting, .decided], id: \.self) { side in
-                        pill(width: width, height: box.size.height)
-                            .offset(x: 4 + (side == .decided ? width + 4 : 0), y: 4)
+                        pill(width: width, height: height)
+                            .offset(x: 4 + step(side).width, y: 4 + step(side).height)
                             .opacity(filter == side ? 1 : 0)
                     }
                 } else {
-                    pill(width: width, height: box.size.height)
-                        .offset(x: 4 + (filter == .decided ? width + 4 : 0), y: 4)
+                    pill(width: width, height: height)
+                        .offset(x: 4 + step(filter).width, y: 4 + step(filter).height)
                 }
             }
             .accessibilityHidden(true)
         }
-        .heroGlass(Capsule())
+        .heroGlass(RoundedRectangle(cornerRadius: stacked ? 26 : 100, style: .continuous))
         .accessibilityElement(children: .contain)
         .feedback(.selection, trigger: filter) // Once for the switch, not once per segment.
     }
@@ -167,7 +188,7 @@ struct RequestsView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.page) { filter = value }
         } label: {
             HStack(spacing: 6) {
-                title.lineLimit(1).minimumScaleFactor(0.6) // Never splits a word across lines.
+                title.lineLimit(1) // Whole words: at accessibility sizes the segments stack instead of shrinking.
                 if let count, count > 0 {
                     // A count inside a segment is a plain numeral, no bubble (DESIGN.MD).
                     Text("\(count)").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).monospacedDigit()
@@ -177,7 +198,7 @@ struct RequestsView: View {
             }
             .font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline))
             .foregroundStyle(selected ? NV.Color.bandPillInk : .white)
-            .frame(maxWidth: .infinity, minHeight: 40)
+            .frame(maxWidth: .infinity, minHeight: NV.target) // 44 pt (defect E-12).
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -212,7 +233,8 @@ struct RequestsView: View {
 
     @ViewBuilder private func listCard(_ rows: [Item]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text(filter == .waiting ? "Waiting" : "Decided"))
+            CardHeader(title: filter == .waiting ? Text(LocalizedStringResource("requests.filter.waiting", defaultValue: "Waiting"))
+                                                 : Text(LocalizedStringResource("requests.filter.decided", defaultValue: "Decided")))
             listBody(rows)
                 .id(filter)
                 .transition(listSwap)
@@ -228,11 +250,14 @@ struct RequestsView: View {
             if rows.isEmpty {
                 VStack(spacing: 6) {
                     // The drawing only when nothing at all waits on the Employee, not beside a coworker's swap request.
-                    if filter == .waiting && (shifts.list.value?.incoming.isEmpty ?? true) {
+                    // Not while a request waits on the phone: the card above already says where it is.
+                    if filter == .waiting && onPhone == 0 && (shifts.list.value?.incoming.isEmpty ?? true) {
                         Illustration(art: .nothingWaiting, width: 150).entrance().padding(.bottom, 8)
                     }
-                    Text(filter == .waiting ? "Nothing waiting" : "No decisions yet").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
-                    Text(filter == .waiting ? "Requests you send stay here until your manager decides." : "Approved and declined requests show here.")
+                    Text(filter == .decided ? "No decisions yet" : onPhone > 0 ? "Nothing with your manager yet" : "Nothing waiting")
+                        .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                    Text(filter == .decided ? "Approved and declined requests show here."
+                         : onPhone > 0 ? "Once a saved request is sent, it waits here for your manager." : "Requests you send stay here until your manager decides.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 22)
@@ -389,7 +414,7 @@ struct RequestsSkeleton: View {
             ForEach(0..<4, id: \.self) { index in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 11).fill(NV.Color.quiet).frame(width: 40, height: 40)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(NV.Color.quiet).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 8) {
                         Capsule().fill(NV.Color.quiet).frame(width: 130, height: 12)
                         Capsule().fill(NV.Color.quiet).frame(width: 90, height: 10)

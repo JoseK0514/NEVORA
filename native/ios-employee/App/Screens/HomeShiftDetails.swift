@@ -136,13 +136,24 @@ struct CoworkersList: View {
 
     /// One line per person, like a pass's detail table: the name and role on the left, the hours aligned on the right.
     /// When the line doesn't fit (Spanish times, long names, large text) the hours sit under the name instead.
-    private func row(_ person: Coworker) -> some View {
-        var who = Text(verbatim: person.name).font(NV.Font.bodySmallStrong).foregroundColor(surface.ink)
+    /// The name and the role are two texts, each in one colour: Apple's contrast audit misreads one text drawn in white
+    /// and grey on the deep teal card. They sit side by side when they fit, else the role goes under the name.
+    @ViewBuilder private func who(_ person: Coworker) -> some View {
+        let name = Text(verbatim: person.name).font(NV.Font.bodySmallStrong).foregroundStyle(surface.ink)
+            .fixedSize(horizontal: false, vertical: true)
         if let role = person.positionName, !role.isEmpty {
-            who = who + Text(verbatim: "  \(role)").font(NV.Font.bodySmall).foregroundColor(surface.grey)
+            InlineOrStacked(spacing: 8, lineGap: 0) {
+                name
+                Text(verbatim: role).font(NV.Font.bodySmall).foregroundStyle(surface.grey).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            name
         }
-        return InlineOrStacked {
-            who.fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func row(_ person: Coworker) -> some View {
+        InlineOrStacked {
+            who(person)
             Text(verbatim: Format.shiftRange(person.startTime, person.endTime))
                 .font(NV.Font.bodySmall).foregroundStyle(surface.ink2).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
@@ -251,14 +262,20 @@ struct ShiftDial: View {
     private func countdown(caption: Text, left: (hours: Int, minutes: Int)) -> some View {
         let figure = NV.Font.inter(24, .bold, relativeTo: .title2)
         let unit = NV.Font.inter(14, .semibold, relativeTo: .footnote)
+        // Figure and unit are two single-colour texts on one baseline: Apple's contrast audit misreads one text drawn
+        // in two colours on the green card.
         func part(_ value: Int, _ suffix: String) -> some View {
-            (Text(verbatim: "\(value)").font(figure).foregroundColor(surface.ink)
-                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(surface.grey))
-                .tracking(-0.3).monospacedDigit().lineLimit(1).fixedSize()
-                .contentTransition(.numericText(countsDown: true))
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(verbatim: "\(value)").font(figure).foregroundStyle(surface.ink)
+                    .contentTransition(.numericText(countsDown: true))
+                Text(verbatim: suffix).font(unit).foregroundStyle(surface.grey)
+            }
+            .tracking(-0.3).monospacedDigit().lineLimit(1).fixedSize()
         }
         return VStack(spacing: 2) {
+            // Wraps between words at the largest sizes instead of clipping ("empieza / en").
             caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(surface.grey)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             CenteredInlineOrStacked(spacing: 5) {
                 if left.hours > 0 { part(left.hours, "h") }
                 if left.minutes > 0 || left.hours == 0 { part(left.minutes, "min") }
@@ -365,7 +382,9 @@ struct ShiftActions: View {
                             .foregroundStyle(added ? surface.success : surface.accent)
                             .contentTransition(.opacity)
                             .accessibilityHidden(true)
-                        Group { if added { Text("In your calendar").transition(.inPlace) } else { Text("Add to Calendar").transition(.inPlace) } }
+                        // One label whose words change in place, not two labels fading through each other (E-26).
+                        Text(added ? LocalizedStringKey("In your calendar") : LocalizedStringKey("Add to Calendar"))
+                            .contentTransition(.interpolate)
                             .font(NV.Font.bodySmallStrong)
                             .foregroundStyle(added ? surface.success : surface.link)
                     }

@@ -72,6 +72,8 @@ struct HeroTitle: View {
     var sub: Text? = nil
     /// For UI tests that read the sub line; an identifier on the whole title would land on the title text.
     var subID = ""
+    /// Keeps the sub line's height while it loads, without a blank line for VoiceOver or the audit to read.
+    var reserveSub = false
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let eyebrow { eyebrow.font(NV.Font.inter(14, .medium, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand) }
@@ -81,6 +83,8 @@ struct HeroTitle: View {
             if let sub {
                 sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand).monospacedDigit()
                     .accessibilityIdentifier(subID)
+            } else if reserveSub {
+                Text(verbatim: " ").font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -165,6 +169,8 @@ struct WeekPager: View {
                 } else if let current {
                     Button { turn(current) } label: {
                         HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
+                            // A 44 pt target without moving the band's layout (defect E-11).
+                            .padding(.vertical, 13).contentShape(Rectangle()).padding(.vertical, -13)
                     }
                     .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                     .accessibilityIdentifier(ids.map { "\($0).thisWeek" } ?? "")
@@ -324,11 +330,11 @@ struct RowDivider: View {
 struct RangeTitle: View {
     let start: String
     let end: String
+    /// One text: on one line when it fits, otherwise broken after the dash and nowhere else, because every other space
+    /// is a no-break space. One copy, so VoiceOver and the audit read it once (ViewThatFits kept a hidden second copy).
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text(verbatim: start + Format.rangeDash + end).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            Text(verbatim: start + "\u{00A0}–\n" + end).fixedSize(horizontal: false, vertical: true)
-        }
+        let keep: (String) -> String = { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        Text(verbatim: keep(start) + "\u{00A0}– " + keep(end)).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -370,12 +376,13 @@ extension View {
     func rowCard() -> some View { modifier(RowCard()) }
 }
 
-/// 36 pt tinted circle. Grey by default; colour only when it means something (mock `.ico`).
+/// A row's mark: a bare Phosphor icon in ink2 by default, in a 36 pt frame so rows align; a tinted circle only when a
+/// tone means something (defect E-03: no grey icon circles).
 struct RowGlyph: View {
     let name: String
     var tone: Tone? = nil
     var body: some View {
-        IconBadge(name: name, tint: tone?.ink ?? NV.Color.ink2, fill: tone?.fill ?? NV.Color.quiet)
+        IconBadge(name: name, tint: tone?.ink ?? NV.Color.ink2, fill: tone?.fill ?? .clear)
     }
 }
 

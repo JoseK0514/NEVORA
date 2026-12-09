@@ -179,7 +179,7 @@ struct RowsSkeleton: View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(0..<rows, id: \.self) { i in
                 HStack(spacing: 12) {
-                    Circle().fill(surface.quiet).frame(width: 36, height: 36)
+                    Bone(width: 20, height: 20).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 8) { Bone(width: i == 1 ? 150 : 200, height: 13); Bone(width: 96, height: 11) }
                 }
             }

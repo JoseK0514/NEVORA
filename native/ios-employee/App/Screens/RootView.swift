@@ -70,7 +70,11 @@ struct RootView: View {
             default: break
             }
         }
-        .onOpenURL { url in if let link = GlanceLink(url: url) { links.pending = link } }
+        .onOpenURL { url in
+            if let link = GlanceLink(url: url) { links.pending = link } else { invited(url) }
+        }
+        // The setup email's link, as a universal link once the company's site vouches for the app (Codex: hosting).
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in invited(activity.webpageURL) }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
@@ -89,6 +93,12 @@ struct RootView: View {
         case .signedInOwner(let owner): "owner-\(owner.employee.id)"
         case .unreachable: "unreachable-\(app.savedSchedule?.employeeId ?? "")"
         }
+    }
+
+    /// An invitation is for someone setting up a new account: on a phone where someone is signed in, it does nothing.
+    private func invited(_ url: URL?) {
+        guard app.signedInId == nil, let invitation = LinkInbox.invitation(url) else { return }
+        links.invitation = invitation
     }
 
     private func sessionChanged() {

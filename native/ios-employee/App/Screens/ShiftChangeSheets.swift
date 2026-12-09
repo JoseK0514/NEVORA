@@ -19,7 +19,10 @@ struct ShiftFlow: View {
         Group {
             switch step {
             case .callout(let start):
-                CalloutForm(start: start, shift: shift, close: { dismiss() }) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }
+                CalloutForm(start: start, shift: shift, close: { dismiss() },
+                            waiting: { step = .sent("Saved on this phone", "There’s no signal right now. It goes to your manager on its own when you’re back online.") }) {
+                    step = .sent("Sent to your manager", "They’ll find cover or let you know.")
+                }
             case .swap(let start):
                 SwapForm(start: start, shift: shift, close: { dismiss() }) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }
             default:
@@ -110,6 +113,8 @@ struct CalloutForm: View {
     let start: ShiftChangeStart
     let shift: Shift
     let close: () -> Void
+    /// Sent with no signal: it waits on the phone and goes out on its own.
+    var waiting: () -> Void = {}
     let sent: () -> Void
     @Environment(ShiftChangeStore.self) private var store
     @State private var reason: CalloutReason?
@@ -185,10 +190,11 @@ struct CalloutForm: View {
         if trimmed.count > 300 { return refuse(String(localized: "Keep the details to 300 characters.")) }
         problem = nil
         let command = ShiftChangeCommand.callout(source, reason: reason, note: note, operationId: operationId)
-        switch await store.send(command, key: operationId.uuidString) {
+        switch await store.send(command, key: operationId.uuidString, waitsFor: source) {
         case .success(.done): sent()
         case .success(.refused(let code)): refuse(ShiftChangeText.refusal(code))
         case .success(.changed): refuse(String(localized: "This shift changed. Close and open it again."))
+        case .failure(.offline) where store.isWaiting(command): waiting()
         case .failure(.offline): refuse(String(localized: "You’re offline. Nothing was sent."))
         default: refuse(String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
         }
@@ -211,6 +217,13 @@ struct SwapForm: View {
     @State private var operationId = UUID()
     @State private var problem: String?
     @State private var refusals = 0
+
+    /// The button's words: what to do next, then whom it asks (defect E-15).
+    private var swapTitle: Text {
+        guard let chosen else { return Text("Choose a shift") }
+        if let person = chosen.person, !person.isEmpty { return Text("Ask \(person) to swap") }
+        return Text("Ask for the swap")
+    }
 
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
@@ -246,8 +259,7 @@ struct SwapForm: View {
         if !start.targets.isEmpty {
             Button { Task { await send() } } label: {
                 CommandLabel(phase: busy ? .busy : .idle) {
-                    Group { if let chosen { Text("Ask \(chosen.person ?? "") to swap") } else { Text("Choose a shift") } }
-                        .contentTransition(.opacity)
+                    swapTitle.contentTransition(.interpolate).motion(Motion.settle, value: chosen)
                 }
             }
             .buttonStyle(PrimaryButtonStyle(busy: busy))

@@ -204,6 +204,7 @@ struct ChecklistView: View {
                 }
             }
             .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+            .motion(Motion.arrive, value: store.today.value == nil) // Skeleton to list, not a hard cut (E-17).
         }
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Checklist"))
@@ -223,9 +224,9 @@ struct ChecklistView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: task.title).font(NV.Font.title).foregroundStyle(NV.Color.ink)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 10) {
+            InlineOrStacked(spacing: 10, lineGap: 6) { // Due time and status stack at large text (defect E-25).
                 Text(verbatim: ChecklistWords.due(task, timeZone: store.timeZone)).font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
-                Spacer(minLength: 8)
+                    .fixedSize(horizontal: false, vertical: true)
                 StatusChip(text: chip, tone: tone)
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -237,9 +238,10 @@ struct ChecklistView: View {
                     }
                 }
                 .frame(height: 6)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: checked)
+                .motion(Motion.settle, value: checked)
                 Text(verbatim: ChecklistWords.progress(checked, of: total)).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText(value: Double(checked)))
+                    .motion(Motion.settle, value: checked)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: ChecklistWords.progress(checked, of: total)))
@@ -310,6 +312,7 @@ struct ChecklistView: View {
                 }
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                 .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                .motion(Motion.settle, value: store.saving.contains(taskId))
                 .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 4)

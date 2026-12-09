@@ -5,6 +5,8 @@ import NevoraEmployeeKit
 /// Setting up an account from the Owner's invitation, all in the app: paste the emailed link, choose a password,
 /// and sign in. The server checks the link and the password; the screen only says what it answered.
 struct SetUpAccountView: View {
+    /// Set when the setup email's link opened the app: the link is already in hand, so setup starts at the password.
+    var invitation: InvitationLink? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var step: Step = .paste
@@ -24,8 +26,15 @@ struct SetUpAccountView: View {
                 switch step {
                 case .paste: paste.stepIn()
                 case .password:
-                    NewPasswordForm(password: $password, working: working, action: Text("Set password and sign in"), id: "setup") { Task { await activate() } }
-                        .stepIn()
+                    VStack(alignment: .leading, spacing: 16) {
+                        if invitation != nil && link == invitation {
+                            InsetNote(icon: "mail", title: Text("Your invitation is open"),
+                                      detail: Text("Choose a password to finish setting up your account.")).card(padding: 0)
+                                .accessibilityIdentifier("setup.fromEmail")
+                        }
+                        NewPasswordForm(password: $password, working: working, action: Text("Set password and sign in"), id: "setup") { Task { await activate() } }
+                    }
+                    .stepIn()
                 case .signIn: signInNote.stepIn()
                 }
             }
@@ -35,6 +44,10 @@ struct SetUpAccountView: View {
         .motion(Motion.arrive, value: problem)
         .feedback(.refused, trigger: problem) { _, now in now != nil }
         .interactiveDismissDisabled(working)
+        .onChange(of: invitation, initial: true) { _, invitation in
+            guard let invitation, !working else { return }
+            problem = nil; link = invitation; linkText = ""; step = .password
+        }
     }
 
     private var title: Text {

@@ -16,6 +16,7 @@ public final class OwnerStore {
         today = .loading(previous: today.value)
         do { today = .loaded(try await app.client.ownerToday()) }
         catch let error as APIError { app.handle(error); today = .failed(error, previous: today.value) }
+        catch is CancellationError { today = .cancelled(previous: today.value) }
         catch { today = .failed(.unavailable, previous: today.value) }
     }
 
@@ -23,6 +24,7 @@ public final class OwnerStore {
         requests = .loading(previous: requests.value)
         do { requests = .loaded(try await app.client.ownerRequests()) }
         catch let error as APIError { app.handle(error); requests = .failed(error, previous: requests.value) }
+        catch is CancellationError { requests = .cancelled(previous: requests.value) }
         catch { requests = .failed(.unavailable, previous: requests.value) }
     }
 

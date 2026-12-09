@@ -14,13 +14,14 @@ struct TimeView: View {
     @State private var openedFix: Correction?
     @State private var openedPunch: OpenedPunch?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
                     HeroTopBar(help: "clock")
-                    HeroTitle(title: Text("Time"), sub: Text(verbatim: " ")).padding(.top, 10)
+                    HeroTitle(title: Text("Time"), reserveSub: true).padding(.top, 10)
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
                     if let error = store.now.error { ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.start() } } else { WeekSkeleton() }
@@ -61,6 +62,9 @@ struct TimeView: View {
             if visible == nil { visible = store.selectedWeek ?? store.currentWeekStart }
         }
         .onChange(of: store.currentWeekStart) { _, current in if visible == nil { visible = current } }
+        // A time fix that waited on the phone went out: show NEVORA's record of it.
+        .onChange(of: app.pendingDelivered) { _, _ in Task { await store.refresh() } }
+        .motion(Motion.arrive, value: app.pending)
         .onChange(of: visible) { _, week in
             guard let week, week != store.selectedWeek else { return }
             Task { await store.show(week) }
@@ -130,11 +134,13 @@ struct TimeWeekPage: View {
             _ = await (hours, shifts)
         }) {
             HeroTopBar(help: "clock")
-            HeroTitle(title: Text("Time"), sub: state.value.map(summary) ?? Text(verbatim: " "), subID: visible ? "time.summary" : "")
+            HeroTitle(title: Text("Time"), sub: state.value.map(summary), subID: visible ? "time.summary" : "", reserveSub: true)
                 .padding(.top, 10)
             weekCard.padding(.top, 16)
         } content: {
-            if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0).accessibilityIdentifier(visible ? "time.now" : "") }
+            if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0)
+                // A container, so its identifier doesn't replace its rows' own (time.now.where).
+                .accessibilityElement(children: .contain).accessibilityIdentifier(visible ? "time.now" : "") }
             if let week = state.value {
                 if let error = state.error, error != .offline {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
@@ -147,7 +153,11 @@ struct TimeWeekPage: View {
             } else {
                 WeekSkeleton()
             }
-            if isThisWeek && visible { FixesCard(store: store, open: open).arrive(3).transition(.inPlace) }
+            if isThisWeek && visible {
+                PendingCard(kinds: [.timeFix], timeZone: store.now.value?.timeZone ?? TimeZone.current.identifier, prefix: "time")
+                    .arrive(3).transition(.inPlace)
+                FixesCard(store: store, open: open).arrive(3).transition(.inPlace)
+            }
         }
         .task {
             await store.ensure(weekStart)
@@ -208,12 +218,15 @@ struct NowCard: View {
                 }
             }
             if let current = now.current {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
+                // Ticks on the minute counted from the clock-in, so the figure turns over when a minute passes, and rolls
+                // to the new value (defect E-09).
+                TimelineView(.periodic(from: current.startAt, by: 60)) { context in
                     let elapsed = Int(context.date.timeIntervalSince(current.startAt))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: Format.duration(seconds: max(elapsed, current.seconds)))
                             .font(NV.Font.figure).foregroundStyle(surface.ink).monospacedDigit()
                             .contentTransition(.numericText())
+                            .motion(Motion.settle, value: max(elapsed, current.seconds) / 60)
                         Text("Since \(Format.clock(current.startAt, timeZone: now.timeZone)) · \(current.locationName)")
                             .font(NV.Font.meta).foregroundStyle(surface.grey)
                     }
@@ -441,7 +454,7 @@ struct CorrectionDetailSheet: View {
             }
             .card(padding: 0)
         }
-        .presentationDetents([.medium, .large])
+        .mediumOrLarge()
     }
 
     private func span(_ a: Date, _ b: Date) -> String {

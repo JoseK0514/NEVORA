@@ -385,7 +385,7 @@ final class AccountExtrasUITests: XCTestCase {
         try signIn(app)
         openMore(app)
         let row = reveal(app, "more.calendar")
-        XCTAssertTrue(row.label.contains("Añadir turnos a tu calendario"), "The calendar row, in Spanish: \(row.label)")
+        XCTAssertTrue(row.label.contains("Turnos en tu calendario"), "The calendar row, in Spanish: \(row.label)")
         checkTarget(row, "The calendar row")
         snapshot("extras-xxxl-es-01-more-calendar")
         try audit(app, "ES XXXL More, calendar row", into: found)

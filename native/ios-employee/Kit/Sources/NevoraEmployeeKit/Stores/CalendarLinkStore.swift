@@ -19,6 +19,7 @@ public final class CalendarLinkStore {
         state = .loading(previous: state.value)
         do { state = .loaded(try await app.client.calendarLink()) }
         catch let error as APIError { app.handle(error); state = .failed(error, previous: state.value) }
+        catch is CancellationError { state = .cancelled(previous: state.value) }
         catch { state = .failed(.unavailable, previous: state.value) }
     }
 

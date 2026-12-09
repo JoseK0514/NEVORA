@@ -27,12 +27,9 @@ struct AvailabilityView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                Picker(selection: $mode) {
-                    Text("One week").tag(Mode.week)
-                    Text("Usual week").tag(Mode.usual)
-                } label: { Text("Which hours") }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("availability.mode")
+                // NEVORA's own switch, in Inter, that stacks at accessibility sizes (defect E-24).
+                QuietSegments(selection: $mode, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
+                    .accessibilityIdentifier("availability.mode")
 
                 if mode == .week, let week { weekBar(week) }
                 if let read {

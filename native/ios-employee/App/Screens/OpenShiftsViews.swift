@@ -675,10 +675,7 @@ struct EmployeeOpenShiftsView: View {
                 CardRow(leading: { RowGlyph(name: "pickUp") }, title: Text(verbatim: OpenShiftWords.hours(shift)),
                         detail: Text(verbatim: OpenShiftWords.dayAndPlace(shift)), stacksTrailing: true) {
                     Button { outcome = nil; claiming = shift; confirmingClaim = true } label: {
-                        ZStack {
-                            Text("Claim").opacity(store.writing == shift.id ? 0 : 1)
-                            if store.writing == shift.id { ProgressView().controlSize(.small).tint(NV.Color.teal) }
-                        }
+                        CommandLabel(phase: store.writing == shift.id ? .busy : .idle, tint: NV.Color.teal) { Text("Claim") }
                     }
                     .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
                     .disabled(store.writing != nil)

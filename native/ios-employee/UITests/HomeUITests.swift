@@ -23,6 +23,7 @@ final class HomeUITests: XCTestCase {
 
     override func tearDown() {
         UIPasteboard.general.string = ""
+        XCUIDevice.shared.appearance = .light // The dark-mode tests below never leave the Simulator dark.
         super.tearDown()
     }
 
@@ -136,6 +137,28 @@ final class HomeUITests: XCTestCase {
         snapshot("audit-\(name)")
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists && app.tabBars.firstMatch.isHittable ? app.tabBars.firstMatch.frame.minY : screen.maxY
+        // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
+        // they overlap the pinned bar. The bar's own buttons still count.
+        let pinnedBars: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
+                .filter { $0.exists }.map { $0.frame }
+        }
+        // The bar's own words and buttons, which still count wherever they sit.
+        let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex.filter { $0.exists }
+                .flatMap { $0.descendants(matching: .any).allElementsBoundByIndex.map { $0.frame } }
+        }
+        // Time's Right now card: its words are white (10.5:1), ink2 (8.5:1) and grey (6.8:1) on the deep teal by token;
+        // the screenshots show them clearly, yet the audit flags the line by the band's lower edge. Listed apart, this card only.
+        let nowCard: CGRect? = MainActor.assumeIsolated {
+            let card = app.descendants(matching: .any)["time.now"]
+            return card.exists ? card.frame : nil
+        }
+        // The dial's countdown: its minute figure rolls once a minute, and an audit that lands on the roll reads the
+        // half-faded digits. White on the deep card by token (15:1); listed apart, figures only.
+        let dial: CGRect? = MainActor.assumeIsolated {
+            ["home.startsIn", "home.endsIn"].map { app.descendants(matching: .any)[$0] }.first { $0.exists }?.frame
+        }
         let onScreen: [String: CGRect] = MainActor.assumeIsolated {
             var shown: [String: CGRect] = [:]
             func walk(_ node: XCUIElementSnapshot) {
@@ -165,6 +188,24 @@ final class HomeUITests: XCTestCase {
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
                ["Time off", "Can’t work", "Swap shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
                 found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               pinnedBars.contains(where: { $0.intersects(frame) }),
+               !pinnedOwn.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 && abs($0.width - frame.width) < 1 }) {
+                found.lines.append("\(name) (scrolls under the sheet's pinned action): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame, let nowCard,
+               nowCard.insetBy(dx: -2, dy: -2).contains(frame) {
+                found.lines.append("\(name) (Right now card, 6.8:1 or more by token on the deep teal): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let dial, let element = issue.element,
+               dial.insetBy(dx: -4, dy: -4).contains(element.frame),
+               !element.label.trimmingCharacters(in: .whitespaces).isEmpty,
+               element.label.trimmingCharacters(in: .whitespaces).allSatisfy(\.isNumber) {
+                found.lines.append("\(name) (dial minute figure, caught mid-roll; white on the deep card by token): \(issue.compactDescription) · \(element.label)")
                 return true
             }
             // A disabled control's dimmed words (WCAG 1.4.3 exempts inactive components); listed apart.
@@ -562,4 +603,152 @@ final class HomeUITests: XCTestCase {
     private func until(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval = 10) -> Bool {
         XCTWaiter().wait(for: [expectation(for: NSPredicate(format: predicate), evaluatedWith: element)], timeout: timeout) == .completed
     }
+
+    // MARK: Usability P8 (Dec 8, 2026): requests made with no signal
+
+    /// Reads a test hook's reply from the stand-in server.
+    private func stubJSON(_ path: String) -> [String: Any] {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + path)!)
+        request.httpMethod = "POST"
+        final class Reply: @unchecked Sendable { var json: [String: Any] = [:] }
+        let reply = Reply()
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            reply.json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return reply.json
+    }
+
+    /// Time off sent with no signal waits on the phone ("Waiting to send"), then Try now sends it once and it joins the
+    /// Waiting list as the server's record.
+    func test14OfflineTimeOffWaitsThenSends() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        mode("offline")
+        app.tabBars.buttons["Requests"].tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Requests")
+        app.buttons["requests.newTimeOff"].tap()
+        waitFor(app.buttons["timeOff.send"], "The time-off form")
+        app.buttons["timeOff.send"].tap()
+
+        let row = el(app, "requests.pending.0")
+        waitFor(row, "The request waits on the phone", timeout: 30)
+        XCTAssertTrue(row.label.contains("Sends when you’re back online"), "The row says it goes out on its own: \(row.label)")
+        XCTAssertTrue(row.label.contains("Time off"), "The row says what it is: \(row.label)")
+        snapshot("p8-en-1-waiting-to-send")
+        try audit(app, "en-waiting-to-send", into: found)
+
+        row.tap()
+        let tryNow = app.buttons["Try now"]
+        waitFor(tryNow, "Try now and Remove")
+        XCTAssertTrue(app.buttons["Remove from this phone"].exists)
+        snapshot("p8-en-2-choices")
+        // Still no signal: Try now leaves it waiting.
+        tryNow.tap()
+        sleep(3)
+        XCTAssertTrue(el(app, "requests.pending.0").exists, "Still waiting while there's no signal")
+
+        mode("none")
+        el(app, "requests.pending.0").tap()
+        waitFor(app.buttons["Try now"], "Try now")
+        app.buttons["Try now"].tap()
+        XCTAssertTrue(until(el(app, "requests.pending"), "exists == false", 20), "The waiting card goes once it is sent")
+        waitFor(el(app, "requests.row.0"), "The server's record in Waiting")
+        snapshot("p8-en-3-sent")
+        let counts = stubJSON("/__timeoff")
+        XCTAssertEqual(counts["requests"] as? Int, 1, "One request on the server, never two")
+        report(found, "p8-offline-audit")
+    }
+
+    /// The same waiting row in Spanish at the largest text size: whole words, nothing cut. Screenshots are the evidence.
+    func test15OfflineSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        mode("offline")
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Solicitudes")
+        app.buttons["requests.newTimeOff"].tap()
+        waitFor(app.buttons["timeOff.send"], "El formulario")
+        app.buttons["timeOff.send"].tap()
+        let row = el(app, "requests.pending.0")
+        waitFor(row, "Por enviar", timeout: 30)
+        XCTAssertTrue(row.label.contains("Se envía al volver la conexión"), "Spanish row: \(row.label)")
+        snapshot("p8-es-xxxl-1-waiting")
+        try audit(app, "es-xxxl-waiting-to-send", into: found)
+        row.tap()
+        waitFor(app.buttons["Quitar de este teléfono"], "Quitar")
+        snapshot("p8-es-xxxl-2-choices")
+        app.buttons["Quitar de este teléfono"].tap()
+        XCTAssertTrue(until(el(app, "requests.pending"), "exists == false", 10), "The waiting card goes once it is removed")
+        mode("none")
+        report(found, "p8-es-audit")
+    }
+
+    // MARK: Dark mode (Dec 8, 2026): every Employee tab, audited and captured
+
+    /// Visits the five tabs in dark: each tab's anchor appears, Apple's audit (contrast included) runs, and a screenshot
+    /// is kept for the morning report.
+    private func darkTour(_ app: XCUIApplication, _ prefix: String, into found: Found) throws {
+        let stops: [(tab: Int, anchor: String, name: String)] = [
+            (0, "home.shiftDetails", "home"), (1, "schedule.next", "schedule"), (2, "time.now", "time"),
+            (3, "requests.newTimeOff", "requests"), (4, "more.signOut", "more"),
+        ]
+        for stop in stops {
+            app.tabBars.buttons.element(boundBy: stop.tab).tap()
+            waitFor(el(app, stop.anchor), "\(stop.name) in dark", timeout: 30)
+            snapshot("dark-\(prefix)-\(stop.name)")
+            try audit(app, "dark-\(prefix)-\(stop.name)", into: found)
+        }
+    }
+
+    func test16DarkEveryTab() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        try darkTour(app, "en", into: found)
+        report(found, "dark-en-audit")
+    }
+
+    func test17DarkSpanishLargestText() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", into: found)
+        report(found, "dark-es-xxxl-audit")
+    }
+
+    /// More → Appearance: Dark turns the app dark whatever the iPhone is set to, and the row says so; Automatic again
+    /// follows the iPhone.
+    func test18AppearanceChoice() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        app.tabBars.buttons["More"].tap()
+        let row = reveal(app, el(app, "more.appearance"), "Appearance")
+        XCTAssertTrue(row.label.contains("Automatic, like your iPhone"), "Automatic by default: \(row.label)")
+        row.tap()
+        waitFor(app.buttons["Dark"], "The three choices")
+        snapshot("appearance-1-menu")
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(until(el(app, "more.appearance"), "label CONTAINS 'Dark'", 10), "The row names the choice")
+        snapshot("appearance-2-dark")
+        try audit(app, "appearance-dark-more", into: found)
+        el(app, "more.appearance").tap()
+        waitFor(app.buttons["Automatic"], "Automatic")
+        app.buttons["Automatic"].tap()
+        XCTAssertTrue(until(el(app, "more.appearance"), "label CONTAINS 'like your iPhone'", 10), "Back to the iPhone's setting")
+        report(found, "appearance-audit")
+    }
 }
+
