@@ -120,6 +120,8 @@ public final class AppModel {
         } catch {
             phase = .unreachable
         }
+        // Errors that keep existing screens intact must still dismiss the launch screen on a cold start.
+        if phase == .launching { phase = .unreachable }
         if phase == .unreachable { await readSavedSchedule() }
         // NEVORA answered: anything left waiting on the phone goes out now.
         if me != nil, pending.contains(where: \.isWaiting) { Task { await sendPending() } }

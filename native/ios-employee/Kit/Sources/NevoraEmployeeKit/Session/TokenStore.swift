@@ -15,8 +15,7 @@ public struct StoredSession: Codable, Equatable, Sendable {
     /// The role at sign-in, so a relaunch asks the right "me" endpoint first. A hint only: the server decides, and a
     /// session saved before Owners were admitted has none.
     public let role: EmployeeRole?
-    /// The company that issued the token. With company hosting every request goes back to it; a session saved by a
-    /// single-company build has none and uses the configured server.
+    /// The server that issued the token. Sessions saved before origin tracking use the configured server.
     public let origin: URL?
 
     public init(token: String, expiresAt: Date, employeeId: String, role: EmployeeRole? = nil, origin: URL? = nil) {
