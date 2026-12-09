@@ -29,7 +29,7 @@ struct OwnerHistoryView: View {
         .navigationTitle(Text("History"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.swap, value: store?.kind)
         .navigationDestination(for: CoverRoute.self) { OwnerCoverView(calloutId: $0.calloutId, timeZone: $0.timeZone) }
         .task {

@@ -164,7 +164,7 @@ struct OwnerOpenShiftsView: View {
         .navigationTitle(Text("Open shifts"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.board.value)
         .motion(Motion.arrive, value: outcome)
         .feedback(.done, trigger: outcome) { _, new in if case .done = new { true } else { false } }
@@ -623,7 +623,7 @@ struct EmployeeOpenShiftsView: View {
         .navigationTitle(Text("Shifts to pick up"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await load() }
+        .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.board.value)
         .motion(Motion.arrive, value: shifts.list.value)
         .motion(Motion.arrive, value: outcome)

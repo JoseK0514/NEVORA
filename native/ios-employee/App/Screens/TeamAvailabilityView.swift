@@ -22,7 +22,7 @@ struct TeamAvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.week.value)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: saved) { _, now in now != nil }

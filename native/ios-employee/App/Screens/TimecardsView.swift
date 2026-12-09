@@ -26,7 +26,7 @@ struct TimecardsView: View {
         .navigationTitle(Text("Timecards"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load(); await store?.loadOffline() }
+        .refreshable { await Task { await store?.load(); await store?.loadOffline() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.week.value)
         .motion(Motion.arrive, value: batch?.text)
         .feedback(.done, trigger: approvedAll)
@@ -356,7 +356,7 @@ struct TimecardPersonView: View {
         .navigationTitle(Text(verbatim: person?.name ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: person)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: done) { _, now in now }
@@ -764,7 +764,7 @@ struct ClockerRecoveryView: View {
         .navigationTitle(Text("Clocker checks"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.loadRecovery(); await store.loadOffline() }
+        .refreshable { await Task { await store.loadRecovery(); await store.loadOffline() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.recovery.value)
         .motion(Motion.arrive, value: store.offline.value)
         .sheet(item: $reviewing) { ClockerReviewSheet(store: store, request: $0, timeZone: timeZone) }

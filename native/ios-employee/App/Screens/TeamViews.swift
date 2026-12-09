@@ -530,7 +530,7 @@ struct PersonView: View {
                 }
             }
         }
-        .refreshable { await store.loadPerson(id) }
+        .refreshable { await Task { await store.loadPerson(id) }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: sent)
         .feedback(.done, trigger: savedNote) { _, new in new }
         .task {

@@ -210,7 +210,7 @@ struct ChecklistView: View {
         .navigationTitle(Text("Checklist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.problems[taskId])
         .problemFeedback(store.problems[taskId].map { ChecklistWords.problem($0, owner: false) })
         .feedback(.done, trigger: justDone) { _, new in new }

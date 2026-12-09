@@ -58,7 +58,7 @@ struct AvailabilityView: View {
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
-        .refreshable { await load() }
+        .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
             Button("Save as unavailable", role: .destructive) { Task { await save(confirmEmpty: true) } }

@@ -58,7 +58,7 @@ struct OwnerChecklistsView: View {
                     .disabled(store.unsupported)
             }
         }
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store.day.value)
         .motion(Motion.arrive, value: outcome)
         .feedback(.done, trigger: outcome) { _, new in if case .done = new { true } else { false } }
@@ -281,7 +281,7 @@ struct OwnerChecklistTaskView: View {
         .navigationTitle(Text("Checklist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
         .confirmation(Text("Reopen this checklist?"), isPresented: $confirmingReopen) {

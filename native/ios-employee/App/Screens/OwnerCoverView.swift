@@ -35,7 +35,7 @@ struct OwnerCoverView: View {
         .navigationTitle(Text("Find cover"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.cover.value)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: sent)

@@ -16,7 +16,7 @@ struct PlanView: View {
         .navigationTitle(Text("Plan"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await billing.load() }
+        .refreshable { await Task { await billing.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .accessibilityIdentifier("plan")
     }
 }

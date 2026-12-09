@@ -56,7 +56,7 @@ struct InboxSheet: View {
             if let note { Notice(tone: note.tone, text: Text(note.text)).dropIn().accessibilityIdentifier("inbox.note") }
             content
         }
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: note)
         .task { await store.load() }
         .presentationDetents([.large])
