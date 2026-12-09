@@ -72,11 +72,15 @@ struct RequestsView: View {
         }
         // Home's Time off lands here with the form open, one step instead of two. The form waits for the list so it
         // knows whether time off is on; when it's off, the ask card already says what the person can do.
+        // The flag resets last: changing the task's id earlier would cancel the load it waits on.
         .task(id: askTimeOff.wrappedValue) {
             guard askTimeOff.wrappedValue else { return }
-            askTimeOff.wrappedValue = false
-            if store.list.value == nil { await store.load() }
+            if store.list == .idle { await store.load() }
+            while case .loading = store.list {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { askTimeOff.wrappedValue = false; return }
+            }
             if store.list.value?.enabled ?? false { composing = true }
+            askTimeOff.wrappedValue = false
         }
         .sheet(item: $opened) { request in
             TimeOffDetail(request: store.list.value.flatMap { find(request.id, in: $0) } ?? request, timeZone: store.list.value?.timeZone ?? "UTC", store: store)
