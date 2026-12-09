@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { firstReleaseEnabled } from "@/lib/first-release";
 import { CompactActionLabel } from "../compact-action-label";
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
@@ -167,18 +166,12 @@ function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind
 }
 
 export function HomeB(props: HomeBProps) {
-  const { today, monitor, monitorPending, value, offline, connection } = props;
+  const { today, monitor, value, offline, connection } = props;
   const lang = useViewLang(props.lang), words = ownerBCopy(lang), c = words.home, t = reviewCopy(lang), A = ATTENDANCE[lang];
   const w: Words = { lang, c, t, locale: words.locale };
   const ready = today?.state === "ready" ? today : null;
   const gaps = value ? value.now.filter(item => item.type === "COVERAGE_GAP") : null;
   const open = monitor?.state === "ready" ? monitor.employees : null;
-  // Dec 2 UX review (finding 2): "2 of 3 on shift now". While anyone's shift is running the figure is how many of those
-  // people are on the clock, out of them; with no shift running it is everyone on the clock, with no "of".
-  const shiftNow = ready ? onShiftNow(ready.shifts, ready.observedAt) : null;
-  const onShift = !ready ? 0 : shiftNow?.onShift ? shiftNow.clockedIn
-    : open ? new Set(open.map(person => person.employeeId)).size : people(ready.shifts.filter(working)) || ready.counts.clockedIn;
-  const checking = !ready || (monitorPending && !open && ready.counts.clockedIn > 0);
   // Jose's attendance words (Nov 11, 2026): a shift in progress with no punch is "Not clocked in"; "Missed" is only a shift
   // that ended with no punch. The tile is the live figure, so it reads "Missed" only when nobody is waiting to clock in.
   const noClockIn = value ? splitNoClockIn(value.noClockIn) : null;
@@ -200,7 +193,6 @@ export function HomeB(props: HomeBProps) {
   const clockedInToday = !!ready && (ready.shifts.some(shift => shift.firstClockInAt || working(shift) || shift.status === "done") || !!open?.length || ready.counts.clockedIn > 0);
   const noClock = ready?.clockerRegistered === false && !clockedInToday;
   const clockTile: BLiveItem = { label: c.timeClock, value: c.notSetUp, ...(props.setup ? { href: "/app/settings/clocker" } : {}) };
-  const attendanceHref = props.week?.attendanceHref ?? "/app?view=attendance";
   const first = props.week?.firstName ?? props.greeting.replace(/^Welcome back,\s*/, "");
   const greet = partOfDay(ready?.timeZone);
   const eyebrow = `${words.greeting[greet] ?? greet}, ${first}`;
@@ -209,7 +201,6 @@ export function HomeB(props: HomeBProps) {
   const total = value ? needsYouTotal(value, { clockInsUnavailable: today?.state === "unavailable" }) : null;
   const noPayday = !props.nextPay && !props.payrollStatus;
   const dailyOwner = props.week?.role === "OWNER" && noPayday;
-  const showToday = !firstReleaseEnabled();
   // Dec 2 UX review (Wave 1 F): with no Payday tile (pay tools off), the timecards of an ended pay period are a row under
   // Things to do for the Owner and for a Manager who can approve them, with the number ("Nov 23–29 · 8 timecards", the
   // words Things to do uses). paydayReview counts only the cards this person may approve, so a Manager who can't gets no row.
@@ -253,8 +244,8 @@ export function HomeB(props: HomeBProps) {
   const weekDays = props.week && props.week.thisWeek !== false ? props.week.days : [];
   const nextShiftDay = weekDays.find(item => (!day || item.date > day) && item.shiftCount > 0)?.date ?? null;
   const waitingForWork = connection === "loading" || connection === "reconnecting";
-  const attendanceCard = !showToday ? null
-    : today?.state === "unavailable" ? <TodayCard today={today} open={open} offline={offline} lang={lang} dayHref={dayHref} />
+  // Today shows in every release, the first included, as on the iPhone (Jose, Dec 9, 2026).
+  const attendanceCard = today?.state === "unavailable" ? <TodayCard today={today} open={open} offline={offline} lang={lang} dayHref={dayHref} />
     : ready ? <TodayCard today={value || !waitingForWork ? ready : null} open={open} offline={offline} lang={lang} dayHref={dayHref} nextShiftDay={nextShiftDay}
       listedElsewhere={value?.noClockIn.map(shift => shift.id)} />
     : offline || waitingForWork ? <TodayCard today={null} open={open} offline={offline} lang={lang} dayHref={dayHref} />
@@ -275,9 +266,7 @@ export function HomeB(props: HomeBProps) {
       <div className="b-home-strip">
       <BLive label={c.rightNow} items={[
         // Web catch-up (plan D3): with the Today card on Home, the band leaves "Clocked in" to it (no figure twice).
-        ...(noClock ? [clockTile] : showToday ? [attendance] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && shiftNow?.onShift ? <>{" "}<span className="b-home-of">{c.ofOnShiftNow(shiftNow.onShift)}</span></> : undefined,
-          href: checking ? undefined : attendanceHref },
-        attendance]),
+        ...(noClock ? [clockTile] : [attendance]),
         { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? openShiftCount(gaps) : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
       ]} />
       {props.week?.shortcuts ? <Shortcuts items={props.week.shortcuts} place="band" c={c} /> : null}

@@ -51,13 +51,14 @@ const html = (props: Partial<ComponentProps<typeof OwnerHomeCorp>> = {}) => with
 
 afterEach(() => { rs.unstubAllEnvs(); });
 
-it("omits Today from both Home layouts in the first release", () => {
+// Jose, Dec 9, 2026: Today shows in the first release too, as on the iPhone (it was held back on Dec 3).
+it("shows Today in both Home layouts in the first release", () => {
   rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "first");
   const home = renderToStaticMarkup(<OwnerHomeCorp {...base} nextPay={undefined} week={{
     role: "OWNER", firstName: "Alex", days: [], people: 0, scheduledHours: 0, thisWeek: false, shortcuts: ["shift"],
   }} setup={<section>First-week setup</section>} setupCard />);
-  expect(home).not.toContain('id="home-working"');
-  expect(home).not.toContain('id="b-home-on"');
+  expect(home).toContain('id="home-working"');
+  expect(onlyB(home)).toContain('id="b-home-on"');
   expect(onlyB(home)).toContain('id="b-home-needs"');
   expect(onlyB(home)).toContain("First-week setup");
   expect(onlyB(home)).toContain("Add shift");

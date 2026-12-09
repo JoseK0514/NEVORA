@@ -71,3 +71,12 @@ card. The temporary `turbopack.root` and env file were removed after the run.
 ### Follow-ups found (not changed in this round)
 
 - The time off sheet's All day / Part of day segments are 36 px tall (under 44 px).
+
+## Decision after the run (December 9, 2026)
+
+Jose decided the Owner's Today card shows in the first release too, matching the iPhone. A December 3 commit
+("Remove Today card from first-release Home") had hidden it in the first-release build. That gate is now gone from both
+Home layouts: the new Home (`owner-b/home-b.tsx`) and the older desktop cards (`owner-home-corp.tsx`). The first-release
+test now checks that Today shows. Checked in the browser with the default first-release profile at 390 and 1440 px, in
+English and Spanish. The Today card needs today's clock-in read on Development. That read is Codex's to confirm before
+the combined test.
