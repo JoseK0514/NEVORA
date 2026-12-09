@@ -174,7 +174,7 @@ feature-card CSS shared with gap 1 (one component, `BFeatureCard`, in `b-kit.tsx
 
 Replace the six thin drawings with the ten adopted SVGs from `docs/design/illustrations/svg/` (copied, not redrawn), as
 inline React components: accent as `currentColor` so a company's brand colour carries through, `aria-hidden`, and the
-`svg/hc/` version under `prefers-contrast: more`. One `Moment` component: drawing (160px, 96px at 200% text or hidden
+`svg/hc/` version under `prefers-contrast: more`. One `Moment` component: drawing (160px, 96px at 200% text, 128px
 under 360px wide), title, one sentence, at most one action; fade and rise 8px over 400ms once, none under reduced
 motion. Same rules as the iPhone: one per screen, never on Home or a list with items, never before the server confirms,
 never on loading or errors.
@@ -277,6 +277,25 @@ handoff, not as work for this round.
 Online (as today), offline before sending, back online, offline during a send, sent (as today).
 
 ---
+
+## What changed while building (December 9, 2026)
+
+- **Drawings under 360px** are 128px, not hidden: at 320px the 128px drawing, title, line and action still fit the first
+  screen, and hiding it made the narrowest phones the only ones without it.
+- **D4 is deferred.** Things to do keeps its order and tones for now. Its rows (`NeedsYouCard`) are being changed on
+  `claude/owner-web-batch1`, and reordering them here would collide. It goes in after that branch lands.
+- **First-release builds don't show Today.** Jose removed Today from first-release Home on December 3 (f10ad3b90); the
+  green card keeps that gate (`showToday = !firstReleaseEnabled()`). Whether first release should get the green card is
+  Jose's call.
+- **The Owner's billing page has no paused drawing.** It reads its billing status after the page loads, so the drawing
+  would arrive late and push the page down. The paused drawing is on the gate page others see, the Clocker's paused
+  screen, and (offline) the fallback page. A server-known status would let the Owner's page have it too.
+- **Gap 5 keeps nothing in tab storage.** The phone time off form already says "Keep notes and dates out of tab
+  storage", a privacy rule, so drafts stay in the open form (as they did) instead of session storage. The rest is as
+  planned: the waiting button, the offline line, the back-online announcement, and an offline failure said as one. The
+  missing-time form already hides while offline (its own private-data rule), so it has no offline line.
+- **The offline fallback page** (`public/fuel-portal-offline.html`) gets the offline drawing. The service worker's cache
+  name is unchanged, so installed copies pick it up at the next cache bump, which is Codex's.
 
 ## Order
 
