@@ -76,10 +76,25 @@ final class ProfileUITests: XCTestCase {
         let item = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
         // At the largest sizes a field can sit at the keyboard's edge, where the long press misses; move it up and retry.
         for attempt in 0..<3 {
-            if attempt > 0, !field.isHittable || field.frame.maxY > (app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : .infinity) {
-                app.swipeUp()
+            // Clear of the keyboard and of a sheet's pinned bar (14 pt over its button) with its 28 pt fade.
+            let bar = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+            let limit = min(app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : .infinity,
+                            bar.exists ? bar.frame.minY - 42 : .infinity)
+            if attempt > 0, !field.isHittable || field.frame.maxY > limit {
+                // At the largest sizes the pinned bar can fill the middle of the screen, where swipeUp() starts; drag the
+                // form from just above the bar instead.
+                if bar.exists, bar.frame.minY > 160 {
+                    let start = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: app.windows.firstMatch.frame.midX, dy: bar.frame.minY - 50))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -min(220, bar.frame.minY - 110))),
+                                withVelocity: .slow, thenHoldForDuration: 0.3)
+                } else {
+                    app.swipeUp()
+                }
             }
-            field.tap(); field.press(forDuration: 1.0)
+            // The field's top edge, which shows even when the rest sits behind a pinned bar; the sheet then scrolls it clear.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); sleep(1)
+            field.press(forDuration: 1.0)
             if item.waitForExistence(timeout: 4) { break }
         }
         XCTAssertTrue(item.exists, "Paste menu")
@@ -207,15 +222,24 @@ final class ProfileUITests: XCTestCase {
         settle(app)
         // The tree reports where things land before they finish moving there; let the drawing catch up.
         sleep(2)
+        // A field with focus brings the keyboard up; wait for it to finish, so every frame read here is where the audit
+        // finds it (Profile, Change password, Dec 9, 2026: the keyboard rose after the frames were read).
+        if app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists {
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+            sleep(1)
+        }
         snapshot("audit-\(name)")
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists && app.tabBars.firstMatch.isHittable ? app.tabBars.firstMatch.frame.minY : screen.maxY
         let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : screen.maxY
         // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
         // they overlap the pinned bar. The bar's own buttons still count.
+        // The container reports its buttons' frame; the bar itself starts 14 pt higher (its top padding), and its fade
+        // covers 28 pt above that (Dec 9, 2026).
+        let keyboardFrame: CGRect = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
         let pinnedBars: [CGRect] = MainActor.assumeIsolated {
             app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
-                .filter { $0.exists }.map { $0.frame }
+                .filter { $0.exists }.map { $0.frame.inset(by: UIEdgeInsets(top: -42, left: 0, bottom: 0, right: 0)) }
         }
         // The bar's own words and buttons, which still count wherever they sit.
         let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
@@ -248,10 +272,20 @@ final class ProfileUITests: XCTestCase {
         // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
         let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
             .allElementsBoundByIndex.map { $0.frame }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
                 found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
+            // Behind the keyboard, or below the pinned bar's buttons (the bar sits on the keyboard): out of sight, so its
+            // contrast is read through them (Change password, Dec 9, 2026).
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               (!keyboardFrame.isNull && keyboardFrame.intersects(frame)) || pinnedBars.contains(where: { frame.minY >= $0.maxY - 1 }) {
+                found.lines.append("\(name) (behind the keyboard or the pinned bar): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
@@ -346,11 +380,17 @@ final class ProfileUITests: XCTestCase {
             }
             found.issues += 1
             let element = issue.element
-            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")\(pinnedBars.isEmpty ? " · no pinned bar" : " · pinned bar with its fade \(pinnedBars.map { NSCoder.string(for: $0) })")")
             // The full finding, so a counted one can be traced to the element that raised it.
             found.lines.append("    detail: \(issue.detailedDescription.replacingOccurrences(of: "\n", with: " "))")
             if let element { found.lines.append("    element: \(element.debugDescription.split(separator: "\n").prefix(3).joined(separator: " | "))") }
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         // Our text counts as covered only where the bubble's frame overlaps it; anything else still counts.
         for finding in held.contrast {

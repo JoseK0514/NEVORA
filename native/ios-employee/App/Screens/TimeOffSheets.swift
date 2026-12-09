@@ -360,6 +360,8 @@ struct SheetScaffold<Content: View, Action: View>: View {
     /// (independent check M8, Dec 9, 2026): notes about the action go in the form.
     @ViewBuilder var action: Action
     private var pinned: Bool { Action.self != EmptyView.self }
+    @State private var position = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -383,7 +385,13 @@ struct SheetScaffold<Content: View, Action: View>: View {
                 content
             }
             .padding(.horizontal, NV.Space.gutter + 4).padding(.bottom, 28)
+            // The field being typed in stays above the keyboard and, when there is one, the pinned bar and its fade.
+            .background(KeepFocusedFieldVisible(clearance: pinned ? 36 : 12, scrollTo: { [position = $position, reduceMotion] y in
+                if reduceMotion { position.wrappedValue.scrollTo(y: y) }
+                else { withAnimation(.easeOut(duration: 0.25)) { position.wrappedValue.scrollTo(y: y) } }
+            }))
         }
+        .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if pinned {

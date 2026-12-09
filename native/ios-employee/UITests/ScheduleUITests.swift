@@ -144,6 +144,9 @@ final class ScheduleUITests: XCTestCase {
         // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
         let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
             .allElementsBoundByIndex.map { $0.frame }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
@@ -190,6 +193,12 @@ final class ScheduleUITests: XCTestCase {
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }

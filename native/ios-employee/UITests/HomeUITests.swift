@@ -134,14 +134,22 @@ final class HomeUITests: XCTestCase {
         settle(app)
         // The tree reports where things land before they finish moving there; let the drawing catch up.
         sleep(2)
+        // A field with focus brings the keyboard up; wait for it to finish, so every frame read here is where the audit
+        // finds it (Profile, Change password, Dec 9, 2026: the keyboard rose after the frames were read).
+        if app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists {
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+            sleep(1)
+        }
         snapshot("audit-\(name)")
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists && app.tabBars.firstMatch.isHittable ? app.tabBars.firstMatch.frame.minY : screen.maxY
         // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
         // they overlap the pinned bar. The bar's own buttons still count.
+        // The container reports its buttons' frame; the bar itself starts 14 pt higher (its top padding), and its fade
+        // covers 28 pt above that (Dec 9, 2026).
         let pinnedBars: [CGRect] = MainActor.assumeIsolated {
             app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
-                .filter { $0.exists }.map { $0.frame }
+                .filter { $0.exists }.map { $0.frame.inset(by: UIEdgeInsets(top: -42, left: 0, bottom: 0, right: 0)) }
         }
         // The bar's own words and buttons, which still count wherever they sit.
         let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
@@ -180,6 +188,9 @@ final class HomeUITests: XCTestCase {
         // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
         let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
             .allElementsBoundByIndex.map { $0.frame }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
@@ -246,6 +257,12 @@ final class HomeUITests: XCTestCase {
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }

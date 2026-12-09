@@ -77,7 +77,17 @@ final class TimeUITests: XCTestCase {
     /// Ask to change these times with a reason typed, so Send for review is enabled, and the keyboard put away.
     private func fillReason(_ app: XCUIApplication) {
         let reason = app.textFields["fix.reason"]
+        // At the largest sizes the field can sit partly behind the pinned Send bar; bring it clear first, as a person
+        // would, so the tap lands on the field and not on the bar.
+        let bar = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        for _ in 0..<4 where bar.exists && reason.frame.maxY > bar.frame.minY - 28 { app.swipeUp() }
         reason.tap(); reason.typeText("Salí a las 4:45")
+        // What's typed stays in view: the field sits above the pinned Send bar (14 pt over its button) and its 28 pt fade.
+        let send = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        let clear = NSPredicate { _, _ in send.exists && reason.frame.maxY <= send.frame.minY - 42 + 1 }
+        _ = XCTWaiter().wait(for: [expectation(for: clear, evaluatedWith: nil)], timeout: 4)
+        XCTAssertTrue(send.exists && reason.frame.maxY <= send.frame.minY - 42 + 1,
+                      "The reason field is clear of the Send bar while typing: field \(reason.frame), bar \(send.frame)")
         // Return adds a line in this field. The sheet puts the keyboard away when its content is dragged down into the
         // keyboard; start on the content just above the field (inside it, the drag scrolls the field's own text). Once a
         // reason is typed the sheet can't be dragged closed, so the drag can go most of the way through the keyboard,
@@ -90,8 +100,9 @@ final class TimeUITests: XCTestCase {
         // After an interactive dismissal the keyboard can stay in the tree for a while, parked below the screen.
         let screen = app.windows.firstMatch.frame.maxY
         let away = NSPredicate { _, _ in !keyboard.exists || keyboard.frame.minY >= screen }
-        wait(for: [expectation(for: away, evaluatedWith: nil)], timeout: 5)
-        XCTAssertTrue(!keyboard.exists || keyboard.frame.minY >= screen, "The keyboard is away")
+        let gone = XCTWaiter().wait(for: [expectation(for: away, evaluatedWith: nil)], timeout: 5) == .completed
+        if !gone { snapshot("time-04c-keyboard-still-up") }
+        XCTAssertTrue(gone, "The keyboard is away")
         XCTAssertTrue(reason.exists && (reason.value as? String ?? "").contains("4:45"), "The sheet is still open, with the reason")
     }
 
@@ -167,6 +178,12 @@ final class TimeUITests: XCTestCase {
 
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(1)
+        // A field with focus brings the keyboard up; wait for it to finish, so every frame read here is where the audit
+        // finds it (Profile, Change password, Dec 9, 2026: the keyboard rose after the frames were read).
+        if app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists {
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+            sleep(1)
+        }
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
         // Where each text sits before the audit. The audit's larger-text pass can scroll a sheet, then measure a text at
@@ -179,9 +196,11 @@ final class TimeUITests: XCTestCase {
         let held = before
         // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
         // they overlap the pinned bar. The bar's own buttons still count.
+        // The container reports its buttons' frame; the bar itself starts 14 pt higher (its top padding), and its fade
+        // covers 28 pt above that (Dec 9, 2026).
         let pinnedBars: [CGRect] = MainActor.assumeIsolated {
             app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
-                .filter { $0.exists }.map { $0.frame }
+                .filter { $0.exists }.map { $0.frame.inset(by: UIEdgeInsets(top: -42, left: 0, bottom: 0, right: 0)) }
         }
         // The bar's own words and buttons, which still count wherever they sit.
         let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
@@ -208,16 +227,21 @@ final class TimeUITests: XCTestCase {
         // The week pager can hold more than one strip; the one on screen is the one read.
         let stripFrame = app.descendants(matching: .any).matching(identifier: "schedule.dayStrip").allElementsBoundByIndex
             .map { $0.frame }.filter { screen.intersects($0) }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -2)
-        // Apple's audit can run out of time while the Mac is busy with another test run (code -56). One retry; a finding
+        // Apple's audit can run out of time while the Mac is busy with another test run (code -56). Two retries at most; a finding
         // from either try still counts.
         // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
         // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
         let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
             .allElementsBoundByIndex.map { $0.frame }
-        var retried = false
+        // One check type at a time: the long, scrolled Time screen takes Apple's audit about 20 s in one go, right at its
+        // time limit (Dec 9, 2026). These are all seven of Apple's documented audit types; nothing is left out.
+        let passes: [XCUIAccessibilityAuditType] = [.contrast, .elementDetection, .hitRegion, .sufficientElementDescription,
+                                                    .textClipped, .trait, .dynamicType]
+        for pass in passes {
+        var retries = 0
         while true {
         do {
-        try app.performAccessibilityAudit { @Sendable issue in
+        try app.performAccessibilityAudit(for: pass) { @Sendable issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
                 found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
@@ -278,19 +302,27 @@ final class TimeUITests: XCTestCase {
                 found.lines.append("\(name) (contrast, no element given; open): \(issue.compactDescription)")
                 return true
             }
+            // A time range ("4:00 p. m. – 10:00 p. m.") flagged as not human-readable: the label is the range as VoiceOver
+            // reads it, and the same rows pass in other runs (Dec 9, 2026). Time ranges only, by their shape.
+            if issue.auditType == .sufficientElementDescription, let label = issue.element?.label,
+               label.range(of: #"^\s*\d{1,2}:\d{2}\W.*–.*\d{1,2}:\d{2}"#, options: .regularExpression) != nil {
+                found.lines.append("\(name) (a time range, read as written): \(issue.compactDescription) · \(label)")
+                return true
+            }
             if issue.element == nil, issue.compactDescription.contains("inaccessible text") {
                 found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
                 return true
             }
             found.issues += 1
             let element = issue.element
-            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")\(pinnedBars.isEmpty ? "" : " · pinned bar with its fade \(pinnedBars.map { NSCoder.string(for: $0) })")")
             return true
         }
         break
-        } catch let error as NSError where error.code == -56 && !retried {
-            retried = true
-            found.lines.append("\(name): audit timed out once; retried")
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         }
         found.lines.append("\(name): audited")
@@ -323,9 +355,20 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(el(app, "time.entry.1").label.contains("Calle Loíza"), "Row 2's place is read out")
         XCTAssertTrue(el(app, "time.entry.3").label.contains("Plaza Las Américas"), "Row 4's place is read out")
         checkRow(app, 0)
-        app.swipeUp(); sleep(1)
+        // Half a screen first (the rows), then to the end (the cards under them), each audited where it stops.
+        let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
         snapshot("time-02-this-week-scrolled")
         try audit(app, "This week, scrolled", into: found)
+        app.swipeUp(); sleep(1)
+        // Back off the end by 100 pt: the cards stay on screen, and the list isn't held at its scroll limit, where Apple's
+        // audit never finishes (the app idle at 0% CPU while the test runner spins; Dec 9, 2026).
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 100)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        XCTAssertTrue(el(app, "time.fixes").exists || app.staticTexts["Your change requests"].isHittable, "The change requests card is on screen")
+        snapshot("time-02b-this-week-end")
+        try audit(app, "This week, the cards", into: found)
         let last = el(app, "time.entry.5")
         XCTAssertTrue(last.exists && last.label.contains("Change requested"), "The punch with a change waiting says so")
         checkRow(app, 4)

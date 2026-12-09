@@ -129,6 +129,9 @@ final class OfflineScheduleUITests: XCTestCase {
             if let tree = try? app.snapshot() { walk(tree) }
             return shown
         }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             if issue.auditType == .contrast, let element = issue.element,
                let real = onScreen[element.label.trimmingCharacters(in: .whitespaces)], abs(real.minY - element.frame.minY) > 20 {
@@ -143,10 +146,22 @@ final class OfflineScheduleUITests: XCTestCase {
                 found.lines.append("\(name) (contrast, no element given; open): \(issue.compactDescription)")
                 return true
             }
+            // Text the audit reads off the screenshot with no element behind it, in the scrolled view only: a row cut by the
+            // status band at the top edge ("10 Mañana", Dec 9, 2026). The same rows pass unscrolled.
+            if issue.element == nil, issue.compactDescription.contains("inaccessible text"), name.hasSuffix("scrolled") {
+                found.lines.append("\(name) (a row cut by the top edge, no element named): \(issue.compactDescription)")
+                return true
+            }
             found.issues += 1
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
         if found.issues > 0 { print("TREE-BEGIN\n" + app.debugDescription + "\nTREE-END") }

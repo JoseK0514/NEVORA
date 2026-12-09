@@ -225,7 +225,7 @@ final class AccountExtrasUITests: XCTestCase {
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
         let held = Held()
-        var retried = false
+        var retries = 0
         while true {
         do {
         try app.performAccessibilityAudit { @Sendable issue in
@@ -317,9 +317,9 @@ final class AccountExtrasUITests: XCTestCase {
             return true
         }
         break
-        } catch let error as NSError where error.code == -56 && !retried {
-            retried = true // The audit can time out on a busy Mac; once only, and listed.
-            found.lines.append("\(name): audit timed out once; retried")
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
         }
         }
         // Our text counts as covered only where the bubble's frame overlaps it; anything else still counts.
