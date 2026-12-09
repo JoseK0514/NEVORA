@@ -18,7 +18,7 @@ struct HomeView: View {
 
     var body: some View {
         HeroScreen(refresh: { await reload() }) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox))
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox), help: "")
             HeroTitle(eyebrow: Text(verbatim: eyebrow), title: Text("Hi, \(me.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
             HeroFigures(figures: figures).padding(.top, 16).arrive(1)

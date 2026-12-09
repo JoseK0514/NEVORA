@@ -32,7 +32,7 @@ struct RequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: reload) {
-            HeroTopBar()
+            HeroTopBar(help: "timeOff")
             HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
             filterSwitch.padding(.top, 16)
         } content: {

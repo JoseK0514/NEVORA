@@ -8,10 +8,18 @@ import NevoraEmployeeKit
 struct HelpView: View {
     enum Role: String, Identifiable { case employee, owner; var id: String { rawValue } }
     let role: Role
+    /// The topic opened from a tab's Help button: it starts open and in view.
+    let topic: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: String?
     @State private var reading: LegalDocument.Slug?
+
+    init(role: Role, topic: String? = nil) {
+        self.role = role
+        self.topic = topic
+        _open = State(initialValue: topic)
+    }
 
     struct Topic: Identifiable {
         let id: String
@@ -98,6 +106,7 @@ struct HelpView: View {
     var body: some View {
         // The app's sheet frame (title and a Close button that grow with text), like Accessibility and Delete my account.
         SheetScaffold(title: Text("Help"), close: { dismiss() }, oneLineTitle: true) {
+            ScrollViewReader { scroller in
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 VStack(alignment: .leading, spacing: 0) {
                     CardHeader(title: Text("How to"))
@@ -117,6 +126,10 @@ struct HelpView: View {
                 .buttonStyle(RowPressStyle())
                 .card(padding: 0)
                 .accessibilityIdentifier("help.support")
+            }
+            // At large text the opened topic can sit below the fold; scroll only as far as it takes to show it, so the
+            // title and Close stay in view when it already fits.
+            .onAppear { if let topic { scroller.scrollTo(topic) } }
             }
         }
         .sheet(item: $reading) { LegalSheet(slug: $0) }
@@ -152,6 +165,7 @@ struct HelpView: View {
             }
             .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
             .frame(minHeight: 64)
+            .id(topic.id)
             if isOpen {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(topic.steps.enumerated()), id: \.offset) { number, step in
@@ -167,6 +181,39 @@ struct HelpView: View {
                 .transition(.inPlace)
                 .accessibilityIdentifier("help.\(topic.id).steps")
             }
+        }
+    }
+}
+
+// MARK: - Help from every tab
+
+/// Opens Help from a tab's top bar (usability pass, Dec 8, 2026). The tabs set it; where nothing does, no button shows.
+private struct OpenHelpKey: EnvironmentKey { static let defaultValue: (@MainActor @Sendable (String) -> Void)? = nil }
+
+extension EnvironmentValues {
+    var openHelp: (@MainActor @Sendable (String) -> Void)? {
+        get { self[OpenHelpKey.self] }
+        set { self[OpenHelpKey.self] = newValue }
+    }
+}
+
+/// Which Help sheet is open: the topic it opens to ("" for none).
+struct HelpRequest: Identifiable { let id: String }
+
+/// The question mark in a tab's top bar: Help, opened to the topic for that tab.
+struct HelpButton: View {
+    let topic: String
+    @Environment(\.openHelp) private var openHelp
+    var body: some View {
+        if let openHelp {
+            Button { openHelp(topic) } label: {
+                Icon("help", size: 18).foregroundStyle(.white)
+                    .frame(width: 36, height: 36).heroGlass(Circle())
+                    .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(Text("Help"))
+            .accessibilityIdentifier("tab.help")
         }
     }
 }

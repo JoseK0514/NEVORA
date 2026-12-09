@@ -20,6 +20,7 @@ struct MainTabs: View {
     @State private var showingInbox = false
     @State private var showingAvailability = false
     @State private var askingTimeOff = false
+    @State private var helping: HelpRequest?
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -58,6 +59,9 @@ struct MainTabs: View {
         .sheet(isPresented: $showingInbox) {
             if let inbox { InboxSheet(store: inbox, owner: false, go: go) }
         }
+        // Help from each tab's top bar, opened to that tab's topic.
+        .environment(\.openHelp) { helping = HelpRequest(id: $0) }
+        .sheet(item: $helping) { HelpView(role: .employee, topic: $0.id.isEmpty ? nil : $0.id) }
         .environment(\.pageTurn, turn)
         .modifier(EmployeeGlance(employeeId: me.employee.id, home: home, hours: hours))
         .onChange(of: links.pending, initial: true) { follow(links.take()) }

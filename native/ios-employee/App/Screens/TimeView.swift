@@ -19,7 +19,7 @@ struct TimeView: View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar()
+                    HeroTopBar(help: "clock")
                     HeroTitle(title: Text("Time"), sub: Text(verbatim: " ")).padding(.top, 10)
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
@@ -129,7 +129,7 @@ struct TimeWeekPage: View {
             async let shifts: Void = isThisWeek ? schedule.reload(weekStart) : ()
             _ = await (hours, shifts)
         }) {
-            HeroTopBar()
+            HeroTopBar(help: "clock")
             HeroTitle(title: Text("Time"), sub: state.value.map(summary) ?? Text(verbatim: " "), subID: visible ? "time.summary" : "")
                 .padding(.top, 10)
             weekCard.padding(.top, 16)
