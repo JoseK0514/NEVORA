@@ -14,13 +14,13 @@ export const OFFLINE_SEND_COPY = {
     offlineLine: "You’re offline. We’ll keep this here until you’re back.",
     sendWhenBack: "Send when you’re back online",
     backOnline: "You’re back online. Your request is ready to send.",
-    notSentOffline: "It didn’t send. You’re offline.",
+    notSentOffline: "You’re offline, so we can’t tell if it sent. Send it again when you’re back; it won’t be filed twice.",
   },
   es: {
     offlineLine: "No tienes conexión. Lo guardamos aquí hasta que vuelvas.",
     sendWhenBack: "Enviar cuando vuelvas a tener conexión",
     backOnline: "Ya tienes conexión. Tu solicitud está lista para enviar.",
-    notSentOffline: "No se envió. No tienes conexión.",
+    notSentOffline: "No tienes conexión, así que no sabemos si se envió. Envíala de nuevo cuando vuelvas; no se registrará dos veces.",
   },
 } as const;
 export const offlineSendCopy = (lang: string) => OFFLINE_SEND_COPY[lang === "es" ? "es" : "en"];
@@ -34,7 +34,8 @@ export function useOnline() {
   return useSyncExternalStore(subscribe, () => navigator.onLine !== false, () => true);
 }
 
-/** True when a send failed because the browser is offline (so the form says that, not "sign in again"). */
+/** True when a send failed with the browser offline: the connection dropped mid-send, so the form says the outcome is
+ * unknown and that sending again is safe (the request ID makes it one filing), not "sign in again". */
 export const failedOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** The line over a request's send button while offline, and one polite announcement when the connection comes back. */

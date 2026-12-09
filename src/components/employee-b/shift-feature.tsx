@@ -1,7 +1,8 @@
 'use client';
 
-import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
+import {createContext, Suspense, use, useContext, useEffect, useState, useTransition, type ReactNode} from 'react';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
 import {BFeatureCard, BLiveNow} from '../owner-b/b-feature';
@@ -16,7 +17,7 @@ import {wallTime} from './parts';
 import {featureCopy} from './feature-copy';
 import {ShiftDial, DialCountdown, DialDay, countdown, durationText, nowOnDial, wallClock} from './shift-dial';
 import {downloadIcs, shiftIcs} from './shift-ics';
-import {loadShiftCoworkers} from './coworkers-action';
+import {useOnline} from '../offline-send';
 import './shift-feature.css';
 
 /* Employee Home's one feature card (Jose, Dec 8, 2026: the green dashboard replaces the white dial card; the iPhone's
@@ -41,55 +42,48 @@ function useNow(observedAt: string) {
   return now;
 }
 
-type Coworkers = {shiftId: string | null; read: Extract<ShiftCoworkersRead, {state: 'ready'}> | null; failed: false | 'offline' | 'failed'; loading: boolean};
-const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
-async function readCoworkers(shiftId: string): Promise<ShiftCoworkersRead | null> {
-  if (offline()) return null;
-  try { return await loadShiftCoworkers(shiftId); } catch { return null; }
-}
-
-/** Who else works there during the shift, read once per shift; a failed refresh keeps what was shown. */
-function useCoworkers(shiftId: string) {
-  const [state, setState] = useState<Coworkers>({shiftId: null, read: null, failed: false, loading: true});
-  const asked = useRef(shiftId);
-  const settle = useCallback((id: string, read: ShiftCoworkersRead | null) => {
-    if (asked.current !== id) return;
-    setState(previous => {
-      const kept = previous.shiftId === id ? previous.read : null;
-      return read?.state === 'ready' ? {shiftId: id, read, failed: false, loading: false} : {shiftId: id, read: kept, failed: offline() ? 'offline' : 'failed', loading: false};
-    });
-  }, []);
-  useEffect(() => {
-    asked.current = shiftId;
-    void readCoworkers(shiftId).then(read => settle(shiftId, read));
-  }, [shiftId, settle]);
-  const retry = useCallback(async () => {
-    setState(previous => ({...previous, shiftId, loading: true}));
-    settle(shiftId, await readCoworkers(shiftId));
-  }, [shiftId, settle]);
-  const view = state.shiftId === shiftId ? state : {shiftId, read: null, failed: false as const, loading: true};
-  return {...view, retry};
-}
+/** The page's streamed coworkers reads, by shift (web catch-up, gap 1): `src/app/app/page.tsx` starts them on the server
+ * for today's shifts and the next one, from the read the iPhone's coworkers endpoint uses (readShiftCoworkers: the
+ * person's own published shift only, short names, no IDs or contact details). A shift with no read shows no list. */
+export type CoworkerReads = Readonly<Record<string, Promise<ShiftCoworkersRead>>>;
+export const CoworkerReadsContext = createContext<CoworkerReads | null>(null);
+type Ready = Extract<ShiftCoworkersRead, {state: 'ready'}>;
 
 function CoworkersList({shift, lang}: {shift: PublishedAssignment; lang: FormatLang}) {
+  const read = useContext(CoworkerReadsContext)?.[shift.shiftId];
+  if (!read) return null;
   const t = featureCopy(lang);
-  const {read, failed, loading, retry} = useCoworkers(shift.shiftId);
-  const retryLine = (words: string) => <div className="eb-fe__retry" role="status">
-    <span>{words}</span>
-    <button type="button" className="b-btn b-btn--quiet eb-fe__again" onClick={() => void retry()} aria-label={t.tryAgainCoworkers} aria-busy={loading || undefined} disabled={loading}>{t.tryAgain}</button>
-  </div>;
   return <div className="eb-fe__people" role="group" aria-labelledby={`eb-fe-people-${shift.shiftId}`}>
     <h3 className="eb-fe__cap" id={`eb-fe-people-${shift.shiftId}`}>{t.workingWithYou}</h3>
-    {read ? <>
-      {read.coworkers.length ? <ul className="eb-fe__list">{read.coworkers.map((person, index) => <li key={index}>
-        <span className="eb-fe__who"><span className="eb-fe__name">{person.name}</span>{person.positionName ? <span className="eb-fe__role">{person.positionName}</span> : null}</span>
-        <span className="eb-fe__hours">{keepWhole(compactRange(`${wallTime(person.startTime, lang)} – ${wallTime(person.endTime, lang)}`))}</span>
-      </li>)}</ul> : <p className="eb-fe__line">{t.nobodyElse(shift.locationLabel)}</p>}
-      {read.more ? <p className="eb-fe__more">{t.moreCoworkers}</p> : null}
-      {failed ? retryLine(t.coworkersStale) : null}
-    </> : failed ? retryLine(failed === 'offline' ? t.coworkersOffline : t.coworkersFailed)
-      : <div className="eb-fe__bones" role="status"><span className="b-sr">{t.coworkersLoading}</span><span className="b-feature__bone" aria-hidden="true"/><span className="b-feature__bone" aria-hidden="true"/></div>}
+    <Suspense fallback={<div className="eb-fe__bones" role="status"><span className="b-sr">{t.coworkersLoading}</span><span className="b-feature__bone" aria-hidden="true"/><span className="b-feature__bone" aria-hidden="true"/></div>}>
+      <CoworkersRead read={read} shift={shift} lang={lang}/>
+    </Suspense>
   </div>;
+}
+
+/** The list once the read settles. Try again refreshes the page's reads in a transition, so the list (or the line) stays
+ * in place and the button keeps focus while it runs; a refresh that fails keeps the names already shown. */
+function CoworkersRead({read, shift, lang}: {read: Promise<ShiftCoworkersRead>; shift: PublishedAssignment; lang: FormatLang}) {
+  const t = featureCopy(lang), result = use(read), online = useOnline(), router = useRouter();
+  const [pending, start] = useTransition();
+  const [kept, setKept] = useState<Ready | null>(null);
+  if (result.state === 'ready' && kept !== result) setKept(result);
+  const shown = result.state === 'ready' ? result : kept;
+  const retryLine = (words: string) => <div className="eb-fe__retry" role="status">
+    <span>{words}</span>
+    <button type="button" className="b-btn b-btn--quiet eb-fe__again" aria-disabled={pending || !online || undefined} aria-busy={pending || undefined}
+      onClick={() => { if (!pending && online) start(() => router.refresh()); }}>{t.tryAgain}</button>
+  </div>;
+  const failedLine = !online ? t.coworkersOffline : t.coworkersFailed;
+  if (!shown) return retryLine(failedLine);
+  return <>
+    {shown.coworkers.length ? <ul className="eb-fe__list">{shown.coworkers.map((person, index) => <li key={index}>
+      <span className="eb-fe__who"><span className="eb-fe__name">{person.name}</span>{person.positionName ? <span className="eb-fe__role">{person.positionName}</span> : null}</span>
+      <span className="eb-fe__hours">{keepWhole(compactRange(`${wallTime(person.startTime, lang)} – ${wallTime(person.endTime, lang)}`))}</span>
+    </li>)}</ul> : <p className="eb-fe__line">{t.nobodyElse(shift.locationLabel)}</p>}
+    {shown.more ? <p className="eb-fe__more">{t.moreCoworkers}</p> : null}
+    {result.state !== 'ready' ? retryLine(online ? t.coworkersStale : t.coworkersOffline) : null}
+  </>;
 }
 
 export function ShiftFeature({snapshot, lang, clockLine, note, unchecked, clockText, detailsLabel, detailsFor}: {
@@ -109,7 +103,7 @@ export function ShiftFeature({snapshot, lang, clockLine, note, unchecked, clockT
   const now = useNow(snapshot.observedAt);
   const notePart = note ? <BNote>{note}</BNote> : null;
   if (snapshot.publicationState === 'unavailable') return <BFeatureCard id="b-home-shift" title={t.nextShift}>
-    <p className="b-state" role="status">{unchecked}</p>
+    <p className="b-state" role="status">{unchecked}</p>{notePart}
   </BFeatureCard>;
   if (!shift) return <BFeatureCard id="b-home-shift" title={t.nextShift}>
     <div className="eb-fe__empty"><p className="eb-fe__empty-t">{t.noUpcomingTitle}</p><p className="eb-fe__line">{t.noUpcomingLine}</p>{notePart}</div>
@@ -151,7 +145,7 @@ export function ShiftFeature({snapshot, lang, clockLine, note, unchecked, clockT
       {clockLine}
     </div>
     <div className="b-feature__foot">
-      <button type="button" onClick={addToCalendar} aria-label={t.addToCalendarFor(shortDay)}><CalendarPlusIcon size={18} weight="bold" aria-hidden="true"/>{t.addToCalendar}</button>
+      <button type="button" onClick={addToCalendar} aria-label={`${t.addToCalendar}, ${shortDay}`}><CalendarPlusIcon size={18} weight="bold" aria-hidden="true"/>{t.addToCalendar}</button>
       <Link href={href} aria-label={detailsFor(shortDay)}>{detailsLabel}<CaretRightIcon size={16} weight="bold" aria-hidden="true"/></Link>
     </div>
   </BFeatureCard>;

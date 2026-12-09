@@ -57,3 +57,10 @@ describe("the switch", () => {
     expect(readFileSync(join(__dirname, "actions.ts"), "utf8")).not.toMatch(/remember/i);
   });
 });
+
+describe("filling the kept ID", () => {
+  it("tells the field's own listeners, as typing would (the access journey's draft ID)", () => {
+    const source = readFileSync(join(__dirname, "remember-id.tsx"), "utf8");
+    expect(source).toMatch(/id\.value = kept\.id;[\s\S]{0,200}id\.dispatchEvent\(new Event\("input", \{ bubbles: true \}\)\)/);
+  });
+});

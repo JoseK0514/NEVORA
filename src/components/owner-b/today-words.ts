@@ -22,6 +22,7 @@ const en = {
   noShifts: "No shifts today", nextShifts: (weekday: string, date: string) => `Next shifts: ${weekday}, ${date}`,
   publishHint: "Shifts you publish show up here, with who’s in and who’s late.",
   unscheduled: (count: number) => count === 1 ? "1 more person is clocked in without a shift today." : `${count} more people are clocked in without a shift today.`,
+  onClockNoShifts: (count: number) => count === 1 ? "1 person is clocked in without a shift today." : `${count} people are clocked in without a shift today.`,
   openSchedule: "Open the schedule", seeToday: "See today on Schedule", opensToday: "Opens today on Schedule",
   offline: "You’re offline. Today didn’t load.", failed: "Today didn’t load.",
   offlineLine: "Connect to Wi‑Fi or cellular data, then try again.", failedLine: "Try again in a moment.",
@@ -36,13 +37,14 @@ const es: TodayCopy = {
   moreNeedLook: count => count === 1 ? "1 más necesita atención" : `${count} más necesitan atención`,
   noClockIn: name => `${name} no tiene ponche de entrada`, minLate: (name, minutes) => `${name} lleva ${minutes} min de atraso`,
   cameLate: name => `${name} llegó tarde`, notInYet: name => `${name} no ha llegado`,
-  status: {notInYet: "No ha llegado", noClockIn: "Sin ponche", onBreak: "En descanso", minLate: minutes => `${minutes} min de atraso`, late: "Con atraso", working: "Trabajando", starting: "Empezando"},
+  status: {notInYet: "No ha llegado", noClockIn: "Sin ponchar", onBreak: "En descanso", minLate: minutes => `${minutes} min de atraso`, late: "Con atraso", working: "Trabajando", starting: "Empezando"},
   startsAt: time => `empieza a las ${time}`,
   since: time => `Desde las ${time}`, shiftStarted: (time, place) => `El turno empezó a las ${time} · ${place}`, nextDay: "+1 día",
   noShifts: "Hoy no hay turnos", nextShifts: (weekday, date) => `Próximos turnos: ${weekday}, ${date}`,
   publishHint: "Los turnos que publicas aparecen aquí, con quién llegó y quién está atrasado.",
   unscheduled: count => count === 1 ? "1 persona más ponchó entrada hoy sin tener turno." : `${count} personas más poncharon entrada hoy sin tener turno.`,
-  openSchedule: "Abre el horario", seeToday: "Ver hoy en Horario", opensToday: "Abre hoy en Horario",
+  onClockNoShifts: count => count === 1 ? "1 persona ponchó entrada hoy sin tener turno." : `${count} personas poncharon entrada hoy sin tener turno.`,
+  openSchedule: "Abrir el horario", seeToday: "Ver hoy en Horario", opensToday: "Abre hoy en Horario",
   offline: "No tienes conexión. Hoy no cargó.", failed: "Hoy no cargó.",
   offlineLine: "Conéctate a Wi‑Fi o datos móviles e inténtalo de nuevo.", failedLine: "Inténtalo de nuevo en un momento.",
   tryAgain: "Intentar de nuevo", tryingAgain: "Intentando de nuevo…", loading: "Cargando Hoy",
@@ -76,10 +78,13 @@ export function orderedToday(shifts: TodayShift[]): TodayShift[] {
 
 /** Shifts that need a look, most pressing first; the read's missed list counts too, for a shift it no longer lists with
  * today's. */
-export function needingLook(today: Ready): TodayShift[] {
+/** Who needs a look, in Today's order. `elsewhere` (shift IDs) are already rows in Things to do: Jose's Nov 22 rule, no
+ * fact twice, so the card's alert names someone else (the faces still show everyone's state). */
+export function needingLook(today: Ready, elsewhere: ReadonlySet<string> = new Set()): TodayShift[] {
   const listed = orderedToday(today.shifts).filter(shift => todayState(shift) === "attention");
   const ids = new Set(listed.map(shift => shift.id));
-  return [...listed, ...today.missed.filter(shift => !ids.has(shift.id)).sort((a, b) => a.startAt.localeCompare(b.startAt))];
+  return [...listed, ...today.missed.filter(shift => !ids.has(shift.id)).sort((a, b) => a.startAt.localeCompare(b.startAt))]
+    .filter(shift => !elsewhere.has(shift.id));
 }
 
 /** "Pedro Santiago isn’t in yet", "… has no clock-in", "… is 12 min late". */

@@ -46,13 +46,16 @@ export default async function BillingPage({searchParams}:BillingParams={}){
  // JR-9: the Owner's dates read in the workplace's time zone when it can be read; without it they stay labelled UTC.
  const timeZone=owner?await getWorkspace().then(workspace=>workspace.timeZone).catch(()=>null):null;
  // The gate's own reason; only "the billing check could not be reached" changes what a non-Owner is told.
- const unreachable=!owner&&(await searchParams)?.reason==='billing_status_unavailable';
+ const reason=(await searchParams)?.reason;
+ const unreachable=!owner&&reason==='billing_status_unavailable';
+ // Web catch-up, gap 3: the paused drawing only when the access gate sent this person here for a pause
+ // (commerceDenial's reason=subscription_required), never on a visit from history (review, Dec 9).
+ const pausedByGate=!owner&&reason==='subscription_required';
  // JR-12: the page has no shell, so it carries its own Sign out (the shell's action), for every role.
  const signOut=<PortalSignout><button className={styles.quiet} type="submit">{lang==='es'?'Cerrar sesión':'Sign out'}</button></PortalSignout>;
  return <RecoveryFrame lang={lang} language={<ReloadLanguage lang={lang} label={AUTH_COPY[lang].langLabel} billingView/>} below={signOut} legal={<QuietLegal lang={lang}/>}>{owner?<BillingRecovery key={session.id} lang={lang} payrollEnabled={payrollEnabled} timeZone={timeZone} billingOrigin={process.env.NEVORA_COMMERCE_UI_ORIGIN??'https://www.thevelani.com'}/>:<>
-  {/* Web catch-up, gap 3: someone who isn't the Owner reaches this page only through the access gate, so the workplace is
-   * paused, unless the billing check couldn't be reached. The Owner's page reads its status after load, so it has none. */}
-  {unreachable?null:<Drawing art={paused} className={styles.art}/>}
+  {/* The Owner's page reads its status after load, so it has no drawing. */}
+  {pausedByGate?<Drawing art={paused} className={styles.art}/>:null}
   <h1>{lang==='es'?'El acceso del negocio necesita atención':'Workplace access needs attention'}</h1>
   <p>{unreachable
    ?unreachableNotice(lang)+pageCopy[lang].ifItKeepsHappeningTellYourWorkplaceOwner

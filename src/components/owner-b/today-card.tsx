@@ -40,7 +40,7 @@ function Problem({offline, onRetry, lang}: {offline: boolean; onRetry?: () => un
   </BFeatureCard>;
 }
 
-export function TodayCard({today, open, offline, lang, dayHref, nextShiftDay, onRetry}: {
+export function TodayCard({today, open, offline, lang, dayHref, nextShiftDay, onRetry, listedElsewhere}: {
   /** Home's Today read; null or undefined while it loads. */
   today: Today | null | undefined;
   /** The clock-in monitor, for the person's sheet (who is on the clock without a shift). */
@@ -51,6 +51,8 @@ export function TodayCard({today, open, offline, lang, dayHref, nextShiftDay, on
   /** The next day with shifts, for a day with none. */
   nextShiftDay?: string | null;
   onRetry?: () => unknown;
+  /** Shift IDs Things to do already lists (who hasn't clocked in), so the alert doesn't say them again. */
+  listedElsewhere?: readonly string[];
 }) {
   const c = TODAY_COPY[lang];
   const [selection, setSelection] = useState<StaffSelection | null>(null);
@@ -60,12 +62,13 @@ export function TodayCard({today, open, offline, lang, dayHref, nextShiftDay, on
   const zone = today.timeZone;
   // Who is on the clock: Today's count, or the clock-in monitor's people when it sees more (a punch with no shift).
   const onClock = Math.max(today.counts.clockedIn, new Set((open ?? []).map(person => person.employeeId)).size);
-  const empty = !today.shifts.length && !onClock;
+  // No shifts today: the quiet line, never a row of zeros; someone on the clock anyway is said in words (review, Dec 9).
+  const empty = !today.shifts.length;
   const list = orderedToday(today.shifts), on = today.shifts.filter(working).length;
   const next = nextStart(today, lang), note = facesNote(today, lang);
-  const look = needingLook(today), first = look[0], others = look.length - 1, extra = unscheduledCount(today, onClock);
+  const look = needingLook(today, new Set(listedElsewhere)), first = look[0], others = look.length - 1, extra = unscheduledCount(today, onClock);
   return <BFeatureCard id="b-home-on" title={c.today} trailing={onClock > 0 ? <BLiveNow>{c.now}</BLiveNow> : undefined}>
-    {empty ? <div className="ow-today__quiet"><p className="ow-today__qt">{c.noShifts}</p><p className="ow-today__ql">{nextShiftDay ? nextShiftsText(nextShiftDay, lang) : c.publishHint}</p></div>
+    {empty ? <div className="ow-today__quiet"><p className="ow-today__qt">{c.noShifts}</p><p className="ow-today__ql">{onClock ? c.onClockNoShifts(onClock) : nextShiftDay ? nextShiftsText(nextShiftDay, lang) : c.publishHint}</p></div>
       : <Link className="ow-today__verdict ow-today__hit" href={dayHref} aria-label={`${spokenToday(today, lang)} ${c.opensToday}.`}>
         <span className="ow-today__fig" aria-hidden="true">
           <span className="ow-today__n"><b>{on}</b><span>{` / ${today.shifts.length}`}</span></span>

@@ -260,8 +260,8 @@ So the web does this instead, with no server change:
 3. When the connection returns, the button becomes "Send request" / "Enviar solicitud" again and an announcement says
    "You're back online. Your request is ready to send." / "Ya tienes conexión. Tu solicitud está lista para enviar." One
    tap sends it through the existing action.
-4. A send that fails because the connection dropped mid-send says so and keeps the form: "It didn't send. You're
-   offline." / "No se envió. No tienes conexión."
+4. A send that fails because the connection dropped mid-send says so and keeps the form. After the review the words
+   say the result is unknown and that sending again is safe (see "What changed after the independent review").
 
 A true web queue (Service Worker background sync with operation IDs) is possible later. It needs Codex: JSON endpoints
 for the three requests that take a client operation ID, the same ones the iPhone uses. I'll note it as a proposal in the
@@ -296,6 +296,33 @@ Online (as today), offline before sending, back online, offline during a send, s
   missing-time form already hides while offline (its own private-data rule), so it has no offline line.
 - **The offline fallback page** (`public/fuel-portal-offline.html`) gets the offline drawing. The service worker's cache
   name is unchanged, so installed copies pick it up at the next cache bump, which is Codex's.
+
+## What changed after the independent review (December 9, 2026)
+
+A fresh reviewer read the code and this plan only. It found no blockers; these changed:
+
+- **Working with you is streamed by the page, as planned.** The first build read it through a new server action; that
+  is gone. `src/app/app/page.tsx` starts the iPhone's coworkers read for today's shifts and the next one, without
+  waiting, and the card reads it inside Suspense. Try again refreshes the page in a transition. A shift the page didn't
+  read shows no list.
+- **A daily Owner's Today leads one column at every width.** It used to sit in a right column on desktop and move up on
+  phones by CSS order, so keyboard and screen reader order differed from what is drawn. A daily Owner (no payroll) now
+  has the single column first-release builds already use, with Today first.
+- **Today never shows 0 / 0.** With no shifts and someone on the clock, it says "No shifts today" and "1 person is
+  clocked in without a shift today."
+- **No fact twice.** The Today card's alert skips people Things to do already lists as not clocked in (Jose's Nov 22
+  rule). The faces still show everyone.
+- **Drawings:** the open-shifts drawing stays off when reserved shifts or a result show; the billing page's paused
+  drawing needs the gate's pause reason; the empty-week drawing stays off when an error shows.
+- **An offline failure is said honestly.** Send waits while offline, so a send only fails offline when the connection
+  drops mid-send, when nobody can tell whether it arrived. The desktop time off sheet says so, and that sending again
+  won't file it twice (same request ID): "You're offline, so we can't tell if it sent. Send it again when you're back;
+  it won't be filed twice." The phone sheet and the time fix form already say the result is unknown and resend with the
+  same ID. Can't work keeps "Send" (disabled, with the offline line) because the longer words don't fit its navigation
+  bar.
+- **Names match what's shown** (Try again, Add to calendar). The calendar event's ID is a one-way hash. Remember me's
+  fill reaches the ID field's own listeners. "Sin ponchar" and "Abrir el horario" match the iPhone and the sibling
+  links. The new style sheets are in the Direction B rule tests.
 
 ## Order
 

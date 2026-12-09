@@ -659,13 +659,6 @@
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__a:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { align-items: center !important; white-space: normal !important; box-sizing: border-box !important; height: 100% !important; } /* a two-line name grows its row; the tile beside it matches */
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__ic:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { margin-block: 0 !important; }
   :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-qa--stack .b-qa__l:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { overflow-wrap: normal !important; word-break: normal !important; hyphens: none !important; text-wrap: balance !important; }
-
-  @media (min-width: 1024px) {
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-template-rows: auto 1fr !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-stack:has(> .b-home-col--c #fw-setup) > .b-home-col--b:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-row: 1 / span 2 !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { grid-column: 1 !important; grid-row: 2 !important; }
-    :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b][data-nv-b][data-nv-b] .c-page.c-home > .b-screen .b-home-col--c:not(:has(#fw-setup)):not(#w2a):not(#w2b):not(#w2c):not(#w2d):not(#w2e):not(#w2f):not(#w2g) { display: none !important; }
-  }
 }
 
 :is(#c-root, html) .app-shell[data-nv-b] #fw-setup .fw-fold > .fw-fold__s { display: flex; align-items: center; gap: var(--b-space-12); box-sizing: border-box; min-block-size: 64px; padding: var(--b-space-12) var(--b-inset); list-style: none; cursor: pointer; border-radius: inherit; }

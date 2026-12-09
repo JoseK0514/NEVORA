@@ -7,12 +7,12 @@
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__top { display: flex; align-items: center; gap: 18px; padding: 6px var(--b-inset) 20px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__facts > p { margin: 0; }
-:is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__time { display: flex; flex-direction: column; margin-bottom: 6px !important; font-size: 1.25rem; line-height: 1.5rem; font-weight: 700; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: #FFFFFF; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__time { display: flex; flex-direction: column; font-size: 1.25rem; line-height: 1.5rem; font-weight: 700; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: #FFFFFF; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__cap { margin: 0; font-size: 0.75rem; line-height: 1rem; font-weight: 500; letter-spacing: 0; color: var(--b-feature-grey); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__next { font-size: var(--b-fs-body-sm); font-weight: 500; color: var(--b-feature-ink2); }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__day { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-ink2); font-variant-numeric: tabular-nums; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature :is(.eb-fe__where, .assignment-address) { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-grey); }
-:is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__lead { margin-top: 4px !important; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); font-weight: 600; color: var(--b-feature-ink2); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__lead { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); font-weight: 600; color: var(--b-feature-ink2); }
 
 .eb-dial { position: relative; flex: none; width: 136px; height: 136px; }
 .eb-dial > svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -68,3 +68,10 @@ html[data-text-step="200"] .eb-dial { width: 168px; height: 168px; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-tint { padding: 0; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-tint .b-notice__t { color: #FFFFFF; }
 :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-tint .b-notice__s { color: var(--b-feature-grey); }
+
+/* The kit's paragraph margins are nv-b !important on phones, so these two margins are too (the B rule: !important only
+ * inside @layer nv-b). */
+@layer nv-b {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__time { margin-bottom: 6px !important; }
+  :is(#c-root, html) .app-shell[data-nv-b] .b-feature .eb-fe__lead { margin-top: 4px !important; }
+}

@@ -342,7 +342,8 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     // The one alert is the first who needs a look, and it opens their sheet (a button, not a link away).
     expect(card).toContain('<button type="button" class="ow-today__alert ow-today__hit">');
     expect(card).toContain("Person e isn’t in yet");
-    expect(card).toContain("2 more need a look");
+    // Person c (no punches) is already a row in Things to do, so the alert's count leaves them out (no fact twice).
+    expect(card).toContain("1 more needs a look");
     expect(card).not.toMatch(/staff-hour|b-row--link|See everyone/);
     // Offline with Today loaded keeps the card; while Things to do's read is on its way, Today shows its loading shape
     // (Gaps G56: no figure that then moves).
@@ -373,10 +374,10 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     live.employees[0].scheduleMatch="UNMATCHED";
     const card=(out:string)=>out.slice(out.indexOf('id="b-home-on"'),out.indexOf('id="b-home-needs"'));
     const out=card(phone({today:today([]),monitor:live}));
-    // The figure counts shifts, so the person is said in words (the iPhone's line), and the card is live.
-    expect(out).toContain('<p class="ow-today__extra">1 more person is clocked in without a shift today.</p>');
+    // No shifts, so no figure (never "0 / 0", review Dec 9): the person is said in words, and the card is live.
+    expect(out).toContain('<p class="ow-today__qt">No shifts today</p><p class="ow-today__ql">1 person is clocked in without a shift today.</p>');
     expect(out).toContain('<span class="b-feature__live">');
-    expect(out).not.toContain("No shifts today");
+    expect(out).not.toContain("ow-today__n");
     expect(card(phone({today:today([]),monitor:null}))).toContain("No shifts today");
     expect(card(phone({today:today([shift("a","clocked_in")]),monitor:monitor(["a"])}))).not.toContain("ow-today__extra");
   });

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, expect, it} from '@rstest/core';
 import {arcPath, countdown, dayFraction, dialLength, durationText, nowOnDial, wallClock} from './shift-dial';
-import {shiftIcs} from './shift-ics';
+import {opaqueUid, shiftIcs} from './shift-ics';
 import {FEATURE_COPY} from './feature-copy';
 
 const zone = 'America/Puerto_Rico';
@@ -53,8 +53,13 @@ describe('Add to calendar', () => {
     location: 'Calle Loíza 1500\nSan Juan', uid: 'own-wed-ep', now: Date.parse('2026-11-17T22:00:00Z')});
   it('is one event at the shift’s exact instants, with only its title and place', () => {
     expect(ics.split('\r\n')).toEqual(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//NEVORA//Employee web//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-      'BEGIN:VEVENT', 'UID:own-wed-ep@nevora', 'DTSTAMP:20261117T220000Z', 'DTSTART:20261118T130000Z', 'DTEND:20261118T210000Z',
+      'BEGIN:VEVENT', 'UID:5f01621889798a24@nevora', 'DTSTAMP:20261117T220000Z', 'DTSTART:20261118T130000Z', 'DTEND:20261118T210000Z',
       'SUMMARY:Shift at Calle Loíza\\, Condado', 'LOCATION:Calle Loíza 1500\\nSan Juan', 'END:VEVENT', 'END:VCALENDAR', '']);
+  });
+  it('names the event by a one-way hash, so no shift or assignment ID reaches the calendar', () => {
+    expect(ics).not.toContain('own-wed');
+    expect(opaqueUid('own-wed-ep')).toBe(opaqueUid('own-wed-ep'));
+    expect(opaqueUid('own-wed-ep')).not.toBe(opaqueUid('own-wed-ep2'));
   });
   it('folds long lines at 75 octets', () => {
     const long = shiftIcs({startAt: '2026-11-18T13:00:00Z', endAt: '2026-11-18T21:00:00Z', title: 'Shift at ' + 'Á'.repeat(60), location: 'x', uid: 'u'});

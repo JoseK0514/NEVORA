@@ -47,10 +47,3 @@
 }
 html[data-text-step="200"] .app-shell[data-nv-b] .b-feature .ow-today__verdict { flex-direction: column; align-items: flex-start; gap: 16px; }
 html[data-text-step="200"] .app-shell[data-nv-b] .b-feature .ow-today__who { align-items: flex-start; text-align: left; }
-
-/* A daily Owner's Today sits in the right column on desktop; on phones and tablets the columns have no box, so it leads
- * the stack by order, after what comes before Things to do (an overdue payroll, the plan notice, first-week setup). */
-@media (max-width: 767px) {
-  :is(#c-root, html) .app-shell[data-nv-b] .c-home .b-stack > .b-home-col--b > #b-home-on { order: -1; }
-  :is(#c-root, html) .app-shell[data-nv-b] .c-home .b-stack > .b-home-col--a > :has(~ #b-home-needs) { order: -2; }
-}

@@ -36,8 +36,9 @@ it('web catch-up: the feature card says Starts and Ends with their times, speaks
   expect(card).toContain('<p class="b-sr">Starts in 15\u00a0h</p>');
   expect(card).toContain('<div class="eb-dial" aria-hidden="true">');
   expect(card).toContain('<p class="eb-fe__day">Wed, Nov 18 · 8\u00a0h</p>');
-  expect(card).toContain('Working with you');
-  expect(card).toMatch(/<button type="button" aria-label="Add the shift on Wed, Nov 18 to your calendar">/);
+  // Who works with you comes from the page's streamed read (coworkers.test.tsx); with none, no list.
+  expect(card).not.toContain('Working with you');
+  expect(card).toMatch(/<button type="button" aria-label="Add to calendar, Wed, Nov 18">/);
   expect(card).toContain('href="/app/schedule?week=2026-11-16&amp;day=2026-11-18&amp;shift=own-wed"');
 });
 

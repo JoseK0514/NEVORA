@@ -58,6 +58,8 @@ export function RememberId({ label, line, idInput, passwordInput }: { label: str
     const kept = readKept(local());
     if (id && !id.value && kept.on && kept.id) {
       id.value = kept.id;
+      // The field's own listeners (the access journey's draft ID, for recovery and "find my ID") hear the fill as typing.
+      id.dispatchEvent(new Event("input", { bubbles: true }));
       if (password && (document.activeElement === document.body || document.activeElement === id)) password.focus({ preventScroll: true });
     }
     const send = () => { const keep = choice.current ?? readKept(local()).on; writeKept(local(), keep, keep ? id?.value ?? null : null); };

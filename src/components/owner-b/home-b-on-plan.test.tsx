@@ -50,6 +50,20 @@ describe("the band's Clocked in figure (finding 2)", () => {
 
 describe("the Today card (finding 2)", () => {
   const card = (out: string) => out.slice(out.indexOf('id="b-home-on"'), out.indexOf("</section>", out.indexOf('id="b-home-on"')));
+  // Review (Dec 9, 2026): never a row of zeros, and no fact twice.
+  it("says people on the clock with no shifts today in words, not as 0 / 0", () => {
+    const quiet = card(html({ today: today([]), monitor: monitor(["x"]) }));
+    expect(quiet).toContain('<p class="ow-today__qt">No shifts today</p><p class="ow-today__ql">1 person is clocked in without a shift today.</p>');
+    expect(quiet).not.toContain("ow-today__n");
+    expect(quiet).toContain(">Open the schedule<");
+  });
+  it("leaves out of its alert whoever Things to do already lists as not clocked in", () => {
+    const listed = needsYou([], "2026-10-30", [day[3]]);
+    expect(listed.noClockIn.map(shift => shift.id)).toEqual(["c"]);
+    const out = card(html({ value: listed }));
+    expect(out).not.toContain("Person c isn’t in yet");
+    expect(out).toContain("ow-today__alert");
+  });
   // Web catch-up, gap 2 (Dec 9, 2026; Jose's Owner Home v2): the green card, the iPhone's words and order.
   it("says the verdict, the faces in the iPhone's order and the one person worth a look", () => {
     const today = card(html());
@@ -134,9 +148,9 @@ describe("Things to do and the phone order (finding 3)", () => {
     const before = html({ week: owner, value: work, setupCard: true, setup: <section>Setup card</section>, today: today(day, { setupProgress: setupProgress(false) }) });
     expect(before.indexOf("Setup card")).toBeLessThan(before.indexOf('id="b-home-needs"'));
     const after = html({ week: owner, value: work, setupCard: true, setup: <section>Setup card</section>, today: today(day, { setupProgress: setupProgress(true) }) });
-    // The daily Owner's Today is the right column on desktop; on a phone the third wrapper follows it.
-    expect(after).toMatch(/id="b-home-needs"[\s\S]*class="b-home-col b-home-col--b"><section class="b-card b-feature" id="b-home-on"[\s\S]*<div class="b-home-col b-home-col--c"><nav class="b-qa b-qa--stack"[\s\S]*Setup card/);
-    // A Manager's Home has no third wrapper.
+    // Review (Dec 9): a daily Owner's Today leads one column in reading order (no right column, nothing reordered).
+    expect(after).toMatch(/class="b-home-col b-home-col--a">[\s\S]*id="b-home-on"[\s\S]*id="b-home-needs"[\s\S]*<nav class="b-qa b-qa--stack"[\s\S]*Setup card/);
+    expect(after).not.toContain("b-home-col--b");
     expect(html()).not.toContain("b-home-col--c");
   });
 });

@@ -655,8 +655,8 @@ export default async function SchedulePage({
       {/* Dec 2, 2026 (Jose): one row with the week's one highlighted action (Fill the week while nothing is planned,
         Publish while drafts or changes wait) and, beside it, the other one quiet. A published week has no row. */}
       {/* Web catch-up, gap 3: a week where no location has a draft or a published schedule is the empty-week moment, its one
-        action Fill the week. Never while any part of the week is planned. */}
-      {weekPhase === "fill" && counts && !counts.published && !counts.drafts ? <Moment art={emptyWeek} className="c-sched-empty" title={t.emptyWeekTitle}
+        action Fill the week. Never while any part of the week is planned, or with an error showing (review, Dec 9). */}
+      {weekPhase === "fill" && counts && !counts.published && !counts.drafts && !params.error ? <Moment art={emptyWeek} className="c-sched-empty" title={t.emptyWeekTitle}
         action={fillWeek({ className: "b-btn b-btn--teal fw-open" })}>{t.emptyWeekLine}</Moment>
         : weekPhase === "fill" ? <div className="c-sched-week-tasks">{fillWeek({ className: "b-btn b-btn--teal fw-open" })}</div>
         : weekPhase !== "settled" ? <div className="c-sched-week-tasks">{publishAction}{fillWeek({ className: "b-btn b-btn--ghost fw-open" })}</div> : null}

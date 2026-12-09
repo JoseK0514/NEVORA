@@ -30,7 +30,7 @@ import './employee-b.css';
 import {reviewCopy} from '../review-details/copy';
 import {AssignmentAddress} from "./assignment-address";
 import {HomeWeekCard} from './home-week';
-import {ShiftFeature} from './shift-feature';
+import {CoworkerReadsContext, ShiftFeature, type CoworkerReads} from './shift-feature';
 import {BFeatureCard} from '../owner-b/b-feature';
 import type {HomeTaskTotal} from '../../lib/action-center/review-routing';
 
@@ -48,6 +48,8 @@ export type HomeBExtras = {
   lead?: boolean;
   /** Final polish (Nov 20, 2026): Home's shortcuts, the requests this person may start (the caller leaves out a module that is off). */
   shortcuts?: EmployeeShortcut[];
+  /** Web catch-up, gap 1: "Working with you", the page's streamed coworkers reads by shift (see ShiftFeature). */
+  coworkers?: CoworkerReads;
 };
 
 export type EmployeeShortcut = 'timeOff' | 'callout' | 'swap' | 'fixTime';
@@ -325,7 +327,7 @@ export type HomeBProps = HomeBExtras & {
   weekTodo: (item: AttentionItem) => {title: string; detail: ReactNode};
 };
 
-export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date, place, intro, waiting, loading, paused, denied, refreshing, onRetry, weekTodo, hoursAuthority, payday, team, lead, shortcuts}: HomeBProps) {
+export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date, place, intro, waiting, loading, paused, denied, refreshing, onRetry, weekTodo, hoursAuthority, payday, team, lead, shortcuts, coworkers}: HomeBProps) {
   const lang = usePortalLang(), t = workCopy(lang);
   const weekShown = snapshot && week && week.dates.length === 7 ? week : null;
   const note = snapshot?.publicationState === 'partial' ? employeeHomeCopy(lang).unpublishedNote(snapshot.unpublishedLocations ?? [], homePublishedNames([snapshot.currentShift, snapshot.nextShift], snapshot.unpublishedLocations)) : null;
@@ -407,7 +409,8 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
       </BFeatureCard>}
     </BStack>
   </BScreen>;
-  return hoursAuthority ? <HoursProvider authority={hoursAuthority}>{screen}</HoursProvider> : screen;
+  const withHours = hoursAuthority ? <HoursProvider authority={hoursAuthority}>{screen}</HoursProvider> : screen;
+  return coworkers ? <CoworkerReadsContext value={coworkers}>{withHours}</CoworkerReadsContext> : withHours;
 }
 
 export {weekRange};

@@ -210,7 +210,6 @@ export function HomeB(props: HomeBProps) {
   const noPayday = !props.nextPay && !props.payrollStatus;
   const dailyOwner = props.week?.role === "OWNER" && noPayday;
   const showToday = !firstReleaseEnabled();
-  const todayInOwnColumn = dailyOwner && showToday;
   // Dec 2 UX review (Wave 1 F): with no Payday tile (pay tools off), the timecards of an ended pay period are a row under
   // Things to do for the Owner and for a Manager who can approve them, with the number ("Nov 23–29 · 8 timecards", the
   // words Things to do uses). paydayReview counts only the cards this person may approve, so a Manager who can't gets no row.
@@ -256,7 +255,8 @@ export function HomeB(props: HomeBProps) {
   const waitingForWork = connection === "loading" || connection === "reconnecting";
   const attendanceCard = !showToday ? null
     : today?.state === "unavailable" ? <TodayCard today={today} open={open} offline={offline} lang={lang} dayHref={dayHref} />
-    : ready ? <TodayCard today={value || !waitingForWork ? ready : null} open={open} offline={offline} lang={lang} dayHref={dayHref} nextShiftDay={nextShiftDay} />
+    : ready ? <TodayCard today={value || !waitingForWork ? ready : null} open={open} offline={offline} lang={lang} dayHref={dayHref} nextShiftDay={nextShiftDay}
+      listedElsewhere={value?.noClockIn.map(shift => shift.id)} />
     : offline || waitingForWork ? <TodayCard today={null} open={open} offline={offline} lang={lang} dayHref={dayHref} />
     : null;
   const setup = <Fragment key="setup">{props.setupCard ? props.setup
@@ -299,27 +299,25 @@ export function HomeB(props: HomeBProps) {
           read; the older setup rows (the preview) keep their "Finish setting up" card. */}
         {setupFirst ? setup : null}
         {/* Web catch-up (Dec 9, 2026; Owner Home v2): Today is the screen's one feature card, so it leads, under the
-          * setup card while setup shows. A daily Owner's Today keeps its right column on desktop and leads on phones
-          * through order (today-card.css). */}
-        {todayInOwnColumn ? null : attendanceCard}
+          * setup card while setup shows, at every width and in reading order. A daily Owner (no payroll) has no right
+          * column, as in first-release builds, so nothing is drawn out of order (review, Dec 9). */}
+        {attendanceCard}
         {work}
-        {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today doesn't list them again.
+        {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today's alert doesn't name them
+          again (listedElsewhere); its faces still show everyone's state.
           Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it, so it doesn't list those
           people, then drop them and move. A read that failed (or offline) keeps them on Today.
           Dec 2 UX review (finding 3): on phones and tablets Today comes straight after Things to do, then the shortcuts,
           then setup once the first schedule is out. */}
-        {todayInOwnColumn ? null : <>{shortcuts}{setupFirst ? null : setup}</>}
+        {shortcuts}{setupFirst ? null : setup}
       </div>
-      {!dailyOwner || showToday ? <div className="b-home-col b-home-col--b">
-        {todayInOwnColumn ? attendanceCard : holdBelow ? null : <>
+      {!dailyOwner ? <div className="b-home-col b-home-col--b">
+        {holdBelow ? null : <>
         {overduePay ? <div className="b-home-paylate"><PayrollNotice status={props.payrollStatus} w={w} /></div> : <PayrollNotice status={props.payrollStatus} w={w} />}
         <PaydayTile {...props} w={w} />
         {props.week && props.week.thisWeek !== false ? <ThisWeek week={props.week} today={ready?.today ?? props.businessDay} w={w} /> : null}
         </>}
       </div> : null}
-      {/* The daily Owner's Today is the right column on desktop, so what follows it on a phone is a third wrapper: under
-        * Things to do on desktop (owner-b-home.css), after Today in the phone and tablet stack. */}
-      {todayInOwnColumn ? <div className="b-home-col b-home-col--c">{shortcuts}{setupFirst ? null : setup}</div> : null}
     </BStack>
   </BScreen>;
 }
