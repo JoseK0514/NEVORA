@@ -271,6 +271,10 @@ struct OwnerChecklistTaskView: View {
                     if !task.description.isEmpty { Notice(icon: "info", text: Text(verbatim: task.description)).padding(.horizontal, 4) }
                     items(task)
                     actions(task)
+                } else if store.day.isLoading {
+                    RowsSkeleton(rows: 3)
+                } else if let error = store.day.error {
+                    LoadProblem(error: error, failed: Text("This checklist didn’t load.")) { await store.load() }
                 } else {
                     StatePanel(tone: .info, title: Text("This checklist isn’t on this day anymore."))
                 }

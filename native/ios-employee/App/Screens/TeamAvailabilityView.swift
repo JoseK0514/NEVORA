@@ -84,10 +84,7 @@ struct TeamAvailabilityView: View {
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .transition(.inPlace)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { deadlineButtons(week, store: store) }
-                VStack(spacing: 10) { deadlineButtons(week, store: store) }
-            }
+            PairOrStack { deadlineButtons(week, store: store) }
             StillWorking(busy: store.savingDeadline)
         }
         .card(padding: 18)
@@ -186,7 +183,7 @@ enum AvailabilityText {
         if person.state == .unavailableAllWeek || (person.submitted && person.windows.isEmpty) { return String(localized: "Not available all week") }
         let order = [1, 2, 3, 4, 5, 6, 0]
         return person.windows.sorted { (order.firstIndex(of: $0.dayOfWeek) ?? 0, $0.startTime) < (order.firstIndex(of: $1.dayOfWeek) ?? 0, $1.startTime) }
-            .map { "\(short($0.dayOfWeek)) \(Format.timeRange($0.startTime, $0.endTime))" }
+            .map { "\(short($0.dayOfWeek)) \(Format.shiftRange($0.startTime, $0.endTime))" }
             .joined(separator: "\n")
     }
 

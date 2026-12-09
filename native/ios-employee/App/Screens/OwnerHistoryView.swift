@@ -135,10 +135,10 @@ struct HistoryRow: View {
         let what: String = switch item.kind {
         case .timeOff:
             Dotted.join([String(localized: "Time off"), Format.dateRange(item.startDate, item.endDate),
-                         item.startTime.flatMap { s in item.endTime.map { Format.timeRange(s, $0) } }])
-        case .swap: Dotted.join([String(localized: "Swap"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
-        case .cover: Dotted.join([String(localized: "Cover"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
-        case .cantWork: Dotted.join([String(localized: "Can’t work"), item.shift.map { Format.timeRange($0.startTime, $0.endTime) }])
+                         item.startTime.flatMap { s in item.endTime.map { Format.shiftRange(s, $0) } }])
+        case .swap: Dotted.join([String(localized: "Swap"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
+        case .cover: Dotted.join([String(localized: "Cover"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
+        case .cantWork: Dotted.join([String(localized: "Can’t work"), item.shift.map { Format.shiftRange($0.startTime, $0.endTime) }])
         case .other: String(localized: "Request")
         }
         let decided: String? = switch (item.ownChange, item.decidedAt, item.decidedBy) {

@@ -91,11 +91,36 @@ struct HelpView: View {
             "Enter their name and how to reach them, then choose Add person.",
             "They get an invitation to sign in with their own Employee ID.",
         ]),
+        Topic(id: "fill", title: "Fill the week", glyph: "calendar", steps: [
+            "Open Schedule, go to the week, then choose Fill the week.",
+            "Choose Fill open spots to keep every shift, or Build the whole week to plan the draft again.",
+            "Review the draft, then choose Review and publish. Nothing is published until you do.",
+        ]),
+        Topic(id: "openShifts", title: "Post an open shift", glyph: "swap", steps: [
+            "Open Schedule, then Open shifts, and choose Post a shift.",
+            "Choose the place, day and hours, then choose Post shift.",
+            "People who can work it claim it. Their claims show on Home under For you today.",
+        ]),
         Topic(id: "timecards", title: "Approve timecards", glyph: "clock", steps: [
-            "Open More, then Timecards, and go to the week.",
+            "On Home, choose Approve timecards. Or open More, then Timecards, and go to the week.",
             "Fix anything under Fix before approving. Choose Fix time on a shift to change its times.",
             "Choose Approve week for one person, or Approve all clean for everyone with nothing to fix.",
             "Payroll is on the web. Sign in to NEVORA on a computer to run it.",
+        ]),
+        Topic(id: "checklists", title: "Set up a checklist", glyph: "checklist", steps: [
+            "Open More, then Checklists, and choose New checklist.",
+            "Name it, choose the place, who does it, the days and the time it’s due, then add the items.",
+            "Late checklists show on Home under For you today.",
+        ]),
+        Topic(id: "clocker", title: "Add a Clocker tablet", glyph: "tablet", steps: [
+            "Open More, then Add a Clocker tablet.",
+            "Name the tablet, choose its location, then choose Get setup code.",
+            "Scan the code with the tablet. The code works one time.",
+        ]),
+        Topic(id: "invite", title: "Invite someone with a QR code", glyph: "qrCode", steps: [
+            "Open Team and choose someone who hasn’t set up their account yet.",
+            "Choose Show a QR code, and let them scan it with their phone’s camera.",
+            "The code works once, for 15 minutes. It hides while your screen is shared.",
         ]),
         Topic(id: "password", title: "Change your password", glyph: "lock", steps: [
             "Open More, then Change password.",

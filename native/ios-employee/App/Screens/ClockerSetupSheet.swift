@@ -174,9 +174,10 @@ struct ClockerSetupSheet: View {
         } else if case .failed(let error, _) = team.team {
             LoadProblem(error: error, failed: Text("Your locations didn’t load.")) { await team.load() }
         } else {
-            HStack(spacing: 10) { ProgressView().tint(NV.Color.teal); Text("Loading your locations").font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
-                .frame(maxWidth: .infinity, minHeight: 60).card(padding: 0)
-                .accessibilityElement(children: .combine)
+            RowsSkeleton(rows: 1)
+                .card()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Loading your locations"))
         }
     }
 
@@ -208,7 +209,7 @@ struct ClockerSetupSheet: View {
                     }
                 }
                 .frame(width: 248).frame(minHeight: 248) // The hidden note grows at large text sizes instead of spilling out.
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(hidden ? NV.Color.card : Color.white))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
                 VStack(spacing: 4) {
                     if let where_ { Text("For \(where_)").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink).multilineTextAlignment(.center) }

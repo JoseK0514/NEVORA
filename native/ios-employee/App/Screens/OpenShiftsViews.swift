@@ -357,11 +357,15 @@ struct PostOpenShiftSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var app
     @State private var draft = OpenShiftDraft()
+    @State private var opened: OpenShiftDraft?
+    @State private var discarding = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
 
+    private var dirty: Bool { phase == .idle && opened.map { $0 != draft } ?? false }
+
     var body: some View {
-        SheetScaffold(title: Text("Post an open shift"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Post an open shift"), close: { if dirty { discarding = true } else { dismiss() } }) {
             Text("People who can work this position at this location see it on their Schedule and can claim it.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
             fields
@@ -378,12 +382,14 @@ struct PostOpenShiftSheet: View {
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
-        .interactiveDismissDisabled(phase != .idle)
+        .discardGuard(dirty: dirty, busy: phase != .idle, asking: $discarding) { dismiss() }
         .onAppear {
             if draft.locationId.isEmpty, board.locations.count == 1 { draft.locationId = board.locations[0].id }
             if draft.positionId.isEmpty, board.positions.count == 1 { draft.positionId = board.positions[0].id }
             // After the default start has passed today, the form opens on tomorrow.
             if draft.date.isEmpty { draft.date = draft.startTime <= nowClock ? Self.iso(Self.nextDay(today)) : today }
+            // What the sheet fills in itself isn't a change to ask about.
+            if opened == nil { opened = draft }
         }
     }
 

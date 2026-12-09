@@ -23,6 +23,7 @@ struct OwnerDayGrid: View {
 
     @ScaledMetric(relativeTo: .footnote) private var hour: CGFloat = 60
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: Drag?
     @GestureState private var holding = false
 
@@ -129,10 +130,8 @@ struct OwnerDayGrid: View {
         let saving = placing[shift.id] != nil
         let pending = shift.state != .published
         return VStack(alignment: .leading, spacing: 1) {
-            ViewThatFits(in: .horizontal) {
-                Text(verbatim: Format.timeRange(span.startTime, span.endTime))
-                Text(verbatim: Format.time(span.startTime))
-            }
+            // A block is as wide as its column: the range, or the start alone at accessibility sizes, on one line.
+            Text(verbatim: typeSize.isAccessibilitySize ? Format.time(span.startTime) : Format.shiftRange(span.startTime, span.endTime))
             .font(NV.Font.inter(13, .semibold, relativeTo: .footnote)).foregroundStyle(NV.Color.ink).monospacedDigit()
             .lineLimit(1)
             .strikethrough(shift.calledOut, color: NV.Color.grey)
@@ -235,18 +234,12 @@ struct OwnerDayGrid: View {
         let hours = Format.hours(minutes: span.length)
         return HStack(spacing: 6) {
             Icon("clock", size: 13)
-            Group {
-                if span.endsNextDay {
-                    Text("\(Format.timeRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h · next day")
-                } else {
-                    Text("\(Format.timeRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h")
-                }
-            }
+            Text(verbatim: "\(Format.shiftRange(span.startTime, span.endTime)) · \(hours)\u{00A0}h")
             .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).monospacedDigit()
             .lineLimit(1).fixedSize()
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 10).frame(height: 28)
+        .padding(.horizontal, 10).padding(.vertical, 5).frame(minHeight: 28)
         .background(Capsule().fill(NV.Color.tealFill))
         .accessibilityHidden(true)
     }
@@ -262,7 +255,7 @@ struct OwnerDayGrid: View {
     }
 
     private func label(_ shift: OwnerShift) -> Text {
-        var parts = [Format.timeRange(shift.startTime, shift.endTime), shift.employeeName]
+        var parts = [Format.shiftRange(shift.startTime, shift.endTime), shift.employeeName]
         if let place = location(shift) { parts.append(place) }
         if let position = shift.positionName { parts.append(position) }
         switch shift.state {

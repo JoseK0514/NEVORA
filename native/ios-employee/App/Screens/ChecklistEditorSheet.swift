@@ -21,6 +21,7 @@ struct ChecklistEditorSheet: View {
     @State private var showErrors = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
+    @State private var discarding = false
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case title, item(String), note }
@@ -33,7 +34,7 @@ struct ChecklistEditorSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: Text("New checklist"), close: { dismiss() }) {
+        SheetScaffold(title: Text("New checklist"), close: { if touched && phase == .idle { discarding = true } else { dismiss() } }) {
             if context == nil {
                 if let error = store.context.error {
                     LoadProblem(error: error, failed: Text("Your locations and team didn’t load.")) { await store.loadContext() }
@@ -66,7 +67,7 @@ struct ChecklistEditorSheet: View {
         .motion(Motion.arrive, value: showErrors)
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
-        .interactiveDismissDisabled(phase != .idle || touched)
+        .discardGuard(dirty: touched && phase == .idle, busy: phase != .idle, asking: $discarding) { dismiss() }
         .onAppear {
             if startDate.isEmpty { startDate = today }
             if placeId.isEmpty, places.count == 1 { placeId = places[0].id }
@@ -235,7 +236,8 @@ struct ChecklistEditorSheet: View {
                 } label: {
                     Text(verbatim: ChecklistWords.shortDay(day))
                         .font(NV.Font.bodySmallStrong).foregroundStyle(on ? .white : NV.Color.ink)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: NV.target)
                         .background(Capsule().fill(on ? NV.Color.tealFill : NV.Color.card))
                         .overlay(Capsule().strokeBorder(on ? Color.clear : NV.Color.fieldEdge.opacity(0.6), lineWidth: 1))
@@ -363,8 +365,7 @@ struct ChecklistEditorSheet: View {
                 .accessibilityIdentifier("checklistEditor.item.\(index)")
             if items.count > 1 {
                 Button { remove(item) } label: {
-                    Icon("minus", size: 14).foregroundStyle(NV.Color.ink2)
-                        .frame(width: 26, height: 26).background(Circle().fill(NV.Color.quiet))
+                    Icon("minus", size: 16).foregroundStyle(NV.Color.ink2)
                         .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
                 }
                 .buttonStyle(BareButtonStyle())

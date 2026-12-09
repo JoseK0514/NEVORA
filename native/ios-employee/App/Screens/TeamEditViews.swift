@@ -91,6 +91,7 @@ struct EditPersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: PersonEdit
     @State private var opened: PersonEdit
+    @State private var discarding = false
     @State private var fieldProblems: Set<PersonEdit.Field> = []
     @State private var problem: (tone: Tone, text: LocalizedStringKey)?
     @State private var refusals = 0
@@ -104,7 +105,7 @@ struct EditPersonSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: Text("Edit details"), close: { store.discardDraft(); dismiss() }) {
+        SheetScaffold(title: Text("Edit details"), close: { if draft != opened && !store.saving { discarding = true } else { store.discardDraft(); dismiss() } }) {
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
@@ -136,7 +137,7 @@ struct EditPersonSheet: View {
         }
         .motion(Motion.arrive, value: problem.map { "\($0.text)" })
         .feedback(.refused, trigger: refusals)
-        .interactiveDismissDisabled(store.saving || draft != opened)
+        .discardGuard(dirty: draft != opened, busy: store.saving, asking: $discarding) { store.discardDraft(); dismiss() }
         .onAppear { focus = focusEmail ? .email : nil }
         .onChange(of: draft) { old, new in
             if old.firstName != new.firstName { fieldProblems.remove(.firstName) }
@@ -225,7 +226,7 @@ struct EditPersonSheet: View {
     private func refuse(_ message: LocalizedStringKey?, tone: Tone = .warning) {
         refusals += 1
         withMotion(Motion.arrive) { problem = message.map { (tone, $0) } }
-        if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
+        message?.announce()
     }
 }
 
@@ -367,6 +368,6 @@ struct PersonStatusCard: View {
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
         withMotion(Motion.arrive) { result = (tone, text) }
-        UIAccessibility.post(notification: .announcement, argument: nil)
+        text.announce()
     }
 }
