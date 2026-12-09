@@ -167,8 +167,11 @@ struct TimeOffForm: View {
             }
             StillWorking(busy: sending)
         }
-        .interactiveDismissDisabled(sending)
-        .onAppear { start = today; end = today }
+        // A typed note survives a stray swipe down; Close still leaves on purpose.
+        .interactiveDismissDisabled(sending || (!delivered && !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        // An Employee's request starts tomorrow: the manager needs time to decide, and today's absence is Can't work. The
+        // Owner's own time off is saved approved, so it starts today. Today stays one tap away in the picker.
+        .onAppear { start = store.own ? today : firstDay; end = start }
         .feedback(.refused, trigger: refusals)
         .feedback(.selection, trigger: partOfDay)
         .motion(Motion.arrive, value: problem)
@@ -177,6 +180,7 @@ struct TimeOffForm: View {
     }
 
     private var today: Date { CalendarMath.date(Format.today(in: timeZone)) ?? .now }
+    private var firstDay: Date { CalendarMath.addDays(1, to: Format.today(in: timeZone)).flatMap(CalendarMath.date) ?? today }
 
     /// Any change to what is asked makes it a new request.
     private var draftKey: String { "\(partOfDay)|\(iso(start))|\(iso(end))|\(hhmm(from))|\(hhmm(to))|\(note)" }

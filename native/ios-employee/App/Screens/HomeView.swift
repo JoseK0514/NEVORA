@@ -11,6 +11,8 @@ struct HomeView: View {
     let inbox: InboxStore
     let checklists: ChecklistsStore
     let openInbox: () -> Void
+    /// Home's Time off: opens Requests with the time-off form showing.
+    var askTimeOff: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: RequestsView.PickMode?
 
@@ -23,7 +25,9 @@ struct HomeView: View {
         } content: {
             content
             if store.home.value != nil || store.home.error != nil {
-                QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { picking = RequestsView.PickMode(id: $0) }).arrive(4)
+                QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { mode in
+                    if mode == "timeOff" { askTimeOff() } else { picking = RequestsView.PickMode(id: mode) }
+                }).arrive(4)
                 FreshnessLine(updated: store.updatedAt, offline: store.home.error == .offline)
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
@@ -329,7 +333,7 @@ struct QuickActions: View {
     @State private var taps = 0
 
     private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
-        ("Time off", "timeOff", .requests, nil), ("Can’t work", "cantWork", .requests, "callout"),
+        ("Time off", "timeOff", .requests, "timeOff"), ("Can’t work", "cantWork", .requests, "callout"),
         ("Swap shift", "swap", .requests, "swap"), ("Change my hours", "fixTime", .time, nil),
     ]
 

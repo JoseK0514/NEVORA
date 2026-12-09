@@ -19,6 +19,7 @@ struct MainTabs: View {
     @State private var checklists: ChecklistsStore?
     @State private var showingInbox = false
     @State private var showingAvailability = false
+    @State private var askingTimeOff = false
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -27,7 +28,8 @@ struct MainTabs: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let home, let schedule, let inbox, let checklists { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true }) } }
+            NavigationStack { if let home, let schedule, let inbox, let checklists { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true },
+                                                                                                             askTimeOff: { askingTimeOff = true; tab = .requests }) } }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(AppTab.home)
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
@@ -36,7 +38,7 @@ struct MainTabs: View {
             NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
-            NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule) } }
+            NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule, askTimeOff: $askingTimeOff) } }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
                 .tag(AppTab.requests)
             NavigationStack { if let availability { MoreView(me: me, availability: availability, showAvailability: $showingAvailability) } }

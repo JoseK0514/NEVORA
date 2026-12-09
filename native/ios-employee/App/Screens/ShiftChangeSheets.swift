@@ -151,6 +151,8 @@ struct CalloutForm: View {
         .disabled(busy)
         .accessibilityIdentifier("callout.send")
         .feedback(.refused, trigger: refusals)
+        // A swipe down doesn't drop words the person typed; Close still leaves on purpose (as Ask to change these times).
+        .interactiveDismissDisabled(busy || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         StillWorking(busy: busy)
     }
 

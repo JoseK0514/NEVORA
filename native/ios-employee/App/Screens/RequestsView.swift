@@ -6,6 +6,8 @@ import NevoraEmployeeKit
 struct RequestsView: View {
     let store: TimeOffStore
     let schedule: ScheduleStore
+    /// Set by Home's Time off action: Requests opens the time-off form as it appears.
+    var askTimeOff: Binding<Bool> = .constant(false)
     @Environment(ShiftChangeStore.self) private var shifts
     @State private var filter: Filter = .waiting
     @State private var opened: TimeOffRequest?
@@ -13,7 +15,7 @@ struct RequestsView: View {
     @State private var picking: PickMode?
     @State private var pickingUp: PickUpShift?
     @State private var composing = false
-    @State private var sentNote: LocalizedStringKey?
+    @State private var sentNote: String?
     @State private var pickUpProblem: String?
     @State private var successes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,7 +37,7 @@ struct RequestsView: View {
             filterSwitch.padding(.top, 16)
         } content: {
             if let sentNote {
-                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(sentNote), detail: nil, trailing: { EmptyView() })
+                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(verbatim: sentNote), detail: nil, trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
                     .dropIn()
@@ -68,6 +70,14 @@ struct RequestsView: View {
             async let b: Void = shifts.list == .idle ? shifts.load() : ()
             _ = await (a, b)
         }
+        // Home's Time off lands here with the form open, one step instead of two. The form waits for the list so it
+        // knows whether time off is on; when it's off, the ask card already says what the person can do.
+        .task(id: askTimeOff.wrappedValue) {
+            guard askTimeOff.wrappedValue else { return }
+            askTimeOff.wrappedValue = false
+            if store.list.value == nil { await store.load() }
+            if store.list.value?.enabled ?? false { composing = true }
+        }
         .sheet(item: $opened) { request in
             TimeOffDetail(request: store.list.value.flatMap { find(request.id, in: $0) } ?? request, timeZone: store.list.value?.timeZone ?? "UTC", store: store)
         }
@@ -76,7 +86,7 @@ struct RequestsView: View {
         .sheet(isPresented: $composing) {
             TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier) {
                 filter = .waiting
-                show("Request sent. Your manager will review it.")
+                show(String(localized: "Request sent. Your manager will review it."))
             }
         }
         .confirmation(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } })) {
@@ -236,7 +246,7 @@ struct RequestsView: View {
 
     private func pickUp(_ shift: PickUpShift) async {
         switch await shifts.send(.respond("ACCEPT", requestId: shift.id, revision: shift.revision), key: shift.id) {
-        case .success(.done): filter = .waiting; show("Picked up. Your manager will confirm it.")
+        case .success(.done): filter = .waiting; show(String(localized: "Picked up. Your manager will confirm it."))
         case .success(.changed): pickUpProblem = String(localized: "This shift changed or was taken. The list is up to date now.")
         case .success(.refused(let code)): pickUpProblem = ShiftChangeText.refusal(code)
         case .failure(.offline): pickUpProblem = String(localized: "You’re offline. Nothing was sent.")
@@ -294,10 +304,11 @@ struct RequestsView: View {
         (list.waiting + list.decided).first { $0.id == id }
     }
 
-    private func show(_ note: LocalizedStringKey) {
+    private func show(_ note: String) {
         successes += 1
         withMotion(Motion.arrive) { sentNote = note }
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "Request sent"))
+        // VoiceOver hears the line that shows, not a fixed "Request sent" (a pick-up isn't a request).
+        UIAccessibility.post(notification: .announcement, argument: note)
         Task {
             try? await Task.sleep(for: .seconds(5))
             withMotion(Motion.leave) { sentNote = nil }
