@@ -46,7 +46,7 @@ struct ScheduleView: View {
                 .scrollPosition(id: $visible)
                 // Each page draws its own hero up through the status bar.
                 .scrollClipDisabled()
-                .background(Color(hex: 0x06403C).ignoresSafeArea())
+                .background(NV.Color.Band.deep.ignoresSafeArea())
             }
         }
         .feedback(.selection, trigger: pageTurns)

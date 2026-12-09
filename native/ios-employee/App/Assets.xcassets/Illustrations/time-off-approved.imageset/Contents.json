@@ -1,8 +1,49 @@
 {
-  "images" : [
-    { "filename" : "time-off-approved.svg", "idiom" : "universal" },
-    { "appearances" : [ { "appearance" : "contrast", "value" : "high" } ], "filename" : "time-off-approved-contrast.svg", "idiom" : "universal" }
+  "images": [
+    {
+      "filename": "time-off-approved.svg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "contrast",
+          "value": "high"
+        }
+      ],
+      "filename": "time-off-approved-contrast.svg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "time-off-approved-dark.svg",
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        },
+        {
+          "appearance": "contrast",
+          "value": "high"
+        }
+      ],
+      "filename": "time-off-approved-dark-contrast.svg",
+      "idiom": "universal"
+    }
   ],
-  "info" : { "author" : "xcode", "version" : 1 },
-  "properties" : { "preserves-vector-representation" : true }
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true
+  }
 }

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<!-- NEVORA illustration (dark, Increased Contrast): setting up the business. Original SVG by Claude, Dec 7 2026. -->
+
+
+<path d="M30 168 C90 165 150 170 210 166" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="58" y="78" width="124" height="88" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<rect x="94" y="46" width="52" height="18" rx="4" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100 64 L100 78 M140 64 L140 78" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50 78 L70 78 L70 94 Q60.0 104 50 94 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 78 L90 78 L90 94 Q80.0 104 70 94 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M90 78 L110 78 L110 94 Q100.0 104 90 94 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M110 78 L130 78 L130 94 Q120.0 104 110 94 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M130 78 L150 78 L150 94 Q140.0 104 130 94 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M150 78 L170 78 L170 94 Q160.0 104 150 94 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M170 78 L190 78 L190 94 Q180.0 104 170 94 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<rect x="72" y="108" width="44" height="38" rx="2" fill="#173735" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94 108 L94 146 M72 127 L116 127" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+<rect x="128" y="108" width="34" height="58" rx="2" fill="#5C3D37" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="155" cy="138" r="2.4" fill="#DCE3E1"/>
+<path d="M190 166 L186 148 L204 148 L200 166 Z" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M195 148 C188 134 190 124 196 118 C202 126 202 138 195 148 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

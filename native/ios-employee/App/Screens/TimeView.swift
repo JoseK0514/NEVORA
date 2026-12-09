@@ -48,7 +48,7 @@ struct TimeView: View {
                 .scrollIndicators(.hidden)
                 .scrollPosition(id: $visible)
                 .scrollClipDisabled()
-                .background(Color(hex: 0x06403C).ignoresSafeArea())
+                .background(NV.Color.Band.deep.ignoresSafeArea())
             }
         }
         .feedback(.selection, trigger: pageTurns)

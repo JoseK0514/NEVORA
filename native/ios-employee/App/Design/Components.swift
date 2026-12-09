@@ -88,16 +88,18 @@ extension View {
 
 // MARK: Loading
 
-/// A soft light band that sweeps across placeholders while content loads. Off under Reduce Motion.
+/// A soft light band that sweeps across placeholders while content loads. Off under Reduce Motion. In dark it is a faint
+/// sheen, so the bones never flash brighter than the text that replaces them.
 struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var phase: CGFloat = -1
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !reduceMotion {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, .white.opacity(scheme == .dark ? 0.10 : 0.55), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.6)
                             .offset(x: phase * proxy.size.width * 1.3)
                     }
