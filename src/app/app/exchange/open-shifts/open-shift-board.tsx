@@ -1,5 +1,6 @@
 'use client';
 
+import { noOpenShifts } from "@/components/illustrations/art/no-open-shifts";
 import { useActionState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { weekStartFor } from '@/lib/date-utils';
@@ -164,7 +165,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           </form> : undefined} /></li>;
       })}</CorpRows>
     </CorpCard> : <CorpCard as="div">
-      <BState kind="empty" title={t.noneToClaim} />
+      <BState kind="empty" art={noOpenShifts} title={t.noneToClaim} />
     </CorpCard>}
   </>;
 }

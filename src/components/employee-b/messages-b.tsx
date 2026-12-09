@@ -1,5 +1,7 @@
 'use client';
 
+import {Drawing} from "../illustrations";
+import {nothingYet} from "../illustrations/art/nothing-yet";
 import Link from 'next/link';
 import { WholeWordHeading } from '@/components/whole-word-heading';
 import {Fragment, useState, type MouseEvent, type ReactNode} from 'react';
@@ -196,7 +198,7 @@ export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref
           <ul className="b-list" aria-label={t.groupLabel(t.groups[group.name])}>{folds(group.rows).map(fold => fold.items.length === 1 ? notificationRow(fold.items[0], group.name)
             : <Fragment key={fold.key}><FoldRow id={`b-fold-${group.name.toLowerCase()}-${fold.items[0].id}`} items={fold.items} zone={zone} earlier={group.name === 'Earlier'} open={!!opened[fold.key]}
                 onToggle={() => setOpened(current => ({...current, [fold.key]: !current[fold.key]}))}/>{opened[fold.key] ? fold.items.map(item => notificationRow(item, group.name, true)) : null}</Fragment>)}</ul>
-        </BCard>) : <BCard><div className="eb-empty"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
+        </BCard>) : <BCard><div className="eb-empty" data-art={list.tab !== 'unread' && !list.partial ? nothingYet.name : undefined}>{list.tab !== 'unread' && !list.partial ? <Drawing art={nothingYet}/> : <BIcon tone="grey"><BellIcon weight="bold" /></BIcon>}<b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
           <span>{list.tab === 'unread' && !limited ? t.noUnread : list.partial ? t.partialEmpty : payTools ? t.willShow : t.willShowNoPay}{list.more ? t.olderItems : ''}</span></div></BCard>}
       </> : null}
       <Pager pager={pager} />

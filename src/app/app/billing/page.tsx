@@ -17,6 +17,8 @@ import {RecoveryFrame} from '@/components/commerce-recovery/frame';
 import {BillingRecovery} from '@/components/commerce-recovery/billing';
 import {unreachableNotice} from '@/components/commerce-recovery/copy';
 import styles from '@/components/commerce-recovery/recovery.module.css';
+import {Drawing} from '@/components/illustrations';
+import {paused} from '@/components/illustrations/art/paused';
 /** The tab's title follows what the page returns: with billing switched off the page is "not found", so the title
  * says that too (review Nov 14, 2026). */
 type BillingParams = {searchParams?:Promise<Record<string,string|string[]|undefined>>};
@@ -48,6 +50,9 @@ export default async function BillingPage({searchParams}:BillingParams={}){
  // JR-12: the page has no shell, so it carries its own Sign out (the shell's action), for every role.
  const signOut=<PortalSignout><button className={styles.quiet} type="submit">{lang==='es'?'Cerrar sesión':'Sign out'}</button></PortalSignout>;
  return <RecoveryFrame lang={lang} language={<ReloadLanguage lang={lang} label={AUTH_COPY[lang].langLabel} billingView/>} below={signOut} legal={<QuietLegal lang={lang}/>}>{owner?<BillingRecovery key={session.id} lang={lang} payrollEnabled={payrollEnabled} timeZone={timeZone} billingOrigin={process.env.NEVORA_COMMERCE_UI_ORIGIN??'https://www.thevelani.com'}/>:<>
+  {/* Web catch-up, gap 3: someone who isn't the Owner reaches this page only through the access gate, so the workplace is
+   * paused, unless the billing check couldn't be reached. The Owner's page reads its status after load, so it has none. */}
+  {unreachable?null:<Drawing art={paused} className={styles.art}/>}
   <h1>{lang==='es'?'El acceso del negocio necesita atención':'Workplace access needs attention'}</h1>
   <p>{unreachable
    ?unreachableNotice(lang)+pageCopy[lang].ifItKeepsHappeningTellYourWorkplaceOwner
