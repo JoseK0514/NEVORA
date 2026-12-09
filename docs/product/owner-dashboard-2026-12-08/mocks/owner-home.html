@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner Home dashboard mock (Dec 8, 2026)</title>
+<link rel="stylesheet" href="../../employee-premium-direction-2026-12-08/mocks/kit.css">
+<script src="../../employee-premium-direction-2026-12-08/mocks/icons.js"></script>
+<style>
+  .scroll { position: absolute; inset: 0; overflow: hidden; }
+  .bandtop { padding: 54px 18px 64px; }
+  .topbar { display: flex; align-items: center; gap: 4px; height: 48px; }
+  .topbar .sp { flex: 1; }
+  .gb { width: 44px; height: 44px; display: grid; place-items: center; position: relative; }
+  .gb .glassbtn { width: 36px; height: 36px; }
+  .gb .badge { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 5px; background: var(--coral); border: 1.5px solid #0B6E69; }
+  .stack { padding: 0 14px 120px; margin-top: -40px; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+  /* Feature card: deep teal, mint light top right, lit rim (Depth.swift FeatureSurface). */
+  .feature { border-radius: 22px; color: #fff; position: relative; overflow: hidden;
+    background: radial-gradient(260px 260px at 100% 0%, rgba(127,224,214,.16), transparent 70%), linear-gradient(170deg, #0A4744 0%, #073A38 55%, #052E2D 100%);
+    box-shadow: 0 -1px 10px rgba(0,0,0,.16), 0 14px 18px rgba(5,46,45,.35); border: 1px solid rgba(255,255,255,.18); }
+  .fh { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 6px; font-size: 17px; font-weight: 700; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #E2E9E9; }
+  .live i { width: 7px; height: 7px; border-radius: 4px; background: #8FE0B0; box-shadow: 0 0 0 4px rgba(143,224,176,.22); }
+  .cov { display: flex; gap: 18px; align-items: center; padding: 6px 18px 18px; }
+  .ring { position: relative; width: 116px; height: 116px; flex: none; }
+  .ring .c { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .ring .n { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .ring .l { font-size: 12px; font-weight: 600; color: #C4D3D2; margin-top: 3px; }
+  .facts .h { font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+  .facts .d { font-size: 14.5px; color: #E2E9E9; margin-top: 6px; line-height: 1.35; }
+  .facts .a { font-size: 14.5px; font-weight: 600; color: #F5C27A; margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+  .facts .a i { width: 7px; height: 7px; border-radius: 4px; background: #F5C27A; }
+  .fl { height: 1px; background: rgba(255,255,255,.14); }
+  .prow { display: flex; align-items: center; gap: 12px; padding: 10px 18px; min-height: 60px; }
+  .face { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: rgba(255,255,255,.1); border: 2px solid; flex: none; }
+  .pn { font-size: 15.5px; font-weight: 600; }
+  .pd { font-size: 13.5px; color: #C4D3D2; margin-top: 2px; }
+  .ps { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .next { margin: 0 8px; background: #073A38; display: flex; align-items: center; gap: 12px; padding: 12px 10px; min-height: 64px; }
+  .next .k { font-size: 12px; font-weight: 600; color: #F5C27A; }
+  .next .t { font-size: 15.5px; font-weight: 600; margin-top: 2px; }
+  .next .d { font-size: 13.5px; color: #C4D3D2; margin-top: 2px; }
+  .link { font-size: 14.5px; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+  .foot { margin: 0 8px 8px; height: 54px; display: grid; place-items: center; background: #05312F; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  /* White cards. */
+  .wc { background: #fff; border-radius: 22px; box-shadow: 0 1px 1px rgba(16,40,38,.06), 0 12px 28px rgba(16,40,38,.10); border: 1px solid rgba(16,40,38,.05); padding-bottom: 6px; }
+  .wh { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 18px 6px; font-size: 17px; font-weight: 700; }
+  .wh .m { font-size: 13.5px; font-weight: 400; color: var(--grey); }
+  .row2 { display: flex; align-items: center; gap: 12px; padding: 12px 18px; min-height: 64px; }
+  .g { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; flex: none; }
+  .g.w { background: var(--amber50); color: var(--amber); }
+  .g.i { background: var(--teal50); color: var(--teal); }
+  .g.s { background: var(--green50); color: var(--green); }
+  .rt { font-size: 15.5px; font-weight: 600; }
+  .rd { font-size: 13.5px; color: var(--grey); margin-top: 2px; }
+  .div { height: 1px; background: var(--line); margin-left: 66px; }
+  .divf { height: 1px; background: var(--line); margin: 0 18px; }
+  .chart { display: flex; padding: 6px 14px 0; }
+  .dcol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; border-radius: 12px; }
+  .dcol.today { background: var(--teal50); }
+  .bararea { height: 72px; display: flex; align-items: flex-end; }
+  .bar { width: 22px; border-radius: 6px; }
+  .wd { font-size: 11.5px; font-weight: 500; color: var(--grey); text-align: center; }
+  .dn { font-size: 14px; font-weight: 600; text-align: center; }
+  .today .wd, .today .dn { color: var(--teal-press); font-weight: 700; }
+  .dd { width: 5px; height: 5px; border-radius: 3px; }
+  .sum { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px 8px; font-size: 13.5px; color: var(--ink2); }
+  .figs { display: flex; padding: 4px 18px 0; }
+  .figs > div { flex: 1; }
+  .fk { font-size: 12.5px; font-weight: 600; color: var(--grey); }
+  .fv { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
+  .fv small { font-size: 14.5px; font-weight: 600; color: var(--ink2); margin-left: 3px; }
+  .track { height: 8px; border-radius: 4px; background: var(--quiet); margin: 12px 18px 14px; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 4px; background: var(--teal); }
+  .chev { color: var(--chev); }
+  .review { color: var(--teal); }
+  .small-phone { height: 560px; }
+  .morning { background: linear-gradient(160deg, #138079 0%, #0B6E69 45%, #07524E 100%); }
+  .morning::before { content: ""; position: absolute; right: -40px; top: -60px; width: 340px; height: 220px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,190,150,.55), rgba(255,140,110,.18) 55%, transparent 100%); }
+  .wm { position: relative; width: 104px; height: 13px; display: inline-block; }
+  .wm i, .wm img { position: absolute; inset: 0; width: 104px; height: 13px; }
+  .wm i { background: #fff; -webkit-mask: url("../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkInk.imageset/WordmarkInk.png") center / contain no-repeat; }
+  .bone { background: rgba(255,255,255,.14); border-radius: 7px; }
+  .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; max-width: 1240px; margin-top: 28px; font-size: 13.5px; color: var(--ink2); line-height: 1.45; }
+  .legend b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="sheet-title">Owner Home as a dashboard: the mock to approve before building</div>
+<div class="sheet-sub">Costa Café, fictional data, iPhone 16 Pro size, light mode. Today is the screen's one feature card, on the same deep teal as Employee's Next shift. After it come Needs you, This week, then Hours this week. Every number opens the place where it's handled. References from Mobbin: Asana and monday.com (tap the number), Revolut Business (a dark card with one way forward), Whatnot (setup progress and an "all caught up" line), Jobber (the week's figures in one card).</div>
+
+<div class="row">
+  <!-- 1. Busy day, first screen -->
+  <div class="col">
+    <div class="phone"><div class="island"></div>
+      <div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll">
+        <div class="band bandtop">
+          <div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+            <div class="gb"><div class="glassbtn" data-i="help"></div></div>
+            <div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div>
+            <div class="gb"><div class="glassbtn">AC</div></div></div>
+          <div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8</div>
+            <div class="hero" style="margin-top:3px">Hi, Ana</div>
+            <div style="font-size:14px;margin-top:3px;opacity:.92">Costa Café</div></div>
+        </div>
+        <div class="stack">
+          <div class="feature">
+            <div class="fh">Today <span class="live"><i></i>Now</span></div>
+            <div class="cov">
+              <div class="ring">
+                <svg width="116" height="116" viewBox="0 0 116 116" style="transform:rotate(-90deg)">
+                  <circle cx="58" cy="58" r="53" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="10"/>
+                  <circle cx="58" cy="58" r="53" fill="none" stroke="#8FE0B0" stroke-width="10" stroke-dasharray="79 254" stroke-dashoffset="-2"/>
+                  <circle cx="58" cy="58" r="53" fill="none" stroke="#8FE0B0" stroke-width="10" stroke-dasharray="79 254" stroke-dashoffset="-85"/>
+                  <circle cx="58" cy="58" r="53" fill="none" stroke="#F5C27A" stroke-width="10" stroke-dasharray="79 254" stroke-dashoffset="-168"/>
+                  <circle cx="58" cy="58" r="53" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="10" stroke-dasharray="79 254" stroke-dashoffset="-251"/>
+                </svg>
+                <div class="c"><div><div class="n">2<span style="font-size:17px;font-weight:600;color:#C4D3D2"> / 4</span></div><div class="l">in now</div></div></div>
+              </div>
+              <div class="facts"><div class="h">Pedro isn’t in yet</div>
+                <div class="d">2 people are clocked in</div>
+                <div class="d" style="margin-top:2px">4 shifts today · Next at 2:00 PM</div></div>
+            </div>
+            <div class="fl" style="margin:0 18px"></div>
+            <div class="prow"><div class="face" style="border-color:#F5C27A">PS</div><div style="flex:1"><div class="pn">Pedro Santiago</div><div class="pd">Started 9:00 AM · Plaza Las Américas</div></div><div class="ps" style="color:#F5C27A">Not in yet</div></div>
+            <div class="fl" style="margin-left:66px"></div>
+            <div class="prow"><div class="face" style="border-color:#8FE0B0">SM</div><div style="flex:1"><div class="pn">Sofía Marrero</div><div class="pd">Since 8:02 AM · Calle Loíza</div></div><div class="ps" style="color:#E2E9E9">On break</div></div>
+            <div class="fl" style="margin-left:66px"></div>
+            <div class="prow"><div class="face" style="border-color:#8FE0B0">LO</div><div style="flex:1"><div class="pn">Luis Ortiz</div><div class="pd">Since 7:00 AM · Calle Loíza</div></div><div class="ps" style="color:#8FE0B0">Working</div></div>
+            <div class="fl" style="margin-left:66px"></div>
+            <div class="prow"><div class="face" style="border-color:rgba(255,255,255,.14)">JC</div><div style="flex:1"><div class="pn">Javier Colón</div><div class="pd">2:00 PM – 8:00 PM · Plaza Las Américas</div></div></div>
+            <div class="fl" style="margin-top:4px"></div>
+            <div class="next"><div style="flex:1"><div class="k">Next for you</div><div class="t">2 requests to answer</div><div class="d">2 time off · Luis Ortiz, Pedro Santiago</div></div><span class="link">Review <span data-i="caretRight" data-s="13" style="color:#9FE7DF"></span></span></div>
+            <div class="fl"></div>
+            <div class="foot"><span class="link">Today on Schedule <span data-i="caretRight" data-s="13" style="color:#9FE7DF"></span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+        <div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+        <div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div>
+      </div><div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>1. Busy day, first screen.</b> The headline gives the verdict ("Pedro isn’t in yet", or "Everyone is in"). The ring shows 2 of 4 in, with one arc per shift: green when someone's in, amber when they're late or not in yet, light when the shift is still ahead. Tapping the ring opens today on Schedule. People who need a look come first. The single next decision sits in the card.</div>
+  </div>
+
+  <!-- 2. Busy day, scrolled -->
+  <div class="col">
+    <div class="phone"><div class="island"></div>
+      <div class="status" style="background:#0B6E69"><span>10:24</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll"><div class="stack" style="margin-top:62px">
+        <div class="wc">
+          <div class="wh">Needs you <span class="m" style="font-weight:600">2</span></div>
+          <div class="row2"><div class="g w" data-i="clock" data-s="19"></div><div style="flex:1"><div class="rt">1 time fix to review</div><div class="rd">Sofía Marrero</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+          <div class="div"></div>
+          <div class="row2"><div class="g w" data-i="pickUp" data-s="19"></div><div style="flex:1"><div class="rt">1 claim to confirm</div><div class="rd">Javier Colón<br>Saturday, Dec 12 · 12:00 PM – 8:00 PM</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+        </div>
+        <div class="wc">
+          <div class="wh">This week <span class="m">Dec 7 – 13</span></div>
+          <div class="row2"><div class="g w" data-i="calendar" data-s="19"></div><div style="flex:1"><div class="rt">Publish this week</div><div class="rd">2 draft shifts</div></div><span class="link review">Review <span data-i="caretRight" data-s="14"></span></span></div>
+          <div class="chart" id="chart"></div>
+          <div class="sum"><span>7 shifts · 56 h scheduled · 4 people</span></div>
+          <div class="divf"></div>
+          <div class="row2"><div class="g w" data-i="pickUp" data-s="19"></div><div style="flex:1"><div class="rt">1 open shift nobody has taken</div><div class="rd">Sat 12:00 PM</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+          <div class="divf"></div>
+          <div class="row2"><div class="g w" data-i="calendar" data-s="19"></div><div style="flex:1"><div class="rt">Next week</div><div class="rd">Dec 14 – 20 · Nothing scheduled yet</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+        </div>
+        <div class="wc">
+          <div class="wh">Hours this week</div>
+          <div class="figs"><div><div class="fk">Scheduled</div><div class="fv">56<small>h</small></div></div><div><div class="fk">Worked so far</div><div class="fv">31.5<small>h</small></div></div></div>
+          <div class="track"><i style="width:56%"></i></div>
+          <div class="divf"></div>
+          <div class="row2"><div class="g i" data-i="clock" data-s="19"></div><div style="flex:1"><div class="rt">Timecards</div><div class="rd">3 ready to approve · 1 needs a look first</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+          <div class="div"></div>
+          <div class="row2"><div class="g w" data-i="warning" data-s="19"></div><div style="flex:1"><div class="rt">1 person is over their weekly hours</div><div class="rd">Luis Ortiz</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+        </div>
+        <div style="text-align:center;font-size:12.5px;color:var(--grey)">Updated just now</div>
+      </div></div>
+      <div class="tabbar">
+        <div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+        <div class="tab"><span data-i="requests" data-s="22"></span>Requests</div><div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div>
+      </div><div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>2. Busy day, scrolled.</b> Needs you lists what's left once the first decision sits in Today. This week: Publish leads when it's needed. The chart shows scheduled hours by day: teal once published, amber outline while a draft, a dashed stub on an empty day. Each day opens that day on Schedule. The open shifts and next week sit under it. Hours shows scheduled against worked, then timecards. Cost needs pay rates (Codex).</div>
+  </div>
+
+  <!-- 3. Quiet morning, new company -->
+  <div class="col">
+    <div class="phone"><div class="island"></div>
+      <div class="status"><span>6:40</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll">
+        <div class="band bandtop morning">
+          <div class="topbar" style="position:relative"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+            <div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+          <div style="margin-top:14px;position:relative"><div class="eyebrow" style="opacity:.92">Monday, December 7</div><div class="hero" style="margin-top:3px">Hi, Ana</div><div style="font-size:14px;margin-top:3px;opacity:.92">Costa Café</div></div>
+        </div>
+        <div class="stack">
+          <div class="feature">
+            <div class="fh">Today</div>
+            <div style="padding:2px 18px 18px"><div style="font-size:20px;font-weight:600">No shifts today</div><div style="font-size:14.5px;color:#E2E9E9;margin-top:4px">Shifts you publish show up here, with who’s in and who’s late.</div></div>
+            <div class="fl"></div>
+            <div class="foot"><span class="link">Open the schedule <span data-i="caretRight" data-s="13" style="color:#9FE7DF"></span></span></div>
+          </div>
+          <div class="wc">
+            <div class="wh">Set up your company <span class="m">2 of 4 done</span></div>
+            <div class="row2"><div class="g s" data-i="check" data-s="19"></div><div style="flex:1"><div class="rt">Add your people</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="div"></div>
+            <div class="row2"><div class="g s" data-i="check" data-s="19"></div><div style="flex:1"><div class="rt">Set up the Clocker</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="div"></div>
+            <div class="row2"><div class="g i" data-i="calendar" data-s="19"></div><div style="flex:1"><div class="rt">Publish your first week</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="div"></div>
+            <div class="row2"><div class="g i" data-i="checkCircle" data-s="19"></div><div style="flex:1"><div class="rt">Choose a plan</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+            <div style="text-align:center;font-weight:600;font-size:14.5px;padding:12px 0 6px">Not now</div>
+          </div>
+          <div class="wc"><div class="row2"><div class="g s" data-i="checkCircle" data-s="19"></div><div style="flex:1"><div class="rt">Nothing needs you right now</div><div class="rd">Requests and time fixes show up here.</div></div></div></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+        <div class="tab"><span data-i="requests" data-s="22"></span>Requests</div><div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div>
+      </div><div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>3. A new company at 6:40 AM.</b> The morning band, as on Employee. Today says plainly that nothing's scheduled and how to start. The setup checklist follows. "Nothing needs you" is one calm line, not an empty card.</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:30px">
+  <div class="col">
+    <div class="phone small-phone" style="height:330px;background:var(--canvas)"><div class="stack" style="margin-top:20px">
+      <div class="feature" style="padding-bottom:70px">
+        <div class="fh"><span class="bone" style="width:70px;height:16px;display:block"></span><span class="bone" style="width:44px;height:12px;display:block"></span></div>
+        <div class="cov"><div class="ring"><svg width="116" height="116"><circle cx="58" cy="58" r="53" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="10"/></svg></div>
+          <div style="display:flex;flex-direction:column;gap:10px"><span class="bone" style="width:150px;height:20px"></span><span class="bone" style="width:120px;height:13px"></span><span class="bone" style="width:96px;height:13px"></span></div></div>
+        <div class="fl" style="margin:0 18px"></div>
+      </div></div></div>
+    <div class="cap"><b>Loading.</b> The same deep teal and the same footprint, so nothing flashes white or jumps when Today arrives.</div>
+  </div>
+  <div class="col">
+    <div class="phone small-phone" style="height:330px;background:var(--canvas)"><div class="stack" style="margin-top:20px">
+      <div class="feature">
+        <div class="fh">Today</div>
+        <div style="padding:2px 18px 18px"><div style="font-size:20px;font-weight:600">You’re offline. Today didn’t load.</div><div style="font-size:14.5px;color:#E2E9E9;margin-top:4px">Connect to Wi‑Fi or cellular data, then try again.</div></div>
+        <div class="fl"></div>
+        <div class="foot"><span class="link">Try again</span></div>
+      </div></div></div>
+    <div class="cap"><b>Today didn’t load.</b> The card keeps its place and colour, and says what to do. The cards below it still show what loaded.</div>
+  </div>
+  <div class="legend" style="align-self:center;max-width:560px;display:block">
+    <p><b>What it replaces.</b> The glass sentence on the band and the white "Clocked in now" card. Their facts move into Today. Publish moves from Needs you to This week. A missed clock-in moves from Needs you into Today, where coverage lives.</p><br>
+    <p><b>Kept.</b> The Direction B band, Inter, Phosphor bold icons, the NEVORA wordmark, 22 pt cards and 44 pt targets. Every count says its words ("2 people are clocked in"), never a bare zero.</p><br>
+    <p><b>Accessibility.</b> At the largest text sizes, the ring sits above the facts, the chart becomes one row per day, and a person's status moves under their name. VoiceOver reads the facts, not the ring.</p><br>
+    <p><b>Not in this build.</b> Labour cost needs pay rates the app doesn't receive yet. That goes to Codex, with the release sequence: Development with fictional data, then the combined test, then Jose approves main.</p>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll("[data-i]").forEach(e => { e.innerHTML = ico(e.dataset.i, +(e.dataset.s || 18)) + e.innerHTML; });
+  // The week chart: Mon 7 … Sun 13, today Tuesday 8; Wed and Sat have a draft (Plaza Las Américas).
+  const days = [["Mon", 7, 8, 0], ["Tue", 8, 8, 0], ["Wed", 9, 16, 1], ["Thu", 10, 8, 0], ["Fri", 11, 8, 0], ["Sat", 12, 8, 1], ["Sun", 13, 0, 0]];
+  document.getElementById("chart").innerHTML = days.map(([w, n, h, d], i) => {
+    const today = i === 1, past = i === 0, height = Math.max(12, 72 * h / 16);
+    const bar = h === 0 ? `<div style="width:22px;height:10px;border-radius:5px;border:1.5px dashed var(--chev)"></div>`
+      : d ? `<div class="bar" style="height:${height}px;background:var(--amber50);border:1.5px solid var(--amber)"></div>`
+      : `<div class="bar" style="height:${height}px;background:${today ? "#0B6E69" : past ? "#C5DEDB" : "rgba(11,110,105,.55)"}"></div>`;
+    return `<div class="dcol${today ? " today" : ""}"><div class="bararea">${bar}</div><div><div class="wd">${w}</div><div class="dn">${n}</div></div><div class="dd" style="background:${d ? "var(--amber)" : "transparent"}"></div></div>`;
+  }).join("");
+</script>
+</body>
+</html>
