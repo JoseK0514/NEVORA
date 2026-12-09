@@ -246,8 +246,7 @@ struct ShiftDial: View {
     }
 
     /// The caption, then the time left with figures bold and units light: hours over minutes ("2 h" / "15 min"), so
-    /// every value fits the ring at one steady size and nothing rescales from one tick to the next. The ring stops
-    /// growing past xxxLarge, so the centre does too; the card's Starts and Ends times carry the facts at full size.
+    /// every value fits the ring at one steady size and nothing rescales from one tick to the next.
     private func countdown(caption: Text, left: (hours: Int, minutes: Int)) -> some View {
         let figure = NV.Font.inter(24, .bold, relativeTo: .title2)
         let unit = NV.Font.inter(14, .semibold, relativeTo: .footnote)
@@ -263,7 +262,8 @@ struct ShiftDial: View {
         }
         .tracking(-0.3).monospacedDigit()
         .lineLimit(1)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // Two short lines fit the ring at every standard size; at accessibility sizes they may shrink a little to fit.
+        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
         .animation(reduceMotion ? nil : Motion.settle, value: left.hours * 60 + left.minutes)
         .accessibilityElement(children: .ignore)
     }
