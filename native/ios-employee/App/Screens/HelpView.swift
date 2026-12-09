@@ -21,6 +21,12 @@ struct HelpView: View {
     }
 
     static let employee: [Topic] = [
+        // The everyday job first. The phone has no clock-in, so this says where it happens (usability audit, Dec 8, 2026).
+        Topic(id: "clock", title: "Clock in, take a break, clock out", glyph: "clock", steps: [
+            "Use the Clocker at work to clock in, start and end your break, and clock out.",
+            "Open Time to see what was recorded. It updates after each punch.",
+            "If a punch is missing, open Time and choose Add missed time. If one is wrong, choose that punch.",
+        ]),
         Topic(id: "confirm", title: "Confirm your week", glyph: "calendar", steps: [
             "Open Schedule and go to the week.",
             "Read your shifts. New and changed shifts stay marked until you’ve seen them.",
@@ -36,10 +42,20 @@ struct HelpView: View {
             "Choose the shift and follow the steps.",
             "The shift stays yours until your manager approves the change.",
         ]),
+        Topic(id: "pickUp", title: "Pick up a shift", glyph: "pickUp", steps: [
+            "Open Schedule and choose Open shifts. Choose a shift, then Claim shift.",
+            "When a teammate asks for cover, it shows in Requests under Shifts you can pick up.",
+            "The app says whether it’s yours right away or waits for your manager to confirm it.",
+        ]),
         Topic(id: "fixTime", title: "Change my hours", glyph: "fixTime", steps: [
             "Open Time and choose the punch.",
             "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.",
             "Choose Send for review. Your time stays as recorded until your manager approves the change.",
+        ]),
+        Topic(id: "availability", title: "Change when you can work", glyph: "availability", steps: [
+            "Open More, then Availability.",
+            "Choose One week or Usual week, then set the hours for each day.",
+            "Choose Save availability. Your manager sees it when making the schedule.",
         ]),
         Topic(id: "calendar", title: "Add shifts to your calendar", glyph: "calendar", steps: [
             "Open More, then Add shifts to your calendar.",

@@ -466,9 +466,11 @@ struct ScheduleProblem: View {
     let error: APIError
     /// Only Schedule shows the offline drawing; Time and Availability keep the plain panel.
     var drawing = false
+    /// What didn't load, in the worker's words: Time loads hours and Availability loads availability.
+    var failed = Text("Your schedule didn’t load.")
     var retry: () async -> Void
     var body: some View {
-        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), drawing: drawing, retry: retry)
+        LoadProblem(error: error, failed: failed, drawing: drawing, retry: retry)
     }
 }
 
