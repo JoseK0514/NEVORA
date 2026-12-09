@@ -352,7 +352,7 @@ struct QuickActions: View {
 
     private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
         ("Time off", "timeOff", .requests, "timeOff"), ("Can’t work", "cantWork", .requests, "callout"),
-        ("Swap shift", "swap", .requests, "swap"), ("Change my hours", "fixTime", .time, nil),
+        ("Swap shift", "swap", .requests, "swap"), ("Fix my time", "fixTime", .time, nil),
     ]
 
     private func go(_ item: (title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)) {

@@ -163,7 +163,7 @@ final class HomeUITests: XCTestCase {
             }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
-               ["Time off", "Can’t work", "Swap shift", "Change my hours"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
+               ["Time off", "Can’t work", "Swap shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
                 found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -248,9 +248,9 @@ final class HomeUITests: XCTestCase {
         try audit(app, "es-xxxl-alert", into: found)
 
         // The fourth quick action asks to change hours (Jose, Dec 7, 2026), stacked as a row at this size.
-        let change = reveal(app, el(app, "home.quick.3"), "Cambiar mis horas")
-        XCTAssertEqual(change.label, "Cambiar mis horas", "The quick action's words")
-        checkTarget(change, "Cambiar mis horas")
+        let change = reveal(app, el(app, "home.quick.3"), "Corregir mi tiempo")
+        XCTAssertEqual(change.label, "Corregir mi tiempo", "The quick action's words")
+        checkTarget(change, "Corregir mi tiempo")
         snapshot("home-es-xxxl-4-quick-actions")
         try audit(app, "es-xxxl-quick-actions", into: found)
         report(found, "home-es-xxxl-audit")
@@ -269,9 +269,9 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "Working with you").exists, "The coworkers heading")
         snapshot("home-en-0-top")
         try audit(app, "en-top", into: found)
-        let change = reveal(app, el(app, "home.quick.3"), "Change my hours")
-        XCTAssertEqual(change.label, "Change my hours", "The fourth quick action (Jose, Dec 7, 2026)")
-        checkTarget(change, "Change my hours")
+        let change = reveal(app, el(app, "home.quick.3"), "Fix my time")
+        XCTAssertEqual(change.label, "Fix my time", "The fourth quick action (Jose, Dec 7, 2026)")
+        checkTarget(change, "Fix my time")
         snapshot("home-en-0b-quick-actions")
 
         let review = reveal(app, el(app, "home.reviewWeek"), "The schedule alert's Review")
@@ -442,7 +442,7 @@ final class HomeUITests: XCTestCase {
         report(found, "home-time-off-audit")
     }
 
-    /// Spanish names a swap "intercambio" everywhere, next to "Cambiar mis horas", so the two don't read alike.
+    /// Spanish names a swap "intercambio" everywhere, next to "Corregir mi tiempo", so the two don't read alike.
     func test9SpanishSwapWord() throws {
         let app = launch(Self.spanish)
         try signIn(app)

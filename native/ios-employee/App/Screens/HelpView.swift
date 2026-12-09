@@ -55,7 +55,7 @@ struct HelpView: View {
             "Shifts from teammates come first: choose one, then Pick up. For a shift the owner posted, choose Claim, then Claim shift.",
             "The app says whether it’s yours right away or waits for your manager to confirm it.",
         ]),
-        Topic(id: "fixTime", title: "Change my hours", glyph: "fixTime", steps: [
+        Topic(id: "fixTime", title: "Fix my time", glyph: "fixTime", steps: [
             "Open Time and choose the punch.",
             "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.",
             "Choose Send for review. Your time stays as recorded until your manager approves the change.",

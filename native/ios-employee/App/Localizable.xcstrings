@@ -3052,16 +3052,6 @@
         }
       }
     },
-    "Change my hours": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar mis horas"
-          }
-        }
-      }
-    },
     "Change password": {
       "localizations": {
         "es": {
@@ -5708,6 +5698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Corrige antes de aprobar"
+          }
+        }
+      }
+    },
+    "Fix my time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir mi tiempo"
           }
         }
       }
