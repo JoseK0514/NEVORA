@@ -1,0 +1,188 @@
+# Owner round, December 8–9, 2026: hand-over
+
+Branch: `claude/owner-app` in `.claude/worktrees/owner-app`. It is local only: not pushed, not merged.
+Status: built and tested on the Simulator with fictional data; the last full run was cut short by a Mac restart, so one full 64-test run on the final commit is still owed before Jose's approval to merge. Nothing is pushed.
+
+Jose's instructions, Dec 8 at night:
+- "lets just do option B for now from the home v2"
+- "revise every single page and feature to upscale all of the things that are not clean, premium, or extremely
+  user-friendly and also we will implement dark mode across the app"
+- "make sure you take decisions for me and keep this going, test this once done on the ios simulator e2e, there is zero
+  error tolerance margin finish means done and waiting for my approval to merge when i return"
+
+## Decisions (made by recommendation while Jose slept)
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | Owner Home is mock v2, Direction B: the green Today card ("2 / 4 clocked in", faces ringed by status, one alert), then "For you today". | Jose's pick. |
+| D2 | The figure counts shifts: clocked in or on break, over today's shifts. A person clocked in with no shift is said in words under it. | "5 / 4" would read as an error. |
+| D3 | The alert names only the first person who needs a look (not in yet, then no clock-in, then late). Others become "1 more needs a look". The full list is on Schedule's day view, which the card opens. | The v2 mock: "only the problem worth a look". |
+| D4 | "For you today" order: time off, swaps and can't work, time fixes, open shift claims, late checklists (amber, someone's waiting), then publish this week, approve timecards, next week, set up the Clocker (teal, the Owner's own jobs). | People waiting come first. |
+| D5 | "Approve timecards" counts last week's cards that can be approved, with their hours, and opens Timecards on last week. | Owners approve a week once it's over. |
+| D6 | "Build next week" shows from Thursday when next week has no shifts; "Publish next week" shows from Thursday when it has unpublished shifts. | Earlier is noise. Thursday leaves time to post the week. |
+| D7 | The This week day chart, the "Clocked in now" card and the "Needs you" card are gone from Home. | Jose rejected the bars. The Today card and the list cover the rest. |
+| D8 | Help (?) on every Owner tab: Home (all topics), Schedule (publish), Requests (requests), Team (add an employee), More (all topics). | Parity with Employee. |
+| D9 | Today's card opens Schedule in the day view on today. | "See today on Schedule" should land on today, not the week. |
+| D10 | The faces grow with text size (scaled metric). They are not capped. | House rule: never cap Dynamic Type. |
+| D11 | The Owner band keeps the approved day light at every hour; it does not follow the time of day. | Tried and reversed in the final run: the morning light's lighter top put white text on Schedule's week card under 4.5:1 at the largest size, and the design system says Owner screens show the day band. Employee keeps its time-of-day band. |
+| D12 | Form sheets ask "Discard your changes?" before closing with typed changes, and block swipe-down while dirty. What a sheet fills in itself (a single location, a suggested ID, the date) is not a change. | Audit findings 20 and 21: closing threw typed work away. |
+| D13 | "Build the whole week" asks first when the target location has draft shifts. | It can move or remove drafts in one tap. |
+| D14 | Setup checklist's "Not now" is renamed "Hide this list". | It never came back, so "Not now" promised something untrue. |
+| D15 | Two names read "Luis Ortiz and Pedro Santiago" (system list format, "y" in Spanish); more read "A, B and N more". | Audit finding 30. |
+
+## Changes by screen
+
+**Home** (`OwnerHome.swift`, `OwnerTodayCard.swift`, `OwnerHomeCards.swift`)
+- A green Today card replaces the glass strip, the "Needs you" card, "Clocked in now" and the This week chart:
+  - "2 / 4 clocked in" with the next start time.
+  - Faces ringed green (working), amber (needs a look) or soft white (later or done), with "Sofía on break" under them.
+  - One alert, for example "Pedro Santiago isn't in yet / Shift started 9:00 AM · Plaza Las Américas", plus "N more need a look".
+  - A footer that opens today in Schedule's day view.
+  - Designed states: skeleton, failed ("Today didn't load." with Try again), no shifts today, new company.
+- "For you today" is an ordered list with amber bars (people waiting) and teal bars (the Owner's own jobs), count capsules (read by VoiceOver as the row's value) and chevrons. When nothing is waiting it says "You're all caught up".
+- Help (?) in the top bar.
+- "Hide this list" hugs its words, centred under the setup steps. At full card width the contrast audit measured it as failing.
+
+**Schedule**
+- Opens in the day view on a given day from Home.
+- The week card on the band is a darker well (black at 16%) instead of the white hero glass. The glass lifted the band under the white day numbers below 4.5:1 once the card scrolled into the band's lighter top, at the largest text size. The edge is the same.
+- Help topic "publish".
+- Day / Week / People segments are 44 pt tall.
+- Shift rows wrap their chips.
+- Overnight ranges say +1 day, in the rows, the day grid, its drag label and VoiceOver.
+- The empty-week and draft button pairs sit side by side or stack, without ViewThatFits.
+- Fill the week asks before rebuilding drafts.
+- The shift editor asks before discarding changes.
+
+**Requests**
+- Help topic "requests".
+- Time-fix ranges and conflict lists say +1 day.
+- At accessibility sizes, Approve and Decline stack.
+
+**Team**
+- Help topic "team".
+- Add person and Edit details ask before discarding changes.
+- VoiceOver announces each outcome.
+- Initials and the filter button use dark-safe teal.
+- Availability deadline buttons always stack. Side by side, "Change deadline" doesn't fit its half on a phone.
+
+**More and its pages**
+- Help in the top bar.
+- Timecards:
+  - Opens on a given week from Home.
+  - Chips wrap.
+  - Overnight entries say +1 day.
+- Checklists: the detail shows a skeleton or a load problem, the weekday chips wrap instead of shrinking, and the remove-item minus has no grey circle.
+- Clocker setup: a skeleton while locations load.
+- QR wells (Clocker and invite): white only behind the code.
+- Plan: Terms and Privacy wrap.
+
+**Help**: five new Owner topics (Fill the week, open shifts, checklists, Clocker tablet, QR invite). "Approve timecards" now starts from Home.
+
+**Dark mode**
+- The Owner screens use NV tokens throughout. Raw white is left only on the teal band, deep-teal cards and solid fills.
+- Fixed: teal text that went too dark (`tealPress` used as text) on the count capsules, Team initials and the filter button; the QR "hidden" note.
+
+## Tests
+
+Every run is one test at a time on Simulator 7A4BED69 (iPhone, iOS Simulator), through the shared heavy queue, against
+fictional local stand-ins (Costa Café, Ana Costa and her team). No real backend, no real notifications or email. Each
+test starts with a fresh stand-in, a fresh install and light appearance. Every test also checks that no fixture password
+or token shows up in its logs, attachments or stand-in output ("leaks"); all runs below had 0.
+
+**Final run 1, build `home6` = commit 08553c0c1 (fin):** stopped by me at 47 of 64, 43 passed, 4 failed: two Phase 3
+Employee tests (the Help and support stale-position reading, and a Simulator "No such process" launch error), Phase 4
+test1 (a "6 AM" label under the tab bar's soft edge, now listed apart) and Phase 4 test4 (white text on the morning
+band under 4.5:1, which led to keeping Owner on the day band, commit 5e431706e).
+
+**Final run 2, build `home7` = commit 5e431706e (fin2):** cut off by the Mac restart at 35 of 64, 33 passed, 2 failed:
+Phase 2 test7 (a tap under the navigation bar reached Back; test fix in the next commit, not yet run) and Phase 2
+test18 (the Kit checklist race, fixed on `claude/ios-phase1`). Not reached: the rest of Phase 2 (test19 on), Phase 3,
+InviteCode, Phase 4 Schedule and Team, Plan, CloseCompany and Home test8/test9.
+
+**Still to do after the restart:** build the final commit and run all 64 (list `final.list`), then rerun any failure
+alone. Scripts, stubs, lists, summaries and the failed runs' logs are copied to
+`~/nevora-owner-app-scratch-2026-12-09/` (the scratchpad doesn't survive a restart). Expect Phase 2 test18 to flake
+until the Kit fix is merged.
+
+| Suite | Tests | What they cover |
+|---|---|---|
+| OwnerHomeUITests | 9 | Busy day, new company, Spanish at the largest text size, quiet day, Today fails, late week, dark mode, morning and night light, every Owner tab in dark mode |
+| OwnerScheduleUITests | 5 | Week navigation, draft create and edit, copy, review and publish, states, Spanish at the largest size |
+| OwnerRequestsUITests | 3 | English, Spanish at the largest size, schedule didn't load |
+| Phase2OwnerUITests | 19 | Cover and history, timecards, sign-in help, availability, export, time off, own changes, open shifts, Fill the week, Clocker setup, checklists, offline punches, Spanish at the largest size for each |
+| Phase3UITests | 6 | Links, Face ID cover, Spanish at the largest size, Owner banner, chrome tour, widgets |
+| Phase4InviteCodeUITests | 3 | Show and leave, not available, Spanish at the largest size |
+| Phase4ScheduleUITests | 4 | Drag, resize and undo, Spanish drag, refusals, largest text keeps the list |
+| TeamTabUITests, TeamAccessibilityUITests | 4 | Team flows and audits, English and Spanish at the largest size |
+| PlanUITests | 8 | Paused, trial, team larger than the plan, web billing, closing with an App Store subscription, Spanish |
+| CloseCompanyUITests | 3 | English, close now, Spanish at the largest size |
+
+Every screen a test visits runs Apple's accessibility audit (contrast, clipped text, hit areas, labels, Dynamic Type).
+Any issue fails the test, except the known false readings each suite lists apart with a reason: text under the tab
+bar's material or its soft scroll edge, text under the top band, the hidden NEVORA wordmark, the white greeting on the
+band, disabled controls and one-line fields that scroll their text.
+
+**How we got there**
+
+| Run | Build | Result | What it found |
+|---|---|---|---|
+| f1 | home4 | 49 of 62 passed | 13 failures, below |
+| f2 | home5 | 9 of 15 | The 13 again plus the 2 new Home tests |
+| f3 | home6 | 6 of 7 | |
+| f4 | home6 | 1 of 1 | Open shifts, after the stand-in fix |
+
+What the 13 failures were, and the fix:
+- App:
+  - "Hide this list" failed the contrast audit twice. It's now built like Schedule's Add shift.
+  - The week card's white day numbers dropped below 4.5:1 over the band's lighter top at the largest size. The card is now a darker well.
+  - "Change deadline" was reported clipped side by side. The buttons now always stack.
+  - The Day grid range could be cut in a narrow column. It now wraps.
+- Tests that still described the old Home:
+  - The claim row's label and count.
+  - A "no zero" check that tripped on "Dec 10".
+- Tests or stand-ins tied to the clock (the runs went from midnight to 4 AM):
+  - Pedro's open punch started at 9:00 AM today, still in the future, so the app rightly refused a clock-out. The stand-in now starts it two hours ago.
+  - The stand-in's schedule said today was Dec 8, so a shift was posted for yesterday and refused. It now computes today in Puerto Rico time.
+- Test order:
+  - The drag test checked the 7:00 shift before scrolling to it. Home's status card and the Open shifts row now sit above the grid.
+  - It now audits the grid at rest first, then scrolls.
+- Contrast near the tab bar: text just above the floating bar sits under its soft scroll edge, so the audits now list it apart.
+- Checklists, test 19: two quick pulls cancelled the first refresh, and the app showed "You're offline".
+  - The test now pulls once.
+  - The app bug (any cancelled request reads as offline) predates this round. The main session fixed it in Kit on `claude/ios-phase1`.
+
+Screenshots and audits for each run: `/private/tmp/claude-501/s/241585147907/scratchpad/ow/runs/<run>-<Suite>-<test>.att/`
+(scratch space on this Mac, not in the repo).
+
+## Not done or not verified
+
+- **Not run:**
+  - The Employee suites. This round changed only Owner screens, with no shared kit changes.
+  - A real backend: every run used fictional local stand-ins.
+  - VoiceOver by hand.
+  - Reduce Motion in a full pass.
+  - Accessibility text sizes other than the largest.
+  - Any device other than the one Simulator.
+- **After the merge with `claude/ios-phase1`:**
+  - Rerun the Owner suites on the combined build. Expect a one-line conflict in MoreView (Help) and possible overlap in HelpView.
+  - Switch the three loading placeholders (`OwnerScheduleView`, `OwnerRequestsView` subtitle, `TeamViews`) to `HeroTitle(reserveSub: true)`.
+  - Add the `sheet.pinned` rule to the Owner audit helpers.
+  - AppearanceRow on Owner More.
+- **Needs Codex:**
+  - The asks in `docs/handoffs/2026-12-08-owner-dashboard-codex.md`: minutes since start for people not in yet, claims waiting in Today, a timecard summary, labour cost once there are pay rates.
+  - An endpoint to edit a checklist.
+- **Open design points:**
+  - Cover requests on Home ("Decide it in Requests") still have no link.
+  - Team initials keep their shrink-to-fit. They're decorative and hidden from VoiceOver.
+  - The week card's darker well departs from the hero glass on purpose, for contrast; Jose may want to see it.
+- **Phase 3, Employee links (Employee More):** in the final run its audit flagged the "Help and support" heading for
+  contrast. The heading is black on white, and the flagged position was 20 pt below where it showed, so the audit read the
+  page while it was still moving. This branch doesn't change Employee screens. More changes a lot on `claude/ios-phase1`,
+  so the main session reruns Phase 3 on the merged code and owns any fix. The test passed in the first full run.
+- **Phase 2 test 18, stopped checklist stays in the list (intermittent):** after Stop, the store's reload and the
+  list page's own load go out together, and an older reply could overwrite the newer one. The race is in Kit's
+  `OwnerChecklistsStore.load()`; the main session fixed it on `claude/ios-phase1`: only the newest read writes the
+  day, the same rule went into TimeOffStore and ShiftChangeStore, and a new Kit test covers it. This branch doesn't have
+  the fix until the merge, so test 18 can still fail here now and then.
+- **Pull-to-refresh on Checklists:** it sometimes cancels its own request. The Kit fix keeps the list instead of saying offline, but a pull can still do nothing that time. The main session may detach the refresh.

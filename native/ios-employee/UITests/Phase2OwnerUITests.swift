@@ -116,7 +116,20 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 15), what)
         for _ in 0..<6 where !element.isHittable { app.swipeUp() }
         clearOfBar(app, element)
+        clearOfTop(app, element)
         element.tap()
+    }
+
+    /// Scrolls down a little while the control sits just under the navigation bar: a tap there can reach Back, whose
+    /// touch area reaches below the bar (seen after Back restored a scrolled page in Spanish at the largest size).
+    private func clearOfTop(_ app: XCUIApplication, _ element: XCUIElement) {
+        let bar = app.navigationBars.firstMatch
+        guard bar.exists else { return }
+        for _ in 0..<3 where element.frame.midY < bar.frame.maxY + 30 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
     }
 
     /// Scrolls until the control sits clear of the floating tab bar, which otherwise takes a tap on its lower edge.
