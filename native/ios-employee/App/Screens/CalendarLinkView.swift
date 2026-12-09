@@ -222,7 +222,7 @@ struct CalendarLinkRow: View {
             })
         }
         .buttonStyle(RowPressStyle())
-        .card(padding: 0)
+        .rowCard()
         .accessibilityIdentifier("more.calendar")
     }
 }

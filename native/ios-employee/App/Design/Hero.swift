@@ -289,6 +289,57 @@ struct RowDivider: View {
     var body: some View { Rectangle().fill(NV.Color.line).frame(height: 1).padding(.leading, inset).transition(.inPlace) }
 }
 
+/// A time range as a row's title: one line when it fits; when it can't (the largest text, Spanish "a. m."), it breaks
+/// after the dash, "9:00 a. m. –" over "5:00 p. m.", instead of leaving the dash alone on a line between the two times.
+struct RangeTitle: View {
+    let start: String
+    let end: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: start + Format.rangeDash + end).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            Text(verbatim: start + "\u{00A0}–\n" + end).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// True inside a `CardGroup`, so a row that would draw its own card leaves the card to the group.
+    @Entry var inCardGroup = false
+}
+
+/// Rows that belong together in one card, split by hairlines at the row text, instead of a stack of one-row cards
+/// (DESIGN.MD "facts between hairlines"). A row that hides itself (Face ID on a phone without it) leaves no gap or
+/// hairline behind.
+struct CardGroup<Content: View>: View {
+    var dividerInset: CGFloat = NV.Space.inset + 48
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { RowDivider(inset: dividerInset) }
+                    row
+                }
+            }
+        }
+        .environment(\.inCardGroup, true)
+        .card(padding: 0)
+    }
+}
+
+/// A row's own card, or none inside a `CardGroup`.
+struct RowCard: ViewModifier {
+    @Environment(\.inCardGroup) private var grouped
+    func body(content: Content) -> some View {
+        if grouped { content } else { content.card(padding: 0) }
+    }
+}
+
+extension View {
+    func rowCard() -> some View { modifier(RowCard()) }
+}
+
 /// 36 pt tinted circle. Grey by default; colour only when it means something (mock `.ico`).
 struct RowGlyph: View {
     let name: String

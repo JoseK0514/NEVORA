@@ -24,19 +24,23 @@ struct MoreView: View {
                            email: details.map { $0.email.isEmpty ? nil : $0.email } ?? me.profile.email,
                            phone: details.map { $0.phone.isEmpty ? nil : $0.phone } ?? me.profile.phone,
                            pendingEmail: details?.pending?.email, edit: { editing = $0 })
-            PasswordRow { changingPassword = true }
-            FaceIDRow()
-            NavigationLink { AvailabilityView(store: availability) } label: {
-                CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey)
-                })
+            // Related rows share a card, split by hairlines: signing in, then your work week (no stack of one-row cards).
+            CardGroup {
+                PasswordRow { changingPassword = true }
+                FaceIDRow()
             }
-            .buttonStyle(RowPressStyle())
-            .card(padding: 0)
-            .accessibilityIdentifier("more.availability")
-            CalendarLinkRow()
-            NotificationsRow(owner: false)
-            LockScreenShiftRow()
+            CardGroup {
+                NavigationLink { AvailabilityView(store: availability) } label: {
+                    CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("more.availability")
+                CalendarLinkRow()
+                NotificationsRow(owner: false)
+                LockScreenShiftRow()
+            }
             AccountSections(employeeId: me.employee.id, howTo: .employee)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
@@ -207,7 +211,7 @@ struct PasswordRow: View {
             })
         }
         .buttonStyle(RowPressStyle())
-        .card(padding: 0)
+        .rowCard()
         .accessibilityIdentifier("more.password")
     }
 }
