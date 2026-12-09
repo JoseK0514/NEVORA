@@ -2,7 +2,17 @@
 
 Scope: the **Employee** role of the SwiftUI app in `native/ios-employee`, at `claude/ios-phase1` commit c62e7d197 (Home shift dial). Owner screens are out of scope. This is a report only. Nothing in the app was changed.
 
-**Status: version 1, from the code.** Every row below was read and confirmed in the source on this branch, at the cited line. The "Seen" column says whether a screenshot backs it yet. Screen captures run at the load the Mac allows, and the shared heavy-job queue paces them. Later commits add the screenshot paths, plus any defects that only show at runtime.
+**Status: final for this session (35 rows).** I read and confirmed every row in the source on this branch, at the cited line. The "Seen" column says whether a screenshot backs it. The main session took over the screen pass when the work was consolidated to cut the Mac's load, so this session stopped early.
+
+**What was run:**
+- Sign-in on the iPhone SE (3rd gen) simulator, iOS 27, in English at the default text size, against the local fictional `profile_stub.py`. That gave three screenshots: the empty form, the keyboard up, and the error banner.
+
+**What was not run, and the main session's screen pass owns it:**
+- Home and every tab past sign-in. My unsigned simulator build couldn't keep its session: the stub accepted sign-in, then the app signed out. The likely cause is keychain access without code signing. The fix, a build with `CODE_SIGN_IDENTITY=-`, was stopped when the work was consolidated.
+- Spanish, AX5, Pro Max, Reduce Motion and screen recordings of motion. The motion rows come from the code alone.
+- The loading, empty, offline and success states at runtime.
+
+The "Check your connection" banner in `se-en-signin-error.png` comes from that build problem, not from the app's design. It's included only as a picture of the error banner.
 
 Paths are relative to `native/ios-employee/`. Screenshots are saved in `docs/product/employee-defects-2026-12-08/`.
 
@@ -44,6 +54,7 @@ Column key:
 | E-22 | Time off sheet: From/To and the "Part of the day" toggle | es · AX5 | The From/To `FormTime` pair stays side by side at every size, and the capsule toggle's "Parte del día" wraps inside the pill, which breaks the no-wrapping-pills rule. | code | `App/Screens/TimeOffSheets.swift:130-134, 271-276` | At accessibility sizes, use `InlineOrStacked` for From/To, and stack the toggle's options. |
 | E-23 | Fix request (correction) and time-off sheets: label + picker rows | both · AX5 | The label, `Spacer` and picker share an `HStack` with no accessibility fallback, so long location names get cut. | code | `App/Screens/CorrectionSheet.swift:85-95`; `App/Screens/TimeOffSheets.swift:286-295` | Wrap them in `InlineOrStacked`. |
 | E-24 | More → Availability, the mode switch | both · any (AX5 truncates) | It uses the system `.segmented` picker (SF font, system look), unlike the custom segments on Requests and Time off. "Semana habitual" truncates at AX sizes. | code | `App/Screens/AvailabilityView.swift:29-34` | Reuse the Requests segment component, which can stack at accessibility sizes. |
+| E-34 | Sign-in (and every other `FieldBox` form: first setup, sign-in help) | both · any | The focused field keeps its grey 1 pt edge, so nothing shows which field has focus. `FieldBox` declares `@FocusState focused` but never binds it, and the stroke never turns teal, although its doc comment says "teal when focused". | `se-en-signin-keyboard.png` | `App/Screens/SignInView.swift:407-427` | Pass the focus in (or bind `.focused($focused)` on `content`), and stroke with `NV.Color.teal`, 2 pt, while focused. Animate it with `.motion(Motion.settle, value: focused)`. |
 | E-25 | Checklists row: due time + status chip | both · AX5 | The due text and `StatusChip` share an `HStack` with no accessibility fallback, so they crowd or truncate. | code | `App/Screens/ChecklistViews.swift:228-232` | Wrap them in `InlineOrStacked`. |
 
 ## Low
@@ -57,6 +68,7 @@ Column key:
 | E-30 | Requests, the skeleton date tile | both · any | Radius 11, not `.continuous`, unlike the real `DateKey` it stands in for, so the corner shape changes on load. | code | `App/Screens/RequestsView.swift:424` (vs `:377`) | Match `DateKey`'s radius and `.continuous`. |
 | E-31 | Danger buttons (sign out, delete account) | both · any | `DangerButtonStyle` scales on press, though full-width buttons shouldn't (`Theme.swift:132`). It also lacks Primary's vertical padding, so it's shorter than the primary button beside it. | code | `App/Screens/AccountSheets.swift:431-446` | Use the same press feedback (opacity) and padding as `PrimaryButtonStyle`. |
 | E-32 | More, the language hint | es · any | "Cambia el idioma de la app en Configuración" uses the English word "app". The allowed list is NEVORA, Clocker and Wi‑Fi. | code | `App/Screens/MoreView.swift:290` | Use "Cambia el idioma de NEVORA en Configuración". |
+| E-35 | Sign-in with the keyboard up | both · default, SE | On SE the keyboard covers "Remember me" and the Sign in button, and the card doesn't scroll up to keep the action in view. Return still submits, so the problem is how it looks, not whether it works. | `se-en-signin-keyboard.png` | `App/Screens/SignInView.swift` (form ScrollView) | When the password field has focus, `scrollTo` the submit button (a `ScrollViewReader` keyed on `focus`). Or tighten the header on compact heights. |
 | E-33 | Home, the tab glow / misc | both · Reduce Motion | Raw `.animation(...)` calls bypass the `.motion` helper. They are fades only, so the risk is low, but they are inconsistent. | code | `App/Screens/HomeView.swift:384`; `App/Screens/SignInView.swift:215`; `App/Screens/RequestsView.swift:220` | Use `.motion(_:value:)`. |
 
 ## Recurring patterns
