@@ -89,13 +89,14 @@ struct HomeView: View {
     }
 }
 
-/// The current or next shift: when in large figures, then the day, role and place on one line, then whether the week
-/// is final, then the way into the schedule.
+/// The current or next shift: the dial and the facts beside it, who works with you, whether the week is final, then
+/// Add to Calendar and the way into the schedule.
 struct NextShiftCard: View {
     let home: Home
     /// Coworkers for the shift come from Home's store; without one the card shows the shift alone.
     var store: HomeStore? = nil
     var open: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shift = home.currentShift ?? home.nextShift
@@ -109,56 +110,84 @@ struct NextShiftCard: View {
                         .frame(minHeight: 24)
                 }
             }
-            VStack(alignment: .leading, spacing: 16) {
-                if let shift {
-                    if !live, let start = shift.interval(timeZone: home.timeZone)?.start {
-                        StartsIn(start: start)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: Format.timeRange(shift.startTime, shift.endTime))
-                            .font(NV.Font.inter(26, .bold, relativeTo: .title)).tracking(-0.5).monospacedDigit()
-                            .foregroundStyle(NV.Color.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
-                            .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
-                        Text(verbatim: Dotted.join([shift.positionName, shift.locationName]))
-                            .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
-                        if shift.designatedLead {
-                            Label { Text("Lead for this shift") } icon: { Icon("lead", size: 15) }
-                                .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).padding(.top, 4)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("home.shiftDetails")
+            if let shift {
+                // The dial beside the facts (Jose, Dec 8, 2026); at accessibility sizes the dial sits above them.
+                (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))) {
+                    ShiftDial(shift: shift, live: live, timeZone: home.timeZone)
+                    facts(shift)
+                }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 20)
+                // The dial, then who's with you, then the actions: three bands split by hairlines, one rhythm.
+                Rectangle().fill(NV.Color.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
+                VStack(alignment: .leading, spacing: 16) {
                     if let store { CoworkersList(store: store, shift: shift) }
-                } else {
+                    unpublished
+                }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 12)
+                ShiftActions(shift: shift, timeZone: home.timeZone, open: open)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("No upcoming shifts").font(NV.Font.title).foregroundStyle(NV.Color.ink)
                         Text("New shifts show up here once they’re published.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                     }
                     .accessibilityElement(children: .combine)
+                    unpublished
+                    Button(action: open) { Text("View schedule") }
+                        .buttonStyle(QuietButtonStyle())
+                        .accessibilityIdentifier("home.shift")
                 }
+                .padding(.horizontal, NV.Space.inset).padding(.top, 8).padding(.bottom, NV.Space.inset)
             }
-            .padding(.horizontal, NV.Space.inset).padding(.top, 8).padding(.bottom, shift == nil ? 0 : 12)
-            if let shift {
-                // Add to Calendar is a row of the card, between hairlines, not another pill beside View schedule.
-                RowDivider().padding(.trailing, NV.Space.inset)
-                CalendarRow(shift: shift, timeZone: home.timeZone)
-                RowDivider().padding(.trailing, NV.Space.inset)
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                if !home.unpublishedLocations.isEmpty {
-                    InsetNote(icon: "info", title: Text("Not published yet at \(ListFormatter.localizedString(byJoining: home.unpublishedLocations))"),
-                              detail: Text("Shifts there can still change."))
-                }
-                Button(action: open) { Text("View schedule") }
-                    .buttonStyle(QuietButtonStyle())
-                    .accessibilityIdentifier("home.shift")
-            }
-            .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, NV.Space.inset)
         }
         .card(padding: 0)
     }
+
+    private var large: Bool { typeSize.isAccessibilitySize }
+
+    /// Starts and Ends, each a small caption over the time, then the day and length and the role and place: one element
+    /// for VoiceOver, as before the dial. Two labelled times read cleaner beside the dial than a range that wraps.
+    private func facts(_ shift: Shift) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                time(Text("Starts"), shift.startTime)
+                time(Text("Ends"), shift.endTime)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
+                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: Dotted.join([shift.positionName, shift.locationName]))
+                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .fixedSize(horizontal: false, vertical: true)
+                if shift.designatedLead {
+                    Label { Text("Lead for this shift") } icon: { Icon("lead", size: 15) }
+                        .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).padding(.top, 4)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.shiftDetails")
+    }
+
+    private func time(_ caption: Text, _ hhmm: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
+            Text(verbatim: Format.time(hhmm))
+                .font(NV.Font.inter(20, .bold, relativeTo: .title3)).tracking(-0.3).monospacedDigit()
+                .foregroundStyle(NV.Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var unpublished: some View {
+        if !home.unpublishedLocations.isEmpty {
+            InsetNote(icon: "info", title: Text("Not published yet at \(ListFormatter.localizedString(byJoining: home.unpublishedLocations))"),
+                      detail: Text("Shifts there can still change."))
+        }
+    }
+
 }
 
 /// "Now": a live green dot with a slow pulse and the word in ink2, no pill (DESIGN.MD status rule). No pulse under Reduce Motion.
@@ -172,7 +201,8 @@ struct LiveChip: View {
             Text("Now").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.ink2)
         }
         .frame(minHeight: 24)
-        .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } } }
+        // Two pulses to say "live", then still: a dot that never stops reads as an alert, and keeps the screen busy.
+        .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatCount(2, autoreverses: false)) { pulse = true } } }
     }
 }
 

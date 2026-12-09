@@ -375,4 +375,43 @@ final class HomeUITests: XCTestCase {
         try audit(app, "es-xxxl-two-items-2", into: found)
         report(found, "home-two-items-es-xxxl-audit")
     }
+
+    /// The dial while on shift: "On shift now" with the live dot, and the centre counts down to the end. English.
+    func test6DialOnShift() throws {
+        mode("live")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let ends = el(app, "home.endsIn")
+        waitFor(ends, "The end countdown")
+        XCTAssertTrue(ends.label.hasPrefix("Ends in 3\u{00A0}h") || ends.label.hasPrefix("Ends in 4\u{00A0}h"), "Ends in: \(ends.label)")
+        XCTAssertFalse(el(app, "home.startsIn").exists, "No start countdown once the shift is under way")
+        XCTAssertTrue(text(app, containing: "On shift now").exists, "The live header")
+        waitFor(text(app, containing: "Sofía M."), "The first coworker")
+        snapshot("home-en-7-dial-on-shift")
+        try audit(app, "en-dial-on-shift", into: found)
+        report(found, "home-dial-on-shift-audit")
+    }
+
+    /// The dial three days ahead: no countdown, the day in the centre instead; Spanish at the largest text, where the
+    /// dial sits above the facts and the two actions stack.
+    func test7DialLaterSpanishLargestText() throws {
+        mode("later")
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        let details = el(app, "home.shiftDetails")
+        waitFor(details, "The shift")
+        XCTAssertFalse(el(app, "home.startsIn").exists, "No countdown three days ahead")
+        snapshot("home-es-xxxl-7-dial-later")
+        try audit(app, "es-xxxl-dial-later", into: found)
+        let calendar = reveal(app, el(app, "home.addToCalendar"), "Añadir al calendario")
+        checkTarget(calendar, "Añadir al calendario")
+        let schedule = reveal(app, el(app, "home.shift"), "Ver horario")
+        checkTarget(schedule, "Ver horario")
+        XCTAssertGreaterThan(schedule.frame.minY, calendar.frame.maxY - 1, "The two actions stack at this size")
+        snapshot("home-es-xxxl-8-dial-later-actions")
+        try audit(app, "es-xxxl-dial-later-actions", into: found)
+        report(found, "home-dial-later-es-xxxl-audit")
+    }
 }

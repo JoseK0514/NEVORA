@@ -11882,6 +11882,36 @@
         }
       }
     },
+    "ends in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "termina en"
+          }
+        }
+      }
+    },
+    "starts in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "empieza en"
+          }
+        }
+      }
+    },
+    "Ends in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina en %@"
+          }
+        }
+      }
+    },
     "Starts in %@": {
       "localizations": {
         "es": {
