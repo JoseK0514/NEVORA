@@ -1,7 +1,7 @@
 # Owner round, December 8–9, 2026: hand-over
 
 Branch: `claude/owner-app` in `.claude/worktrees/owner-app`. It is local only: not pushed, not merged.
-Status: built and tested on the Simulator with fictional data; the last full run was cut short by a Mac restart, so one full 64-test run on the final commit is still owed before Jose's approval to merge. Nothing is pushed.
+Status: built and tested on the Simulator with fictional data. The full 64-test run on the final commit passed 62; one failure was the test stand-in (fixed, passes alone), and Phase 2 test19 still fails on a cancelled refresh outside this branch's changes (see below). Waiting for Jose's approval to merge. Nothing is pushed.
 
 Jose's instructions, Dec 8 at night:
 - "lets just do option B for now from the home v2"
@@ -100,7 +100,18 @@ Phase 2 test7 (a tap under the navigation bar reached Back; test fix in the next
 test18 (the Kit checklist race, fixed on `claude/ios-phase1`). Not reached: the rest of Phase 2 (test19 on), Phase 3,
 InviteCode, Phase 4 Schedule and Team, Plan, CloseCompany and Home test8/test9.
 
-**Still to do after the restart:** build the final commit and run all 64 (list `final.list`), then rerun any failure
+**Final run 3, after the restart, build of commit ae3bff10f (fin3), Dec 9:** 64 of 64 ran, 62 passed, 2 failed, every
+test audited, no watchdog, no password leaks. Tests 7 and 18 passed.
+- Phase 2 test9 (Owner's own changes): the stand-in named the open punch by a start time rounded to the quarter hour
+  before now, and the run crossed 9:00 AM between saving the clock-out and checking it, so the punch changed id and
+  read as open again. The stand-in now fixes the start once per process; test9 then passed alone (f6).
+- Phase 2 test19 (checklists, an older backend): failed in fin3 and again alone (f6). After pull-to-refresh the stand-in
+  answers 404, but the screen shows "You're offline", so the refresh is cancelled in the app and APIClient reports
+  the cancellation as offline. More, Manage and the Checklists list are unchanged on this branch. Kit's
+  `.cancelled(previous:)` fix on `claude/ios-phase1` would keep the previous state, so the test would still not see
+  "Checklists aren't ready yet": why the refresh is cancelled on that screen needs a look on the merged code.
+
+**Earlier, before the restart:** build the final commit and run all 64 (list `final.list`), then rerun any failure
 alone. Scripts, stubs, lists, summaries and the failed runs' logs are copied to
 `~/nevora-owner-app-scratch-2026-12-09/` (the scratchpad doesn't survive a restart). Expect Phase 2 test18 to flake
 until the Kit fix is merged.
