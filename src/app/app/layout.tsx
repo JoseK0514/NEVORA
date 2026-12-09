@@ -77,6 +77,7 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 import { AppShell } from "@/components/app-shell";
 import { BEntrance } from "@/components/b-entrance";
+import { BandLightClock } from "@/components/band-light";
 import { LeaveStaffingProvider } from "@/components/leave-staffing/use-leave-staffing";
 import { NevoraFailureNotice } from "@/components/leave-staffing/failure-notice";
 import { readNotificationConfig } from "@/lib/notifications/config";
@@ -175,6 +176,8 @@ export default async function PlatformLayout({ children, sheet }: { children: Re
       <PasskeyOffer />
       {/* Review B6 (NV-326): the B entrance plays on the first page of a session only. */}
       <BEntrance />
+      {/* Dec 9, 2026 (web catch-up, gap 1): an Employee's or Lead's band follows the time of day, as on the iPhone. */}
+      {["EMPLOYEE","LEAD"].includes(session.role) ? <BandLightClock /> : null}
     </AppShell>}>{children}</CommerceRecoveryBoundary></PortalLangProvider>
   );
 }
