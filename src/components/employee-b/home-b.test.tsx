@@ -26,10 +26,19 @@ const props = (patch: Partial<HomeBProps> = {}): HomeBProps => ({snapshot: snaps
 const draw = (patch: Partial<HomeBProps> = {}) => renderToStaticMarkup(<EmployeeHomeB {...props(patch)}/>);
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/[  ]/g, ' ').replace(/\s+/g, ' ');
 
-it('gaps G53: the shift card announces the range once and keeps its visual dash with the first time', () => {
-  const html = draw(), time = html.slice(html.indexOf('class="eb-shift__time"'), html.indexOf('</p>', html.indexOf('class="eb-shift__time"')));
-  expect(time).toContain('<span class="b-sr">9:00 AM to 5:00 PM</span>');
-  expect(time).toContain('<span class="eb-nb" aria-hidden="true"><time dateTime="2026-11-18T13:00:00Z">9:00 AM</time> –</span> <span class="eb-nb" aria-hidden="true"><time dateTime="2026-11-18T21:00:00Z">5:00 PM</time></span>');
+it('web catch-up: the feature card says Starts and Ends with their times, speaks the countdown once and draws the dial hidden', () => {
+  const html = draw(), card = html.slice(html.indexOf('id="b-home-shift"'), html.indexOf('</section>', html.indexOf('id="b-home-shift"')));
+  expect(html).toContain('<section class="b-card b-feature" id="b-home-shift"');
+  expect(card).toContain('<h2 id="b-home-shift-h">Next shift</h2><span class="eb-fe__when">Tomorrow</span>');
+  expect(card).toMatch(/<span class="eb-fe__cap">Starts<\/span><time dateTime="2026-11-18T13:00:00Z">9:00[\s\u00a0\u202f]AM<\/time>/);
+  expect(card).toMatch(/<span class="eb-fe__cap">Ends<\/span><span><time dateTime="2026-11-18T21:00:00Z">5:00[\s\u00a0\u202f]PM<\/time><\/span>/);
+  // Read at 6 PM the day before: 15 hours to go, said once for screen readers; the dial and its centre are hidden.
+  expect(card).toContain('<p class="b-sr">Starts in 15\u00a0h</p>');
+  expect(card).toContain('<div class="eb-dial" aria-hidden="true">');
+  expect(card).toContain('<p class="eb-fe__day">Wed, Nov 18 · 8\u00a0h</p>');
+  expect(card).toContain('Working with you');
+  expect(card).toMatch(/<button type="button" aria-label="Add the shift on Wed, Nov 18 to your calendar">/);
+  expect(card).toContain('href="/app/schedule?week=2026-11-16&amp;day=2026-11-18&amp;shift=own-wed"');
 });
 
 it('proposed G67: Coming up and required to-do rows are named by what they show (no label that differs)', () => {
@@ -139,7 +148,7 @@ it('a punch left open after today’s shift ended is found from the two reads Ho
 it('Phase 9: the shift card says its time fact as header meta, your clock state as quiet words, an open punch as a callout', () => {
   const html = draw(), card = html.slice(html.indexOf('id="b-home-shift"'), html.indexOf('</section>', html.indexOf('id="b-home-shift"')));
   // "Tomorrow" is quiet meta, not a teal chip; where to clock in stays the plain information line (NV-295).
-  expect(card).toContain('<span class="b-card__meta">Tomorrow</span>');expect(card).not.toContain('b-chip');
+  expect(card).toContain('<span class="eb-fe__when">Tomorrow</span>');expect(card).not.toContain('b-chip');
   expect(card).toContain('class="eb-tint"');expect(card).not.toContain('b-callout');
   // Still clocked in after today's shift ended: an amber callout with the Warning glyph, a title and its line.
   const read = {current: {state: 'CLOCKED_IN', clockInAt: '2026-11-17T13:02:00Z', locationName: 'Main Office'}} as unknown as Parameters<typeof HoursRead.Provider>[0]['value'];
