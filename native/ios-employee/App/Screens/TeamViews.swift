@@ -244,7 +244,7 @@ struct TeamFilterMenu: View {
             Icon(on ? "filter.fill" : "filter", size: 18)
                 .foregroundStyle(on ? NV.Color.tealPress : .white)
                 .frame(width: NV.target, height: NV.target)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(on ? 1 : 0)))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(NV.Color.bandPill.opacity(on ? 1 : 0)))
                 .heroGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .contentShape(Rectangle())
         }

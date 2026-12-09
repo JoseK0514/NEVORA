@@ -160,7 +160,7 @@ struct SignInView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 22).padding(.top, top + 28).padding(.bottom, 64)
         .background(HeroBackground())
-        .background(alignment: .top) { Color(hex: 0x0E7A74).frame(height: 800).offset(y: -800) }
+        .background(alignment: .top) { NV.Color.Band.top.frame(height: 800).offset(y: -800) }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
     }
 

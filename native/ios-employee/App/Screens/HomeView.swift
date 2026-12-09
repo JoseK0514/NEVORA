@@ -380,7 +380,7 @@ struct QuickActions: View {
 struct RowPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed ? Color(red: 16 / 255, green: 24 / 255, blue: 32 / 255).opacity(0.04) : .clear)
+            .background(configuration.isPressed ? NV.Color.rowPress : .clear)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

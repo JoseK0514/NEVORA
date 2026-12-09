@@ -270,7 +270,7 @@ struct ShiftDial: View {
         let angle = Angle.degrees(at * 360 - 90)
         return Circle().fill(NV.Color.coral)
             .frame(width: 9, height: 9)
-            .overlay(Circle().stroke(.white, lineWidth: 2.5))
+            .overlay(Circle().stroke(NV.Color.card, lineWidth: 2.5))
             .offset(x: cos(angle.radians) * radius, y: sin(angle.radians) * radius)
             .accessibilityHidden(true)
     }

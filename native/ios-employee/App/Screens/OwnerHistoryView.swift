@@ -244,11 +244,11 @@ struct HistoryKindPicker: View {
         let on = kind == value
         return Button { withMotion(Motion.swap) { kind = value } } label: {
             Text(HistoryText.kind(value)).font(NV.Font.bodySmallStrong)
-                .foregroundStyle(on ? .white : NV.Color.ink)
+                .foregroundStyle(on ? NV.Color.card : NV.Color.ink)
                 .padding(.horizontal, 16).frame(minHeight: NV.target)
                 // The chosen filter is ink: teal means an action (DESIGN.MD).
                 .background(Capsule().fill(on ? NV.Color.ink : NV.Color.card))
-                .overlay(Capsule().strokeBorder(on ? NV.Color.ink : NV.Color.shadow.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(on ? NV.Color.ink : NV.Color.hairline.opacity(0.14)))
                 .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())

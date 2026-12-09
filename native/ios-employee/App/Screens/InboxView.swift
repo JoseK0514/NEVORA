@@ -14,9 +14,9 @@ struct InboxBell: View {
                         Text(verbatim: unread > 9 ? "9+" : "\(unread)")
                             .font(NV.Font.inter(11, .bold, relativeTo: .caption2)).monospacedDigit()
                             .dynamicTypeSize(...DynamicTypeSize.xLarge) // A count on a fixed circle; the label carries it.
-                            .foregroundStyle(NV.Color.teal)
+                            .foregroundStyle(NV.Color.bandPillInk)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Capsule().fill(.white))
+                            .background(Capsule().fill(NV.Color.bandPill))
                             .offset(x: 6, y: -4)
                             .transition(.scale.combined(with: .opacity))
                     }

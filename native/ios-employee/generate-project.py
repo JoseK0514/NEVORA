@@ -211,8 +211,7 @@ for name in ['Debug', 'Release']:
         'NEVORAPortalDomain': '$(NEVORA_PORTAL_DOMAIN)',
         'NEVORASharedKeychainGroup': SHARED_KEYCHAIN,
         'UIAppFonts': ['Inter.ttf'],
-        # DESIGN.MD: light mode only.
-        'UIUserInterfaceStyle': 'Light',
+        # No UIUserInterfaceStyle: the app follows the system appearance (dark mode, docs/design/dark-mode.md).
         # Every screen opens on the teal hero or the teal sign-in band, so the status bar is white throughout.
         'UIStatusBarStyle': 'UIStatusBarStyleLightContent', 'UIViewControllerBasedStatusBarAppearance': False,
         'UILaunchScreen': {'UIColorName': 'LaunchBackground'},
