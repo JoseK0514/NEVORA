@@ -19,7 +19,7 @@ struct ScheduleView: View {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
                     HeroTopBar(help: "confirm")
-                    HeroTitle(title: Text("Schedule"), sub: Text(verbatim: " ")).padding(.top, 10)
+                    HeroTitle(title: Text("Schedule"), reserveSub: true).padding(.top, 10)
                 } content: {
                     if let error = store.lastError { ScheduleProblem(error: error, drawing: true) { await store.start() } } else { WeekSkeleton() }
                 }
@@ -137,11 +137,12 @@ struct WeekPage: View {
         let state = store.week(weekStart)
         HeroScreen(refresh: { await store.show(weekStart); await openShifts?.load() }) {
             HeroTopBar(help: "confirm")
-            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
+            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             weekCard(state.value).padding(.top, 16)
         } content: {
             if let week = state.value {
-                if let error = state.error, error != .offline {
+                // A real drop says so, with what loaded earlier still showing. (A cancelled read is no error at all.)
+                if let error = state.error {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 let marks = store.marks(week)
@@ -188,7 +189,8 @@ struct WeekPage: View {
             DayStrip(weekStart: weekStart, week: week)
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Schedule's one feature card (Employee depth B + C, Dec 8): the week you're looking at, in deep teal.
+        .featureCard(padding: 0)
     }
 
     /// What changed for you comes before what might still change. A changed week leads with "Confirm this week": the

@@ -5,6 +5,7 @@ import NevoraEmployeeKit
 struct InboxBell: View {
     let unread: Int
     let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button(action: open) {
             Icon("notifications", size: 18).foregroundStyle(.white)
@@ -18,7 +19,8 @@ struct InboxBell: View {
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
                             .background(Capsule().fill(NV.Color.bandPill))
                             .offset(x: 6, y: -4)
-                            .transition(.scale.combined(with: .opacity))
+                            .contentTransition(.numericText(value: Double(unread)))
+                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
                     }
                 }
                 .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
@@ -47,16 +49,14 @@ struct InboxSheet: View {
 
     var body: some View {
         SheetScaffold(title: Text("Notifications"), close: { dismiss() }, oneLineTitle: true) {
-            Picker(selection: $filter) {
-                Text("All").tag(Filter.all)
-                Text(store.unread > 0 ? "Unread (\(store.unread))" : "Unread").tag(Filter.unread)
-            } label: { Text("Show") }
-            .pickerStyle(.segmented)
+            // The app's own switch: 44 pt segments whose words grow with text size (the system one stays 31 pt).
+            QuietSegments(selection: $filter, options: [(.all, "All"), (.unread, store.unread > 0 ? "Unread (\(store.unread))" : "Unread")],
+                          label: "Show")
             .accessibilityIdentifier("inbox.filter")
             if let note { Notice(tone: note.tone, text: Text(note.text)).dropIn().accessibilityIdentifier("inbox.note") }
             content
         }
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: note)
         .task { await store.load() }
         .presentationDetents([.large])

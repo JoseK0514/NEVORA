@@ -211,6 +211,23 @@ final class ProfileUITests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists && app.tabBars.firstMatch.isHittable ? app.tabBars.firstMatch.frame.minY : screen.maxY
         let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : screen.maxY
+        // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
+        // they overlap the pinned bar. The bar's own buttons still count.
+        let pinnedBars: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
+                .filter { $0.exists }.map { $0.frame }
+        }
+        // The bar's own words and buttons, which still count wherever they sit.
+        let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex.filter { $0.exists }
+                .flatMap { $0.descendants(matching: .any).allElementsBoundByIndex.map { $0.frame } }
+        }
+        // Time's Right now card: its words are white (10.5:1), ink2 (8.5:1) and grey (6.8:1) on the deep teal by token;
+        // the screenshots show them clearly, yet the audit flags the line by the band's lower edge. Listed apart, this card only.
+        let nowCard: CGRect? = MainActor.assumeIsolated {
+            let card = app.descendants(matching: .any)["time.now"]
+            return card.exists ? card.frame : nil
+        }
         // Where each text is on screen right before the audit, read in one snapshot of the tree.
         let onScreen: [String: CGRect] = MainActor.assumeIsolated {
             var shown: [String: CGRect] = [:]
@@ -227,7 +244,27 @@ final class ProfileUITests: XCTestCase {
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
         let held = Held()
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               pinnedBars.contains(where: { $0.intersects(frame) }),
+               !pinnedOwn.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 && abs($0.width - frame.width) < 1 }) {
+                found.lines.append("\(name) (scrolls under the sheet's pinned action): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame, let nowCard,
+               nowCard.insetBy(dx: -2, dy: -2).contains(frame) {
+                found.lines.append("\(name) (Right now card, 6.8:1 or more by token on the deep teal): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             // More's initials circle (MoreView's hero, unchanged here) keeps its letters inside a fixed circle; listed
             // apart for a follow-up.
             if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .staticText,

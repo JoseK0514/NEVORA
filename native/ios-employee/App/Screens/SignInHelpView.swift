@@ -29,7 +29,7 @@ struct SignInHelpView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         // Pulling down reads their PIN status again (the status line says to when it didn't load).
-        .refreshable { await store?.loadPin() }
+        .refreshable { await Task { await store?.loadPin() }.value } // Not cancelled by a redraw (see HeroScreen).
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Help them sign in"))
         .navigationBarTitleDisplayMode(.inline)

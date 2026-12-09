@@ -51,7 +51,7 @@ enum HeroLight: Equatable {
     fileprivate var ramp: [Gradient.Stop] {
         switch self {
         // Day is the approved band (NV.Color.Band, deeper in dark mode); morning follows it into dark mode too.
-        case .morning: [.init(color: Color(light: 0x138079, dark: 0x0B5F5A), location: 0), .init(color: NV.Color.Band.mid, location: 0.45),
+        case .morning: [.init(color: Color(light: 0x0D6A65, dark: 0x0B5F5A), location: 0), .init(color: NV.Color.Band.mid, location: 0.45),
                         .init(color: Color(light: 0x07524E, dark: 0x053A37), location: 1)]
         case .day: [.init(color: NV.Color.Band.top, location: 0), .init(color: NV.Color.Band.mid, location: 0.4),
                     .init(color: NV.Color.Band.deep, location: 1)]
@@ -64,7 +64,9 @@ enum HeroLight: Equatable {
     fileprivate var glow: (stops: [Gradient.Stop], center: UnitPoint, radius: CGFloat) {
         switch self {
         // Sunrise: a wide, low ellipse of warm light just above the top right (squashed in `layers`).
-        case .morning: ([.init(color: Color(hex: 0xFFBE96).opacity(0.62), location: 0), .init(color: Color(hex: 0xFF8C6E).opacity(0.22), location: 0.4),
+        // Kept soft enough that white text and the status bar stay at 4.5:1 or more anywhere under it: 4.6:1 at its
+        // core on the light ramp, 5.1:1 on the dark one (Dec 9, 2026; at 0.62 on #138079 it fell to 2.5:1).
+        case .morning: ([.init(color: Color(hex: 0xFFBE96).opacity(0.25), location: 0), .init(color: Color(hex: 0xFF8C6E).opacity(0.09), location: 0.4),
                          .init(color: .clear, location: 0.75)], UnitPoint(x: 0.94, y: -0.05), 0)
         case .day: ([.init(color: NV.Color.Band.glow.opacity(0.3), location: 0), .init(color: .clear, location: 1)], .topTrailing, 340)
         case .night: ([.init(color: NV.Color.mintArc.opacity(0.26), location: 0), .init(color: .clear, location: 1)], .topTrailing, 320)

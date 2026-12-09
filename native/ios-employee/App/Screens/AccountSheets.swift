@@ -166,6 +166,7 @@ struct ForgotPasswordView: View {
                 }
                 Button { showPassword.toggle() } label: {
                     HStack(spacing: 8) { Icon(showPassword ? "eyeSlash" : "eye", size: 18); Text(showPassword ? "Hide passwords" : "Show passwords") }
+                    .frame(minHeight: NV.target).contentShape(Rectangle()) // The whole row is the target, not just the words.
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal).frame(minHeight: NV.target)
                 Button { Task { await reset() } } label: {
@@ -431,15 +432,15 @@ struct DeleteAccountView: View {
 struct DangerButtonStyle: ButtonStyle {
     var busy = false
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
+            .padding(.vertical, 8) // As the primary button: room at large text, 48 pt at default sizes.
             .frame(maxWidth: .infinity, minHeight: NV.touch)
             .padding(.horizontal, 20)
             .background(NV.buttonShape.fill(enabled || busy ? NV.Color.redFill.opacity(configuration.isPressed || busy ? 0.85 : 1) : NV.Color.disabledFill))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+            // Full width, so it darkens on press and never scales (defect E-31).
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

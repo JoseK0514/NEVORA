@@ -31,6 +31,7 @@ public final class TeamStore {
         team = .loading(previous: team.value)
         do { team = .loaded(try await app.client.team()) }
         catch let error as APIError { app.handle(error); team = .failed(error, previous: team.value) }
+        catch is CancellationError { team = .cancelled(previous: team.value) }
         catch { team = .failed(.unavailable, previous: team.value) }
     }
 
@@ -41,6 +42,7 @@ public final class TeamStore {
         people[id] = .loading(previous: previous)
         do { people[id] = .loaded(try await app.client.teamPerson(id)) }
         catch let error as APIError { app.handle(error); people[id] = .failed(error, previous: previous) }
+        catch is CancellationError { people[id] = .cancelled(previous: previous) }
         catch { people[id] = .failed(.unavailable, previous: previous) }
     }
 

@@ -73,23 +73,36 @@ public final class HoursStore {
         sending = true
         defer { sending = false }
         let result = await Retry.command(app: app) { try await self.app.client.requestCorrection(draft, basis: basis) }
+        if case .failure(.offline) = result {
+            let zone = now.value?.timeZone ?? TimeZone.current.identifier
+            app.keepPending { try .timeFix(draft, basis: basis, timeZone: zone, at: .now) }
+        }
         await refresh()
         return result
     }
 
+    /// True when this fix is waiting on the phone to go out.
+    public func isWaiting(_ draft: CorrectionDraft) -> Bool { app.isPending(draft.operationId) }
+
     func loadNow() async {
         now = .loading(previous: now.value)
-        do { now = .loaded(try await app.client.hoursNow()) } catch { now = .failed(fail(error), previous: now.value) }
+        do { now = .loaded(try await app.client.hoursNow()) }
+        catch is CancellationError { now = .cancelled(previous: now.value) }
+        catch { now = .failed(fail(error), previous: now.value) }
     }
 
     func loadCorrections() async {
         corrections = .loading(previous: corrections.value)
-        do { corrections = .loaded(try await app.client.corrections()) } catch { corrections = .failed(fail(error), previous: corrections.value) }
+        do { corrections = .loaded(try await app.client.corrections()) }
+        catch is CancellationError { corrections = .cancelled(previous: corrections.value) }
+        catch { corrections = .failed(fail(error), previous: corrections.value) }
     }
 
     func load(_ start: String) async {
         weeks[start] = .loading(previous: weeks[start]?.value)
-        do { weeks[start] = .loaded(try await app.client.hoursWeek(start)) } catch { weeks[start] = .failed(fail(error), previous: weeks[start]?.value) }
+        do { weeks[start] = .loaded(try await app.client.hoursWeek(start)) }
+        catch is CancellationError { weeks[start] = .cancelled(previous: weeks[start]?.value) }
+        catch { weeks[start] = .failed(fail(error), previous: weeks[start]?.value) }
     }
 
     private func fail(_ error: Error) -> APIError {
@@ -112,7 +125,9 @@ public final class AvailabilityStore {
 
     public func load(_ selection: String) async {
         reads[selection] = .loading(previous: reads[selection]?.value)
-        do { reads[selection] = .loaded(try await app.client.availability(selection)) } catch {
+        do { reads[selection] = .loaded(try await app.client.availability(selection)) }
+        catch is CancellationError { reads[selection] = .cancelled(previous: reads[selection]?.value) }
+        catch {
             let e = (error as? APIError) ?? .unavailable
             app.handle(e)
             reads[selection] = .failed(e, previous: reads[selection]?.value)

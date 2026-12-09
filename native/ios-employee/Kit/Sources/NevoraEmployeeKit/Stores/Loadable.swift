@@ -17,6 +17,10 @@ public enum Loadable<Value: Equatable & Sendable>: Equatable, Sendable {
         }
     }
 
+    /// After a read that was cancelled (the screen went away, a newer pull replaced it): back to what showed before it
+    /// started. Not an error, and never left loading; with nothing loaded yet it's idle, so the next look loads again.
+    public static func cancelled(previous: Value?) -> Loadable { previous.map { .loaded($0) } ?? .idle }
+
     public var isLoading: Bool { if case .loading = self { true } else { false } }
     public var error: APIError? { if case .failed(let error, _) = self { error } else { nil } }
 }

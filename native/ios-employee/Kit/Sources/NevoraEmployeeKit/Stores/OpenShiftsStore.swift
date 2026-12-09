@@ -31,7 +31,8 @@ public final class OpenShiftsStore {
         } catch let error as APIError {
             app.handle(error)
             board = .failed(error, previous: board.value)
-        } catch { board = .failed(.unavailable, previous: board.value) }
+        } catch is CancellationError { board = .cancelled(previous: board.value) }
+        catch { board = .failed(.unavailable, previous: board.value) }
     }
 
     public func post(_ draft: OpenShiftDraft) async -> Result<OpenShiftOutcome, APIError> {

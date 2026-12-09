@@ -217,7 +217,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "employee-3-list-lower", into: found)
 
         tap(app, "inbox.row.e-4")
-        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la app").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
+        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la aplicación").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
         try audit(app, "employee-4-web-only", into: found)
 
         app.swipeDown(velocity: .fast) // back to the top of the list

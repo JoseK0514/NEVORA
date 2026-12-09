@@ -16,17 +16,26 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     /// Routes whose replies wait until `release`, to put a request in flight while something else happens.
     private var holding: Set<String> = []
     var offline = false
+    /// Paths whose next request ends as cancelled (URLError.cancelled), once each.
+    private var cancels: Set<String> = []
+    /// Routes whose next request alone waits until `releaseHeld`, so an earlier read can answer after a later one.
+    private var holdNextKeys: Set<String> = []
+    private var releasedKeys: Set<String> = []
 
     func on(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { routes["\(method) \(path)"] = (status, json) } }
     func then(_ method: String, _ path: String, _ status: Int, _ json: String) { lock.withLock { queued["\(method) \(path)", default: []].append((status, json)) } }
     func drop(_ method: String, _ path: String, times: Int = 1) { lock.withLock { drops["\(method) \(path)"] = times } }
     func calls(_ path: String) -> [Call] { lock.withLock { calls.filter { $0.path == path } } }
+    func cancel(_ method: String, _ path: String) { _ = lock.withLock { cancels.insert("\(method) \(path)") } }
     func hold(_ method: String, _ path: String) { _ = lock.withLock { holding.insert("\(method) \(path)") } }
     func release(_ method: String, _ path: String) { _ = lock.withLock { holding.remove("\(method) \(path)") } }
+    func holdNext(_ method: String, _ path: String) { _ = lock.withLock { holdNextKeys.insert("\(method) \(path)") } }
+    func releaseHeld(_ method: String, _ path: String) { _ = lock.withLock { releasedKeys.insert("\(method) \(path)") } }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         if offline { throw URLError(.notConnectedToInternet) }
         let key = "\(request.httpMethod ?? "GET") \(request.url!.path)"
+        if lock.withLock({ cancels.remove(key) != nil }) { throw URLError(.cancelled) }
         let reply: (Int, String)? = lock.withLock {
             let host = (request.url!.host ?? "") + (request.url!.port.map { ":\($0)" } ?? "")
             calls.append(Call(method: request.httpMethod ?? "GET", path: request.url!.path, headers: request.allHTTPHeaderFields ?? [:], body: request.httpBody, host: host, query: request.url!.query))
@@ -35,6 +44,9 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             return routes[key] ?? (404, #"{"state":"not_found"}"#)
         }
         while lock.withLock({ holding.contains(key) }) { try await Task.sleep(for: .milliseconds(5)) }
+        if lock.withLock({ holdNextKeys.remove(key) != nil }) {
+            while !lock.withLock({ releasedKeys.remove(key) != nil }) { try await Task.sleep(for: .milliseconds(5)) }
+        }
         guard let reply else { throw URLError(.networkConnectionLost) }
         let (status, json) = reply
         return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)

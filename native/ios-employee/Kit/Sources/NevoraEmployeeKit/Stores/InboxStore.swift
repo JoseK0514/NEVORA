@@ -18,6 +18,7 @@ public final class InboxStore {
         inbox = .loading(previous: inbox.value)
         do { inbox = .loaded(try await app.client.inbox(owner: owner)) }
         catch let error as APIError { app.handle(error); inbox = .failed(error, previous: inbox.value) }
+        catch is CancellationError { inbox = .cancelled(previous: inbox.value) }
         catch { inbox = .failed(.unavailable, previous: inbox.value) }
     }
 

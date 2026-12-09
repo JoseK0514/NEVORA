@@ -861,6 +861,16 @@
         }
       }
     },
+    "%lld requests on this phone haven’t been sent yet. Signing out deletes them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay %lld solicitudes en este teléfono que todavía no se han enviado. Si cierras sesión, se borran."
+          }
+        }
+      }
+    },
     "%lld requests to answer": {
       "localizations": {
         "es": {
@@ -1067,6 +1077,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por enviar"
           }
         }
       }
@@ -1291,6 +1311,16 @@
         }
       }
     },
+    "1 request on this phone hasn’t been sent yet. Signing out deletes it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay 1 solicitud en este teléfono que todavía no se ha enviado. Si cierras sesión, se borra."
+          }
+        }
+      }
+    },
     "1 request to answer": {
       "localizations": {
         "es": {
@@ -1387,6 +1417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 espera una decisión"
+          }
+        }
+      }
+    },
+    "1 waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 por enviar"
           }
         }
       }
@@ -1926,7 +1966,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añadir turnos a tu calendario"
+            "value": "Turnos en tu calendario"
           }
         }
       }
@@ -2252,6 +2292,16 @@
         }
       }
     },
+    "Appearance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        }
+      }
+    },
     "Apple bills it, so closing %@ doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions.": {
       "localizations": {
         "es": {
@@ -2267,7 +2317,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple la tiene, y NEVORA vuelve a revisar la próxima vez que abras la app. No tienes que comprar de nuevo."
+            "value": "Apple la tiene, y NEVORA vuelve a revisar la próxima vez que abras la aplicación. No tienes que comprar de nuevo."
           }
         }
       }
@@ -2542,6 +2592,16 @@
         }
       }
     },
+    "Ask for the swap": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir el intercambio"
+          }
+        }
+      }
+    },
     "Ask for time off": {
       "localizations": {
         "es": {
@@ -2628,6 +2688,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los registros de asistencia y pago se guardan por el tiempo que exige la ley y luego se borran."
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática"
+          }
+        }
+      }
+    },
+    "Automatic, like your iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática, como tu iPhone"
           }
         }
       }
@@ -3052,16 +3132,6 @@
         }
       }
     },
-    "Change my hours": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cambiar mis horas"
-          }
-        }
-      }
-    },
     "Change password": {
       "localizations": {
         "es": {
@@ -3107,7 +3177,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia el idioma de la app en Configuración"
+            "value": "Cambia el idioma de NEVORA en Configuración"
           }
         }
       }
@@ -3197,7 +3267,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los cambios también se hacen allí. Tu equipo y tus registros siguen igual en la app."
+            "value": "Los cambios también se hacen allí. Tu equipo y tus registros siguen igual en la aplicación."
           }
         }
       }
@@ -3588,6 +3658,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige una contraseña diferente de la actual."
+          }
+        }
+      }
+    },
+    "Choose a password to finish setting up your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña para terminar de configurar tu cuenta."
           }
         }
       }
@@ -4478,6 +4558,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contraseña actual"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oscura"
           }
         }
       }
@@ -5712,6 +5802,16 @@
         }
       }
     },
+    "Fix my time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir mi tiempo"
+          }
+        }
+      }
+    },
     "Fix saved": {
       "localizations": {
         "es": {
@@ -6542,6 +6642,16 @@
         }
       }
     },
+    "It goes out on its own when you’re back online. If you remove it, it won’t be sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía sola cuando vuelvas a tener conexión. Si la quitas, no se enviará."
+          }
+        }
+      }
+    },
     "It shows in %@’s history with your note.": {
       "localizations": {
         "es": {
@@ -6918,6 +7028,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Líder · %@"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clara"
           }
         }
       }
@@ -7408,6 +7528,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no respondió"
+          }
+        }
+      }
+    },
+    "NEVORA didn’t take this request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no aceptó esta solicitud"
           }
         }
       }
@@ -7952,6 +8082,16 @@
         }
       }
     },
+    "No signal right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal"
+          }
+        }
+      }
+    },
     "No teammate has a shift you can trade for right now.": {
       "localizations": {
         "es": {
@@ -8442,6 +8582,16 @@
         }
       }
     },
+    "Nothing with your manager yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu gerente todavía no tiene nada"
+          }
+        }
+      }
+    },
     "Nothing you sent was lost. Try again in a moment.": {
       "localizations": {
         "es": {
@@ -8752,6 +8902,16 @@
         }
       }
     },
+    "Once a saved request is sent, it waits here for your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se envíe una solicitud guardada, quedará aquí hasta que tu gerente decida."
+          }
+        }
+      }
+    },
     "Once you confirm, we’ll let your current address know your sign-in email changed.": {
       "localizations": {
         "es": {
@@ -9058,6 +9218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Intercambiar y No puedo trabajar"
+          }
+        }
+      }
+    },
+    "Opens Try now and Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Intentar ahora y Quitar"
           }
         }
       }
@@ -9547,7 +9717,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tomar"
+            "value": "Cubrir"
           }
         }
       }
@@ -9587,7 +9757,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los planes de la app cubren hasta 50. Escribe a %@ y preparamos un plan a tu medida."
+            "value": "Los planes de la aplicación cubren hasta 50. Escribe a %@ y preparamos un plan a tu medida."
           }
         }
       }
@@ -9787,7 +9957,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todavía no puedes reactivar a un gerente desde la app."
+            "value": "Todavía no puedes reactivar a un gerente desde la aplicación."
           }
         }
       }
@@ -9898,6 +10068,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar fecha límite"
+          }
+        }
+      }
+    },
+    "Remove from this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de este teléfono"
           }
         }
       }
@@ -10412,6 +10592,26 @@
         }
       }
     },
+    "Saved on this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono"
+          }
+        }
+      }
+    },
+    "Saved on this phone. It goes out on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono. Se envía sola cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
     "Saved time off": {
       "localizations": {
         "es": {
@@ -10768,6 +10968,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviando solicitud"
+          }
+        }
+      }
+    },
+    "Sends when you’re back online": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía al volver la conexión"
           }
         }
       }
@@ -11402,6 +11612,26 @@
         }
       }
     },
+    "Sign in again to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "Sign in again to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar la solicitud que espera en este teléfono."
+          }
+        }
+      }
+    },
     "Sign in as %@ to open %@.": {
       "localizations": {
         "es": {
@@ -11508,6 +11738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invitación para entrar"
+          }
+        }
+      }
+    },
+    "Signing in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando sesión"
           }
         }
       }
@@ -11732,6 +11972,16 @@
         }
       }
     },
+    "Something changed since you asked. Remove it, then ask again if you still need it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo cambió desde que la pediste. Quítala y vuelve a pedirla si todavía la necesitas."
+          }
+        }
+      }
+    },
     "Something changed. Check the dates and save again.": {
       "localizations": {
         "es": {
@@ -11832,12 +12082,126 @@
         }
       }
     },
+    "There’s no signal right now. It goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal. Le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "This request is waiting on your phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud está esperando en tu teléfono"
+          }
+        }
+      }
+    },
+    "Try now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intentar ahora"
+          }
+        }
+      }
+    },
+    "Waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enviar"
+          }
+        }
+      }
+    },
+    "You can still send it. It waits on this phone and goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes enviarla igual. Se queda en este teléfono y le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "Your invitation is open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu invitación está abierta"
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar la solicitud que espera en este teléfono."
+          }
+        }
+      }
+    },
     "ends in": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "termina en"
+          }
+        }
+      }
+    },
+    "requests.filter.decided": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decided"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decididas"
+          }
+        }
+      }
+    },
+    "requests.filter.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendientes"
           }
         }
       }
@@ -12717,7 +13081,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El enlace anterior deja de funcionar enseguida. Copia el nuevo y añádelo otra vez a tu app de calendario."
+            "value": "El enlace anterior deja de funcionar enseguida. Copia el nuevo y añádelo otra vez a tu aplicación de calendario."
           }
         }
       }
@@ -13167,7 +13531,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entrará como empleado y usará esta app con su propio ID de empleado."
+            "value": "Entrará como empleado y usará esta aplicación con su propio ID de empleado."
           }
         }
       }
@@ -13327,7 +13691,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta app es para dueños y empleados."
+            "value": "Esta aplicación es para dueños y empleados."
           }
         }
       }
@@ -13517,7 +13881,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este aviso todavía no tiene pantalla en la app. Quedó marcado como leído."
+            "value": "Este aviso todavía no tiene pantalla en la aplicación. Quedó marcado como leído."
           }
         }
       }
@@ -15347,7 +15711,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviamos un enlace a %@. La persona elige una contraseña en esta app y ve su ID de empleado."
+            "value": "Enviamos un enlace a %@. La persona elige una contraseña en esta aplicación y ve su ID de empleado."
           }
         }
       }
@@ -15847,7 +16211,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puedes salir de la app. La configuración sigue y continuarás aquí."
+            "value": "Puedes salir de la aplicación. La configuración sigue y continuarás aquí."
           }
         }
       }
@@ -15907,7 +16271,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahora mismo no puedes borrar tu cuenta en la app. Escribe a support@thevelani.com."
+            "value": "Ahora mismo no puedes borrar tu cuenta en la aplicación. Escribe a support@thevelani.com."
           }
         }
       }
@@ -15937,7 +16301,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahora no puedes suscribirte en la app"
+            "value": "Ahora no puedes suscribirte en la aplicación"
           }
         }
       }
@@ -16087,7 +16451,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los cambios pueden tardar en aparecer en tu app de calendario."
+            "value": "Los cambios pueden tardar en aparecer en tu aplicación de calendario."
           }
         }
       }
@@ -16097,7 +16461,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu app de calendario ya no recibirá turnos por este enlace. Los eventos ya copiados pueden quedarse en la app."
+            "value": "Tu aplicación de calendario ya no recibirá turnos por este enlace. Los eventos ya copiados pueden quedarse en la aplicación."
           }
         }
       }
@@ -20397,7 +20761,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La app te dice si es tuyo enseguida o si espera a que tu gerente lo confirme."
+            "value": "La aplicación te dice si es tuyo enseguida o si espera a que tu gerente lo confirme."
           }
         }
       }
@@ -20547,7 +20911,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los turnos de tu equipo salen primero: elige uno y luego Tomar. Para un turno que publicó el dueño, elige Tomar y luego Tomar turno."
+            "value": "Los turnos de tu equipo salen primero: elige uno y luego Cubrir. Para un turno que publicó el dueño, elige Tomar y luego Tomar turno."
           }
         }
       }

@@ -28,7 +28,7 @@ struct CalendarLinkView: View {
         .navigationTitle(Text("Add shifts to your calendar"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .task {
             if store == nil { store = CalendarLinkStore(app: app) }
             await store?.load()

@@ -27,12 +27,9 @@ struct AvailabilityView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
-                Picker(selection: $mode) {
-                    Text("One week").tag(Mode.week)
-                    Text("Usual week").tag(Mode.usual)
-                } label: { Text("Which hours") }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("availability.mode")
+                // NEVORA's own switch, in Inter, that stacks at accessibility sizes (defect E-24).
+                QuietSegments(selection: $mode, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
+                    .accessibilityIdentifier("availability.mode")
 
                 if mode == .week, let week { weekBar(week) }
                 if let read {
@@ -46,7 +43,9 @@ struct AvailabilityView: View {
                                 .arrive(day)
                         }
                     }
-                } else if let error = selection.flatMap({ store.read($0).error }) {
+                // One week can't be picked until the usual week has been read (it names next week): if that read
+                // failed, its error shows here, with Try again, instead of a skeleton that never ends.
+                } else if let error = store.read(selection ?? "normal").error {
                     ScheduleProblem(error: error, failed: Text("Your availability didn’t load.")) { await load() }
                 } else {
                     RowsSkeleton()
@@ -59,14 +58,13 @@ struct AvailabilityView: View {
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
-        .refreshable { await load() }
+        .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
             Button("Save as unavailable", role: .destructive) { Task { await save(confirmEmpty: true) } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
-            if store.read("normal").value == nil { await store.load("normal") }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
@@ -79,8 +77,14 @@ struct AvailabilityView: View {
     }
 
     private func load() async {
-        guard let selection else { return }
         message = nil
+        if selection == nil {
+            // One week needs the usual week first (it says which week is next).
+            await store.load("normal")
+            if week == nil { week = store.read("normal").value?.nextWeek }
+            return // Picking the week loads it (onChange of selection).
+        }
+        guard let selection else { return }
         await store.load(selection)
         adopt()
     }

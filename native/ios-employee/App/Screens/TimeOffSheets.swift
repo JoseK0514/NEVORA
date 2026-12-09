@@ -107,6 +107,8 @@ struct TimeOffDetail: View {
 struct TimeOffForm: View {
     let store: TimeOffStore
     let timeZone: String
+    /// The Employee's request went out with no signal and now waits on the phone; the list says so.
+    var waiting: () -> Void = {}
     let sent: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var partOfDay = false
@@ -121,6 +123,7 @@ struct TimeOffForm: View {
     @State private var sending = false
     @State private var delivered = false
     @State private var refusals = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         SheetScaffold(title: store.own ? Text("Add time off") : Text("Request time off"), close: { dismiss() }) {
@@ -128,7 +131,8 @@ struct TimeOffForm: View {
                 DayKindToggle(partOfDay: $partOfDay)
                 if partOfDay {
                     FormDate(label: "Day", date: $start, minimum: today).transition(.inPlace)
-                    HStack(spacing: 12) {
+                    // Side by side; one above the other at accessibility sizes (defect E-22).
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 12))) {
                         FormTime(label: "From", time: $from)
                         FormTime(label: "To", time: $to)
                     }
@@ -216,6 +220,11 @@ struct TimeOffForm: View {
             refuse(reason == "disabled" ? String(localized: "Time-off requests are turned off at your workplace.") : String(localized: "This request can’t be sent. Check the dates."))
         case .failure(.denied) where store.own:
             refuse(String(localized: "Time off is turned off for your company."))
+        case .failure(.offline) where store.isWaiting(draft.requestId):
+            delivered = true // Requests shows and announces "Saved on this phone".
+            try? await Task.sleep(for: .milliseconds(450))
+            waiting()
+            dismiss()
         case .failure(.offline):
             refuse(store.own ? String(localized: "You’re offline. Nothing was saved.") : String(localized: "You’re offline. Your request wasn’t sent."))
         case .failure(.invalid):
@@ -258,24 +267,28 @@ struct DayKindToggle: View {
     @Binding var partOfDay: Bool
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// At accessibility sizes the two options stack, so neither label wraps inside a pill (defect E-22).
+    private var stacked: Bool { typeSize.isAccessibilitySize }
     var body: some View {
-        HStack(spacing: 0) {
+        (stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))) {
             option(false, "All day")
             option(true, "Part of day")
         }
         .padding(4)
         .frame(minHeight: NV.target)
-        .background(Capsule().fill(NV.Color.quiet))
+        .background(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous).fill(NV.Color.quiet))
     }
 
     private func option(_ value: Bool, _ title: LocalizedStringKey) -> some View {
         let selected = partOfDay == value
         return Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { partOfDay = value } } label: {
-            Text(title).font(NV.Font.bodySmallStrong)
+            Text(title).font(NV.Font.bodySmallStrong).lineLimit(1)
                 .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
-                .frame(maxWidth: .infinity, minHeight: 36)
-                .background { if selected { Capsule().fill(NV.Color.thumb).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
-                .contentShape(Capsule())
+                .padding(.vertical, stacked ? 8 : 0)
+                .frame(maxWidth: .infinity, minHeight: stacked ? NV.target : 36)
+                .background { if selected { RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -288,9 +301,9 @@ struct FormDate: View {
     @Binding var date: Date
     let minimum: Date
     var body: some View {
-        HStack {
+        // Label and date on one line when they fit; the date under its label when they don't (defect E-23).
+        InlineOrStacked(spacing: 12, lineGap: 6) {
             Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            Spacer()
             DatePicker(selection: $date, in: minimum..., displayedComponents: .date) { Text(label) }
                 .labelsHidden()
                 .tint(NV.Color.teal)
@@ -349,13 +362,15 @@ struct SheetScaffold<Content: View, Action: View>: View {
                     title.font(NV.Font.display).foregroundStyle(NV.Color.ink)
                         .lineLimit(oneLineTitle ? 1 : nil).minimumScaleFactor(oneLineTitle ? 0.5 : 1)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer()
+                    Spacer(minLength: 16) // A clear gap before the close mark at the largest text sizes.
+                    // A bare close mark with a 44 pt target (defect E-21: no grey circle behind it).
                     Button(action: close) {
-                        Icon("close", size: 16).foregroundStyle(NV.Color.ink2)
-                            .frame(width: 34, height: 34).background(Circle().fill(NV.Color.quiet))
+                        Icon("close", size: 18).foregroundStyle(NV.Color.ink2)
                             .frame(width: NV.target, height: NV.target)
                             .contentShape(Rectangle())
                     }
+                    .buttonStyle(PressableStyle())
+                    .padding(.trailing, -10)
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("sheet.close")
                 }
@@ -370,6 +385,9 @@ struct SheetScaffold<Content: View, Action: View>: View {
                 VStack(spacing: 8) { action }
                     .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 14).padding(.bottom, 10)
                     .frame(maxWidth: .infinity)
+                    // A container, so UI tests can tell what scrolls under the pinned action; its buttons keep their own IDs.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("sheet.pinned")
                     .background {
                         // The scrolled content fades out under the button instead of meeting a hard edge (as Punch).
                         LinearGradient(stops: [.init(color: NV.Color.canvas.opacity(0), location: 0), .init(color: NV.Color.canvas, location: 0.3)],

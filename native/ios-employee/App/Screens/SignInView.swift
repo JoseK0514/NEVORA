@@ -26,6 +26,9 @@ struct SignInView: View {
     @State private var forgot = false
     @State private var idHelp = false
     @State private var settingUp = false
+    /// The invitation link that opened the app, handed to the setup sheet.
+    @State private var invited: InvitationLink?
+    @Environment(LinkInbox.self) private var inbox
     @State private var replacing: Replacement?
     @State private var reading: LegalDocument.Slug?
 
@@ -45,10 +48,12 @@ struct SignInView: View {
     }
 
     @State private var headerHeight: CGFloat = 0
+    private static let submitAnchor = "signIn.submitAnchor"
 
     var body: some View {
         GeometryReader { outer in
             let top = outer.safeAreaInsets.top
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
                     header(top: top)
@@ -64,6 +69,15 @@ struct SignInView: View {
             }
             .ignoresSafeArea(edges: .top)
             .heroStatusBand(heroHeight: headerHeight, top: top)
+            // With the password field in use, keep Sign in above the keyboard on small phones (defect E-35).
+            .onChange(of: focus) { _, field in
+                guard field == .password else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350)) // After the keyboard has risen.
+                    withMotion(Motion.settle) { reader.scrollTo(Self.submitAnchor, anchor: .bottom) }
+                }
+            }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .disabled(working)
@@ -71,10 +85,24 @@ struct SignInView: View {
         .motion(Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
-            if reason == .sessionEnded { message = Message(text: "You’re signed out", detail: "Sign in again to continue.", tone: .wait); messageFocused = true }
+            // Requests that were waiting on this phone stay for the same person and go out once they sign in again.
+            let unsent = app.unsentOnPhone
+            if reason == .sessionEnded {
+                let detail: LocalizedStringKey = switch unsent {
+                case 0: "Sign in again to continue."
+                case 1: "Sign in again to send the request waiting on this phone."
+                default: "Sign in again to send the \(unsent) requests waiting on this phone."
+                }
+                message = Message(text: "You’re signed out", detail: detail, tone: .wait); messageFocused = true
+            }
             if reason == .passwordChanged {
                 // The same words as the end of Forgot password, so a changed password always reads one way.
-                message = Message(text: "Password changed", detail: "You’re signed out on every device. Sign in with your new password.", tone: .done)
+                let detail: LocalizedStringKey = switch unsent {
+                case 0: "You’re signed out on every device. Sign in with your new password."
+                case 1: "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone."
+                default: "You’re signed out on every device. Sign in with your new password to send the \(unsent) requests waiting on this phone."
+                }
+                message = Message(text: "Password changed", detail: detail, tone: .done)
                 messageFocused = true
             }
             if case .accountDeletion(let request) = reason {
@@ -89,7 +117,14 @@ struct SignInView: View {
         }
         .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
         .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
-        .sheet(isPresented: $settingUp, onDismiss: { workplace = app.client.workplace }) { SetUpAccountView() }
+        .sheet(isPresented: $settingUp, onDismiss: { workplace = app.client.workplace; invited = nil }) { SetUpAccountView(invitation: invited) }
+        // Tapping the setup email's link opens setup at the password step: no copy and paste (usability P1).
+        .onChange(of: inbox.invitation, initial: true) { _, invitation in
+            guard let invitation else { return }
+            inbox.invitation = nil
+            invited = invitation
+            settingUp = true
+        }
         .sheet(item: $replacing) { replacement in
             ReplacePasswordView(employeeId: replacement.employeeId, code: replacement.code) { signedIn in
                 password = ""
@@ -208,15 +243,13 @@ struct SignInView: View {
             RememberSwitch(isOn: $remember)
                 .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
-                ZStack {
-                    Text("Sign in").opacity(working ? 0 : 1)
-                    if working { HStack(spacing: 10) { ProgressView().tint(.white); Text("Signing in…") }.transition(.opacity) }
-                }
-                .animation(.easeOut(duration: 0.15), value: working)
+                CommandLabel(phase: working ? .busy : .idle, busyLabel: "Signing in") { Text("Sign in") }
             }
+            .accessibilityValue(working ? Text("Signing in…") : Text(verbatim: ""))
             .buttonStyle(PrimaryButtonStyle(busy: working))
             .allowsHitTesting(!working)
             .accessibilityIdentifier("signIn.submit")
+            .id(Self.submitAnchor)
         }
     }
 
@@ -418,13 +451,16 @@ struct FieldBox<Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
             content
+                .focused($focused)
                 .font(NV.Font.body)
                 .foregroundStyle(NV.Color.ink)
                 .padding(.leading, 14).padding(.trailing, 4)
                 .frame(minHeight: NV.touch)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                // Red for a problem, teal while typing (defect E-34), else the quiet edge.
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
-                    .strokeBorder(invalid ? NV.Color.red : NV.Color.fieldEdge, lineWidth: invalid ? 2 : 1))
+                    .strokeBorder(invalid ? NV.Color.red : focused ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: invalid || focused ? 2 : 1))
+                .motion(Motion.settle, value: focused)
             if let error {
                 Text(error).font(NV.Font.meta).foregroundStyle(NV.Color.red)
                     .transition(.inPlace)
@@ -457,7 +493,7 @@ struct EmployeeIDHelpView: View {
                 .buttonStyle(PrimaryButtonStyle(busy: false))
                 .accessibilityIdentifier("idHelp.done")
         }
-        .presentationDetents([.medium, .large])
+        .mediumOrLarge()
         .presentationDragIndicator(.visible)
     }
 }

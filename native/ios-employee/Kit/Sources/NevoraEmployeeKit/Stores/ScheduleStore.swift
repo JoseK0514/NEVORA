@@ -114,6 +114,8 @@ public final class ScheduleStore {
             app.handle(error)
             lastError = error
             if let key { weeks[key] = .failed(error, previous: weeks[key]?.value) }
+        } catch is CancellationError {
+            if let key { weeks[key] = .cancelled(previous: weeks[key]?.value) }
         } catch {
             lastError = .unavailable
             if let key { weeks[key] = .failed(.unavailable, previous: weeks[key]?.value) }

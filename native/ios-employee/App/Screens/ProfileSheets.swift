@@ -351,6 +351,7 @@ struct ChangePasswordSheet: View {
                 }
                 Button { showPasswords.toggle() } label: {
                     HStack(spacing: 8) { Icon(showPasswords ? "eyeSlash" : "eye", size: 18); Text(showPasswords ? "Hide passwords" : "Show passwords") }
+                    .frame(minHeight: NV.target).contentShape(Rectangle()) // The whole row is the target, not just the words.
                         .frame(minHeight: NV.target).contentShape(Rectangle())
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)

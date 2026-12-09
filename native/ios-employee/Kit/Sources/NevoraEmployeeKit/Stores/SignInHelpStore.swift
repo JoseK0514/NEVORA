@@ -21,6 +21,7 @@ public final class SignInHelpStore {
         pin = .loading(previous: pin.value)
         do { pin = .loaded(try await app.client.clockerPin(employeeId: employeeId)) }
         catch let error as APIError { app.handle(error); pin = .failed(error, previous: pin.value) }
+        catch is CancellationError { pin = .cancelled(previous: pin.value) }
         catch { pin = .failed(.unavailable, previous: pin.value) }
     }
 

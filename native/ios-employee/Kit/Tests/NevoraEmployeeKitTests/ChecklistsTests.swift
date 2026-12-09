@@ -259,6 +259,25 @@ struct ChecklistsTests {
         #expect(commands(transport, owner: true).last?["operationId"] as? String != sent[0]["operationId"] as? String)
     }
 
+    /// Stop, then the list page reloading at the same time: the read that started first and answers last must not put
+    /// the stopped checklist back (Owner Phase 2 test 18, Dec 9, 2026).
+    @Test func anOlderReadAnsweringLastDoesNotWin() async throws {
+        let (app, transport) = signedIn(role: .owner)
+        transport.on("GET", Self.owner + "context", 200, Self.context)
+        transport.on("POST", Self.owner + "context", 200, Self.contextPage2)
+        transport.then("POST", Self.owner + "query", 200, Self.page([], templates: [Self.templateJSON(nextDate: "2027-02-01")]))
+        transport.on("POST", Self.owner + "query", 200, Self.page([]))
+        let store = OwnerChecklistsStore(app: app)
+        transport.holdNext("POST", Self.owner + "query")
+        let older = Task { await store.load(date: "2026-12-08") }
+        while transport.calls(Self.owner + "query").isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        await store.load(date: "2026-12-08")
+        #expect(store.templates.isEmpty)
+        transport.releaseHeld("POST", Self.owner + "query")
+        await older.value
+        #expect(store.templates.isEmpty, "The newer read stands")
+    }
+
     @Test func templatesThatRepeatPastTheirDaysAreToppedUp() async throws {
         let (app, transport) = signedIn(role: .owner)
         transport.on("GET", Self.owner + "context", 200, Self.context)
