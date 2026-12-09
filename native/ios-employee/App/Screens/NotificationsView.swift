@@ -35,7 +35,7 @@ struct PushPrompt: View {
             .card(padding: 16)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("push.prompt")
-            .transition(.opacity)
+            .transition(.inPlace)
         }
     }
 
@@ -118,6 +118,7 @@ struct NotificationsView: View {
             .buttonStyle(PrimaryButtonStyle(busy: push.working))
             .disabled(push.working)
             .accessibilityIdentifier("notifications.turnOn")
+            .transition(.inPlace)
         case .on:
             Button { Task { await push.turnOff() } } label: {
                 CommandLabel(phase: push.working ? .busy : .idle, tint: NV.Color.ink) { Text("Turn off for this iPhone") }
@@ -125,12 +126,14 @@ struct NotificationsView: View {
             .buttonStyle(SecondaryButtonStyle())
             .disabled(push.working)
             .accessibilityIdentifier("notifications.turnOff")
+            .transition(.inPlace)
         case .blocked:
             Button {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             } label: { HStack(spacing: 8) { Text("Open Settings"); Icon("external", size: 16) } }
             .buttonStyle(SecondaryButtonStyle())
             .accessibilityIdentifier("notifications.settings")
+            .transition(.inPlace)
         case .checking, .unavailable:
             EmptyView()
         }

@@ -138,6 +138,7 @@ struct ShiftCardSkeleton: View {
         .card()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
+        .transition(.inPlace)
     }
 }
 
@@ -155,6 +156,7 @@ struct RowsSkeleton: View {
         .modifier(Shimmer())
         .card()
         .accessibilityHidden(true)
+        .transition(.inPlace)
     }
 }
 
@@ -225,6 +227,7 @@ struct Note: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 
@@ -260,6 +263,7 @@ struct StatePanel: View {
         }
         .card(padding: 16)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: nil) }
+        .transition(.inPlace)
     }
 }
 
@@ -276,6 +280,7 @@ struct Notice: View {
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 
@@ -294,7 +299,7 @@ struct FreshnessLine: View {
                 .font(NV.Font.caption).foregroundStyle(offline ? NV.Color.amber : NV.Color.greyOnFill) // Sits on the canvas, not a card.
                 .monospacedDigit()
             }
-            .transition(.opacity)
+            .transition(.inPlace)
         }
     }
 }
@@ -367,19 +372,24 @@ struct CommandLabel<Label: View>: View {
     }
 }
 
-/// A step inside a sheet slides in from the trailing edge, like a page turning forward. Fade only under Reduce Motion.
+/// A step inside a sheet slides in from the trailing edge, like a page turning forward, and the step it replaces is
+/// gone at once, so the two never show on top of each other. Fade in only under Reduce Motion.
 struct StepIn: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+        content.transition(.asymmetric(insertion: reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity),
+                                       removal: .leaveAtOnce))
     }
 }
 
-/// Messages and new cards drop in from just above and fade; fade only under Reduce Motion.
+/// Messages and new cards settle from 8 pt above with a fade, the same rise as `Arrive`, so they never pass over what
+/// sits above them. They leave at once, so they never fade over the rows moving into their place. Fade only under
+/// Reduce Motion.
 struct DropIn: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+        content.transition(.asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)),
+                                       removal: .leaveAtOnce))
     }
 }
 

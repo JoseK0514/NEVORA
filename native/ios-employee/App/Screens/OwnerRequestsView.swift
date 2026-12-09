@@ -58,10 +58,11 @@ struct OwnerRequestsView: View {
                 if requests.waitingCount == 0 && !hasUnavailable(requests) {
                     Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("New requests show up here."))
                         .arrive(0).accessibilityIdentifier("owner.requests.empty")
+                        .transition(.inPlace)
                 } else {
-                    section(Text("Time off"), requests.timeOff.items.map(OwnerItem.timeOff), unavailable: requests.timeOff == .unavailable, id: "timeOff").arrive(0)
-                    section(Text("Shift changes"), requests.shiftChanges.items.map(OwnerItem.change), unavailable: requests.shiftChanges == .unavailable, id: "shiftChanges").arrive(1)
-                    section(Text("Time fixes"), requests.timeFixes.items.map(OwnerItem.fix), unavailable: requests.timeFixes == .unavailable, id: "timeFixes").arrive(2)
+                    section(Text("Time off"), requests.timeOff.items.map(OwnerItem.timeOff), unavailable: requests.timeOff == .unavailable, id: "timeOff").arrive(0).transition(.inPlace)
+                    section(Text("Shift changes"), requests.shiftChanges.items.map(OwnerItem.change), unavailable: requests.shiftChanges == .unavailable, id: "shiftChanges").arrive(1).transition(.inPlace)
+                    section(Text("Time fixes"), requests.timeFixes.items.map(OwnerItem.fix), unavailable: requests.timeFixes == .unavailable, id: "timeFixes").arrive(2).transition(.inPlace)
                 }
                 history.arrive(3)
                 FreshnessLine(updated: requests.observedAt, offline: store.requests.error == .offline).frame(maxWidth: .infinity)
@@ -127,6 +128,7 @@ struct OwnerRequestsView: View {
             .card(padding: 0)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.requests.\(id)")
+            .transition(.inPlace)
         }
     }
 
@@ -147,10 +149,12 @@ struct OwnerRequestsView: View {
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
             }
+            .transition(.inPlace)
         } else if item.blocked {
             Button { opened = Opened(item: item) } label: { label }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("owner.request.\(item.id)")
+                .transition(.inPlace)
         } else {
             SwipeRow(
                 leading: .init(title: "Approve", icon: "check", tint: NV.Color.teal) { opened = Opened(item: item, intent: true) },
@@ -158,6 +162,7 @@ struct OwnerRequestsView: View {
                 tap: { opened = Opened(item: item) },
                 identifier: "owner.request.\(item.id)"
             ) { label }
+            .transition(.inPlace)
         }
     }
 
@@ -333,6 +338,7 @@ struct OwnerDecisionSheet: View {
             .card(padding: 0)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("owner.decision.conflicts.checking")
+            .transition(.inPlace)
         case .none:
             InsetNote(icon: "checkCircle", tone: .success, title: Text("No shifts during this time off."))
                 .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.none")
@@ -469,8 +475,10 @@ struct OwnerDecisionSheet: View {
             .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.35)))
             .disabled(busy || finished != nil || note.count > OwnerDecision.noteLimit)
             .accessibilityIdentifier("owner.decision.confirmDecline")
+            .transition(.inPlace)
             Button("Back") { declining = false; noteFocused = false }
                 .buttonStyle(QuietButtonStyle()).disabled(busy || finished != nil)
+                .transition(.inPlace)
         } else {
             if canApprove {
                 Button { confirming = true } label: {
@@ -479,6 +487,7 @@ struct OwnerDecisionSheet: View {
                 .buttonStyle(PrimaryButtonStyle(busy: sending == true || finished == true))
                 .disabled(busy || finished != nil || conflicts == .checking)
                 .accessibilityIdentifier("owner.decision.approve")
+                .transition(.inPlace)
             }
             if canDecline {
                 Button { startDecline() } label: {
@@ -487,6 +496,7 @@ struct OwnerDecisionSheet: View {
                 .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
                 .disabled(busy || finished != nil)
                 .accessibilityIdentifier("owner.decision.decline")
+                .transition(.inPlace)
             }
         }
     }

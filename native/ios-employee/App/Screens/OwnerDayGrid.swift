@@ -64,12 +64,14 @@ struct OwnerDayGrid: View {
             lines(hours)
             ForEach(shifts) { shift in
                 placed(shift, span: spans[shift.id]!, place: places[shift.id] ?? DayGrid.Place(column: 0, columns: 1), hours: hours, lane: lane)
+                    .transition(.inPlace)
             }
             if let drag, let place = places[drag.id] {
                 liveLabel(drag.span)
                     .offset(x: axis + CGFloat(place.column) * lane / CGFloat(place.columns), y: max(0, y(drag.span.start, hours) - 34))
                     .zIndex(3)
                     .allowsHitTesting(false)
+                    .transition(.inPlace)
             }
         }
     }
@@ -136,10 +138,12 @@ struct OwnerDayGrid: View {
             .strikethrough(shift.calledOut, color: NV.Color.grey)
             if height >= 52 {
                 Text(verbatim: shift.employeeName).font(NV.Font.inter(12.5, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.ink2).lineLimit(1)
+                    .transition(.inPlace)
             }
             if height >= 74, let word = stateWord(shift) {
                 Text(word).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption2)).foregroundStyle(shift.state == .changed ? NV.Color.amber : NV.Color.grey)
                     .lineLimit(1)
+                    .transition(.inPlace)
             }
             Spacer(minLength: 0)
         }

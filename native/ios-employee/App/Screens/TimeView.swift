@@ -147,7 +147,7 @@ struct TimeWeekPage: View {
             } else {
                 WeekSkeleton()
             }
-            if isThisWeek && visible { FixesCard(store: store, open: open).arrive(3) }
+            if isThisWeek && visible { FixesCard(store: store, open: open).arrive(3).transition(.inPlace) }
         }
         .task {
             await store.ensure(weekStart)

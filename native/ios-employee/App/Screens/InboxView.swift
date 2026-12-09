@@ -72,7 +72,7 @@ struct InboxSheet: View {
             }
             let shown = filter == .unread ? inbox.items.filter { !$0.read } : inbox.items
             if shown.isEmpty {
-                empty(inbox)
+                empty(inbox).transition(.inPlace)
             } else {
                 ForEach(groups(shown, zone: inbox.timeZone), id: \.name) { group in
                     VStack(spacing: 0) {
@@ -82,10 +82,12 @@ struct InboxSheet: View {
                             InboxRow(item: item, owner: owner, zone: inbox.timeZone ?? TimeZone.current.identifier, earlier: group.name == .earlier,
                                      opening: store.opening == item.id) { Task { await open(item) } }
                                 .disabled(store.opening != nil)
+                                .transition(.inPlace)
                         }
                     }
                     .card(padding: 0)
                     .padding(.bottom, 6)
+                    .transition(.inPlace)
                 }
             }
         } else if let error = store.inbox.error {

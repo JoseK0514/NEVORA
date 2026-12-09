@@ -239,12 +239,13 @@ struct WeekPage: View {
                     .disabled(busy)
                     .accessibilityIdentifier(visible ? "schedule.confirm" : "")
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                    .transition(.inPlace)
                 } else if confirmed {
                     CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("Confirmed"),
                             detail: Text("Your manager can see you confirmed this week."), trailing: { EmptyView() })
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier(visible ? "schedule.confirmed" : "")
-                        .transition(.opacity)
+                        .transition(.inPlace)
                 }
                 if (changed || confirmed) && !removed.isEmpty { RowDivider(inset: NV.Space.inset + 48) }
                 if !removed.isEmpty { RemovedShifts(slots: removed) }

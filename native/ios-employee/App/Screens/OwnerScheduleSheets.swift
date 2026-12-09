@@ -253,6 +253,7 @@ struct ShiftEditorSheet: View {
             if !draft.isComplete {
                 Text(draft.employeeId.isEmpty ? "Choose a person and a day to check this shift." : "Choose a day to check this shift.")
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             } else if checkFailed {
                 Notice(tone: .info, icon: "offline", text: Text("The checks didn’t run. They run again when you save."))
             } else if let issues {
@@ -274,10 +275,12 @@ struct ShiftEditorSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("owner.schedule.issue.\(issue.code)")
+                        .transition(.inPlace)
                     }
                 }
             } else {
                 Text("Checking the schedule").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             }
         }
         .card(padding: 16)

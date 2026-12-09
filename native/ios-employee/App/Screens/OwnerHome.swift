@@ -38,7 +38,7 @@ struct OwnerHomeView: View {
                 .padding(.top, 14).arrive(0)
             strip.padding(.top, 18).arrive(1)
         } content: {
-            if let setup, showsSetup(setup) { checklist(setup).arrive(1) }
+            if let setup, showsSetup(setup) { checklist(setup).arrive(1).transition(.inPlace) }
             needsYou.arrive(1)
             working.arrive(1)
             weekGlance.arrive(2)
@@ -86,17 +86,22 @@ struct OwnerHomeView: View {
             if let t = store.today.value {
                 headline(t).font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
+                    .transition(.inPlace)
                 if let detail = detail(t) {
                     detail.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand)
                         .monospacedDigit().fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
+                        .transition(.inPlace)
                 }
             } else if store.today.error != nil {
                 Text("Today didn’t load.").font(NV.Font.inter(17, .semibold, relativeTo: .headline)).foregroundStyle(.white)
+                    .transition(.inPlace)
             } else {
                 RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16)).frame(width: 200, height: 20).padding(.vertical, 2)
                     .modifier(Shimmer())
+                    .transition(.inPlace)
                 RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16)).frame(width: 140, height: 16).padding(.vertical, 2)
                     .modifier(Shimmer())
+                    .transition(.inPlace)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
@@ -195,10 +200,11 @@ struct OwnerHomeView: View {
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                         .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
                         .accessibilityIdentifier("owner.needs.none")
+                        .transition(.inPlace)
                 }
                 ForEach(Array(asks.enumerated()), id: \.element.id) { index, ask in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
-                    ask.view
+                    ask.view.transition(.inPlace)
                 }
             }
             .card(padding: 0)

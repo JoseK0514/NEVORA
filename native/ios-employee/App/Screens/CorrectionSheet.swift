@@ -27,8 +27,8 @@ struct CorrectionSheet: View {
             if sent {
                 SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
             } else {
-                if case .entry(let entry) = target { recorded(entry) }
-                form
+                if case .entry(let entry) = target { recorded(entry).transition(.inPlace) }
+                form.transition(.inPlace)
                 if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
                 Button { Task { await send() } } label: {
                     CommandLabel(phase: phase) { Text("Send for review") }
@@ -36,9 +36,11 @@ struct CorrectionSheet: View {
                 .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                 .disabled(phase != .idle || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.corrections.value == nil)
                 .accessibilityIdentifier("fix.send")
+                .transition(.inPlace)
                 StillWorking(busy: phase == .busy)
                 Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             }
         }
         // Dragging the content down puts the keyboard away. Where the sheet's content fits the screen, the same drag
@@ -100,6 +102,7 @@ struct CorrectionSheet: View {
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText())
+                    .transition(.inPlace)
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)

@@ -67,13 +67,14 @@ struct ResetCodeCard: View {
             if store.resetCode != nil {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     if let code = store.currentResetCode(now: context.date) {
-                        issued(code, now: context.date)
+                        issued(code, now: context.date).transition(.inPlace)
                     } else {
-                        request
+                        request.transition(.inPlace)
                     }
                 }
+                .transition(.inPlace)
             } else {
-                request
+                request.transition(.inPlace)
             }
             if let problem { ProblemNote(problem: problem).dropIn() }
         }
@@ -225,6 +226,7 @@ struct ClockerPinCard: View {
                 Button { start() } label: { Text(store.pin.value?.configured == true ? "Set a new PIN" : "Set a PIN") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("signInHelp.pin.start")
+                    .transition(.inPlace)
             }
             if let problem { ProblemNote(problem: problem).dropIn() }
             StillWorking(busy: store.working && editing)

@@ -54,11 +54,11 @@ struct OwnerScheduleView: View {
                 }
                 if let outcome { outcomeView(outcome).dropIn().accessibilityIdentifier("owner.schedule.outcome") }
                 // Right after a publish, the result line already says the week is published; the card would repeat it.
-                if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0) }
-                OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1)
+                if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0).transition(.inPlace) }
+                OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1).transition(.inPlace)
                 // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
                 if !value.isEmpty {
-                    controls(value).arrive(1)
+                    controls(value).arrive(1).transition(.inPlace)
                     Group {
                         switch mode {
                         case .week: weekList(value)
@@ -69,6 +69,7 @@ struct OwnerScheduleView: View {
                     }
                     .arrive(2)
                     .id("\(monday)-\(mode)")
+                    .transition(.inPlace)
                 }
             } else if let monday, let error = state.error {
                 LoadProblem(error: error, failed: Text("The schedule didn’t load.")) { await store.load(monday) }
@@ -180,6 +181,7 @@ struct OwnerScheduleView: View {
                         .accessibilityAddTraits(.isHeader)
                     if monday == current {
                         Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                            .transition(.inPlace)
                     } else if let current {
                         Button { go(to: current) } label: {
                             HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
@@ -188,6 +190,7 @@ struct OwnerScheduleView: View {
                         }
                         .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
                         .accessibilityIdentifier("owner.schedule.thisWeek")
+                        .transition(.inPlace)
                     }
                 }
                 Spacer(minLength: 8)
@@ -237,6 +240,7 @@ struct OwnerScheduleView: View {
             .card(padding: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
+            .transition(.inPlace)
         } else if value.publish.needed {
             let held = value.publish.heldChanges
             VStack(alignment: .leading, spacing: 14) {
@@ -259,16 +263,19 @@ struct OwnerScheduleView: View {
                             HStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
                             VStack(spacing: 10) { draftCopyButton(busy: busy); draftFillButton(busy: busy) }
                         }
+                        .transition(.inPlace)
                     }
                 }
             }
             .card(padding: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
+            .transition(.inPlace)
         } else {
             Note(tone: .success, glyph: "checkCircle", title: Text("Published"), detail: Text("Everyone on the schedule sees this week."))
                 .card(padding: 16)
                 .accessibilityIdentifier("owner.schedule.status")
+                .transition(.inPlace)
         }
     }
 
@@ -412,6 +419,7 @@ struct OwnerScheduleView: View {
                     let gone = removed.filter { $0.date == date }
                     if onDay.isEmpty && gone.isEmpty {
                         Text("No shifts").font(NV.Font.body).foregroundStyle(NV.Color.grey).frame(minHeight: 40)
+                            .transition(.inPlace)
                     }
                     ForEach(onDay) { shift in shiftButton(shift, value: value, who: true) }
                     ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
@@ -432,6 +440,7 @@ struct OwnerScheduleView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if shifts.isEmpty && gone.isEmpty {
                     Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey).padding(.vertical, 6)
+                        .transition(.inPlace)
                 }
                 ForEach(shifts) { shift in shiftButton(shift, value: value, who: true) }
                 ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
@@ -454,6 +463,7 @@ struct OwnerScheduleView: View {
                 if gone.isEmpty {
                     Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                         .padding(.horizontal, NV.Space.inset).padding(.vertical, 6)
+                        .transition(.inPlace)
                 }
             } else {
                 Text("Hold a shift, then drag it to move it. Drag its top or bottom edge to change its times.")
@@ -461,6 +471,7 @@ struct OwnerScheduleView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 14)
                     .accessibilityHidden(true)
+                    .transition(.inPlace)
                 OwnerDayGrid(
                     shifts: shifts,
                     location: { value.locations.count > 1 ? value.location($0.locationId)?.shortName : nil },
@@ -477,12 +488,14 @@ struct OwnerScheduleView: View {
                 .padding(.leading, 4).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 14)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("owner.schedule.dayGrid")
+                .transition(.inPlace)
             }
             if !gone.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(gone.enumerated()), id: \.offset) { _, shift in RemovedRow(shift: shift, who: true) }
                 }
                 .padding(.horizontal, 12).padding(.bottom, 14)
+                .transition(.inPlace)
             }
         }
         .card(padding: 0)
@@ -498,6 +511,7 @@ struct OwnerScheduleView: View {
             if people.isEmpty {
                 Text("No one works at this location yet.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                    .transition(.inPlace)
             }
             ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
                 if index > 0 { RowDivider() }
@@ -513,6 +527,7 @@ struct OwnerScheduleView: View {
                     .accessibilityAddTraits(.isHeader)
                     if theirs.isEmpty {
                         Text("No shifts this week").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .transition(.inPlace)
                     }
                     ForEach(theirs) { shift in shiftButton(shift, value: value, who: false) }
                     ForEach(Array(value.removed.filter { $0.employeeId == person.id && (locationId == nil || $0.locationId == locationId) }.enumerated()), id: \.offset) { _, shift in
@@ -520,6 +535,7 @@ struct OwnerScheduleView: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 12)
+                .transition(.inPlace)
             }
         }
         .card(padding: 0)
@@ -548,6 +564,7 @@ struct OwnerScheduleView: View {
         .accessibilityAction(named: Text("Delete")) { deleting = shift; confirmingDelete = true }
         .accessibilityHint(Text("Opens the shift to edit it"))
         .accessibilityIdentifier("owner.schedule.shift.\(shift.id)")
+        .transition(.inPlace)
     }
 
     // MARK: Drag and undo
@@ -822,6 +839,7 @@ struct OwnerShiftRow: View {
                 ForEach(Array(words.enumerated()), id: \.offset) { _, chip in StatusChip(text: chip.0, tone: chip.1) }
             }
             .padding(.top, 2)
+            .transition(.inPlace)
         }
     }
 
@@ -855,6 +873,7 @@ struct RemovedRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.amber, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
         .accessibilityElement(children: .combine)
+        .transition(.inPlace)
     }
 }
 

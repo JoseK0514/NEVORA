@@ -143,9 +143,11 @@ struct HeroFigures: View {
                     if let unit = figure.unit { unit.font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).foregroundStyle(.white) }
                 }
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .transition(.inPlace)
             } else {
                 RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.16)).frame(width: 56, height: 22).padding(.vertical, 4)
                     .modifier(Shimmer())
+                    .transition(.inPlace)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -277,13 +279,14 @@ struct CardRow<Leading: View, Trailing: View>: View {
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
         .frame(minHeight: 64)
         .contentShape(Rectangle())
+        .transition(.inPlace)
     }
 }
 
 /// Hairline between rows, indented to the row text.
 struct RowDivider: View {
     var inset: CGFloat = NV.Space.inset
-    var body: some View { Rectangle().fill(NV.Color.line).frame(height: 1).padding(.leading, inset) }
+    var body: some View { Rectangle().fill(NV.Color.line).frame(height: 1).padding(.leading, inset).transition(.inPlace) }
 }
 
 /// 36 pt tinted circle. Grey by default; colour only when it means something (mock `.ico`).
@@ -305,6 +308,7 @@ struct InsetNote: View {
     var body: some View {
         Note(tone: tone ?? .info, glyph: icon, title: title, detail: detail)
             .padding(.horizontal, 14).padding(.vertical, 12)
+            .transition(.inPlace)
     }
 }
 

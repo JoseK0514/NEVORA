@@ -91,6 +91,7 @@ struct TeamView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("team.people")
             .arrive(2)
+            .transition(.inPlace)
         } else if active.isEmpty && former.isEmpty {
             StatePanel(tone: .info, title: noMatch)
                 .arrive(2)
@@ -105,6 +106,7 @@ struct TeamView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("team.people")
                 .arrive(2)
+                .transition(.inPlace)
             }
             if !former.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -115,6 +117,7 @@ struct TeamView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("team.former")
                 .arrive(3)
+                .transition(.inPlace)
             }
         }
     }
@@ -136,6 +139,7 @@ struct TeamView: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("team.person.\(member.id)")
+            .transition(.inPlace)
         }
     }
 }
@@ -594,6 +598,7 @@ struct PersonView: View {
                                 .buttonStyle(SecondaryButtonStyle())
                                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)
                                 .accessibilityIdentifier("person.addEmail")
+                                .transition(.inPlace)
                         }
                     case .inactive?:
                         InsetNote(icon: "prohibit", title: Text("Not active"), detail: Text("People who aren’t active can’t get an invitation."))
@@ -618,6 +623,7 @@ struct PersonView: View {
                         .inviteStyle(primary: !resend || status.deliveryFailed, busy: busy)
                         .disabled(busy)
                         .accessibilityIdentifier("person.invite")
+                        .transition(.inPlace)
                     }
                     if status.canSend {
                         // For setting someone up in person. Teal words on the card, the quiet way beside the email.
@@ -647,9 +653,11 @@ struct PersonView: View {
                                 Button("Cancel invitation", role: .destructive) { Task { await cancel() } }
                                 Button("Keep it", role: .cancel) {}
                             } message: { Text("The link in the email stops working. You can send a new one later.") }
+                            .transition(.inPlace)
                     }
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)
+                .transition(.inPlace)
             }
             Spacer().frame(height: 14)
         }

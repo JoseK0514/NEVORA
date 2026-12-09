@@ -34,9 +34,9 @@ struct FillWeekSheet: View {
     var body: some View {
         SheetScaffold(title: Text("Fill the week"), close: { dismiss() }) {
             if let result {
-                resultView(result).transition(.opacity)
+                resultView(result).transition(.inPlace)
             } else {
-                form
+                form.transition(.inPlace)
             }
         }
         .motion(Motion.arrive, value: problem)
@@ -200,6 +200,7 @@ struct FillWeekSheet: View {
                 }
                 .buttonStyle(BareButtonStyle())
                 .accessibilityIdentifier("owner.fill.gaps.all")
+                .transition(.inPlace)
             }
             Spacer().frame(height: 6)
         }

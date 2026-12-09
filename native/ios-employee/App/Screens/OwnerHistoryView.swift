@@ -57,7 +57,7 @@ struct OwnerHistoryView: View {
                         .accessibilityIdentifier("owner.history.empty")
                 }
             } else {
-                list(results, timeZone: history.timeZone).arrive(1)
+                list(results, timeZone: history.timeZone).arrive(1).transition(.inPlace)
             }
             if history.olderTimeOffOnWeb && (store.kind == nil || store.kind == .timeOff) {
                 Button { openURL(app.client.webOrigin.endpoint("/app/requests/hub")) } label: {
@@ -69,6 +69,7 @@ struct OwnerHistoryView: View {
                 .card(padding: 0)
                 .accessibilityHint(Text("Opens in Safari"))
                 .accessibilityIdentifier("owner.history.web")
+                .transition(.inPlace)
             }
         } else if let error = store.history.error {
             LoadProblem(error: error, failed: Text("History didn’t load.")) { await store.load() }
@@ -90,6 +91,7 @@ struct OwnerHistoryView: View {
                         }
                         .buttonStyle(RowPressStyle())
                         .accessibilityHint(Text("Opens Find cover"))
+                        .transition(.inPlace)
                     } else {
                         HistoryRow(item: item, timeZone: timeZone, opens: false)
                     }

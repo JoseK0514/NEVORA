@@ -39,8 +39,9 @@ struct PunchCloseSheet: View {
                     InsetNote(icon: "checkCircle", tone: .success, title: Text("This shift already has a clock-out."),
                               detail: Text("Close this to see it on the timecard."))
                         .card(padding: 0).accessibilityIdentifier("close.already")
+                        .transition(.inPlace)
                 case .loaded(let c):
-                    if let target = c.target ?? pendingTarget { form(target) }
+                    if let target = c.target ?? pendingTarget { form(target).transition(.inPlace) }
                 case .failed(.denied, _), .failed(.notFound, _):
                     InsetNote(icon: "warning", tone: .warning, title: Text("This shift can’t be changed here."), detail: Text("Check it on NEVORA on the web."))
                         .card(padding: 0).accessibilityIdentifier("close.denied")

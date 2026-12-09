@@ -317,7 +317,7 @@ struct ChecklistEditorSheet: View {
                 }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 30) }
-                    itemRow(index, item)
+                    itemRow(index, item).transition(.inPlace)
                 }
                 if items.count < 30 {
                     RowDivider()
@@ -331,6 +331,7 @@ struct ChecklistEditorSheet: View {
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("checklistEditor.addItem")
+                    .transition(.inPlace)
                 }
             }
             .card(padding: 0)

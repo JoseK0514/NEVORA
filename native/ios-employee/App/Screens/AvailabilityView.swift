@@ -126,6 +126,7 @@ struct AvailabilityView: View {
         VStack(spacing: 6) {
             if let problem {
                 Text(Self.problemText(problem)).font(NV.Font.meta).foregroundStyle(NV.Color.red).frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.inPlace)
             }
             Button { if draft.isEmpty { confirmEmpty = true } else { Task { await save(confirmEmpty: false) } } } label: {
                 CommandLabel(phase: phase) { Text("Save availability") }
@@ -195,7 +196,7 @@ struct DayHours: View {
             .disabled(locked)
             .accessibilityIdentifier("availability.day.\(day)")
             ForEach(windows.indices, id: \.self) { i in
-                period(i).transition(.opacity.combined(with: .move(edge: .top)))
+                period(i).dropIn()
             }
             if !windows.isEmpty && !locked {
                 Button {
@@ -206,6 +207,7 @@ struct DayHours: View {
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .frame(minHeight: NV.target)
                 .accessibilityIdentifier("availability.add.\(day)")
+                .transition(.inPlace)
             }
         }
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)

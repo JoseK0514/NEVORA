@@ -246,14 +246,14 @@ struct PersonStatusCard: View {
         let busy = store.changingStatus == person.id
         VStack(alignment: .leading, spacing: 0) {
             if !person.active {
-                CardHeader(title: Text("Still to review"))
+                CardHeader(title: Text("Still to review")).transition(.inPlace)
                 if person.followUp.isEmpty {
                     InsetNote(icon: "check", tone: .success, title: Text("Nothing left on the schedule"),
                               detail: Text("No future shifts, open time or corrections."))
                 } else {
                     ForEach(Array(person.followUp.enumerated()), id: \.offset) { index, item in
                         if index > 0 { RowDivider() }
-                        followUpRow(item)
+                        followUpRow(item).transition(.inPlace)
                     }
                 }
                 RowDivider()
@@ -264,6 +264,7 @@ struct PersonStatusCard: View {
                 if person.active {
                     Text("Deactivating signs \(person.firstName) out right away and keeps their history. Their future shifts, open time and final pay still need a look.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                     Button { confirm = true } label: {
                         CommandLabel(phase: busy ? .busy : .idle, tint: NV.Color.red) { Text("Deactivate \(person.firstName)") }
                     }
@@ -276,23 +277,29 @@ struct PersonStatusCard: View {
                     } message: {
                         Text("They’re signed out right away. Their history stays. You still need to review future shifts, open time and final pay.")
                     }
+                    .transition(.inPlace)
                 } else if person.canChangeStatus {
                     if person.locationId == nil, let team {
                         LocationChoice(locations: team.locations, selection: $locationId, identifier: "person.reactivateLocation")
+                            .transition(.inPlace)
                         Text(team.locations.isEmpty ? "An active location is needed before you can reactivate them." : "Their location was closed. Choose an active one first.")
                             .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .transition(.inPlace)
                     }
                     Text("They sign in again after this. Their history is kept.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                     Button { Task { await change(true) } } label: {
                         CommandLabel(phase: busy ? .busy : .idle, tint: NV.Color.ink) { Text("Reactivate \(person.firstName)") }
                     }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(busy || (person.locationId == nil && locationId.isEmpty))
                     .accessibilityIdentifier("person.reactivate")
+                    .transition(.inPlace)
                 } else {
                     Text("Reactivating a Manager isn’t available in the app yet.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                 }
             }
             .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)

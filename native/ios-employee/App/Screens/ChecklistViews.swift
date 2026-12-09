@@ -303,8 +303,9 @@ struct ChecklistView: View {
                     if store.saving.contains(taskId) && phase == .idle {
                         HStack(spacing: 8) { ProgressView().controlSize(.mini); Text("Saving") }
                             .accessibilityIdentifier("checklist.saving")
+                            .transition(.inPlace)
                     } else if !ready {
-                        Text("Check every item to mark it done.")
+                        Text("Check every item to mark it done.").transition(.inPlace)
                     }
                 }
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey)

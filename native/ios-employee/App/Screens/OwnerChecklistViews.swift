@@ -35,8 +35,8 @@ struct OwnerChecklistsView: View {
                             .padding(.top, 8)
                             .accessibilityIdentifier("checklists.empty")
                     } else {
-                        dayCard.arrive(1)
-                        templatesCard.arrive(2)
+                        dayCard.arrive(1).transition(.inPlace)
+                        templatesCard.arrive(2).transition(.inPlace)
                     }
                 } else if let error = store.day.error {
                     LoadProblem(error: error, failed: Text("Checklists didn’t load.")) { await store.load() }
@@ -131,12 +131,14 @@ struct OwnerChecklistsView: View {
                     .font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
                     .accessibilityIdentifier("checklists.day.none")
+                    .transition(.inPlace)
             } else {
                 ForEach(places, id: \.self) { place in
                     if places.count > 1 {
                         Text(verbatim: store.place(place) ?? "").font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey)
                             .padding(.horizontal, NV.Space.inset).padding(.top, place == places.first ? 0 : 10).padding(.bottom, 2)
                             .accessibilityAddTraits(.isHeader)
+                            .transition(.inPlace)
                     }
                     let here = tasks.filter { $0.locationId == place }
                     ForEach(Array(here.enumerated()), id: \.element.id) { index, task in
@@ -144,6 +146,7 @@ struct OwnerChecklistsView: View {
                         NavigationLink { OwnerChecklistTaskView(store: store, taskId: task.id, report: { outcome = $0 }) } label: { taskRow(task) }
                             .buttonStyle(RowPressStyle())
                             .accessibilityIdentifier("checklists.task.\(task.title)")
+                            .transition(.inPlace)
                     }
                 }
             }
@@ -193,6 +196,7 @@ struct OwnerChecklistsView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("checklists.template.\(template.draft.title)")
+                .transition(.inPlace)
             }
             Spacer().frame(height: 6)
         }

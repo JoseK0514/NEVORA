@@ -507,6 +507,7 @@ struct ShiftPicker: View {
                 async let list: Void = changes.list == .idle ? changes.load() : ()
                 _ = await (weeks, list)
             }
+            .transition(.inPlace)
         }
         }
         .motion(Motion.arrive, value: chosen)

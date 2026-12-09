@@ -46,7 +46,7 @@ struct TimeRow: View {
                 }
                 .accessibilityIdentifier(id)
             if isOpen && typeSize.isAccessibilitySize {
-                stepper.transition(.opacity)
+                stepper.transition(.inPlace)
             } else if isOpen {
                 VStack(alignment: .trailing, spacing: 0) {
                     DatePicker(selection: $date, in: range, displayedComponents: dateOnly ? [.date] : withDay ? [.date, .hourAndMinute] : [.hourAndMinute]) { Text(label) }
@@ -62,9 +62,10 @@ struct TimeRow: View {
                         .buttonStyle(PressableStyle())
                         .accessibilityHint(Text("For a shift that crosses midnight"))
                         .accessibilityIdentifier("\(id).day")
+                        .transition(.inPlace)
                     }
                 }
-                .transition(.opacity)
+                .transition(.inPlace)
             }
         }
         .onChange(of: isOpen) { _, now in if !now { withDay = false } }

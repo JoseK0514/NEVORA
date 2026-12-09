@@ -67,9 +67,9 @@ struct OwnerCoverView: View {
             status(cover).arrive(1)
             if cover.status == .open {
                 if let result { Notice(tone: result.tone, text: Text(verbatim: result.text)).dropIn() }
-                people(cover, store: store, now: now).arrive(2)
+                people(cover, store: store, now: now).arrive(2).transition(.inPlace)
                 if let problem { ProblemNote(problem: problem).dropIn() }
-                if !cover.people.isEmpty { offerButton(cover, store: store, now: now).arrive(3) }
+                if !cover.people.isEmpty { offerButton(cover, store: store, now: now).arrive(3).transition(.inPlace) }
                 StillWorking(busy: store.offering)
             }
         } else if let error = store.cover.error {
@@ -131,6 +131,7 @@ struct OwnerCoverView: View {
                         if picked.contains(person.employeeId) { picked.remove(person.employeeId) } else { picked.insert(person.employeeId) }
                     }
                     .disabled(store.offering)
+                    .transition(.inPlace)
                 }
                 Spacer().frame(height: 6)
             }

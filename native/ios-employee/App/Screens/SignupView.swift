@@ -18,6 +18,7 @@ struct SignupView: View {
                 Text("Step \(number) of 5").font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
                     .padding(.top, -8)
                     .accessibilityIdentifier("signup.step")
+                    .transition(.inPlace)
             }
             Group {
                 switch signup.progress.step {
@@ -258,6 +259,7 @@ private struct BusinessStep: View {
                           capitalization: .never)
                     if !signup.fieldProblems.contains(.workplaceAddress) {
                         Text(addressHint).font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                            .transition(.inPlace)
                     }
                 }
                 field(.locationName, "First location", text: $details.locationName, content: .location)

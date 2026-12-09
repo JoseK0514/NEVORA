@@ -52,7 +52,7 @@ struct ClockerSetupSheet: View {
             } else if let ended {
                 endedView(ended).dropIn()
             } else {
-                form
+                form.transition(.inPlace)
             }
         }
         .motion(Motion.arrive, value: problem)
@@ -251,12 +251,14 @@ struct ClockerSetupSheet: View {
                     .multilineTextAlignment(.center)
                     .privacySensitive()
                     .accessibilityIdentifier("clocker.code.text")
+                    .transition(.inPlace)
                 Group {
                     if let place { Text("No camera? On the tablet, open the \(place) Clocker and type this code.") }
                     else { Text("No camera? On the tablet, open this location’s Clocker and type this code.") }
                 }
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .transition(.inPlace)
             }
             Button { withMotion { showsCode.toggle() } } label: {
                 HStack(spacing: 6) {

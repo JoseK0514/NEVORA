@@ -69,6 +69,7 @@ struct CalendarLinkView: View {
                     .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
                     .disabled(store.working || store.unconfirmed != nil)
                     .accessibilityIdentifier("calendar.revoke")
+                    .transition(.inPlace)
                 }
             }
             Note(tone: .info, glyph: "lock", title: Text("Keep the link to yourself"),
@@ -101,25 +102,29 @@ struct CalendarLinkView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 if let feed = store.shown {
-                    shownLink(feed)
+                    shownLink(feed).transition(.inPlace)
                 } else if status.link == .on {
                     // The note above already says it when the link was just hidden or went through earlier.
                     if note != .hidden, note != .earlier {
                         Text("For your privacy the link is shown only once. Get a new link if you need to copy it again.")
                             .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                            .transition(.inPlace)
                     }
                 } else if !status.canIssue {
                     Text("No eligible work location is currently available. Ask your manager to review your access.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                 } else {
                     Text("Keep your shifts in the calendar you already use")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                        .transition(.inPlace)
                     Button { run(.issue) } label: {
                         CommandLabel(phase: store.working ? .busy : .idle, tint: .white) { Text("Create calendar link") }
                     }
                     .buttonStyle(PrimaryButtonStyle(busy: store.working))
                     .disabled(store.working || store.unconfirmed != nil)
                     .accessibilityIdentifier("calendar.create")
+                    .transition(.inPlace)
                 }
             }
             .padding(.horizontal, NV.Space.inset).padding(.bottom, status.link == .on ? 8 : 16)
@@ -131,6 +136,7 @@ struct CalendarLinkView: View {
                 }
                 .buttonStyle(RowPressStyle()).disabled(store.working || store.unconfirmed != nil)
                 .accessibilityIdentifier("calendar.rotate")
+                .transition(.inPlace)
             }
         }
         .card(padding: 0)

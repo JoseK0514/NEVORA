@@ -29,8 +29,9 @@ struct InviteCodeSheet: View {
                 Button { dismiss() } label: { Text("Done") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("invite.code.done")
+                    .transition(.inPlace)
             } else {
-                intro
+                intro.transition(.inPlace)
             }
         }
         .motion(Motion.arrive, value: problem)

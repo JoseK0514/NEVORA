@@ -196,6 +196,7 @@ struct RequestsView: View {
                 Button { openedChange = change } label: { ShiftChangeRow(change: change, answer: true) }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("requests.incoming.\(index)")
+                    .transition(.inPlace)
             }
             Spacer().frame(height: 4)
         }
@@ -221,8 +222,10 @@ struct RequestsView: View {
                         .disabled(busy)
                         .accessibilityHint(Text("Asks before you pick it up"))
                         .accessibilityIdentifier("requests.pickUp.\(index)")
+                        .transition(.inPlace)
                 } else {
                     row.accessibilityElement(children: .combine)
+                        .transition(.inPlace)
                 }
             }
             if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
@@ -268,6 +271,7 @@ struct RequestsView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 22)
                 .accessibilityElement(children: .combine)
+                .transition(.inPlace)
             } else {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
@@ -279,6 +283,7 @@ struct RequestsView: View {
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("requests.row.\(index)")
+                    .transition(.inPlace)
                 }
                 Spacer().frame(height: 4)
             }

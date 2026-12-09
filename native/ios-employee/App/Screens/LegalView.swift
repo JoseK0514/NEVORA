@@ -45,7 +45,7 @@ struct LegalPage: View {
                            message: Text("Check your connection and try again."),
                            actionTitle: "Try again") { await load() }
             } else {
-                skeleton
+                skeleton.transition(.inPlace)
             }
         }
         .task { await load() }
@@ -98,7 +98,7 @@ struct LegalPage: View {
         }
         .padding(.top, 10)
         .environment(\.openURL, OpenURLAction { url in follow(url) })
-        .transition(.opacity)
+        .transition(.inPlace)
     }
 
     @ViewBuilder private func blockView(_ block: LegalDocument.Block) -> some View {

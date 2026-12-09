@@ -46,6 +46,18 @@ extension View {
     }
 }
 
+// MARK: - Exits
+
+extension AnyTransition {
+    /// How anything leaves: at once. SwiftUI's default exit is a fade, and a view fading where the rows below are
+    /// already sliding up shows its words through theirs. So exits never wait on a fade, as on the web (b-motion.css).
+    /// The transition carries its own instant animation, so it holds whatever animates the rest of the screen.
+    static var leaveAtOnce: AnyTransition { .opacity.animation(.linear(duration: 0)) }
+    /// Content that appears in place or opens below a row: a fade in, gone at once on the way out. The shared rows,
+    /// notes, panels and placeholders carry it, so a screen's own `if` gets it without asking.
+    static var inPlace: AnyTransition { .asymmetric(insertion: .opacity, removal: .leaveAtOnce) }
+}
+
 // MARK: - Haptics
 
 /// One haptic per outcome, from one map. Writes play `done`, `refused` or `failed` when the server answers, never on
@@ -310,7 +322,7 @@ struct BareButtonStyle: ButtonStyle {
 /// Type-erased button style, so a view can choose its style at run time.
 struct AnyButtonStyle: ButtonStyle {
     private let make: (Configuration) -> AnyView
-    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0).transition(.inPlace)) } }
     func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 

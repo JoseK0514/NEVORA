@@ -160,7 +160,9 @@ struct ReplacePasswordView: View {
             } else {
                 Text("You signed in with a temporary password. Choose your own to continue.")
                     .font(NV.Font.body).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                    .transition(.inPlace)
                 NewPasswordForm(password: $password, working: working, action: Text("Save and sign in"), id: "replace") { Task { await save() } }
+                    .transition(.inPlace)
                 if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
             }
         }

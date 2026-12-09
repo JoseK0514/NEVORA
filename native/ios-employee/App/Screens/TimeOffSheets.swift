@@ -127,14 +127,15 @@ struct TimeOffForm: View {
             VStack(alignment: .leading, spacing: 18) {
                 DayKindToggle(partOfDay: $partOfDay)
                 if partOfDay {
-                    FormDate(label: "Day", date: $start, minimum: today)
+                    FormDate(label: "Day", date: $start, minimum: today).transition(.inPlace)
                     HStack(spacing: 12) {
                         FormTime(label: "From", time: $from)
                         FormTime(label: "To", time: $to)
                     }
+                    .transition(.inPlace)
                 } else {
-                    FormDate(label: "First day", date: $start, minimum: today)
-                    FormDate(label: "Last day", date: $end, minimum: start)
+                    FormDate(label: "First day", date: $start, minimum: today).transition(.inPlace)
+                    FormDate(label: "Last day", date: $end, minimum: start).transition(.inPlace)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     FieldHeader(title: store.own ? Text("Note") : Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)

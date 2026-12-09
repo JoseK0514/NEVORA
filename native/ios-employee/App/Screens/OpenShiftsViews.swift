@@ -133,16 +133,16 @@ struct OwnerOpenShiftsView: View {
                                    message: Text("Turn on Shift swaps and cover on the web, in Settings, to post shifts here."))
                             .accessibilityIdentifier("openShifts.off")
                     } else {
-                        if !board.waiting.isEmpty { waitingCard(board).arrive(0) }
-                        postAction(board).arrive(1)
+                        if !board.waiting.isEmpty { waitingCard(board).arrive(0).transition(.inPlace) }
+                        postAction(board).arrive(1).transition(.inPlace)
                         if board.shifts.isEmpty {
                             Moment(art: .noOpenShifts, title: Text("No open shifts"),
                                    message: Text("Post a shift no one has. People who can work it claim it, and you see who took it."))
                                 .padding(.top, 12)
                                 .accessibilityIdentifier("openShifts.empty")
                         } else {
-                            if !board.open.isEmpty { openCard(board).arrive(2) }
-                            if !board.settled.isEmpty { settledCard(board).arrive(3) }
+                            if !board.open.isEmpty { openCard(board).arrive(2).transition(.inPlace) }
+                            if !board.settled.isEmpty { settledCard(board).arrive(3).transition(.inPlace) }
                         }
                     }
                 } else if let error = store.board.error {
@@ -214,6 +214,7 @@ struct OwnerOpenShiftsView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(schedule.writing != nil)
                     .accessibilityIdentifier("openShifts.review.\(week)")
+                    .transition(.inPlace)
                 }
             }
             .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 16)
@@ -305,6 +306,7 @@ struct OwnerOpenShiftsView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("openShifts.more")
+                .transition(.inPlace)
             }
             Spacer().frame(height: 6)
         }
@@ -579,9 +581,9 @@ struct EmployeeOpenShiftsView: View {
                                    message: Text("Your workplace doesn’t post open shifts right now."))
                             .accessibilityIdentifier("openShifts.off")
                     } else {
-                        if !board.waiting.isEmpty { waitingCard(board).arrive(0) }
+                        if !board.waiting.isEmpty { waitingCard(board).arrive(0).transition(.inPlace) }
                         if !board.open.isEmpty {
-                            openCard(board).arrive(1)
+                            openCard(board).arrive(1).transition(.inPlace)
                         } else {
                             Moment(art: .noOpenShifts, title: Text("No open shifts right now"),
                                    message: Text("When the owner posts a shift you can work, it shows here."))

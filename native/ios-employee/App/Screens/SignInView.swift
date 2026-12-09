@@ -22,7 +22,6 @@ struct SignInView: View {
     @State private var fieldError: Field?
     @FocusState private var focus: Field?
     @AccessibilityFocusState private var messageFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var refusals = 0
     @State private var forgot = false
     @State private var idHelp = false
@@ -170,7 +169,7 @@ struct SignInView: View {
             if let message {
                 MessageBanner(message: message, open: { path in openWeb(path) })
                     .accessibilityFocused($messageFocused)
-                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                    .dropIn()
             }
             workplaceField
             FieldBox(label: "Employee ID", error: fieldError == .id ? "Enter your Employee ID" : nil) {
@@ -428,8 +427,10 @@ struct FieldBox<Content: View>: View {
                     .strokeBorder(invalid ? NV.Color.red : NV.Color.fieldEdge, lineWidth: invalid ? 2 : 1))
             if let error {
                 Text(error).font(NV.Font.meta).foregroundStyle(NV.Color.red)
+                    .transition(.inPlace)
             } else if let errorText {
                 Text(verbatim: errorText).font(NV.Font.meta).foregroundStyle(NV.Color.red).fixedSize(horizontal: false, vertical: true)
+                    .transition(.inPlace)
             }
         }
     }

@@ -45,7 +45,7 @@ struct ContactSheet: View {
                         .card(padding: 0).dropIn()
                         .accessibilityIdentifier("contact.saved")
                 }
-                if let pending = read.contact.pending { pendingCard(pending, timeZone: read.timeZone) }
+                if let pending = read.contact.pending { pendingCard(pending, timeZone: read.timeZone).transition(.inPlace) }
                 fields(read.contact)
             } placeholder: {
                 RowsSkeleton(rows: 2)

@@ -148,7 +148,7 @@ struct HelpView: View {
                     }
                 }
                 .padding(.leading, textEdge).padding(.trailing, NV.Space.inset).padding(.bottom, 16)
-                .transition(.opacity)
+                .transition(.inPlace)
                 .accessibilityIdentifier("help.\(topic.id).steps")
             }
         }
