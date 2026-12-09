@@ -2,7 +2,8 @@ import Foundation
 
 /// A request the Employee made with no signal: time off, can't work or a time fix. It waits on this phone and goes out
 /// on its own when NEVORA can be reached, with the bytes and operation ID of the first try, so the server never files it
-/// twice. It belongs to one person at one workplace, and every sign-out deletes it.
+/// twice. It belongs to one person at one workplace. Signing out on purpose deletes it; a session the server ended keeps
+/// it for that same person's next sign-in, and anyone else signing in on this phone deletes it.
 public struct PendingRequest: Codable, Equatable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable { case timeOff, callout, timeFix }
 
@@ -30,14 +31,17 @@ public struct PendingRequest: Codable, Equatable, Sendable, Identifiable {
     /// A time fix's proposed times.
     public let startAt: Date?
     public let endAt: Date?
+    /// A can't-work saved before the shift's rules could be read (no signal at all): they are read when it goes out.
+    public let shiftId: String?
     public internal(set) var problem: Problem?
 
     public var isWaiting: Bool { problem == nil }
 
     init(id: String, kind: Kind, path: String, body: Data, savedAt: Date, date: String, endDate: String? = nil,
-         startTime: String? = nil, endTime: String? = nil, startAt: Date? = nil, endAt: Date? = nil) {
+         startTime: String? = nil, endTime: String? = nil, startAt: Date? = nil, endAt: Date? = nil, shiftId: String? = nil) {
         self.id = id; self.kind = kind; self.path = path; self.body = body; self.savedAt = savedAt; self.date = date
         self.endDate = endDate; self.startTime = startTime; self.endTime = endTime; self.startAt = startAt; self.endAt = endAt
+        self.shiftId = shiftId
     }
 
     static func timeOff(_ draft: TimeOffDraft, at now: Date) throws -> PendingRequest {
@@ -49,6 +53,23 @@ public struct PendingRequest: Codable, Equatable, Sendable, Identifiable {
     static func callout(_ command: ShiftChangeCommand, shift: ReviewedShift, at now: Date) throws -> PendingRequest {
         PendingRequest(id: command.operationId, kind: .callout, path: APIClient.shiftChangesPath, body: try JSONEncoder.nevora.encode(command),
                        savedAt: now, date: shift.date, startTime: shift.startTime, endTime: shift.endTime)
+    }
+
+    /// A can't-work made with no signal before the shift's rules could be read. It keeps the reason and the shift as the
+    /// person saw it; the rules' terms are read and added when it goes out.
+    static func calloutLater(_ shift: Shift, reason: CalloutReason, note: String, operationId: UUID, at now: Date) throws -> PendingRequest {
+        let seen = ReviewedShift(id: shift.id, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, location: shift.locationName,
+                                 position: shift.positionName, lead: shift.designatedLead, person: nil, weekStart: nil, terms: [:])
+        let command = ShiftChangeCommand.callout(seen, reason: reason, note: note, operationId: operationId)
+        return PendingRequest(id: command.operationId, kind: .callout, path: APIClient.shiftChangesPath, body: try JSONEncoder.nevora.encode(command),
+                              savedAt: now, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, shiftId: shift.id)
+    }
+
+    /// The saved body with the rules' terms added (the saved fields win).
+    static func adding(_ terms: [String: String], to body: Data) throws -> Data {
+        guard var json = try JSONSerialization.jsonObject(with: body) as? [String: Any] else { throw APIError.invalid }
+        for (key, value) in terms where json[key] == nil { json[key] = value }
+        return try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
     }
 
     static func timeFix(_ draft: CorrectionDraft, basis: String, timeZone: String, at now: Date) throws -> PendingRequest {
@@ -175,7 +196,20 @@ public extension AppModel {
         for request in pending where request.isWaiting {
             guard pending.contains(where: { $0.id == request.id }) else { continue }
             do {
-                switch try await client.resend(request.path, body: request.body) {
+                var body = request.body
+                if request.kind == .callout, let shiftId = request.shiftId {
+                    // Saved before the shift's rules could be read: read them now, as opening the form would.
+                    let start: ShiftChangeStart
+                    do { start = try await client.startShiftChange(shiftId: shiftId, mode: "callout") }
+                    catch APIError.notFound { mark(request.id, .changed); savePending(); continue }
+                    guard start.enabled else { mark(request.id, .refused("disabled")); savePending(); continue }
+                    guard start.allowed, let source = start.source else { mark(request.id, .refused("not_allowed")); savePending(); continue }
+                    guard source.date == request.date, source.startTime == request.startTime, source.endTime == request.endTime else {
+                        mark(request.id, .changed); savePending(); continue
+                    }
+                    body = try PendingRequest.adding(source.terms, to: body)
+                }
+                switch try await client.resend(request.path, body: body) {
                 case .done:
                     pending.removeAll { $0.id == request.id }
                     delivered += 1
@@ -206,6 +240,16 @@ public extension AppModel {
         if delivered > 0 { pendingDelivered += delivered }
     }
 
+    /// A can't-work for a shift whose rules couldn't be read (no signal at all): it waits on the phone.
+    @discardableResult
+    func keepCalloutForLater(_ shift: Shift, reason: CalloutReason, note: String, operationId: UUID) -> PendingRequest? {
+        keepPending { try .calloutLater(shift, reason: reason, note: note, operationId: operationId, at: .now) }
+        return pending.last { $0.id == operationId.uuidString.lowercased() }
+    }
+
+    /// Requests a session the server ended left on this phone, waiting for the same person to sign in again.
+    var unsentOnPhone: Int { me == nil ? pendingStore.read()?.items.filter(\.isWaiting).count ?? 0 : 0 }
+
     /// Keeps a request that couldn't go out because there was no signal. Only an Employee's own requests wait.
     internal func keepPending(_ make: () throws -> PendingRequest) {
         guard me != nil, let request = try? make() else { return }
@@ -231,6 +275,8 @@ extension AppModel {
     /// What this person left waiting on this phone, minus anything too old to still matter.
     func readPending(now: Date = .now) {
         guard let person = me?.employee.id else { pending = []; return }
+        // Someone else's requests never wait behind this person's sign-in.
+        if pendingStore.read() != nil, pendingStore.read(for: person, workplace: offlineWorkplace) == nil { pendingStore.clear() }
         let saved = pendingStore.read(for: person, workplace: offlineWorkplace)?.items ?? []
         let fresh = saved.filter { now.timeIntervalSince($0.savedAt) < PendingRequests.keptFor }
         pending = fresh

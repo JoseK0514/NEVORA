@@ -141,7 +141,8 @@ struct WeekPage: View {
             weekCard(state.value).padding(.top, 16)
         } content: {
             if let week = state.value {
-                if let error = state.error, error != .offline {
+                // A real drop says so, with what loaded earlier still showing. (A cancelled read is no error at all.)
+                if let error = state.error {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 let marks = store.marks(week)

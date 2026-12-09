@@ -123,12 +123,15 @@ struct TimeWeekPage: View {
     let fix: (CorrectionTarget) -> Void
     let open: (Correction) -> Void
     let openPunch: (HoursEntry, String) -> Void
+    @Environment(AppModel.self) private var app
 
     private var isThisWeek: Bool { weekStart == store.currentWeekStart }
 
     var body: some View {
         let state = store.week(weekStart)
         HeroScreen(refresh: {
+            // A pull is also a nudge to send a time fix still waiting on the phone.
+            await app.sendPending()
             async let hours: Void = store.refresh()
             async let shifts: Void = isThisWeek ? schedule.reload(weekStart) : ()
             _ = await (hours, shifts)
@@ -142,7 +145,8 @@ struct TimeWeekPage: View {
                 // A container, so its identifier doesn't replace its rows' own (time.now.where).
                 .accessibilityElement(children: .contain).accessibilityIdentifier(visible ? "time.now" : "") }
             if let week = state.value {
-                if let error = state.error, error != .offline {
+                // A real drop says so, with what loaded earlier still showing. (A cancelled read is no error at all.)
+                if let error = state.error {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible,

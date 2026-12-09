@@ -124,6 +124,17 @@ struct NevoraEmployeeApp: App {
                         }
                         // Requests made with no signal go out as soon as the phone is back online.
                         .task { for await _ in NetworkReturns.events() { await app.sendPending() } }
+                        // While something waits and the app is open, try again now and then (15 s, doubling to 5 min):
+                        // a connection can come back without the phone noticing a change (Wi-Fi sign-in pages, a
+                        // server outage, a weak signal that never quite dropped), and one failed try isn't the last.
+                        .task(id: scenePhase == .active && app.pending.contains(where: \.isWaiting)) {
+                            guard scenePhase == .active, app.pending.contains(where: \.isWaiting) else { return }
+                            var wait: Double = 15
+                            while (try? await Task.sleep(for: .seconds(wait))) != nil {
+                                await app.sendPending()
+                                wait = min(wait * 2, 300)
+                            }
+                        }
                 } else {
                     UnconfiguredView()
                 }

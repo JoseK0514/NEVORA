@@ -190,6 +190,10 @@ public final class OwnerChecklistsStore {
     /// A new operation ID per deliberate write. Tests give fixed ones.
     var makeID: () -> UUID = { UUID() }
 
+    /// Counts reads of the day: only the newest one writes it, so a read that started before a change landed and
+    /// answered last can't put the old list back (Stop, then the list page reloading at the same time).
+    private var dayReads = 0
+
     public init(app: AppModel) { self.app = app }
 
     public var timeZone: String { day.value?.timeZone ?? context.value?.timeZone ?? TimeZone.current.identifier }
@@ -204,22 +208,24 @@ public final class OwnerChecklistsStore {
         let date = date ?? self.date ?? Self.today(in: timeZone)
         let moved = date != self.date
         self.date = date
+        dayReads += 1
+        let read = dayReads
         day = .loading(previous: moved ? nil : day.value)
         let needsPlaces = context.value == nil || context.error != nil
         async let places: Void = needsPlaces ? loadContext() : ()
         do {
             let page = try await app.client.staffTasks(owner: true, from: date, to: date)
             unsupported = false
-            guard self.date == date else { return }
+            guard self.date == date, read == dayReads else { await places; return }
             day = .loaded(page)
         } catch APIError.notFound {
             unsupported = true
-            day = .failed(.notFound, previous: nil)
+            if read == dayReads { day = .failed(.notFound, previous: nil) }
         } catch let error as APIError {
             app.handle(error)
-            day = .failed(error, previous: error == .denied ? nil : day.value)
-        } catch is CancellationError { day = .cancelled(previous: day.value) }
-        catch { day = .failed(.unavailable, previous: day.value) }
+            if read == dayReads { day = .failed(error, previous: error == .denied ? nil : day.value) }
+        } catch is CancellationError { if read == dayReads { day = .cancelled(previous: day.value) } }
+        catch { if read == dayReads { day = .failed(.unavailable, previous: day.value) } }
         await places
     }
 

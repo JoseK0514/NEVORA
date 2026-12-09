@@ -254,6 +254,11 @@ struct AccountSections: View {
                 Task { await app.signOut() }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            // Signing out on purpose deletes requests still waiting on this phone; say so before it happens.
+            let waiting = app.pending.filter(\.isWaiting).count
+            if waiting == 1 { Text("1 request on this phone hasn’t been sent yet. Signing out deletes it.") }
+            else if waiting > 1 { Text("\(waiting) requests on this phone haven’t been sent yet. Signing out deletes them.") }
         }
         Button { deleting = true } label: {
             Text("Delete my account").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.red)

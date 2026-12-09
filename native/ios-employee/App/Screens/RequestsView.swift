@@ -50,7 +50,7 @@ struct RequestsView: View {
             PendingCard(kinds: [.timeOff, .callout], timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier, prefix: "requests")
                 .transition(.inPlace)
             if let list = store.list.value {
-                if let error = store.list.error ?? shifts.list.error, error != .offline {
+                if let error = store.list.error ?? shifts.list.error {
                     StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await reload() }
                 }
                 let changes = shifts.list.value

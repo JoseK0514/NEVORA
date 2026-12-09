@@ -694,16 +694,16 @@ final class HomeUITests: XCTestCase {
 
     /// Visits the five tabs in dark: each tab's anchor appears, Apple's audit (contrast included) runs, and a screenshot
     /// is kept for the morning report.
-    private func darkTour(_ app: XCUIApplication, _ prefix: String, into found: Found) throws {
+    private func darkTour(_ app: XCUIApplication, _ prefix: String, mode: String = "dark", into found: Found) throws {
         let stops: [(tab: Int, anchor: String, name: String)] = [
             (0, "home.shiftDetails", "home"), (1, "schedule.next", "schedule"), (2, "time.now", "time"),
             (3, "requests.newTimeOff", "requests"), (4, "more.signOut", "more"),
         ]
         for stop in stops {
             app.tabBars.buttons.element(boundBy: stop.tab).tap()
-            waitFor(el(app, stop.anchor), "\(stop.name) in dark", timeout: 30)
-            snapshot("dark-\(prefix)-\(stop.name)")
-            try audit(app, "dark-\(prefix)-\(stop.name)", into: found)
+            waitFor(el(app, stop.anchor), "\(stop.name) in \(mode)", timeout: 30)
+            snapshot("\(mode)-\(prefix)-\(stop.name)")
+            try audit(app, "\(mode)-\(prefix)-\(stop.name)", into: found)
         }
     }
 
@@ -725,6 +725,36 @@ final class HomeUITests: XCTestCase {
         waitFor(el(app, "home.shiftDetails"), "Inicio")
         try darkTour(app, "es-xxxl", into: found)
         report(found, "dark-es-xxxl-audit")
+    }
+
+    /// The morning band (5 to 11 AM): its warm light sits behind the status bar, the help button and the hero's white
+    /// words, so every tab is audited under it, light and dark, default and largest Spanish text.
+    func test19MorningEveryTab() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        try darkTour(app, "en", mode: "morning", into: found)
+        report(found, "morning-en-audit")
+    }
+
+    func test20MorningSpanishLargestTextDark() throws {
+        XCUIDevice.shared.appearance = .dark
+        let found = Found()
+        let app = launch(Self.spanish + ["-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", mode: "morning-dark", into: found)
+        report(found, "morning-dark-es-xxxl-audit")
+    }
+
+    func test21MorningSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish + ["-nevora-hero-light", "morning"])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        try darkTour(app, "es-xxxl", mode: "morning", into: found)
+        report(found, "morning-es-xxxl-audit")
     }
 
     /// More → Appearance: Dark turns the app dark whatever the iPhone is set to, and the row says so; Automatic again

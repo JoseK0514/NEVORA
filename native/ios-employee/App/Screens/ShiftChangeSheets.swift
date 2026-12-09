@@ -12,7 +12,8 @@ struct ShiftFlow: View {
     @State private var loading: String?
     @State private var problem: String?
 
-    enum Step: Equatable { case menu, callout(ShiftChangeStart), swap(ShiftChangeStart), sent(LocalizedStringKey, LocalizedStringKey) }
+    /// A can't-work with no start is one made with no signal: it waits on the phone and the rules are read when it goes.
+    enum Step: Equatable { case menu, callout(ShiftChangeStart?), swap(ShiftChangeStart), sent(LocalizedStringKey, LocalizedStringKey) }
 
     var body: some View {
         // The two forms carry their own sheet, so their Send button can sit pinned at the bottom edge.
@@ -77,6 +78,8 @@ struct ShiftFlow: View {
             if !start.enabled { problem = String(localized: "Shift changes are turned off at your workplace.") }
             else if !start.allowed || start.source == nil { problem = start.notice ?? String(localized: "This shift can’t be changed right now.") }
             else { step = mode == "callout" ? .callout(start) : .swap(start) }
+        // With no signal a can't-work can still be written: it waits on the phone (P8). A swap needs the teammates' shifts.
+        case .failure(.offline) where mode == "callout": step = .callout(nil)
         case .failure(.offline): problem = String(localized: "You’re offline. Try again when you’re back online.")
         case .failure: problem = String(localized: "This shift couldn’t be checked. Try again.")
         }
@@ -110,7 +113,8 @@ extension ShiftSummaryCard {
 }
 
 struct CalloutForm: View {
-    let start: ShiftChangeStart
+    /// Nil when there was no signal to read the shift's rules: Send saves it on the phone.
+    let start: ShiftChangeStart?
     let shift: Shift
     let close: () -> Void
     /// Sent with no signal: it waits on the phone and goes out on its own.
@@ -127,6 +131,11 @@ struct CalloutForm: View {
         let busy = store.working.contains(operationId.uuidString)
         SheetScaffold(title: Text("Can’t work"), close: close) {
         ShiftSummaryCard(shift: shift)
+        if start == nil {
+            StatePanel(tone: .info, icon: "offline", title: Text("No signal right now"),
+                       message: Text("You can still send it. It waits on this phone and goes to your manager on its own when you’re back online."))
+                .accessibilityIdentifier("callout.noSignal")
+        }
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Why can’t you work?"))
             ForEach(Array(CalloutReason.allCases.enumerated()), id: \.element) { index, item in
@@ -184,11 +193,15 @@ struct CalloutForm: View {
     }
 
     private func send() async {
-        guard let reason, let source = start.source else { return refuse(String(localized: "Choose a reason.")) }
+        guard let reason else { return refuse(String(localized: "Choose a reason.")) }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if reason == .other && trimmed.count < 3 { return refuse(String(localized: "Add a few words about what happened.")) }
         if trimmed.count > 300 { return refuse(String(localized: "Keep the details to 300 characters.")) }
         problem = nil
+        guard let source = start?.source else {
+            if store.saveForLater(shift, reason: reason, note: note, operationId: operationId) { return waiting() }
+            return refuse(String(localized: "You’re offline. Nothing was sent."))
+        }
         let command = ShiftChangeCommand.callout(source, reason: reason, note: note, operationId: operationId)
         switch await store.send(command, key: operationId.uuidString, waitsFor: source) {
         case .success(.done): sent()

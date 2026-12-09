@@ -182,6 +182,39 @@ Still to fix (each needs a fix and a test or screenshot):
   it showed, so the pull just does nothing. If it shows up again, route every `.refreshable` through one modifier that
   runs the load as a detached Task.
 
+### Found by the independent Employee check (Dec 9, report `scratchpad/e2e-employee-report.md`)
+
+- [x] M1. Requests waiting on the phone were deleted, with no word, when the server ended the session. Now they stay for
+  that same person (keyed by Employee ID and workplace) and go out after the next sign-in; anyone else signing in deletes
+  them. The sign-in screen says "Sign in again to send the request waiting on this phone." Signing out on purpose still
+  deletes them, and the Sign out confirmation now says so first.
+- [x] M2. "Can't work" with no signal at all stopped at "You're offline", because the form waited on the shift's rules.
+  Now the form opens with a "No signal right now" note, and Send saves it on the phone. When it goes out, the app reads
+  the rules first, as the form would. If the shift moved or is gone, it isn't sent, and the card says something
+  changed. Swap still needs a signal (it lists teammates' shifts).
+- [x] M3. A waiting request went out only on a network change, a pull on Requests or "Try now". Time's pull now sends
+  too, and while anything waits and the app is open it retries at 15 s, doubling to 5 min.
+- [x] M4. Availability opened with no signal showed a skeleton forever. Now it shows the error with Try again, and a
+  pull reloads.
+- [x] M5. A real drop on Schedule, Time and Requests showed nothing (pre-existing: the offline note was hidden because
+  a cancelled read used to look offline). With the cancellation fix, these screens show "You're offline. You're seeing
+  what loaded earlier." with Try again.
+- [ ] M6. Invitation links from Mail can't open the app until Codex hosts apple-app-site-association and the app gets
+  the Associated Domains entitlement for that domain. Waits on Codex (handoff
+  `2026-12-08-codex-request-invitation-universal-link.md`); the in-app handling is done and tested.
+- [x] Found while fixing M2: request bodies were encoded with no fixed key order, so a saved request might not match its
+  first try byte for byte. The shared encoder now sorts keys.
+- [x] From the Owner session: the morning band's warm light put white text at 2.5:1 near the top right. The ramp top is
+  now #0D6A65 and the glow peak 0.25 (white stays 4.6:1 or more on light, 5.1:1 on dark). New Home tests 19 to 21 audit
+  every tab under the morning light, light and dark, English and Spanish at the largest size.
+
+- [x] From the Owner session (Phase 2 test 18): a checklist read that started before Stop landed could answer last and
+  put the stopped checklist back. OwnerChecklistsStore, TimeOffStore and ShiftChangeStore now let only the newest
+  read write the list. Kit test `anOlderReadAnsweringLastDoesNotWin` fails without the fix and passes with it.
+- [ ] Open: the same newest-read rule for the other stores that reload after a write while the page may also reload
+  (Team, Timecards, OwnerSchedule, Schedule, Hours, Cover, Billing, TeamAvailability, Inbox, OpenShifts). No failure
+  seen in them yet; do it as one sweep with a shared helper, not store by store at night.
+
 ## 7. Full verification (main session, after sections 2–6)
 
 - [ ] Regenerate the test list (new tests from clean-up, usability and premium). Then run every UI test, one at a time,

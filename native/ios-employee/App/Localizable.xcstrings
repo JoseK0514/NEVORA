@@ -861,6 +861,16 @@
         }
       }
     },
+    "%lld requests on this phone haven’t been sent yet. Signing out deletes them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay %lld solicitudes en este teléfono que todavía no se han enviado. Si cierras sesión, se borran."
+          }
+        }
+      }
+    },
     "%lld requests to answer": {
       "localizations": {
         "es": {
@@ -1297,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 lista para aprobar"
+          }
+        }
+      }
+    },
+    "1 request on this phone hasn’t been sent yet. Signing out deletes it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay 1 solicitud en este teléfono que todavía no se ha enviado. Si cierras sesión, se borra."
           }
         }
       }
@@ -8062,6 +8082,16 @@
         }
       }
     },
+    "No signal right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal"
+          }
+        }
+      }
+    },
     "No teammate has a shift you can trade for right now.": {
       "localizations": {
         "es": {
@@ -11582,6 +11612,26 @@
         }
       }
     },
+    "Sign in again to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "Sign in again to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar la solicitud que espera en este teléfono."
+          }
+        }
+      }
+    },
     "Sign in as %@ to open %@.": {
       "localizations": {
         "es": {
@@ -12062,12 +12112,42 @@
         }
       }
     },
+    "You can still send it. It waits on this phone and goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes enviarla igual. Se queda en este teléfono y le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
     "Your invitation is open": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu invitación está abierta"
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar la solicitud que espera en este teléfono."
           }
         }
       }

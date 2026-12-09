@@ -13,20 +13,28 @@ public final class TimeOffStore {
 
     public init(app: AppModel, own: Bool = false) { self.app = app; self.own = own }
 
+    /// Only the newest read writes the list: a send reloads it while the screen may be reloading too, and the read that
+    /// started before the send landed can answer last.
+    private var reads = 0
+
     public func load() async {
+        reads += 1
+        let read = reads
         list = .loading(previous: list.value)
         let clock = ContinuousClock(), started = clock.now
+        let next: Loadable<TimeOffList>
         do {
-            list = .loaded(try await own ? app.client.ownTimeOff() : app.client.timeOff())
+            next = .loaded(try await own ? app.client.ownTimeOff() : app.client.timeOff())
             lastLoadDuration = clock.now - started
         } catch let error as APIError {
             app.handle(error)
-            list = .failed(error, previous: list.value)
+            next = .failed(error, previous: list.value)
         } catch is CancellationError {
-            list = .cancelled(previous: list.value)
+            next = .cancelled(previous: list.value)
         } catch {
-            list = .failed(.unavailable, previous: list.value)
+            next = .failed(.unavailable, previous: list.value)
         }
+        if read == reads { list = next }
     }
 
     /// Sends the draft, retrying an unknown outcome with the same request ID, then reloads so the list shows the

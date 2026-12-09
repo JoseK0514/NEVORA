@@ -32,7 +32,12 @@ public final class AppModel {
         didSet {
             // Every way out (signed out here or elsewhere, password changed, account or company closed) deletes the
             // saved schedule, so the next person on this phone never sees it.
-            if case .signedOut = phase { offlineSchedule.clear(); savedSchedule = nil; pendingStore.clear(); pending = [] }
+            if case .signedOut(let reason) = phase {
+                offlineSchedule.clear(); savedSchedule = nil; pending = []
+                // Requests still waiting stay only when the server ended the session or the person changed their
+                // password: they go out when the same person signs in again. Any other way out deletes them.
+                if reason != .sessionEnded && reason != .passwordChanged { pendingStore.clear() }
+            }
             if phase != .unreachable { savedSchedule = nil }
             // Requests left waiting on this phone come back for the same person only.
             if case .signedIn(let me) = phase {

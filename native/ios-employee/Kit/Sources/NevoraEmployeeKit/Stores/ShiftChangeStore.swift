@@ -9,12 +9,19 @@ public final class ShiftChangeStore {
 
     public init(app: AppModel) { self.app = app }
 
+    /// Only the newest read writes the list (a send reloads it while the screen may be reloading too).
+    private var reads = 0
+
     public func load() async {
+        reads += 1
+        let read = reads
         list = .loading(previous: list.value)
-        do { list = .loaded(try await app.client.shiftChanges()) }
-        catch let error as APIError { app.handle(error); list = .failed(error, previous: list.value) }
-        catch is CancellationError { list = .cancelled(previous: list.value) }
-        catch { list = .failed(.unavailable, previous: list.value) }
+        let next: Loadable<ShiftChanges>
+        do { next = .loaded(try await app.client.shiftChanges()) }
+        catch let error as APIError { app.handle(error); next = .failed(error, previous: list.value) }
+        catch is CancellationError { next = .cancelled(previous: list.value) }
+        catch { next = .failed(.unavailable, previous: list.value) }
+        if read == reads { list = next }
     }
 
     public func start(shiftId: String, mode: String) async -> Result<ShiftChangeStart, APIError> {
@@ -39,6 +46,12 @@ public final class ShiftChangeStore {
         if case .failure(.offline) = result, let shift { app.keepPending { try .callout(command, shift: shift, at: .now) } }
         await load()
         return result
+    }
+
+    /// No signal at all, so the shift's rules couldn't be read: the can't-work waits on the phone and goes out on its
+    /// own, with the rules read then. False when nothing was kept (an Owner, or the request couldn't be written).
+    public func saveForLater(_ shift: Shift, reason: CalloutReason, note: String, operationId: UUID) -> Bool {
+        app.keepCalloutForLater(shift, reason: reason, note: note, operationId: operationId) != nil
     }
 
     /// True when this command is waiting on the phone to go out.

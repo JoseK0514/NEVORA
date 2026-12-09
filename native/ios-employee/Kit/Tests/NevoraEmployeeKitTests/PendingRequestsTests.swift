@@ -3,7 +3,8 @@ import Testing
 @testable import NevoraEmployeeKit
 
 /// Requests made with no signal (P8, Dec 8, 2026): they wait on the phone, go out on their own with the first try's
-/// bytes and operation ID, survive a relaunch, belong to one person at one workplace, and go at every sign-out.
+/// bytes and operation ID, survive a relaunch, belong to one person at one workplace, go when the person signs out,
+/// and wait for the same person when the server ends the session.
 @MainActor
 struct PendingRequestsTests {
     let origin = BackendOrigin("http://127.0.0.1:1", allowDevelopmentHTTP: true)!
@@ -103,15 +104,73 @@ struct PendingRequestsTests {
         #expect(store.read() == nil)
     }
 
-    @Test func anEndedSessionDeletesThem() async throws {
+    /// The server ended the session (expiry, a password changed on the web): nothing the person did, so what waits
+    /// stays for their next sign-in and goes out then; the sign-in screen counts it.
+    @Test func anEndedSessionKeepsThemForTheSamePerson() async throws {
         let store = MemoryPendingRequestStore()
         let (app, transport) = make(store)
         await app.launch()
-        _ = await sendOffline(app, transport)
+        let draft = await sendOffline(app, transport)
         transport.on("POST", Self.timeOffPath, 401, Fixtures.ended)
         await app.sendPending()
         #expect(app.phase == .signedOut(.sessionEnded))
-        #expect(store.read() == nil)
+        #expect(app.pending.isEmpty, "Nothing shows while signed out")
+        #expect(store.read()?.items.count == 1)
+        #expect(app.unsentOnPhone == 1)
+
+        let (again, transport2) = make(store)
+        transport2.on("POST", Self.timeOffPath, 200, Self.done)
+        await again.launch()
+        await again.sendPending()
+        #expect(again.pending.isEmpty)
+        let sent = try #require(transport2.calls(Self.timeOffPath).last { $0.method == "POST" })
+        #expect(sent.json["requestId"] as? String == draft.requestId)
+    }
+
+    @Test func someoneElseSigningInDeletesThem() async throws {
+        let item = try PendingRequest.timeOff(TimeOffDraft(startDate: "2026-12-20", endDate: "2026-12-20"), at: .now)
+        let store = MemoryPendingRequestStore(PendingRequests(employeeId: "SOMEONE-ELSE", workplace: nil, items: [item]))
+        let (app, _) = make(store)
+        await app.launch()
+        #expect(app.pending.isEmpty)
+        #expect(store.read() == nil, "Never kept behind another person's sign-in")
+    }
+
+    /// No signal at all: the shift's rules couldn't be read, so the can't-work waits without them and reads them when
+    /// it goes out, as opening the form would.
+    @Test func aCantWorkMadeWithNoSignalReadsTheRulesWhenItGoes() async throws {
+        let (app, transport) = make(MemoryPendingRequestStore())
+        await app.launch()
+        let shift = Shift(id: "s1", date: "2026-12-10", startTime: "08:00", endTime: "16:00", locationId: "L1", locationName: "Main")
+        let operation = UUID()
+        #expect(ShiftChangeStore(app: app).saveForLater(shift, reason: .illness, note: " Fever ", operationId: operation))
+        #expect(app.pending.first?.kind == .callout)
+        #expect(app.pending.first?.date == "2026-12-10")
+
+        transport.on("GET", "/api/mobile/v1/employee/shifts/s1/callout", 200, Self.start(date: "2026-12-10"))
+        transport.on("POST", "/api/mobile/v1/employee/shift-changes", 200, Self.done)
+        await app.sendPending()
+        #expect(app.pending.isEmpty)
+        let sent = try #require(transport.calls("/api/mobile/v1/employee/shift-changes").last { $0.method == "POST" })
+        #expect(sent.json["sourceTermsFingerprint"] as? String == "v1:aa", "The rules' terms, read when it went out")
+        #expect(sent.json["reasonCode"] as? String == "ILLNESS")
+        #expect(sent.json["reasonNote"] as? String == "Fever")
+        #expect(sent.json["operationId"] as? String == operation.uuidString.lowercased())
+    }
+
+    @Test func aCantWorkForAShiftThatMovedIsNotSent() async throws {
+        let (app, transport) = make(MemoryPendingRequestStore())
+        await app.launch()
+        let shift = Shift(id: "s1", date: "2026-12-10", startTime: "08:00", endTime: "16:00", locationId: "L1", locationName: "Main")
+        #expect(ShiftChangeStore(app: app).saveForLater(shift, reason: .illness, note: "", operationId: UUID()))
+        transport.on("GET", "/api/mobile/v1/employee/shifts/s1/callout", 200, Self.start(date: "2026-12-11"))
+        await app.sendPending()
+        #expect(app.pending.first?.problem == .changed)
+        #expect(transport.calls("/api/mobile/v1/employee/shift-changes").filter { $0.method == "POST" }.isEmpty)
+    }
+
+    static func start(date: String) -> String {
+        #"{"apiVersion":1,"state":"ready","mode":"callout","enabled":true,"partial":false,"timeZone":"America/Puerto_Rico","allowed":true,"notice":null,"source":{"id":"s1","date":"\#(date)","startTime":"08:00","endTime":"16:00","location":"Main","position":null,"lead":false,"person":null,"weekStart":"2026-12-07","terms":{"sourceShiftId":"s1","sourceEpisodeId":"00000000-0000-4000-8000-000000000001","sourceTermsFingerprint":"v1:aa"}},"targets":[]}"#
     }
 
     @Test func theOwnersOwnTimeOffNeverWaits() async throws {

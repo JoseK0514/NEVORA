@@ -85,10 +85,24 @@ struct SignInView: View {
         .motion(Motion.arrive, value: message?.webPath ?? message.map { "\($0.text)" })
         .background(NV.Color.canvas.ignoresSafeArea())
         .onAppear {
-            if reason == .sessionEnded { message = Message(text: "You’re signed out", detail: "Sign in again to continue.", tone: .wait); messageFocused = true }
+            // Requests that were waiting on this phone stay for the same person and go out once they sign in again.
+            let unsent = app.unsentOnPhone
+            if reason == .sessionEnded {
+                let detail: LocalizedStringKey = switch unsent {
+                case 0: "Sign in again to continue."
+                case 1: "Sign in again to send the request waiting on this phone."
+                default: "Sign in again to send the \(unsent) requests waiting on this phone."
+                }
+                message = Message(text: "You’re signed out", detail: detail, tone: .wait); messageFocused = true
+            }
             if reason == .passwordChanged {
                 // The same words as the end of Forgot password, so a changed password always reads one way.
-                message = Message(text: "Password changed", detail: "You’re signed out on every device. Sign in with your new password.", tone: .done)
+                let detail: LocalizedStringKey = switch unsent {
+                case 0: "You’re signed out on every device. Sign in with your new password."
+                case 1: "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone."
+                default: "You’re signed out on every device. Sign in with your new password to send the \(unsent) requests waiting on this phone."
+                }
+                message = Message(text: "Password changed", detail: detail, tone: .done)
                 messageFocused = true
             }
             if case .accountDeletion(let request) = reason {

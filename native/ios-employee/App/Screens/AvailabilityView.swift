@@ -43,7 +43,9 @@ struct AvailabilityView: View {
                                 .arrive(day)
                         }
                     }
-                } else if let error = selection.flatMap({ store.read($0).error }) {
+                // One week can't be picked until the usual week has been read (it names next week): if that read
+                // failed, its error shows here, with Try again, instead of a skeleton that never ends.
+                } else if let error = store.read(selection ?? "normal").error {
                     ScheduleProblem(error: error, failed: Text("Your availability didn’t load.")) { await load() }
                 } else {
                     RowsSkeleton()
@@ -63,7 +65,6 @@ struct AvailabilityView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
-            if store.read("normal").value == nil { await store.load("normal") }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
@@ -76,8 +77,14 @@ struct AvailabilityView: View {
     }
 
     private func load() async {
-        guard let selection else { return }
         message = nil
+        if selection == nil {
+            // One week needs the usual week first (it says which week is next).
+            await store.load("normal")
+            if week == nil { week = store.read("normal").value?.nextWeek }
+            return // Picking the week loads it (onChange of selection).
+        }
+        guard let selection else { return }
         await store.load(selection)
         adopt()
     }
