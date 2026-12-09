@@ -456,7 +456,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "Sent for review").waitForExistence(timeout: 15), "Sent for review")
         snapshot("p2-10-fix-sent")
         try audit(app, "Fix time, sent", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(1)
         back(app)
 
@@ -471,12 +471,12 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "review.recorded").waitForExistence(timeout: 10), "A receipt already on the timecard")
         try audit(app, "Clocker check, recorded", into: found)
         // The review is a sheet: close it, not the screen behind it.
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         tapInView(app, el(app, "recovery.r2"), "A check where the Clocker recorded nothing")
         XCTAssertTrue(el(app, "review.nothing").waitForExistence(timeout: 10), "Nothing recorded")
         snapshot("p2-11b-recovery-nothing")
         try audit(app, "Clocker check, nothing recorded", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         // Show older: Luis's check, where the Clocker didn't know which punch it was, has nothing to open.
         tapInView(app, el(app, "recovery.older"), "Show older")
         let r0 = el(app, "recovery.r0")
@@ -721,7 +721,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "You’re offline. Nothing was saved.").waitForExistence(timeout: 25), "Offline save")
         snapshot("p2-25-deadline-offline")
         knob(["offline": NSNull()])
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
 
         // Export offline: no file.
@@ -777,7 +777,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-09-fix")
         try audit(app, "ES XXXL Fix time", into: found)
         app.swipeUp(); snapshot("xxxl-es-10-fix-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.timecards.recovery"), "Revisiones del Clocker")
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15))
@@ -809,7 +809,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-15-deadline-sheet")
         try audit(app, "ES XXXL Deadline sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-16-deadline-sheet-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.manage.export"), "Exportar horas")
         XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 10))
@@ -828,7 +828,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-21-adjust")
         try audit(app, "ES XXXL Adjust sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-22-adjust-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "person.signInHelp"), "Ayúdale a entrar")
         XCTAssertTrue(el(app, "signInHelp.pin.start").waitForExistence(timeout: 15))
@@ -873,7 +873,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'by you'")).firstMatch.waitForExistence(timeout: 10), "Approved by you")
         XCTAssertFalse(el(app, "timeOff.withdraw").exists, "Nothing to withdraw")
         try audit(app, "Your time off, detail", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // The same days again: the server refuses the overlap and the form says why.
         tapInView(app, el(app, "ownTimeOff.add"), "Add time off again")
@@ -883,7 +883,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "You already have approved time off on these days.").waitForExistence(timeout: 15), "The overlap, in words")
         snapshot("own-04-time-off-overlap")
         try audit(app, "Add time off, overlap", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // History marks it as the Owner's own change.
         back(app)
@@ -918,7 +918,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(text(app, "Sent for review").exists)
         snapshot("own-07-own-fix-saved")
         try audit(app, "Fix time, saved", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(1)
         XCTAssertTrue(el(app, "timecard.fixSent").waitForExistence(timeout: 10), "The person page says it's saved")
         tapInView(app, el(app, "timecard.approve"), "Approve week")
@@ -952,7 +952,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "Clock-out saved").waitForExistence(timeout: 20), "Clock-out saved")
         snapshot("own-10-clock-out-saved")
         try audit(app, "Add clock-out, saved", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(2)
         XCTAssertTrue(until(el(app, "timecard.issues"), "exists == false", 15), "Nothing left to fix before approving")
         XCTAssertTrue(el(app, "timecard.approve").exists, "Pedro's week can be approved now")
@@ -995,7 +995,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertEqual(el(app, "ownerFix.send").label, "Guardar corrección")
         snapshot("own-es-04-own-fix")
         try audit(app, "ES XXXL Fix time, your own", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         el(app, "week.next").tap(); sleep(2)
         tapInView(app, el(app, "owner.timecard.3"), "Pedro")
@@ -1264,7 +1264,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(el(app, "owner.fill.gaps").exists || el(app, "owner.fill.setup").exists, "Nothing short")
         snapshot("fw-08-complete")
         try audit(app, "Fill the week, complete", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         XCTAssertTrue(until(result, "exists == false", 10))
         report(found, "fill-week-audit")
     }

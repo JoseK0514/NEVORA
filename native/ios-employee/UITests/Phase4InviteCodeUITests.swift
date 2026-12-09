@@ -240,7 +240,7 @@ final class Phase4InviteCodeUITests: XCTestCase {
         // The code is gone: the sheet can be captured and audited again.
         snapshot("p4-qr-02-after-leaving")
         try audit(app, "QR sheet after leaving", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         XCTAssertTrue(el(app, "person.details").waitForExistence(timeout: 10), "Back on Rosa's page")
         report(found, "p4-qr-audit")
     }

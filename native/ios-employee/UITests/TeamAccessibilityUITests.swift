@@ -146,7 +146,7 @@ final class TeamAccessibilityUITests: XCTestCase {
         el(app, "person.edit").tap()
         XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
         try audit(app, "Edit details", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
 
         openPerson(app, "4")
@@ -185,7 +185,7 @@ final class TeamAccessibilityUITests: XCTestCase {
         XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
         snapshot("xxxl-es-03-edit")
         for step in 1...3 { app.swipeUp(); snapshot("xxxl-es-03-edit-scrolled-\(step)") }
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         openPerson(app, "4")
         for step in 1...4 { app.swipeUp(); snapshot("xxxl-es-04-deactivated-scrolled-\(step)") }

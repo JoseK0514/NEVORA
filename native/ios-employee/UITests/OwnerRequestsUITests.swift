@@ -131,7 +131,7 @@ final class OwnerRequestsUITests: XCTestCase {
             sleep(1)
             snapshot("\(tag)-04-decline-note")
             try audit(app, "\(tag) decline note", into: found)
-            el(app, "sheet.close").tap()
+            app.closeSheet()
             sleep(1)
 
             let approve = el(app, "owner.request.t-to-1.approve")
@@ -161,7 +161,7 @@ final class OwnerRequestsUITests: XCTestCase {
             sleep(1)
             snapshot("\(tag)-04-decline-note")
             try audit(app, "\(tag) decline note", into: found)
-            el(app, "sheet.close").tap()
+            app.closeSheet()
             sleep(1)
 
             // Swipe right on the full day: Approve is revealed, then the confirmation.
@@ -203,7 +203,7 @@ final class OwnerRequestsUITests: XCTestCase {
         XCTAssertFalse(conflicts.label.contains("17"), conflicts.label)
         XCTAssertTrue(conflicts.label.contains("Calle Loíza"), conflicts.label)
         try audit(app, "\(tag) decision sheet", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         sleep(1)
         XCTAssertTrue(partial.exists && full.exists, "Nothing was decided")
     }
@@ -236,7 +236,7 @@ final class OwnerRequestsUITests: XCTestCase {
         sleep(1)
         snapshot("en-08-schedule-did-not-load")
         try audit(app, "en schedule didn't load", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         report(found, "owner-requests-audit-unavailable")
     }
 

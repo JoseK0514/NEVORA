@@ -265,7 +265,7 @@ final class OwnerScheduleUITests: XCTestCase {
         XCTAssertFalse(el(app, "owner.schedule.editor.save").isEnabled, "Save stays off while a conflict blocks it")
         snapshot("schedule-07-editor-conflict")
         try audit(app, "Editor, blocking conflict", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // Edit the draft: make it the lead shift.
         shifts(app, containing: "Draft").firstMatch.tap()
@@ -427,7 +427,7 @@ final class OwnerScheduleUITests: XCTestCase {
         try audit(app, "ES XXXL editor", into: found)
         app.swipeUp(); snapshot("xxxl-es-07-editor-scrolled")
         app.swipeUp(); snapshot("xxxl-es-08-editor-bottom")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         app.swipeDown(); app.swipeDown()
         el(app, "owner.schedule.review").tap()
         XCTAssertTrue(el(app, "owner.schedule.publish.who").waitForExistence(timeout: 15))
