@@ -1,7 +1,14 @@
 # Request to Codex: the setup email's link opens the iPhone app (December 8, 2026)
 
-Status: open. Jose approved this as usability proposal P1 on December 8, 2026 ("lets do all of them"). Codex: update
-this Status line when done.
+**Development acceptance passed on December 9, 2026.** Jose tapped the delivered test invitation in Apple Mail on
+the signed iPhone build 3, went directly to the password step, and opened the fictional Employee account. The
+Development backend recorded the invitation as consumed and the employee as activated.
+The exact iPhone Development backend was `9134a5510` on [Render deploy dep-dccp163m8hqs73brf1s0](https://dashboard.render.com/web/srv-dcbh3tjm8hqs739jfrfg/deploys/dep-dccp163m8hqs73brf1s0).
+[Resend marked the test invitation delivered](https://resend.com/emails/01a25be2-2826-75a8-aba5-06fb8048d02f).
+
+Apple's CDN served the `/activate` association for the iPhone Development origin, `signup-ios-qa.nevora.team`,
+and the `company-a` and `company-b` hosts under `portal-ios-qa.nevora.team`. The web activation page returned
+HTTP 200. The signed follow-up build lists each of those hosts explicitly.
 
 Source: branch `claude/ios-phase1` (pushed to `ios-nevora` after tonight's checks). The app side is built and tested
 there. This request covers the hosting half only, plus one signing step that needs Jose.
@@ -50,12 +57,11 @@ saying the invitation is open.
 2. Keep the `/activate` web page working as it is. People without the app, and people on desktop, still use it.
 3. Tell Claude the exact domains you serve it on. The app's associated-domains list must match them.
 
-## What waits on Jose (signing)
+## Development signing
 
-The app needs the Associated Domains capability on its App ID, and the entitlement
-`com.apple.developer.associated-domains` with `applinks:<each domain>` (a wildcard `applinks:*.<portal domain>` covers
-company hosts). Claude didn't add the entitlement tonight. It needs the final domains from Codex, and it changes the
-signing of Jose's own device builds, so Jose turns the capability on in his Apple account first.
+Xcode signed the Development app with the Associated Domains entitlement. Build 3 was installed and exercised on the
+physical iPhone. The entitlement in `c2874ed88` names the four verified hosts individually so iOS can resolve their
+association files without a separate wildcard parent host.
 
 ## How Claude tests it
 
