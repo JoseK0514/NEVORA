@@ -111,6 +111,12 @@ test audited, no watchdog, no password leaks. Tests 7 and 18 passed.
   `.cancelled(previous:)` fix on `claude/ios-phase1` would keep the previous state, so the test would still not see
   "Checklists aren't ready yet": why the refresh is cancelled on that screen needs a look on the merged code.
 
+**Run on the main session's recheck fixes (ef9c8f118), Dec 9:** 62 of 64 in one run. OwnerScheduleUITests/test2 hit
+the 900 s watchdog while a third Simulator (Codex's first-flow QA) loaded the Mac to 230; Phase2OwnerUITests/test9's
+audit counted the system keyboard's three empty suggestion slots on Add clock-out, now that its pinned Save stays on
+screen above the keyboard. The Phase 2 audit helper now lists the system keyboard apart; both tests passed alone on
+the build with that fix.
+
 **Merged run, Dec 9 (Jose approved the merge):** `claude/ios-phase1` (c1aa05dfb) merged into `claude/owner-app` as
 a9a98470c, with no conflicts. Then two follow-ups: eb241c3b7 (Owner titles use `reserveSub`) and 2ca804d99 (the Owner
 sign-in helpers press again when the Paste menu misses, as the Employee suites do; the new Remember me row made the

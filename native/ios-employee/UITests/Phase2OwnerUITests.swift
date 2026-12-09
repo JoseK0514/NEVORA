@@ -203,8 +203,14 @@ final class Phase2OwnerUITests: XCTestCase {
         // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
         // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
         let lower = screen.minY + (bar - screen.minY) * 0.65
+        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's.
+        let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            if let frame = issue.element?.frame, !keyboard.isNull, keyboard.intersects(frame) {
+                found.lines.append("\(name) (the system keyboard): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
