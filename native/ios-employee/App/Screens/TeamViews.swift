@@ -27,6 +27,7 @@ struct TeamView: View {
             HStack(spacing: 4) {
                 Wordmark(color: .white, width: 104).accessibilityHidden(true)
                 Spacer(minLength: 12)
+                HelpButton(topic: "team")
                 if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
             }
             .frame(minHeight: 48)
@@ -242,7 +243,7 @@ struct TeamFilterMenu: View {
             .pickerStyle(.inline)
         } label: {
             Icon(on ? "filter.fill" : "filter", size: 18)
-                .foregroundStyle(on ? NV.Color.tealPress : .white)
+                .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                 .frame(width: NV.target, height: NV.target)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(NV.Color.bandPill.opacity(on ? 1 : 0)))
                 .heroGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -281,8 +282,8 @@ struct Initials: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(4)
-            // The darker teal keeps small letters well clear of 4.5:1 on the tinted circle.
-            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.tealPress)
+            // Teal words on the tinted circle: about 5.3:1 in light, 7:1 in dark.
+            .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
             .frame(width: diameter, height: diameter)
             .background(Circle().fill(muted ? NV.Color.quiet : NV.Color.teal.opacity(0.1)))
             .accessibilityHidden(true)
@@ -310,13 +311,17 @@ struct AddPersonSheet: View {
     let added: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewPerson()
+    @State private var opened: NewPerson?
+    @State private var discarding = false
     @State private var fieldProblems: Set<NewPerson.Field> = []
     @State private var problem: LocalizedStringKey?
     @State private var refusals = 0
     @FocusState private var focus: NewPerson.Field?
 
+    private var dirty: Bool { !store.adding && opened.map { $0 != draft } ?? false }
+
     var body: some View {
-        SheetScaffold(title: Text("Add a person"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Add a person"), close: { if dirty { discarding = true } else { dismiss() } }) {
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
@@ -345,10 +350,12 @@ struct AddPersonSheet: View {
         }
         .motion(Motion.arrive, value: problem.map { "\($0)" })
         .feedback(.refused, trigger: refusals)
-        .interactiveDismissDisabled(store.adding)
+        .discardGuard(dirty: dirty, busy: store.adding, asking: $discarding) { dismiss() }
         .onAppear {
             if draft.id.isEmpty { draft.id = team.suggestedId ?? "" }
             if draft.locationId.isEmpty, team.locations.count == 1 { draft.locationId = team.locations[0].id }
+            // What the sheet fills in itself isn't a change to ask about.
+            if opened == nil { opened = draft }
             focus = .firstName
         }
         .onChange(of: draft) { old, new in
@@ -458,7 +465,7 @@ struct AddPersonSheet: View {
     private func refuse(_ message: LocalizedStringKey?) {
         refusals += 1
         withMotion(Motion.arrive) { problem = message }
-        if message != nil { UIAccessibility.post(notification: .announcement, argument: nil) }
+        message?.announce()
     }
 }
 
@@ -732,7 +739,7 @@ struct PersonView: View {
 
     private func show(_ tone: Tone, _ text: LocalizedStringKey) {
         withMotion(Motion.arrive) { result = (tone, text) }
-        UIAccessibility.post(notification: .announcement, argument: nil)
+        text.announce()
     }
 }
 

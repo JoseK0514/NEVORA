@@ -32,7 +32,7 @@ struct OwnerRequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
-            HeroTopBar()
+            HeroTopBar(help: "requests")
             HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
         } content: {
             if let decided {
@@ -143,10 +143,8 @@ struct OwnerRequestsView: View {
                 Button { opened = Opened(item: item) } label: { label }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("owner.request.\(item.id)")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
-                    VStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
-                }
+                // Accessibility sizes only: the two answers stack, each full width.
+                VStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
             }
             .transition(.inPlace)
@@ -221,8 +219,8 @@ struct OwnerItemRow: View {
     private var detail: String {
         switch item {
         case .timeOff(let t): Dotted.join([String(localized: "Time off"), Format.dateRange(t.startDate, t.endDate), OwnerText.span(t)])
-        case .change(let c): Dotted.join([OwnerText.kind(c), Format.timeRange(c.shift.startTime, c.shift.endTime)])
-        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), "\(Format.clock(f.proposedStartAt, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(f.proposedEndAt, timeZone: timeZone))"])
+        case .change(let c): Dotted.join([OwnerText.kind(c), Format.shiftRange(c.shift.startTime, c.shift.endTime)])
+        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), Format.clockRange(f.proposedStartAt, f.proposedEndAt, timeZone: timeZone)])
         }
     }
 }
@@ -344,7 +342,7 @@ struct OwnerDecisionSheet: View {
                 .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.none")
         case .shifts(let list, let places):
             InsetNote(icon: "warning", tone: .warning, title: conflictTitle(list.count),
-                      detail: Text(verbatim: list.map { Dotted.join([Format.longDay($0.date), Format.timeRange($0.startTime, $0.endTime), places[$0.locationId]]) }
+                      detail: Text(verbatim: list.map { Dotted.join([Format.longDay($0.date), Format.shiftRange($0.startTime, $0.endTime), places[$0.locationId]]) }
                                                     .joined(separator: "\n")))
                 .card(padding: 0)
                 .accessibilityElement(children: .combine)
@@ -416,7 +414,7 @@ struct OwnerDecisionSheet: View {
         }
     }
 
-    private func range(_ a: Date, _ b: Date) -> String { "\(Format.clock(a, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(b, timeZone: timeZone))" }
+    private func range(_ a: Date, _ b: Date) -> String { Format.clockRange(a, b, timeZone: timeZone) }
     private func recorded(_ f: OwnerTimeFix) -> String {
         guard let start = f.originalStartAt, let end = f.originalEndAt else { return String(localized: "Nothing recorded") }
         return range(start, end)
@@ -546,7 +544,7 @@ struct OwnerDecisionSheet: View {
 
 enum OwnerText {
     static func span(_ t: OwnerTimeOff) -> String {
-        if let s = t.startTime, let e = t.endTime { return Format.timeRange(s, e) }
+        if let s = t.startTime, let e = t.endTime { return Format.shiftRange(s, e) }
         let days = Calendar.utc.dateComponents([.day], from: day(t.startDate), to: day(t.endDate)).day.map { $0 + 1 } ?? 1
         return days == 1 ? String(localized: "All day") : String(localized: "\(days) days")
     }

@@ -7,6 +7,8 @@ import NevoraEmployeeKit
 struct TimecardsView: View {
     /// The workplace's zone: the week's times are read in it.
     let timeZone: String
+    /// The Monday to open on (Home's "Approve timecards" opens last week); nil opens this week.
+    var startWeek: String? = nil
     @Environment(AppModel.self) private var app
     @State private var store: TimecardsStore?
     @State private var confirmingAll = false
@@ -32,7 +34,9 @@ struct TimecardsView: View {
         .feedback(.done, trigger: approvedAll)
         .task {
             if store == nil { store = TimecardsStore(app: app) }
-            if store?.week.value == nil { await store?.load() }
+            if store?.week.value == nil {
+                if let startWeek { await store?.show(week: startWeek) } else { await store?.load() }
+            }
             // Read here too, so the Clocker checks row can count what's waiting.
             if store?.offline.value == nil { await store?.loadOffline() }
         }
@@ -474,10 +478,7 @@ struct FlowChips: View {
     var body: some View {
         let chips = TimecardText.chips(person, issues: false, own: own)
         if !chips.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
-                VStack(alignment: .leading, spacing: 4) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
-            }
+            FlowRow(spacing: 14, lineGap: 4) { ForEach(Array(chips.enumerated()), id: \.offset) { _, c in StatusChip(text: c.0, tone: c.1) } }
         }
     }
 }
@@ -538,7 +539,8 @@ struct TimecardEntryRow: View {
     private var range: String {
         let start = Self.unbroken(Format.clock(entry.startAt, timeZone: timeZone))
         guard let end = entry.endAt else { return String(localized: "\(start), not clocked out") }
-        return "\(start)\(Format.rangeDash)\(Self.unbroken(Format.clock(end, timeZone: timeZone)))"
+        let next = Format.instantISODay(entry.startAt, timeZone: timeZone) != Format.instantISODay(end, timeZone: timeZone)
+        return "\(start)\(Format.rangeDash)\(Self.unbroken(Format.clock(end, timeZone: timeZone)))" + (next ? "\u{00A0}\(Format.nextDay)" : "")
     }
 
     /// One time never splits across lines ("12:00 p. m." stays whole); the range can still break at the dash.
@@ -606,7 +608,10 @@ struct OwnerFixTimeSheet: View {
     private var recorded: String {
         let day = Format.instantDayLong(entry.startAt, timeZone: timeZone)
         let s = Format.clock(entry.startAt, timeZone: timeZone)
-        let e = entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "not clocked out")
+        let e = entry.endAt.map { end in
+            Format.clock(end, timeZone: timeZone)
+                + (Format.instantISODay(entry.startAt, timeZone: timeZone) != Format.instantISODay(end, timeZone: timeZone) ? "\u{00A0}\(Format.nextDay)" : "")
+        } ?? String(localized: "not clocked out")
         return "\(day), \(s)\(Format.rangeDash)\(e)"
     }
 

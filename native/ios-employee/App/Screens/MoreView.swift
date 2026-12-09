@@ -79,7 +79,7 @@ struct OwnerMoreView: View {
 
     var body: some View {
         HeroScreen(refresh: { await contact?.load() }) {
-            HeroTopBar()
+            HeroTopBar(help: "")
             ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
                           sub: Text("Owner · \(owner.profile.workspace)"))
         } content: {
