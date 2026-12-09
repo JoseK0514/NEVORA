@@ -97,7 +97,11 @@ struct RequestsView: View {
         .sheet(item: $picking, onDismiss: { Task { await reload() } }) { ShiftPicker(schedule: schedule, mode: $0.id) }
         .sheet(isPresented: $composing) {
             TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier,
-                        waiting: { filter = .waiting }) {
+                        waiting: {
+                            filter = .waiting
+                            // On screen as well as spoken, as Can't work and time fixes do.
+                            show(String(localized: "Saved on this phone. It goes out on its own when you’re back online."))
+                        }) {
                 filter = .waiting
                 show(String(localized: "Request sent. Your manager will review it."))
             }

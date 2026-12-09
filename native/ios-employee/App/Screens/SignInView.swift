@@ -243,7 +243,7 @@ struct SignInView: View {
             RememberSwitch(isOn: $remember)
                 .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
-                CommandLabel(phase: working ? .busy : .idle) { Text("Sign in") }
+                CommandLabel(phase: working ? .busy : .idle, busyLabel: "Signing in") { Text("Sign in") }
             }
             .accessibilityValue(working ? Text("Signing in…") : Text(verbatim: ""))
             .buttonStyle(PrimaryButtonStyle(busy: working))

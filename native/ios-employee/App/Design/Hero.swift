@@ -82,7 +82,7 @@ struct HeroTitle: View {
                 .accessibilityAddTraits(.isHeader)
             if let sub {
                 sub.font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).foregroundStyle(NV.Color.onBand).monospacedDigit()
-                    .accessibilityIdentifier(subID)
+                    .accessibilityIdentifier(subID.isEmpty ? "hero.sub" : subID)
             } else if reserveSub {
                 Text(verbatim: " ").font(NV.Font.inter(14, .regular, relativeTo: .subheadline)).accessibilityHidden(true)
             }

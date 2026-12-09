@@ -2317,7 +2317,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple la tiene, y NEVORA vuelve a revisar la próxima vez que abras la app. No tienes que comprar de nuevo."
+            "value": "Apple la tiene, y NEVORA vuelve a revisar la próxima vez que abras la aplicación. No tienes que comprar de nuevo."
           }
         }
       }
@@ -3267,7 +3267,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los cambios también se hacen allí. Tu equipo y tus registros siguen igual en la app."
+            "value": "Los cambios también se hacen allí. Tu equipo y tus registros siguen igual en la aplicación."
           }
         }
       }
@@ -9717,7 +9717,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tomar"
+            "value": "Cubrir"
           }
         }
       }
@@ -9757,7 +9757,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los planes de la app cubren hasta 50. Escribe a %@ y preparamos un plan a tu medida."
+            "value": "Los planes de la aplicación cubren hasta 50. Escribe a %@ y preparamos un plan a tu medida."
           }
         }
       }
@@ -9957,7 +9957,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todavía no puedes reactivar a un gerente desde la app."
+            "value": "Todavía no puedes reactivar a un gerente desde la aplicación."
           }
         }
       }
@@ -11742,6 +11742,16 @@
         }
       }
     },
+    "Signing in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando sesión"
+          }
+        }
+      }
+    },
     "Signing in…": {
       "localizations": {
         "es": {
@@ -13071,7 +13081,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El enlace anterior deja de funcionar enseguida. Copia el nuevo y añádelo otra vez a tu app de calendario."
+            "value": "El enlace anterior deja de funcionar enseguida. Copia el nuevo y añádelo otra vez a tu aplicación de calendario."
           }
         }
       }
@@ -13521,7 +13531,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entrará como empleado y usará esta app con su propio ID de empleado."
+            "value": "Entrará como empleado y usará esta aplicación con su propio ID de empleado."
           }
         }
       }
@@ -13681,7 +13691,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta app es para dueños y empleados."
+            "value": "Esta aplicación es para dueños y empleados."
           }
         }
       }
@@ -13871,7 +13881,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este aviso todavía no tiene pantalla en la app. Quedó marcado como leído."
+            "value": "Este aviso todavía no tiene pantalla en la aplicación. Quedó marcado como leído."
           }
         }
       }
@@ -15701,7 +15711,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviamos un enlace a %@. La persona elige una contraseña en esta app y ve su ID de empleado."
+            "value": "Enviamos un enlace a %@. La persona elige una contraseña en esta aplicación y ve su ID de empleado."
           }
         }
       }
@@ -16201,7 +16211,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puedes salir de la app. La configuración sigue y continuarás aquí."
+            "value": "Puedes salir de la aplicación. La configuración sigue y continuarás aquí."
           }
         }
       }
@@ -16261,7 +16271,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahora mismo no puedes borrar tu cuenta en la app. Escribe a support@thevelani.com."
+            "value": "Ahora mismo no puedes borrar tu cuenta en la aplicación. Escribe a support@thevelani.com."
           }
         }
       }
@@ -16291,7 +16301,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahora no puedes suscribirte en la app"
+            "value": "Ahora no puedes suscribirte en la aplicación"
           }
         }
       }
@@ -16441,7 +16451,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los cambios pueden tardar en aparecer en tu app de calendario."
+            "value": "Los cambios pueden tardar en aparecer en tu aplicación de calendario."
           }
         }
       }
@@ -16451,7 +16461,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu app de calendario ya no recibirá turnos por este enlace. Los eventos ya copiados pueden quedarse en la app."
+            "value": "Tu aplicación de calendario ya no recibirá turnos por este enlace. Los eventos ya copiados pueden quedarse en la aplicación."
           }
         }
       }
@@ -20751,7 +20761,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La app te dice si es tuyo enseguida o si espera a que tu gerente lo confirme."
+            "value": "La aplicación te dice si es tuyo enseguida o si espera a que tu gerente lo confirme."
           }
         }
       }
@@ -20901,7 +20911,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los turnos de tu equipo salen primero: elige uno y luego Tomar. Para un turno que publicó el dueño, elige Tomar y luego Tomar turno."
+            "value": "Los turnos de tu equipo salen primero: elige uno y luego Cubrir. Para un turno que publicó el dueño, elige Tomar y luego Tomar turno."
           }
         }
       }

@@ -208,6 +208,18 @@ Still to fix (each needs a fix and a test or screenshot):
   now #0D6A65 and the glow peak 0.25 (white stays 4.6:1 or more on light, 5.1:1 on dark). New Home tests 19 to 21 audit
   every tab under the morning light, light and dark, English and Spanish at the largest size.
 
+- Minor findings from the same check:
+  - [x] m2 Time off saved with no signal now shows "Saved on this phone" on Requests, not only to VoiceOver.
+  - [x] m4 Spanish "app" became "aplicación" in all 15 strings.
+  - [x] m5 Spanish "Pick up" is now "Cubrir", so it no longer shares "Tomar" with Claim.
+  - [x] m7 Segment switches are a full 44 pt per segment. Notifications uses the app's switch, whose words grow with text
+    size. "Show passwords" has a 44 pt target.
+  - [x] m10 VoiceOver hears "Signing in" on the Sign in spinner, not "Sending".
+  - [x] m12 Sheet titles keep a 16 pt gap before the close mark.
+  - [ ] Left as they are, with reasons: m3 (time fixes wait on Time, where they're made); m6 (the system date
+    field shows 12/10/2026 in Spanish; a custom date button is a design change for Jose); m8 and m9 (system glass tab
+    bar and the fixed seven-day strip, both deliberate); m11 (Appearance is a phone setting, like iOS's own); m13
+    (the request note measures 8.67:1, and grey on white is 4.96:1); m14 docs; m15 is E-29; m16 icon styles (design call).
 - [x] From the Owner session (Phase 2 test 18): a checklist read that started before Stop landed could answer last and
   put the stopped checklist back. OwnerChecklistsStore, TimeOffStore and ShiftChangeStore now let only the newest
   read write the list. Kit test `anOlderReadAnsweringLastDoesNotWin` fails without the fix and passes with it.

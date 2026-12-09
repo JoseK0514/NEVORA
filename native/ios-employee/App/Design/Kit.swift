@@ -491,10 +491,12 @@ struct QuietSegments<Value: Hashable>: View {
                     Text(option.1).font(NV.Font.bodySmallStrong).lineLimit(1)
                         .foregroundStyle(chosen ? NV.Color.ink : NV.Color.greyOnFill)
                         .padding(.vertical, stacked ? 8 : 0)
-                        .frame(maxWidth: .infinity, minHeight: stacked ? NV.target : 36)
+                        // Each segment is a full 44 pt target; on one line the thumb sits 4 pt inside it.
+                        .frame(maxWidth: .infinity, minHeight: NV.target)
                         .background {
                             if chosen {
                                 RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb)
+                                    .padding(.vertical, stacked ? 0 : 4)
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                                     .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
                             }
@@ -505,7 +507,7 @@ struct QuietSegments<Value: Hashable>: View {
                 .accessibilityAddTraits(chosen ? [.isSelected] : [])
             }
         }
-        .padding(4)
+        .padding(.horizontal, 4).padding(.vertical, stacked ? 4 : 0)
         .frame(minHeight: NV.target)
         .background(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous).fill(NV.Color.quiet))
         .accessibilityElement(children: .contain)

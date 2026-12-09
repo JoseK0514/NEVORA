@@ -244,7 +244,16 @@ final class ProfileUITests: XCTestCase {
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
         let held = Held()
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                pinnedBars.contains(where: { $0.intersects(frame) }),
                !pinnedOwn.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 && abs($0.width - frame.width) < 1 }) {

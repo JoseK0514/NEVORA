@@ -221,8 +221,7 @@ struct TimeOffForm: View {
         case .failure(.denied) where store.own:
             refuse(String(localized: "Time off is turned off for your company."))
         case .failure(.offline) where store.isWaiting(draft.requestId):
-            UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved on this phone. It goes out on its own when you’re back online."))
-            delivered = true
+            delivered = true // Requests shows and announces "Saved on this phone".
             try? await Task.sleep(for: .milliseconds(450))
             waiting()
             dismiss()
@@ -363,7 +362,7 @@ struct SheetScaffold<Content: View, Action: View>: View {
                     title.font(NV.Font.display).foregroundStyle(NV.Color.ink)
                         .lineLimit(oneLineTitle ? 1 : nil).minimumScaleFactor(oneLineTitle ? 0.5 : 1)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer()
+                    Spacer(minLength: 16) // A clear gap before the close mark at the largest text sizes.
                     // A bare close mark with a 44 pt target (defect E-21: no grey circle behind it).
                     Button(action: close) {
                         Icon("close", size: 18).foregroundStyle(NV.Color.ink2)

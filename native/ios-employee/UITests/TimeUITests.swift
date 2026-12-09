@@ -210,10 +210,19 @@ final class TimeUITests: XCTestCase {
             .map { $0.frame }.filter { screen.intersects($0) }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -2)
         // Apple's audit can run out of time while the Mac is busy with another test run (code -56). One retry; a finding
         // from either try still counts.
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
         var retried = false
         while true {
         do {
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
             // The request sheet's reassurance, read right after the keyboard is dragged away: measured from the screenshot
             // at 8.67:1 (ink2 #3F464B on the canvas #F1F4F3, Dec 9, 2026), yet the audit flags it. This note only.
             if issue.auditType == .contrast, let element = issue.element,

@@ -362,6 +362,8 @@ enum CommandPhase: Equatable { case idle, busy, done }
 struct CommandLabel<Label: View>: View {
     let phase: CommandPhase
     var tint: Color = .white
+    /// What VoiceOver hears while the spinner shows.
+    var busyLabel: LocalizedStringKey = "Sending"
     @ViewBuilder var label: Label
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What the button shows, which trails `phase` by the timing rules above.
@@ -373,7 +375,7 @@ struct CommandLabel<Label: View>: View {
             label.opacity(shown == .idle ? 1 : 0).scaleEffect(shown == .idle || reduceMotion ? 1 : 0.94)
             if shown == .busy {
                 ProgressView().controlSize(.small).tint(tint).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
-                    .accessibilityLabel(Text("Sending"))
+                    .accessibilityLabel(Text(busyLabel))
             }
             if shown == .done {
                 Icon("check", size: 20).foregroundStyle(tint).transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))

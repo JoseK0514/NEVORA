@@ -243,6 +243,7 @@ struct NewPasswordForm: View {
             }
             Button { showPassword.toggle() } label: {
                 HStack(spacing: 8) { Icon(showPassword ? "eyeSlash" : "eye", size: 18); Text(showPassword ? "Hide passwords" : "Show passwords") }
+                    .frame(minHeight: NV.target).contentShape(Rectangle()) // The whole row is the target, not just the words.
             }
             .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal).frame(minHeight: NV.target)
             Button(action: submit) { CommandLabel(phase: working ? .busy : .idle) { action } }

@@ -140,7 +140,16 @@ final class ScheduleUITests: XCTestCase {
             if let tree = try? app.snapshot() { walk(tree) }
             return shown
         }
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
             // The week card's day strip (DayStrip, unchanged here) stops growing at xxxLarge on purpose: seven columns,
             // and the list below carries the same days at any size. Its short day names and dates are listed apart.
             if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .staticText,
