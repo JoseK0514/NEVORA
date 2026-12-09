@@ -177,8 +177,8 @@ Screenshots and audits for each run: `/private/tmp/claude-501/s/241585147907/scr
   - Any device other than the one Simulator.
 - **After the merge with `claude/ios-phase1`:**
   - Rerun the Owner suites on the combined build. Expect a one-line conflict in MoreView (Help) and possible overlap in HelpView.
-  - Switch the three loading placeholders (`OwnerScheduleView`, `OwnerRequestsView` subtitle, `TeamViews`) to `HeroTitle(reserveSub: true)`.
-  - Add the `sheet.pinned` rule to the Owner audit helpers.
+  - Done at the merge (Dec 9): the three loading placeholders (`OwnerScheduleView`, `OwnerRequestsView` subtitle, `TeamViews`) use `HeroTitle(reserveSub: true)`, so no blank line is read aloud while they load.
+  - `sheet.pinned` is set only on an Employee sheet so far; no Owner sheet carries it, so the Owner audit helpers have nothing to list apart yet. Add the rule with the first Owner sheet that pins its action.
   - AppearanceRow on Owner More.
 - **Needs Codex:**
   - The asks in `docs/handoffs/2026-12-08-owner-dashboard-codex.md`: minutes since start for people not in yet, claims waiting in Today, a timecard summary, labour cost once there are pay rates.

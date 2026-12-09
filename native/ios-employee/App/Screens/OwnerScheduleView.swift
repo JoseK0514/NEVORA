@@ -47,7 +47,7 @@ struct OwnerScheduleView: View {
         let state: Loadable<OwnerWeek> = monday.map { store.week($0) } ?? .idle
         HeroScreen(refresh: refresh) {
             HeroTopBar(initials: initials, openProfile: { tab = .more }, help: "publish")
-            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
+            HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             if let monday { weekCard(monday, state.value).padding(.top, 16) }
         } content: {
             if let monday, let value = state.value {

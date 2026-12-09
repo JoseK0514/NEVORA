@@ -33,7 +33,7 @@ struct OwnerRequestsView: View {
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
             HeroTopBar(help: "requests")
-            HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
+            HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
         } content: {
             if let decided {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(decided), trailing: { EmptyView() })
@@ -100,8 +100,8 @@ struct OwnerRequestsView: View {
         var id: String { item.id }
     }
 
-    private var subtitle: Text {
-        guard let count = store.requests.value?.waitingCount else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard let count = store.requests.value?.waitingCount else { return nil }
         return count == 0 ? Text("Nothing waiting") : Text("\(count) waiting")
     }
 

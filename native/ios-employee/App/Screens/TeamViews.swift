@@ -31,7 +31,7 @@ struct TeamView: View {
                 if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
             }
             .frame(minHeight: 48)
-            HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary").padding(.top, 10)
+            HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary", reserveSub: true).padding(.top, 10)
             if let team = store.team.value, team.people.count > 1 {
                 TeamFinder(query: $query, filter: $filter).padding(.top, 16).arrive(1)
             }
@@ -66,8 +66,8 @@ struct TeamView: View {
     }
 
     /// "8 active · 2 no longer active": the counts once, here; the cards below don't repeat them.
-    private var subtitle: Text {
-        guard let people = store.team.value?.people else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard let people = store.team.value?.people else { return nil }
         let active = people.filter(\.active).count, former = people.count - active
         return Text(verbatim: Dotted.join([
             active == 1 ? String(localized: "1 active") : String(localized: "\(active) active"),
