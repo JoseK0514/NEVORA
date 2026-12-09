@@ -2537,7 +2537,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pedirle el cambio a %@"
+            "value": "Pedirle el intercambio a %@"
           }
         }
       }
@@ -2878,16 +2878,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los botones, los campos y los mensajes tienen etiquetas para VoiceOver."
-          }
-        }
-      }
-    },
-    "Calendar settings could not be checked. Try again to see the current status.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No pudimos revisar los ajustes del calendario. Inténtalo de nuevo para ver el estado actual."
           }
         }
       }
@@ -7722,16 +7712,6 @@
         }
       }
     },
-    "No eligible work location is currently available. Ask your manager to review your access.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora mismo no hay una localidad de trabajo elegible. Pídele a tu gerente que revise tu acceso."
-          }
-        }
-      }
-    },
     "No email on file": {
       "localizations": {
         "es": {
@@ -8737,7 +8717,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En Inicio, elige Cambiar turno. Si no puedes ir, elige No puedo trabajar."
+            "value": "En Inicio, elige Intercambiar turno. Si no puedes ir, elige No puedo trabajar."
           }
         }
       }
@@ -9077,7 +9057,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Cambio y No puedo trabajar"
+            "value": "Abre Intercambiar y No puedo trabajar"
           }
         }
       }
@@ -10002,16 +9982,6 @@
         }
       }
     },
-    "Request sent": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solicitud enviada"
-          }
-        }
-      }
-    },
     "Request sent. Your manager will review it.": {
       "localizations": {
         "es": {
@@ -10218,16 +10188,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restaurar compras"
-          }
-        }
-      }
-    },
-    "Retry original request": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reintentar la solicitud original"
           }
         }
       }
@@ -11217,7 +11177,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambio de turno"
+            "value": "Intercambio de turno"
           }
         }
       }
@@ -12067,7 +12027,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar un turno"
+            "value": "Intercambiar un turno"
           }
         }
       }
@@ -12077,7 +12037,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar o ceder un turno"
+            "value": "Intercambiar o ceder un turno"
           }
         }
       }
@@ -12087,7 +12047,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solicitud de cambio enviada"
+            "value": "Solicitud de intercambio enviada"
           }
         }
       }
@@ -12097,7 +12057,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar turno"
+            "value": "Intercambiar turno"
           }
         }
       }
@@ -12107,7 +12067,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar con"
+            "value": "Intercambiar con"
           }
         }
       }
@@ -12117,7 +12077,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar con %@"
+            "value": "Intercambio con %@"
           }
         }
       }
@@ -12702,16 +12662,6 @@
         }
       }
     },
-    "The link or your access changed. Review the current status before continuing.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El enlace o tu acceso cambió. Verifica el estado antes de continuar."
-          }
-        }
-      }
-    },
     "The link works for 15 minutes. Check your spam folder too.": {
       "localizations": {
         "es": {
@@ -12848,16 +12798,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "El tiempo registrado cambió. Ciérrala y revísala de nuevo."
-          }
-        }
-      }
-    },
-    "The result is unknown. Retry the original request to finish checking it. No new request will be created.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No pudimos confirmar el resultado. Reintenta la solicitud original para verificarla. No se creará una solicitud nueva."
           }
         }
       }
@@ -14507,7 +14447,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia un turno con un compañero"
+            "value": "Intercambia un turno con un compañero"
           }
         }
       }
@@ -14517,7 +14457,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia este turno con un compañero"
+            "value": "Intercambia este turno con un compañero"
           }
         }
       }
@@ -16328,26 +16268,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus datos"
-          }
-        }
-      }
-    },
-    "Your earlier request may not have arrived. Retry it when you’re back online; no new request will be created.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puede que tu solicitud anterior no haya llegado. Reinténtala cuando tengas conexión; no se creará una solicitud nueva."
-          }
-        }
-      }
-    },
-    "Your earlier request went through, but the private link can’t be shown again. Get a new link if you still need to copy it.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se completó tu solicitud anterior, pero el enlace privado solo se muestra una vez. Genera otro enlace si necesitas copiarlo."
           }
         }
       }
@@ -20388,6 +20308,206 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apertura, cierre y otras rutinas"
+          }
+        }
+      }
+    },
+    "Change when you can work": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar cuándo puedes trabajar"
+          }
+        }
+      }
+    },
+    "Choose One week or Usual week, then set the hours for each day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Una semana o Semana usual y luego pon las horas de cada día."
+          }
+        }
+      }
+    },
+    "Choose Save availability. Your manager sees it when making the schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Guardar disponibilidad. Tu gerente la ve cuando hace el horario."
+          }
+        }
+      }
+    },
+    "Clock in and out on the Clocker at work.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poncha entrada y salida en el Clocker de tu trabajo."
+          }
+        }
+      }
+    },
+    "Clock in, take a break, clock out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponchar entrada, tomar un descanso, ponchar salida"
+          }
+        }
+      }
+    },
+    "If a punch is missing, open Time and choose Add missed time. If one is wrong, choose that punch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si falta un ponche, abre Tiempo y elige Añadir tiempo no registrado. Si uno está mal, elige ese ponche."
+          }
+        }
+      }
+    },
+    "Open More, then Availability.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Más y luego Disponibilidad."
+          }
+        }
+      }
+    },
+    "Open Schedule and choose Open shifts. Choose a shift, then Claim shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Horario y elige Turnos disponibles. Elige un turno y luego Tomar turno."
+          }
+        }
+      }
+    },
+    "Open Time to see what was recorded. It updates after each punch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Tiempo para ver lo que se registró. Se actualiza después de cada ponche."
+          }
+        }
+      }
+    },
+    "Pick up a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomar un turno"
+          }
+        }
+      }
+    },
+    "The app says whether it’s yours right away or waits for your manager to confirm it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app te dice si es tuyo enseguida o si espera a que tu gerente lo confirme."
+          }
+        }
+      }
+    },
+    "Use the Clocker at work to clock in, start and end your break, and clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el Clocker de tu trabajo para ponchar entrada, empezar y terminar tu descanso y ponchar salida."
+          }
+        }
+      }
+    },
+    "When a teammate asks for cover, it shows in Requests under Shifts you can pick up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando alguien del equipo pide que lo cubran, aparece en Solicitudes, en Turnos que puedes tomar."
+          }
+        }
+      }
+    },
+    "You need a work location for a calendar link. Ask your manager to add you to one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesitas una localidad de trabajo para tener un enlace de calendario. Pídele a tu gerente que te añada a una."
+          }
+        }
+      }
+    },
+    "Your availability didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu disponibilidad no cargó."
+          }
+        }
+      }
+    },
+    "Your calendar link didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu enlace de calendario no cargó."
+          }
+        }
+      }
+    },
+    "Your hours didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus horas no cargaron."
+          }
+        }
+      }
+    },
+    "Your last change may not have gone through. Try again when you’re back online. It never happens twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que tu último cambio no se haya enviado. Inténtalo otra vez cuando tengas conexión. Nunca pasa dos veces."
+          }
+        }
+      }
+    },
+    "Your link changed since you opened this. Check it below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu enlace cambió desde que abriste esto. Revísalo abajo."
+          }
+        }
+      }
+    },
+    "Your link is ready, but it’s shown only once. Get a new link if you still need to copy it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu enlace está listo, pero se muestra una sola vez. Obtén un enlace nuevo si todavía necesitas copiarlo."
           }
         }
       }

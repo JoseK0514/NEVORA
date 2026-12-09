@@ -55,10 +55,10 @@ struct CalendarLinkView: View {
         case .idle, .loading(previous: nil):
             RowsSkeleton(rows: 2)
         case .failed(let error, previous: nil):
-            LoadProblem(error: error, failed: Text("Calendar settings could not be checked. Try again to see the current status.")) { await store.load() }
+            LoadProblem(error: error, failed: Text("Your calendar link didn’t load.")) { await store.load() }
         default:
             if let error = store.state.error {
-                StaleNote(error: error, stale: Text("Calendar settings could not be checked. Try again to see the current status.")) { await store.load() }
+                StaleNote(error: error, stale: Text("Your calendar link didn’t load.")) { await store.load() }
             }
             if let note { noteView(note, store).dropIn() }
             if let status = store.state.value {
@@ -111,7 +111,7 @@ struct CalendarLinkView: View {
                             .transition(.inPlace)
                     }
                 } else if !status.canIssue {
-                    Text("No eligible work location is currently available. Ask your manager to review your access.")
+                    Text("You need a work location for a calendar link. Ask your manager to add you to one.")
                         .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                         .transition(.inPlace)
                 } else {
@@ -175,20 +175,20 @@ struct CalendarLinkView: View {
         switch note {
         case .copied: StatePanel(tone: .success, title: Text("Link copied."))
         case .hidden: StatePanel(tone: .info, title: Text("For your privacy the link is hidden now. Get a new link if you didn’t copy it."))
-        case .earlier: StatePanel(tone: .info, title: Text("Your earlier request went through, but the private link can’t be shown again. Get a new link if you still need to copy it."))
-        case .changed: StatePanel(tone: .warning, title: Text("The link or your access changed. Review the current status before continuing."))
+        case .earlier: StatePanel(tone: .info, title: Text("Your link is ready, but it’s shown only once. Get a new link if you still need to copy it."))
+        case .changed: StatePanel(tone: .warning, title: Text("Your link changed since you opened this. Check it below."))
         case .off: StatePanel(tone: .success, title: Text("Link turned off. Calendar apps can’t get your shifts through it anymore."))
-        case .noLocations: StatePanel(tone: .warning, title: Text("No eligible work location is currently available. Ask your manager to review your access."))
+        case .noLocations: StatePanel(tone: .warning, title: Text("You need a work location for a calendar link. Ask your manager to add you to one."))
         case .unknown:
-            StatePanel(tone: .warning, title: Text("The result is unknown. Retry the original request to finish checking it. No new request will be created."),
-                       actionTitle: "Retry original request") { await finish(await store.retry()) }
+            StatePanel(tone: .warning, title: Text("NEVORA couldn’t confirm this. Trying again is safe: it never happens twice."),
+                       actionTitle: "Try again") { await finish(await store.retry()) }
         case .failed(let error):
             if error == .offline, store.unconfirmed != nil {
                 StatePanel(tone: .info, icon: "offline", title: Text("You’re offline."),
-                           message: Text("Your earlier request may not have arrived. Retry it when you’re back online; no new request will be created."),
-                           actionTitle: "Retry original request") { await finish(await store.retry()) }
+                           message: Text("Your last change may not have gone through. Try again when you’re back online. It never happens twice."),
+                           actionTitle: "Try again") { await finish(await store.retry()) }
             } else {
-                LoadProblem(error: error, failed: Text("Calendar settings could not be checked. Try again to see the current status.")) { await store.load() }
+                LoadProblem(error: error, failed: Text("Your calendar link didn’t load.")) { await store.load() }
             }
         }
     }
