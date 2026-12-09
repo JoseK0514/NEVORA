@@ -1,7 +1,7 @@
 # Owner round, December 8–9, 2026: hand-over
 
 Branch: `claude/owner-app` in `.claude/worktrees/owner-app`. It is local only: not pushed, not merged.
-Status: built and tested on the Simulator with fictional data. The full 64-test run on the final commit passed 62; one failure was the test stand-in (fixed, passes alone), and Phase 2 test19 still fails on a cancelled refresh outside this branch's changes (see below). Waiting for Jose's approval to merge. Nothing is pushed.
+Status: merged with `claude/ios-phase1` (Jose approved, Dec 9) and fully green on the combined code: all 64 Owner UI tests and all 336 Kit tests pass. Nothing is pushed.
 
 Jose's instructions, Dec 8 at night:
 - "lets just do option B for now from the home v2"
@@ -110,6 +110,14 @@ test audited, no watchdog, no password leaks. Tests 7 and 18 passed.
   the cancellation as offline. More, Manage and the Checklists list are unchanged on this branch. Kit's
   `.cancelled(previous:)` fix on `claude/ios-phase1` would keep the previous state, so the test would still not see
   "Checklists aren't ready yet": why the refresh is cancelled on that screen needs a look on the merged code.
+
+**Merged run, Dec 9 (Jose approved the merge):** `claude/ios-phase1` (c1aa05dfb) merged into `claude/owner-app` as
+a9a98470c, with no conflicts. Then two follow-ups: eb241c3b7 (Owner titles use `reserveSub`) and 2ca804d99 (the Owner
+sign-in helpers press again when the Paste menu misses, as the Employee suites do; the new Remember me row made the
+menu miss one press in Spanish at the largest size). On the build of 2ca804d99: Kit 336 of 336, and all 64 Owner UI
+tests passed in one run, every test audited, no watchdog, no password leaks. Phase 2 test19 passes with the main
+session's pull-to-refresh fix, and tests 9 and 18 pass too. A first run on a9a98470c+eb241c3b7 was stopped at 21 (18
+passed, 3 Paste-menu misses, all three passed alone after the fix).
 
 **Earlier, before the restart:** build the final commit and run all 64 (list `final.list`), then rerun any failure
 alone. Scripts, stubs, lists, summaries and the failed runs' logs are copied to
