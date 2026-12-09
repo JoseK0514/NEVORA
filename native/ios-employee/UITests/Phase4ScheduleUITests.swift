@@ -246,9 +246,12 @@ final class Phase4ScheduleUITests: XCTestCase {
         openMonday(app)
         let block = el(app, luis)
         XCTAssertTrue(block.label.hasPrefix("7:00"), "Luis starts at 7:00: \(block.label)")
-        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
         snapshot("p4-schedule-01-day-grid")
         try audit(app, "Day grid", into: found)
+        // The status card and the Open shifts row sit above the grid, so 7:00 starts below the tab bar: bring it up
+        // after the audit, which reads the screen at rest from the top.
+        bring(app, { block.frame.minY })
+        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
 
         // Move: an hour later.
         drag(app, block, at: 120, by: 60)

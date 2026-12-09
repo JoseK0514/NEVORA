@@ -6,7 +6,7 @@ import XCTest
 /// Apple's accessibility audit runs on each state, then Home in Puerto Rico Spanish at the largest text size.
 ///
 /// The run script picks the stand-in's scenario before each test (POST /__scenario): test1 and test3 "busy", test2
-/// "new", test4 "quiet", test5 "fail", test6 "lateweek", test7 "busy".
+/// "new", test4 "quiet", test5 "fail", test6 "lateweek", test7 and test8 "busy".
 final class OwnerHomeUITests: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -102,7 +102,7 @@ final class OwnerHomeUITests: XCTestCase {
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
             if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) || !element.isHittable {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) || !element.isHittable {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -436,7 +436,7 @@ final class OwnerHomeUITests: XCTestCase {
         try signIn(app)
         let strip = el(app, "owner.today.strip")
         waitFor(strip, "No shifts today")
-        XCTAssertFalse(strip.label.contains("0"), "No zeros: \(strip.label)")
+        XCTAssertNil(strip.label.range(of: #"(^|\D)0 "#, options: .regularExpression), "No zero counts: \(strip.label)")
         XCTAssertTrue(el(app, "owner.needs.none").waitForExistence(timeout: 10), "You’re all caught up")
         XCTAssertFalse(el(app, "owner.today.working").exists, "No faces on a day with no shifts")
         XCTAssertFalse(el(app, "owner.today.alert").exists)
@@ -482,6 +482,38 @@ final class OwnerHomeUITests: XCTestCase {
         sleep(2)
         XCTAssertEqual(selectedTab(app), 1, "Next week opens on Schedule")
         report(found, "home-lateweek-audit")
+    }
+
+    /// The band follows the time of day: Home under the morning and night light, busy day, audited in each.
+    func test8MorningAndNight() throws {
+        let found = Found()
+        for light in ["morning", "night"] {
+            let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-hero-light", light])
+            try signIn(app)
+            waitFor(el(app, "owner.today.strip"), "clocked in")
+            snapshot("home-13-\(light)")
+            try audit(app, "Home, \(light) light", into: found)
+            app.terminate()
+        }
+        report(found, "home-light-audit")
+    }
+
+    /// Dark mode on every Owner tab, busy day: each tab audited and pictured, then light again.
+    func test9DarkTabs() throws {
+        let found = Found()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "owner.today.strip"), "clocked in")
+        for (index, name) in [(1, "Schedule"), (2, "Requests"), (3, "Team"), (4, "More")] {
+            app.tabBars.firstMatch.buttons.element(boundBy: index).tap()
+            sleep(3)
+            XCTAssertEqual(selectedTab(app), index, name)
+            snapshot("dark-tab-\(index)-\(name.lowercased())")
+            try audit(app, "\(name), dark", into: found)
+        }
+        report(found, "dark-tabs-audit")
     }
 
     /// Dark mode, busy day: Home reads in dark, audited, then light again.

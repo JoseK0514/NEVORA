@@ -138,9 +138,11 @@ final class Phase2OwnerUITests: XCTestCase {
     }
 
     /// Drags down from near the top of the content, twice: the first reaches the top, the second refreshes.
-    private func pullToRefresh(_ app: XCUIApplication) {
+    /// `times: 1` when the page is already at the top: a second pull while the first refresh is still out cancels it,
+    /// and the app reports a cancelled request as offline until the Kit fix lands (main session, after the merge).
+    private func pullToRefresh(_ app: XCUIApplication, times: Int = 2) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        for _ in 0..<2 {
+        for _ in 0..<times {
             start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
                         withVelocity: .default, thenHoldForDuration: 0.4)
         }
@@ -188,7 +190,7 @@ final class Phase2OwnerUITests: XCTestCase {
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -1033,10 +1035,10 @@ final class Phase2OwnerUITests: XCTestCase {
         // Home: the claim waits for the Owner, with who took which shift; the row opens Open shifts.
         let claims = el(app, "owner.needs.claims")
         XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits for the Owner")
-        XCTAssertTrue(claims.label.contains("1 claim to confirm") && claims.label.contains("Sofía Marrero"), claims.label)
+        XCTAssertTrue(claims.label.contains("Confirm an open shift claim") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
         snapshot("os-00-home-claim")
         try audit(app, "Home with a claim to confirm", into: found)
-        tapInView(app, claims, "1 claim to confirm")
+        tapInView(app, claims, "Confirm an open shift claim")
         XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "The row opens Open shifts")
         back(app)
         XCTAssertTrue(claims.waitForExistence(timeout: 10), "Back on Home")
@@ -1139,7 +1141,7 @@ final class Phase2OwnerUITests: XCTestCase {
         try signIn(app)
         let claims = el(app, "owner.needs.claims")
         XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits")
-        XCTAssertTrue(claims.label.contains("1 turno tomado por confirmar") && claims.label.contains("Sofía Marrero"), claims.label)
+        XCTAssertTrue(claims.label.contains("Confirma un turno tomado") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
         for _ in 0..<6 where !claims.isHittable { app.swipeUp(); usleep(400_000) }
         snapshot("os-es-00-home-claim")
         try audit(app, "ES XXXL Home with a claim", into: found)
@@ -1754,7 +1756,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("ck-20-empty")
         try audit(app, "Checklists, none yet", into: found)
         knob(["checklists": "unsupported"])
-        pullToRefresh(app)
+        pullToRefresh(app, times: 1)
         XCTAssertTrue(el(app, "checklists.unsupported").waitForExistence(timeout: 15), "An older backend")
         XCTAssertFalse(el(app, "checklists.new").isEnabled, "New checklist is off")
         snapshot("ck-21-unsupported")
