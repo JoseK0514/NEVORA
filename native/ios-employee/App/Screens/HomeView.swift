@@ -1,8 +1,8 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Home: the teal hero greets the person and carries two live figures; the next shift, what needs them and the four
-/// quick actions follow as cards lifting over it (DESIGN.MD Employee phones, Direction B).
+/// Home: the teal hero greets the person and carries two live figures; the next shift, what needs them, the four quick
+/// actions and today's checklists follow as cards lifting over it (DESIGN.MD Employee phones, Direction B).
 struct HomeView: View {
     let me: Me
     let store: HomeStore
@@ -23,7 +23,6 @@ struct HomeView: View {
         } content: {
             content
             if store.home.value != nil || store.home.error != nil {
-                QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { picking = RequestsView.PickMode(id: $0) }).arrive(4)
                 FreshnessLine(updated: store.updatedAt, offline: store.home.error == .offline)
                     .frame(maxWidth: .infinity).padding(.top, 6)
             }
@@ -77,15 +76,29 @@ struct HomeView: View {
             if let error = store.home.error, error != .offline {
                 StaleNote(error: error, stale: Text("Home didn’t refresh.")) { await store.load() }
             }
+            // Most-used first (usability proposal P6, Jose, Dec 8, 2026): the next shift, anything that needs review, then
+            // the four quick actions so they sit as near the first screen as the shift card allows, then checklists.
+            // "You're all caught up" says nothing to act on, so it goes last.
             NextShiftCard(home: home, store: store, open: { tab = .schedule }).arrive(2)
-            ChecklistsCard(store: checklists).arrive(2)
-            AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } }).arrive(3)
+            if !home.attention.isEmpty { attention(home).arrive(3) }
+            quickActions.arrive(3)
+            ChecklistsCard(store: checklists).arrive(4)
+            if home.attention.isEmpty { attention(home).arrive(4) }
         } else if let error = store.home.error {
             LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }
+            quickActions.arrive(4)
         } else {
             ShiftCardSkeleton()
             RowsSkeleton(rows: 2)
         }
+    }
+
+    private func attention(_ home: Home) -> some View {
+        AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } })
+    }
+
+    private var quickActions: some View {
+        QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { picking = RequestsView.PickMode(id: $0) })
     }
 }
 
