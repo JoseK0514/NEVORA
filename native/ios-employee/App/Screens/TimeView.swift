@@ -172,37 +172,13 @@ struct TimeWeekPage: View {
     }
 
     private var weekCard: some View {
-        let pages = store.pages, index = pages.firstIndex(of: weekStart), current = store.currentWeekStart
-        return HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
-                    .foregroundStyle(.white).monospacedDigit()
-                if isThisWeek {
-                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                } else if let current {
-                    Button { turn(current) } label: { HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) } }
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                        .accessibilityIdentifier(visible ? "time.thisWeek" : "")
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            pageButton("caretLeft", label: "Previous week", to: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil })
-            pageButton("caretRight", label: "Next week", to: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil })
-        }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func pageButton(_ icon: String, label: LocalizedStringKey, to target: String?) -> some View {
-        Button { if let target { turn(target) } } label: {
-            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
-                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-        }
-        .disabled(target == nil)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "time.previous" : "time.next") : "")
+        let pages = store.pages, index = pages.firstIndex(of: weekStart)
+        return WeekPager(weekStart: weekStart, current: store.currentWeekStart,
+                         previous: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil },
+                         next: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil },
+                         ids: visible ? "time" : nil, turn: turn)
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
+            .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     @ViewBuilder private func fixCard(_ week: HoursWeek) -> some View {

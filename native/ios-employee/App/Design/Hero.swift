@@ -162,6 +162,53 @@ struct HeroFigures: View {
     }
 }
 
+/// The week on the hero's glass, shared by Schedule and Time so both turn weeks the same way: the range, "This week" or
+/// the way back to it, then ‹ › in glass circles. `ids` is the identifier prefix ("schedule", "time") on the page on
+/// screen, and nil on the pages beside it, so UI tests find exactly one.
+struct WeekPager: View {
+    let weekStart: String
+    let current: String?
+    let previous: String?
+    let next: String?
+    var ids: String? = nil
+    let turn: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
+                    .foregroundStyle(.white).monospacedDigit()
+                if weekStart == current {
+                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                } else if let current {
+                    Button { turn(current) } label: {
+                        HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) }
+                    }
+                    .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
+                    .accessibilityIdentifier(ids.map { "\($0).thisWeek" } ?? "")
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            button("caretLeft", label: "Previous week", to: previous, id: "previous")
+            button("caretRight", label: "Next week", to: next, id: "next")
+        }
+    }
+
+    private func button(_ icon: String, label: LocalizedStringKey, to target: String?, id: String) -> some View {
+        Button { if let target { turn(target) } } label: {
+            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
+                .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(target == nil ? 0.04 : 0.12)))
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(target == nil)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(ids.map { "\($0).\(id)" } ?? "")
+    }
+}
+
 /// A scrolling Direction B screen: hero first, cards lifting over it.
 struct HeroScreen<Hero: View, Content: View>: View {
     var refresh: () async -> Void
