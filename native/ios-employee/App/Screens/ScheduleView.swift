@@ -283,7 +283,7 @@ struct DayList: View {
                         Text("Day off").font(NV.Font.body).foregroundStyle(NV.Color.grey)
                         Spacer()
                     }
-                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 56)
+                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                     .accessibilityElement(children: .combine)
                 } else {
                     ForEach(Array(shifts.enumerated()), id: \.element.id) { i, shift in

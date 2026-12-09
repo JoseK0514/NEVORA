@@ -472,7 +472,7 @@ struct ShiftPicker: View {
                 if !shifts.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(shifts.enumerated()), id: \.element.id) { index, shift in
-                            if index > 0 { RowDivider(inset: NV.Space.inset + 54) }
+                            if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                             let asked = waiting.contains(shift.date)
                             Button { chosen = shift } label: {
                                 CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),

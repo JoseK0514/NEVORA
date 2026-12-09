@@ -185,7 +185,7 @@ struct TimeWeekPage: View {
         if week.status != .finalized {
             Button { fix(.missing(day: min(Format.today(in: week.timeZone), week.end))) } label: {
                 CardRow(leading: { RowGlyph(name: "plus") }, title: Text("Add missed time"),
-                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey) })
+                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
             }
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
@@ -377,7 +377,7 @@ struct FixesCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: Text("Your change requests")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, fix in
-                    if index > 0 { RowDivider() }
+                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { open(fix) } label: {
                         CardRow(leading: { RowGlyph(name: "fixTime") }, title: Text(verbatim: Format.instantDayLong(fix.proposedStartAt, timeZone: list.timeZone)),
                                 detail: Text(verbatim: "\(Format.clock(fix.proposedStartAt, timeZone: list.timeZone))\(Format.rangeDash)\(Format.clock(fix.proposedEndAt, timeZone: list.timeZone)) · \(fix.locationName)"),
