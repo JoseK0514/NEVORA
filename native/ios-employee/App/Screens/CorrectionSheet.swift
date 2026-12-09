@@ -30,6 +30,12 @@ struct CorrectionSheet: View {
                 if case .entry(let entry) = target { recorded(entry).transition(.inPlace) }
                 form.transition(.inPlace)
                 if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
+                Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
+            }
+        } action: {
+            if !sent {
                 Button { Task { await send() } } label: {
                     CommandLabel(phase: phase) { Text("Send for review") }
                 }
@@ -38,9 +44,6 @@ struct CorrectionSheet: View {
                 .accessibilityIdentifier("fix.send")
                 .transition(.inPlace)
                 StillWorking(busy: phase == .busy)
-                Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
-                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                    .transition(.inPlace)
             }
         }
         // Dragging the content down puts the keyboard away. Where the sheet's content fits the screen, the same drag

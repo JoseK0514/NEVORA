@@ -15,19 +15,23 @@ struct ShiftFlow: View {
     enum Step: Equatable { case menu, callout(ShiftChangeStart), swap(ShiftChangeStart), sent(LocalizedStringKey, LocalizedStringKey) }
 
     var body: some View {
-        SheetScaffold(title: title, close: { dismiss() }) {
-            ShiftSummaryCard(date: shift.date, start: shift.startTime, end: shift.endTime, detail: Dotted.join([shift.positionName, shift.locationName]))
+        // The two forms carry their own sheet, so their Send button can sit pinned at the bottom edge.
+        Group {
             switch step {
-            case .menu:
-                menu.stepIn()
             case .callout(let start):
-                CalloutForm(start: start) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }.stepIn()
+                CalloutForm(start: start, shift: shift, close: { dismiss() }) { step = .sent("Sent to your manager", "They’ll find cover or let you know.") }
             case .swap(let start):
-                SwapForm(start: start) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }.stepIn()
-            case .sent(let title, let detail):
-                SentPanel(title: title, detail: detail) { dismiss() }.stepIn()
+                SwapForm(start: start, shift: shift, close: { dismiss() }) { person in step = .sent("Swap request sent", "\(person) will see it first, then your manager.") }
+            default:
+                SheetScaffold(title: title, close: { dismiss() }) {
+                    summary
+                    switch step {
+                    case .sent(let title, let detail): SentPanel(title: title, detail: detail) { dismiss() }.stepIn()
+                    default: menu.stepIn()
+                    }
+                    if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
+                }
             }
-            if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
         }
         .motion(Motion.arrive, value: step)
         .motion(Motion.arrive, value: problem)
@@ -35,13 +39,9 @@ struct ShiftFlow: View {
         .task { if let mode, step == .menu { await open(mode) } }
     }
 
-    private var title: Text {
-        switch step {
-        case .callout: Text("Can’t work")
-        case .swap: Text("Swap shift")
-        default: Text(verbatim: Format.longDay(shift.date))
-        }
-    }
+    private var title: Text { Text(verbatim: Format.longDay(shift.date)) }
+
+    private var summary: some View { ShiftSummaryCard(shift: shift) }
 
     private var menu: some View {
         VStack(spacing: 0) {
@@ -100,8 +100,16 @@ struct ShiftSummaryCard: View {
     }
 }
 
+extension ShiftSummaryCard {
+    init(shift: Shift) {
+        self.init(date: shift.date, start: shift.startTime, end: shift.endTime, detail: Dotted.join([shift.positionName, shift.locationName]))
+    }
+}
+
 struct CalloutForm: View {
     let start: ShiftChangeStart
+    let shift: Shift
+    let close: () -> Void
     let sent: () -> Void
     @Environment(ShiftChangeStore.self) private var store
     @State private var reason: CalloutReason?
@@ -112,6 +120,8 @@ struct CalloutForm: View {
 
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
+        SheetScaffold(title: Text("Can’t work"), close: close) {
+        ShiftSummaryCard(shift: shift)
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Why can’t you work?"))
             ForEach(Array(CalloutReason.allCases.enumerated()), id: \.element) { index, item in
@@ -143,7 +153,7 @@ struct CalloutForm: View {
         }
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
-
+        } action: {
         Button { Task { await send() } } label: {
             CommandLabel(phase: busy ? .busy : .idle) { Text("Send to your manager") }
         }
@@ -151,9 +161,10 @@ struct CalloutForm: View {
         .disabled(busy)
         .accessibilityIdentifier("callout.send")
         .feedback(.refused, trigger: refusals)
+        StillWorking(busy: busy)
+        }
         // A swipe down doesn't drop words the person typed; Close still leaves on purpose (as Ask to change these times).
         .interactiveDismissDisabled(busy || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        StillWorking(busy: busy)
     }
 
     private func label(_ r: CalloutReason) -> LocalizedStringKey {
@@ -192,6 +203,8 @@ struct CalloutForm: View {
 
 struct SwapForm: View {
     let start: ShiftChangeStart
+    let shift: Shift
+    let close: () -> Void
     let sent: (String) -> Void
     @Environment(ShiftChangeStore.self) private var store
     @State private var chosen: ReviewedShift?
@@ -201,6 +214,8 @@ struct SwapForm: View {
 
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
+        SheetScaffold(title: Text("Swap shift"), close: close) {
+        ShiftSummaryCard(shift: shift)
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Swap with"))
             if start.targets.isEmpty {
@@ -227,7 +242,7 @@ struct SwapForm: View {
         .feedback(.selection, trigger: chosen)
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }
-
+        } action: {
         if !start.targets.isEmpty {
             Button { Task { await send() } } label: {
                 CommandLabel(phase: busy ? .busy : .idle) {
@@ -240,6 +255,7 @@ struct SwapForm: View {
             .accessibilityIdentifier("swap.send")
             .feedback(.refused, trigger: refusals)
             StillWorking(busy: busy)
+        }
         }
     }
 

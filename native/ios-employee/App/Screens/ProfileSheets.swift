@@ -50,6 +50,8 @@ struct ContactSheet: View {
             } placeholder: {
                 RowsSkeleton(rows: 2)
             }
+        } action: {
+            saveButton
         }
         .interactiveDismissDisabled(working || resending || cancelling)
         .motion(Motion.arrive, value: problem)
@@ -171,6 +173,16 @@ struct ContactSheet: View {
             } else if let problem {
                 ProblemNote(problem: problem).dropIn()
             }
+        }
+        .card(padding: 18)
+    }
+
+    /// Save, pinned at the sheet's bottom edge once the details have loaded.
+    @ViewBuilder private var saveButton: some View {
+        if let contact = store.contact {
+            let emailChanged = email.trimmingCharacters(in: .whitespaces).lowercased() != contact.email.lowercased()
+            let changed = Self.digits(phone) != Self.digits(contact.phone) || emailChanged
+            let ready = changed && (!(store.owner && emailChanged) || !password.isEmpty)
             Button { Task { await save() } } label: {
                 CommandLabel(phase: working ? .busy : .idle) { Text("Save") }
             }
@@ -179,7 +191,6 @@ struct ContactSheet: View {
             .accessibilityIdentifier("contact.save")
             StillWorking(busy: working)
         }
-        .card(padding: 18)
     }
 
     static func digits(_ text: String) -> String { text.filter(\.isNumber) }
@@ -345,15 +356,16 @@ struct ChangePasswordSheet: View {
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .accessibilityIdentifier("password.show")
                 if let problem { ProblemNote(problem: problem).dropIn() }
-                Button { Task { await change() } } label: {
-                    CommandLabel(phase: working ? .busy : .idle) { Text("Change password") }
-                }
-                .buttonStyle(PrimaryButtonStyle(busy: working))
-                .disabled(working || current.isEmpty || !long || !same)
-                .accessibilityIdentifier("password.submit")
-                StillWorking(busy: working)
             }
             .card(padding: 18)
+        } action: {
+            Button { Task { await change() } } label: {
+                CommandLabel(phase: working ? .busy : .idle) { Text("Change password") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: working))
+            .disabled(working || current.isEmpty || !long || !same)
+            .accessibilityIdentifier("password.submit")
+            StillWorking(busy: working)
             Text("Setting a new password signs you out on every device.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
