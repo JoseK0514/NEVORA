@@ -414,4 +414,34 @@ final class HomeUITests: XCTestCase {
         try audit(app, "es-xxxl-dial-later-actions", into: found)
         report(found, "home-dial-later-es-xxxl-audit")
     }
+
+    /// Home's Time off opens the form on Requests in one tap (usability pass, Dec 8, 2026), and Close leaves it there.
+    func test8TimeOffOpensTheForm() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        let timeOff = reveal(app, el(app, "home.quick.0"), "Time off")
+        XCTAssertEqual(timeOff.label, "Time off", "The first quick action")
+        timeOff.tap()
+        waitFor(app.buttons["timeOff.send"], "The time-off form, without a second tap")
+        snapshot("home-en-9-time-off-form")
+        try audit(app, "en-time-off-form", into: found)
+        let close = app.buttons["sheet.close"]
+        waitFor(close, "Close")
+        close.tap()
+        waitFor(app.buttons["requests.newTimeOff"], "Requests, under the form")
+        XCTAssertTrue(app.tabBars.buttons["Requests"].isSelected, "Requests is the open tab")
+        report(found, "home-time-off-audit")
+    }
+
+    /// Spanish names a swap "intercambio" everywhere, next to "Cambiar mis horas", so the two don't read alike.
+    func test9SpanishSwapWord() throws {
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar turno")
+        XCTAssertEqual(swap.label, "Intercambiar turno", "Swap in Spanish: \(swap.label)")
+        checkTarget(swap, "Intercambiar turno")
+    }
 }
