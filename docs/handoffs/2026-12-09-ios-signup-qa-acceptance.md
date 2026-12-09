@@ -1,6 +1,19 @@
 # Signed iPhone signup QA · December 9, 2026
 
-Jose verified his test email in NEVORA on the physical iPhone, submitted the fictional company, set the Owner password, and confirmed signing in as `IOSQAOWNER`. The control database recorded one activated provisioning operation and one active workspace at `company-a.portal-ios-qa.nevora.team`. The commerce catalog recorded one 30-day trial. [Verification email delivery](https://resend.com/emails/01a25bed-02f8-7b02-a976-10858a679080)
+The physical iPhone completed signup across NEVORA and the browser. NEVORA requested the verification email. The browser handled email verification, company registration, and Owner password setup. Jose then signed in to NEVORA as `IOSQAOWNER`. The control database recorded one active workspace at `company-a.portal-ios-qa.nevora.team`, and the commerce catalog recorded one 30-day trial. [Verification email delivery](https://resend.com/emails/01a25bed-02f8-7b02-a976-10858a679080)
+
+## Physical iPhone request evidence
+
+| Time (AST) | Client | Request | Status |
+| --- | --- | --- | --- |
+| 13:49:48 | NEVORA | `POST /api/mobile/v1/signup/registration` | 202 |
+| 13:50:02 | Browser | `POST /api/onboarding/verification` | 200 |
+| 13:53:50 | Browser | `POST /api/onboarding/workspaces` | 202 |
+| 14:03:01 | Browser | `POST /api/onboarding/owner-activation` | 200 |
+| 14:03:59 | NEVORA | `POST /api/mobile/v1/auth/sign-in` | 200 |
+| 14:04:00 | NEVORA | `GET /api/mobile/v1/owner/me` | 200 |
+
+The December 9 signup test leaves native-only physical iPhone acceptance open. Build 4 supports pasting the signup verification link into NEVORA. Tapping the link from Mail opens the browser at `/onboarding/verify`. The published association covers the separate employee invitation path `/activate`.
 
 ## Exact source and checks
 
