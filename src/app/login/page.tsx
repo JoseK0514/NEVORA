@@ -26,6 +26,7 @@ import { LoginSubmit } from "./login-submit";
 import { readKeptLoginId } from "./kept-id";
 import "./auth-premium.css";
 import "./auth-signature.css";
+import { RememberId } from "./remember-id";
 
 /* Phase 9 (Nov 18, 2026): the notes at the top of the form are the kit's callout (BCallout): red stops you (WarningCircle,
  * the glyph the field errors use too), amber waits (HourglassMedium), green is done (Check), teal informs (Info). A short
@@ -119,6 +120,7 @@ export default async function LoginPage({
             <FieldInvalid id="login-password" />
             {mobile ? <Link className="ma-forgot ma-only" href="/forgot-access">{t.forgotAccess}</Link> : null}
           </div>
+          <RememberId label={t.rememberMe} line={t.rememberMeLine} idInput="login-employee-id" passwordInput="login-password" />
           <LoginSubmit idle={t.signIn} busy={t.signingIn} className="q-btn" focusPassword={Boolean(params.error || params.activated)}
             passwordUpdatedMessage={passwordUpdated ? t.passwordUpdated : undefined} />
         </form>

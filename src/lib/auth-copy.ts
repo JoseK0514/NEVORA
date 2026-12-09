@@ -54,6 +54,8 @@ const en = {
   password: "Password",
   passwordPlaceholder: "Enter your password",
   showPassword: "Show password",
+  // Web catch-up, gap 4 (Dec 9, 2026): the iPhone's Remember me.
+  rememberMe: "Remember me", rememberMeLine: "Keeps your ID on this device",
   hidePassword: "Hide password",
   showPasswords: "Show passwords",
   hidePasswords: "Hide passwords",
@@ -227,6 +229,7 @@ const es: AuthCopy = {
   password: "Contraseña",
   passwordPlaceholder: "Escribe tu contraseña",
   showPassword: "Mostrar contraseña",
+  rememberMe: "Recordarme", rememberMeLine: "Guarda tu ID en este dispositivo",
   hidePassword: "Ocultar contraseña",
   showPasswords: "Mostrar contraseñas",
   hidePasswords: "Ocultar contraseñas",
