@@ -145,7 +145,7 @@ struct OwnerDayGrid: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lifted ? NV.Color.teal50 : Color.white))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lifted ? NV.Color.teal50 : NV.Color.card))
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 2, style: .continuous).fill(NV.Color.teal).frame(width: 3).padding(.vertical, 6).padding(.leading, 2)
         }
@@ -156,7 +156,7 @@ struct OwnerDayGrid: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NV.Color.hairline.opacity(0.14), lineWidth: 1)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -243,7 +243,7 @@ struct OwnerDayGrid: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 10).frame(height: 28)
-        .background(Capsule().fill(NV.Color.teal))
+        .background(Capsule().fill(NV.Color.tealFill))
         .accessibilityHidden(true)
     }
 

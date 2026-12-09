@@ -149,7 +149,7 @@ struct RequestsView: View {
     }
 
     private func pill(width: CGFloat, height: CGFloat) -> some View {
-        Capsule().fill(.white).shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        Capsule().fill(NV.Color.bandPill).shadow(color: .black.opacity(0.12), radius: 6, y: 2)
             .frame(width: width, height: max(height - 8, 0))
     }
 
@@ -169,7 +169,7 @@ struct RequestsView: View {
                 }
             }
             .font(NV.Font.inter(14.5, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(selected ? NV.Color.teal : .white)
+            .foregroundStyle(selected ? NV.Color.bandPillInk : .white)
             .frame(maxWidth: .infinity, minHeight: 40)
             .contentShape(Capsule())
         }

@@ -29,6 +29,8 @@ enum NV {
         static let chevron = SwiftUI.Color(light: 0xB5BBBF, dark: 0x5F6867, darkContrast: 0x7F8886)
         /// Grey text on a tinted or canvas fill (DESIGN.MD contrast tokens, --b-grey-on-fill).
         static let greyOnFill = SwiftUI.Color(light: 0x5E666B, dark: 0xA3ACAA, darkContrast: 0xBDC5C3)
+        /// A grey fill under a white mark (a locked checkbox). White on it: 5.85 light, 6.18 dark.
+        static let greyFill = SwiftUI.Color(light: 0x5E666B, dark: 0x5A6362)
         /// Secondary text on the teal band and in its glass tiles: white (--b-on-band-2), so it holds 4.5:1 under the
         /// band's highlight. Hierarchy comes from size and weight.
         static let onBand = SwiftUI.Color.white

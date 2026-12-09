@@ -303,9 +303,9 @@ struct CheckMark: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(checked ? NV.Color.teal : enabled ? NV.Color.card : NV.Color.disabledFill)
+                .fill(checked ? NV.Color.tealFill : enabled ? NV.Color.card : NV.Color.disabledFill)
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(checked ? NV.Color.teal : enabled ? NV.Color.fieldEdge : NV.Color.line, lineWidth: 1.5)
+                .strokeBorder(checked ? NV.Color.tealFill : enabled ? NV.Color.fieldEdge : NV.Color.line, lineWidth: 1.5)
             Icon("check", size: 14).foregroundStyle(.white)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.4).opacity(checked ? 1 : 0)
         }

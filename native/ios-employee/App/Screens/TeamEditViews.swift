@@ -60,8 +60,8 @@ struct PositionChoice: View {
                 Button { toggle(position.id) } label: {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(on ? NV.Color.teal : NV.Color.card)
-                            .strokeBorder(on ? NV.Color.teal : NV.Color.fieldEdge, lineWidth: 1.5)
+                            .fill(on ? NV.Color.tealFill : NV.Color.card)
+                            .strokeBorder(on ? NV.Color.tealFill : NV.Color.fieldEdge, lineWidth: 1.5)
                             .overlay { if on { Icon("check", size: 12).foregroundStyle(.white) } }
                             .frame(width: 22, height: 22)
                             .accessibilityHidden(true)

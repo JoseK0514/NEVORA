@@ -269,7 +269,7 @@ struct DayKindToggle: View {
             Text(title).font(NV.Font.bodySmallStrong)
                 .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background { if selected { Capsule().fill(.white).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
+                .background { if selected { Capsule().fill(NV.Color.thumb).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

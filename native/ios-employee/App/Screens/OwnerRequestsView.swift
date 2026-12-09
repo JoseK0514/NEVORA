@@ -153,8 +153,8 @@ struct OwnerRequestsView: View {
                 .accessibilityIdentifier("owner.request.\(item.id)")
         } else {
             SwipeRow(
-                leading: .init(title: "Approve", icon: "check", tint: NV.Color.teal) { opened = Opened(item: item, intent: true) },
-                trailing: .init(title: "Decline", icon: "close", tint: NV.Color.red) { opened = Opened(item: item, intent: false) },
+                leading: .init(title: "Approve", icon: "check", tint: NV.Color.tealFill) { opened = Opened(item: item, intent: true) },
+                trailing: .init(title: "Decline", icon: "close", tint: NV.Color.redFill) { opened = Opened(item: item, intent: false) },
                 tap: { opened = Opened(item: item) },
                 identifier: "owner.request.\(item.id)"
             ) { label }

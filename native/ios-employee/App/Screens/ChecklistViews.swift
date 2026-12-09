@@ -89,7 +89,7 @@ struct CheckBox: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .strokeBorder(checked ? Color.clear : (locked ? NV.Color.chevron : NV.Color.fieldEdge), lineWidth: 1.5)
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(locked ? NV.Color.greyOnFill : NV.Color.teal)
+                .fill(locked ? NV.Color.greyFill : NV.Color.tealFill)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.4).opacity(checked ? 1 : 0)
             Icon("check", size: 15).foregroundStyle(.white)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.3).opacity(checked ? 1 : 0)

@@ -97,13 +97,13 @@ struct DayStrip: View {
                 let works = week?.workedShifts.contains { $0.date == day } ?? false
                 VStack(spacing: 3) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                        .foregroundStyle(on ? NV.Color.teal : .white)
+                        .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                     Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, .semibold, relativeTo: .body)).monospacedDigit()
-                        .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
-                    Circle().fill(works ? (on ? NV.Color.teal : Color.white.opacity(0.55)) : .clear).frame(width: 5, height: 5)
+                        .foregroundStyle(on ? NV.Color.Band.dayInk : .white)
+                    Circle().fill(works ? (on ? NV.Color.bandPillInk : Color.white.opacity(0.55)) : .clear).frame(width: 5, height: 5)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? NV.Color.bandPill : .clear))
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // Seven columns; the list below carries the same days at any size.

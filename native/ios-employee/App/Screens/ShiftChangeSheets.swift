@@ -272,7 +272,7 @@ struct SentPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             Icon("check", size: 28).foregroundStyle(.white)
-                .frame(width: 64, height: 64).background(Circle().fill(NV.Color.green))
+                .frame(width: 64, height: 64).background(Circle().fill(NV.Color.greenFill))
                 .background {
                     if !reduceMotion {
                         Circle().stroke(NV.Color.green.opacity(0.4), lineWidth: 2)

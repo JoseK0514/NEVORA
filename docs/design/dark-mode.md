@@ -50,6 +50,7 @@ tokens need 4.5:1; outlines and indicators 3:1; chevrons and disabled words are 
 | `ink2` | Secondary text | `#3F464B` | `#B9C2C0` | `#D3DAD8` (12.03 on card) | on card 9.59 / 9.38; on raised 9.59 / 8.46; on quiet 8.54 / 8.14 |
 | `grey` | Meta text | `#6A7176` | `#9AA3A1` | `#B7BFBD` (9.11 on card) | on card 4.96 / 6.61; on raised 4.96 / 5.96 |
 | `greyOnFill` | Meta text on canvas or a tint | `#5E666B` | `#A3ACAA` | `#BDC5C3` (10.65 on canvas) | on canvas 5.33 / 8.07; on quiet 5.21 / 6.38; on teal50 5.16 / 5.84 |
+| `greyFill` | Fill under a white mark (locked checkbox) | `#5E666B` | `#5A6362` | same | white on it 5.85 / 6.18 |
 | `teal` | Teal words, icons, rings, dots | `#0B6E69` | `#5EC4B9` | `#7AD3C9` (9.75 on card) | on card 6.09 / 8.19; on raised 6.09 / 7.39; on teal50 5.37 / 6.51 |
 | `tealFill` | New. Solid teal under white words | `#0B6E69` | `#0F7D76` | `#0B6E69` | white on it 6.09 / 4.98; on canvas 5.55 / 3.76 |
 | `tealPress` | Pressed solid teal | `#095E5A` | `#0C6A64` | same | white on it 7.61 / 6.44 |
@@ -107,6 +108,13 @@ the brightest thing on it, and the white words gain contrast.
 White words on the band: light 5.18 at the top stop, dark 8.29. On a glass tile (white 12% over the top stop): light
 4.14, dark 6.12. The glass recipe (white 12% fill, 16% edge) is unchanged. The status bar stays light on the band in
 both modes. Overscroll above the band, the saved-schedule and Time backgrounds use the same stops.
+
+The launch screen colour (`LaunchBackground`) takes the dark mid stop, `#094F4B`, so a dark launch doesn't flash the
+light teal before the first screen.
+
+The selected day and segment pills on the band use `bandPill` (`#FFFFFF` / `#E2EEEC`) with `bandPillInk` (`#0B6E69` /
+`#0A5A55`, 6.78 on the dark pill) and `Band.dayInk` (`#0B3B38`, 10.42 on the dark pill). The Team filter keeps
+`tealPress` on the pill (5.42 in dark).
 
 ## Tab bar and chrome
 

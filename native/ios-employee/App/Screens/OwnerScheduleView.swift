@@ -690,7 +690,7 @@ struct ModePicker: View {
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 40)
-                .background(thumb.fill(on ? Color.white : .clear)
+                .background(thumb.fill(on ? NV.Color.thumb : .clear)
                     .shadow(color: NV.Color.shadow.opacity(on ? 0.10 : 0), radius: 3, y: 1))
                 .contentShape(Rectangle())
         }
@@ -732,16 +732,16 @@ struct OwnerDayStrip: View {
             Button { pick(day) } label: {
                 VStack(spacing: 3) {
                     Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(12, .medium, relativeTo: .caption))
-                        .foregroundStyle(on ? NV.Color.teal : .white)
+                        .foregroundStyle(on ? NV.Color.bandPillInk : .white)
                     Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(17, today ? .heavy : .semibold, relativeTo: .body)).monospacedDigit()
-                        .foregroundStyle(on ? Color(hex: 0x0B3B38) : .white)
+                        .foregroundStyle(on ? NV.Color.Band.dayInk : .white)
                         .underline(today && !on, color: .white)
-                    Circle().fill(count > 0 ? (on ? NV.Color.teal : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
+                    Circle().fill(count > 0 ? (on ? NV.Color.bandPillInk : Color.white.opacity(0.7)) : .clear).frame(width: 5, height: 5)
                 }
                 .fixedSize()
                 .padding(.horizontal, fill ? 0 : 12)
                 .frame(maxWidth: fill ? .infinity : nil, minHeight: NV.target).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color.white : .clear))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? NV.Color.bandPill : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
@@ -800,14 +800,14 @@ struct OwnerShiftRow: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(minHeight: NV.touch)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NV.Color.card))
         .overlay {
             if pending {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(shift.state == .draft ? NV.Color.fieldEdge : NV.Color.amber,
                                   style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             } else {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.12), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(NV.Color.hairline.opacity(0.12), lineWidth: 1)
             }
         }
         .opacity(busy ? 0.6 : 1)

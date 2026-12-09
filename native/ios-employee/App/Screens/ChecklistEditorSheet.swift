@@ -237,7 +237,7 @@ struct ChecklistEditorSheet: View {
                         .font(NV.Font.bodySmallStrong).foregroundStyle(on ? .white : NV.Color.ink)
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: NV.target)
-                        .background(Capsule().fill(on ? NV.Color.teal : NV.Color.card))
+                        .background(Capsule().fill(on ? NV.Color.tealFill : NV.Color.card))
                         .overlay(Capsule().strokeBorder(on ? Color.clear : NV.Color.fieldEdge.opacity(0.6), lineWidth: 1))
                         .contentShape(Capsule())
                 }
