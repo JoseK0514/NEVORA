@@ -53,6 +53,9 @@ import "@/app/app/employee-b-account.css";
 import "@/app/app/b-motion.css";
 import "@/app/app/b-moments.css";
 import "@/app/app/b-shimmer.css";
+// The band light sheet loads with BandLightClock in the app layout; the preview has no clock, so it loads the sheet here
+// and the band is set by hand (<html data-nv-light="morning|night">).
+import "@/components/band-light.css";
 import type { ReactNode } from "react";
 
 export default function CatchUpPreviewLayout({ children }: { children: ReactNode }) {

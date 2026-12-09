@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export default async function CatchUpPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; lang?: string }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.NEVORA_UI_PREVIEW_ENABLED !== "1") notFound();
   const { view, lang } = await searchParams;
-  return <CatchUpPreview view={view === "owner" || view === "states" || view === "timeoff" ? view : "employee"} lang={lang === "es" ? "es" : "en"} />;
+  return <CatchUpPreview view={view === "owner" || view === "states" || view === "timeoff" ? view : "employee"} lang={lang === "es" ? "es" : "en"} at={new Date().toISOString()} />;
 }
