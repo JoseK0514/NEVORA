@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>P2 · The band folds into a glass bar that keeps the one figure you need</title>
+<link rel="stylesheet" href="kit.css"><script src="icons.js"></script><script src="dial.js"></script>
+<style>
+.glassbar { position: absolute; left: 0; right: 0; top: 0; z-index: 12; padding: 54px 16px 10px;
+  background: linear-gradient(180deg, rgba(10,98,93,.94), rgba(10,98,93,.80)); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border-bottom: 1px solid rgba(255,255,255,.16); box-shadow: 0 10px 30px rgba(16,40,38,.18); color: #fff; }
+.pillbar { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 8px; border-radius: 26px;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); }
+.facts td { padding: 3px 0; font-size: 15.5px; } .facts td:first-child { color: var(--grey); padding-right: 14px; font-size: 13.5px; }
+.who { display: flex; justify-content: space-between; font-size: 14.5px; padding: 7px 0; }
+.who + .who { border-top: 1px solid var(--line); }
+.days { display: flex; gap: 6px; margin-top: 10px; }
+.days div { flex: 1; text-align: center; padding: 6px 0 7px; border-radius: 12px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); }
+.days div b { display: block; font-size: 16px; color: #fff; margin-top: 1px; }
+.days .on { background: #fff; color: var(--teal); } .days .on b { color: var(--teal); }
+.days i { display: block; width: 5px; height: 5px; border-radius: 3px; background: var(--glow); margin: 3px auto 0; }
+.days .on i { background: var(--teal); }
+.dayrow { display: flex; gap: 14px; align-items: center; padding: 12px 0; }
+.dayrow + .dayrow { border-top: 1px solid var(--line); }
+.ribbon { height: 8px; border-radius: 4px; background: var(--quiet); position: relative; margin-top: 8px; }
+.ribbon i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--teal); }
+</style></head>
+<body>
+<div class="sheet-title">P2 · The band folds into a glass bar that keeps the one figure you need</div>
+<div class="sheet-sub">Every Employee screen opens on the teal band. Today it scrolls away with its figures. With this change it folds, as you scroll,
+into a Liquid Glass bar that keeps the screen's key figure: on Home, the dial and the countdown; on Schedule, the week and its day strip. It's
+chrome, so Liquid Glass belongs there (Apple HIG, Materials). One shared component, <code>HeroScreen</code>, gives every screen the same fold.</div>
+<div class="row" id="frames"></div>
+<div class="note">Scroll-driven with <code>onScrollGeometryChange</code> (iOS 18): the band's title shrinks and fades as the bar fades in over the last 40 pt.
+Reduce Motion: no interpolation; the bar appears at once when the title is fully under it. Increased Contrast and Reduce Transparency: the bar is solid
+teal <code>#0B6E69</code>. VoiceOver: the bar is one element, “Next shift in 2 hours 15 minutes, Calle Loíza”, and a tap scrolls to the top. No backend work.</div>
+<script>
+const st = (t, dark) => `<div class="status" style="color:${dark ? '#fff' : '#fff'}"><span>${t}</span><span class="sys">${ico('position',16,'#fff')}</span></div><div class="island"></div>`;
+const tabs = (on) => `<div class="tabbar">${[['house','Home'],['calendar','Schedule'],['clock','Time'],['requests','Requests'],['more','More']]
+  .map(([i, n]) => `<div class="tab ${n === on ? 'on' : ''}">${ico(i + (n === on ? '.fill' : ''), 24, n === on ? '#0B6E69' : '#111517')}<span>${n}</span></div>`).join('')}</div><div class="home-ind"></div>`;
+const dialCard = (top) => `<div class="card" style="margin:${top}px 14px 0">
+  <div class="ch">Next shift<span class="t">Today</span></div>
+  <div style="display:flex;gap:18px;align-items:center;margin-top:14px">
+  ${dial({size:132,start:9,end:15,now:6.75,width:11,ticks:true,label:'<div><div style="font-size:11.5px;font-weight:600;color:#6A7176">Starts in</div><div style="font-size:21px;font-weight:700;letter-spacing:-.02em;color:#0B6E69">2 h 15 min</div></div>'})}
+  <table class="facts"><tr><td>Starts</td></tr><tr><td style="color:#111517;font-weight:700;font-size:20px;padding-bottom:8px">9:00 AM</td></tr>
+  <tr><td>Ends</td></tr><tr><td style="color:#111517;font-weight:700;font-size:20px">3:00 PM</td></tr></table></div>
+  <div class="meta" style="margin-top:12px">6 h · Barista · Calle Loíza</div>
+  <div class="hair"></div><div class="meta strong" style="color:#3F464B;margin-bottom:4px">Working with you</div>
+  <div class="who"><span>Sofía M.</span><span class="meta">8:00 AM – 2:00 PM</span></div>
+  <div class="who"><span>Javier C.</span><span class="meta">11:00 AM – 5:00 PM</span></div>
+  <div class="hair"></div><div style="display:flex;gap:10px"><div class="btn secondary" style="flex:1">Add to Calendar</div><div class="btn secondary" style="flex:1">View schedule</div></div></div>`;
+const bandHome = `<div class="band" style="padding:62px 18px 70px">
+  <div style="display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2"><span class="wordmark">NEVORA</span>
+  <span style="display:flex;gap:10px"><span class="glassbtn">${ico('notifications',19,'#fff')}</span><span class="glassbtn">LO</span></span></div>
+  <div style="position:relative;z-index:2;margin-top:22px"><div class="eyebrow">Tuesday, Dec 8</div><div class="hero">Hi, Luis</div>
+  <div class="strip" style="margin-top:16px"><div><div class="k">Scheduled this week</div><div class="v">32 h</div></div><div><div class="k">Shifts left this week</div><div class="v">4</div></div></div></div></div>`;
+const rest = `<div class="phone">${st('6:45')}${bandHome}<div style="position:relative;margin-top:-52px;z-index:3">${dialCard(0)}
+  <div class="card" style="margin:12px 14px 0;display:flex;gap:12px;align-items:center"><span style="color:#1D6B45">${ico('checkCircle',22,'#1D6B45')}</span><div><div class="strong">You’re all caught up</div><div class="meta">Nothing needs you right now.</div></div></div></div>${tabs('Home')}</div>`;
+const barHome = `<div class="glassbar"><div class="pillbar">
+  ${dial({size:38,start:9,end:15,now:6.75,width:4.5,pad:0,track:'rgba(255,255,255,.22)',arcColor:'#fff',nowRing:'#0B6E69'})}
+  <div style="flex:1;line-height:1.2"><div style="font-size:12.5px;font-weight:600;opacity:.92">Next shift · Calle Loíza</div><div style="font-size:16.5px;font-weight:700;letter-spacing:-.01em">Starts in 2 h 15 min</div></div>
+  <span class="glassbtn" style="width:36px;height:36px">${ico('notifications',17,'#fff')}</span><span class="glassbtn" style="width:36px;height:36px;font-size:13px">LO</span></div></div>`;
+const scrolled = `<div class="phone">${st('6:45')}${barHome}<div style="position:absolute;top:-250px;left:0;right:0">${dialCard(140)}
+  <div class="card" style="margin:12px 14px 0"><div class="ch">This week</div>
+  ${[['Wed','Dec 9','9:00 AM – 3:00 PM',[9,15]],['Thu','Dec 10','Off',null],['Fri','Dec 11','2:00 PM – 10:00 PM',[14,22]],['Sat','Dec 12','7:00 AM – 1:00 PM',[7,13]]]
+   .map(([d,dt,t,r]) => `<div class="dayrow"><div style="width:54px"><div class="strong">${d}</div><div class="meta">${dt}</div></div><div style="flex:1"><div class="body ${r ? 'strong' : ''}" style="${r ? '' : 'color:#6A7176'}">${t}</div>
+   <div class="ribbon">${r ? `<i style="left:${r[0]/24*100}%;width:${(r[1]-r[0])/24*100}%"></i>` : ''}</div></div></div>`).join('')}</div></div>${tabs('Home')}</div>`;
+const barSched = `<div class="glassbar" style="padding-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px 0">
+  <span style="font-size:17px;font-weight:700">Dec 7 – 13</span><span style="font-size:13.5px;font-weight:600">32 h · 5 shifts</span></div>
+  <div class="days">${[['Mon',7,0],['Tue',8,1],['Wed',9,1],['Thu',10,0],['Fri',11,1],['Sat',12,1],['Sun',13,0]].map(([d,n,s]) => `<div class="${n===11?'on':''}">${d}<b>${n}</b>${s ? '<i></i>' : '<i style="background:transparent"></i>'}</div>`).join('')}</div></div>`;
+const sched = `<div class="phone">${st('6:45')}${barSched}<div style="position:absolute;top:150px;left:0;right:0">
+  <div class="card" style="margin:12px 14px 0"><div class="ch">Friday, Dec 11<span class="t">8 h</span></div>
+  <div style="display:flex;gap:16px;align-items:center;margin-top:12px">${dial({size:86,start:14,end:22,width:8,ticks:true})}
+  <div><div style="font-size:20px;font-weight:700">2:00 PM – 10:00 PM</div><div class="meta" style="margin-top:3px">Cashier · Plaza Las Américas</div>
+  <div class="chip" style="margin-top:8px"><span class="dot" style="background:#1D6B45"></span>Confirmed</div></div></div></div>
+  <div class="card" style="margin:12px 14px 0"><div class="ch">Saturday, Dec 12<span class="t">6 h</span></div>
+  <div style="display:flex;gap:16px;align-items:center;margin-top:12px">${dial({size:86,start:7,end:13,width:8,ticks:true})}
+  <div><div style="font-size:20px;font-weight:700">7:00 AM – 1:00 PM</div><div class="meta" style="margin-top:3px">Barista · Calle Loíza</div></div></div></div>
+  <div class="card" style="margin:12px 14px 0;opacity:.9"><div class="ch">Sunday, Dec 13</div><div class="meta" style="margin-top:6px">Day off</div></div></div>${tabs('Schedule')}</div>`;
+document.getElementById('frames').innerHTML =
+  `<div class="col">${rest}<div class="cap"><b>Home at rest:</b> unchanged. The approved dial card, the band and its glass strip.</div></div>` +
+  `<div class="col">${scrolled}<div class="cap"><b>Home, scrolled:</b> the band folds into a glass bar. The countdown and a small dial stay in reach.</div></div>` +
+  `<div class="col">${sched}<div class="cap"><b>Schedule, scrolled:</b> the week and its day strip stay pinned in glass; a tap on a day jumps to it.</div></div>`;
+</script>
+</body></html>

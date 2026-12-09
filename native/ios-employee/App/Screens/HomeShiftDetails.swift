@@ -80,10 +80,11 @@ struct CoworkersList: View {
     let store: HomeStore
     let shift: Shift
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.surfaceInk) private var surface
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Working with you").font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey)
+            Text("Working with you").font(NV.Font.metaStrong).foregroundStyle(surface.grey)
                 .accessibilityAddTraits(.isHeader)
             content
         }
@@ -98,16 +99,16 @@ struct CoworkersList: View {
         if let read = state.value {
             if read.coworkers.isEmpty {
                 Text("No one else is scheduled at \(shift.locationName) during this shift.")
-                    .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                    .font(NV.Font.bodySmall).foregroundStyle(surface.ink2).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(read.coworkers.enumerated()), id: \.offset) { index, person in
-                        if index > 0 { Rectangle().fill(NV.Color.line).frame(height: 1) }
+                        if index > 0 { Rectangle().fill(surface.line).frame(height: 1) }
                         row(person).accessibilityIdentifier("home.coworker.\(index)")
                     }
                     if read.more {
                         Text("More people work this shift than shown here.")
-                            .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                            .font(NV.Font.meta).foregroundStyle(surface.grey).fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 6)
                     }
                 }
@@ -136,14 +137,14 @@ struct CoworkersList: View {
     /// One line per person, like a pass's detail table: the name and role on the left, the hours aligned on the right.
     /// When the line doesn't fit (Spanish times, long names, large text) the hours sit under the name instead.
     private func row(_ person: Coworker) -> some View {
-        var who = Text(verbatim: person.name).font(NV.Font.bodySmallStrong).foregroundColor(NV.Color.ink)
+        var who = Text(verbatim: person.name).font(NV.Font.bodySmallStrong).foregroundColor(surface.ink)
         if let role = person.positionName, !role.isEmpty {
-            who = who + Text(verbatim: "  \(role)").font(NV.Font.bodySmall).foregroundColor(NV.Color.grey)
+            who = who + Text(verbatim: "  \(role)").font(NV.Font.bodySmall).foregroundColor(surface.grey)
         }
         return InlineOrStacked {
             who.fixedSize(horizontal: false, vertical: true)
             Text(verbatim: Format.timeRange(person.startTime, person.endTime))
-                .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).monospacedDigit()
+                .font(NV.Font.bodySmall).foregroundStyle(surface.ink2).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 11)
@@ -154,7 +155,7 @@ struct CoworkersList: View {
     private func retry(_ text: Text) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return layout {
-            text.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+            text.font(NV.Font.bodySmall).foregroundStyle(surface.ink2).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             retryButton.fixedSize()
         }
@@ -184,6 +185,7 @@ struct ShiftDial: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drawn: CGFloat = 0
+    @Environment(\.surfaceInk) private var surface
 
     /// The ring's width and the gap between the arcs inside it.
     private static let ring: CGFloat = 10
@@ -194,11 +196,11 @@ struct ShiftDial: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
             ZStack {
-                Circle().stroke(NV.Color.quiet, lineWidth: Self.ring)
+                Circle().stroke(surface.quiet, lineWidth: Self.ring)
                 ForEach(0..<4, id: \.self) { quarter in mark(quarter, radius: outer - Self.ring - 3) }
                 DialArc(start: Self.fraction(shift.startTime), length: Self.length(shift.startTime, shift.endTime), radius: outer)
                     .trim(from: 0, to: drawn)
-                    .stroke(NV.Color.teal, style: StrokeStyle(lineWidth: Self.ring, lineCap: .round))
+                    .stroke(surface.accent, style: StrokeStyle(lineWidth: Self.ring, lineCap: .round))
                     .animation(reduceMotion ? nil : Motion.settle, value: shift.id)
                 if let at = nowFraction(now) {
                     nowDot(at, radius: outer)
@@ -232,10 +234,10 @@ struct ShiftDial: View {
         } else {
             VStack(spacing: 0) {
                 Text(verbatim: Format.weekday(shift.date, style: .abbreviated))
-                    .font(NV.Font.inter(12, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
+                    .font(NV.Font.inter(12, .semibold, relativeTo: .caption)).foregroundStyle(surface.grey)
                 Text(verbatim: Self.dayNumber(shift.date))
                     .font(NV.Font.inter(30, .bold, relativeTo: .title)).tracking(-0.5).monospacedDigit()
-                    .foregroundStyle(NV.Color.ink)
+                    .foregroundStyle(surface.ink)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -250,11 +252,11 @@ struct ShiftDial: View {
         let figure = NV.Font.inter(24, .bold, relativeTo: .title2)
         let unit = NV.Font.inter(14, .semibold, relativeTo: .footnote)
         func part(_ value: Int, _ suffix: String) -> Text {
-            Text(verbatim: "\(value)").font(figure).foregroundColor(NV.Color.ink)
-                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(NV.Color.grey)
+            Text(verbatim: "\(value)").font(figure).foregroundColor(surface.ink)
+                + Text(verbatim: "\u{00A0}\(suffix)").font(unit).foregroundColor(surface.grey)
         }
         return VStack(spacing: 0) {
-            caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
+            caption.font(NV.Font.inter(12, .medium, relativeTo: .caption)).foregroundStyle(surface.grey)
                 .padding(.bottom, 2)
             if left.hours > 0 { part(left.hours, "h").contentTransition(.numericText(countsDown: true)) }
             if left.minutes > 0 || left.hours == 0 { part(left.minutes, "min").contentTransition(.numericText(countsDown: true)) }
@@ -270,19 +272,19 @@ struct ShiftDial: View {
 
     /// Midnight, 6, noon and 6 as four quiet points just inside the track, enough to place the arc on the day.
     private func mark(_ quarter: Int, radius: CGFloat) -> some View {
-        Circle().fill(NV.Color.chevron.opacity(0.7))
+        Circle().fill(surface.chevron.opacity(0.7))
             .frame(width: 3, height: 3)
             .offset(y: -radius)
             .rotationEffect(.degrees(Double(quarter) * 90))
             .accessibilityHidden(true)
     }
 
-    /// Now, as a coral dot ringed in white on the track.
+    /// Now, as a coral dot ringed in the card’s colour on the track.
     private func nowDot(_ at: Double, radius: CGFloat) -> some View {
         let angle = Angle.degrees(at * 360 - 90)
         return Circle().fill(NV.Color.coral)
             .frame(width: 9, height: 9)
-            .overlay(Circle().stroke(NV.Color.card, lineWidth: 2.5))
+            .overlay(Circle().stroke(surface.nowRing, lineWidth: 2.5))
             .offset(x: cos(angle.radians) * radius, y: sin(angle.radians) * radius)
             .accessibilityHidden(true)
     }
@@ -349,42 +351,47 @@ struct ShiftActions: View {
     let open: () -> Void
     @State private var added = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.surfaceInk) private var surface
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         VStack(spacing: 0) {
-            Rectangle().fill(NV.Color.line).frame(height: 1)
+            Rectangle().fill(surface.line).frame(height: 1)
             layout {
                 Button(action: add) {
                     HStack(spacing: 8) {
                         Icon(added ? "checkCircle" : "calendar", size: 17)
-                            .foregroundStyle(added ? NV.Color.green : NV.Color.teal)
+                            .foregroundStyle(added ? surface.success : surface.accent)
                             .contentTransition(.opacity)
                             .accessibilityHidden(true)
                         Group { if added { Text("In your calendar").transition(.inPlace) } else { Text("Add to Calendar").transition(.inPlace) } }
                             .font(NV.Font.bodySmallStrong)
-                            .foregroundStyle(added ? NV.Color.green : NV.Color.teal)
+                            .foregroundStyle(added ? surface.success : surface.link)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(surface.rowFill)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowPressStyle())
                 .disabled(shift.interval(timeZone: timeZone) == nil)
                 .accessibilityIdentifier("home.addToCalendar")
                 .accessibilityHint(added ? Text("Adds it again") : Text(verbatim: ""))
-                Rectangle().fill(NV.Color.line)
+                Rectangle().fill(surface.line)
                     .frame(width: typeSize.isAccessibilitySize ? nil : 1, height: typeSize.isAccessibilitySize ? 1 : 28)
                 Button(action: open) {
                     HStack(spacing: 6) {
-                        Text("View schedule").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
-                        Icon("caretRight", size: 13).foregroundStyle(NV.Color.teal).accessibilityHidden(true)
+                        Text("View schedule").font(NV.Font.bodySmallStrong).foregroundStyle(surface.link)
+                        Icon("caretRight", size: 13).foregroundStyle(surface.accent).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(surface.rowFill)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("home.shift")
             }
+            // Clear of the card's rounded corners, so each row's frame sits wholly on the card.
+            .padding(.horizontal, 8).padding(.bottom, 8)
         }
         .motion(Motion.arrive, value: added)
     }

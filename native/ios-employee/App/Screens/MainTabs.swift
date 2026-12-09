@@ -22,7 +22,9 @@ struct MainTabs: View {
     @State private var turn = PageTurn()
 
     var body: some View {
-        if let shiftChanges { tabs.environment(shiftChanges) } else { tabs }
+        // The band's light follows the time of day on every Employee screen (Jose, Dec 8, 2026).
+        Group { if let shiftChanges { tabs.environment(shiftChanges) } else { tabs } }
+            .environment(\.heroFollowsDay, true)
     }
 
     private var tabs: some View {

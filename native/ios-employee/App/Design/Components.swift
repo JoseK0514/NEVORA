@@ -94,12 +94,13 @@ struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @State private var phase: CGFloat = -1
+    @Environment(\.surfaceInk) private var surface
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !reduceMotion {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(scheme == .dark ? 0.10 : 0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: [.clear, .white.opacity(surface.onFeature || scheme != .dark ? surface.shimmer : 0.10), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.6)
                             .offset(x: phase * proxy.size.width * 1.3)
                     }
@@ -118,26 +119,29 @@ struct Bone: View {
     var width: CGFloat? = nil
     var height: CGFloat = 14
     var radius: CGFloat = 7
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(NV.Color.quiet)
+        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(surface.quiet)
             .frame(width: width, height: height)
     }
 }
 
-/// Placeholder shaped like the shift card it stands in for, so nothing jumps when the real card arrives.
 /// The Next shift card while Home loads, in the card's own shape: header, the dial's ring beside Starts and Ends, the
 /// coworkers band and the actions bar. Same footprint as the real card, so nothing jumps when it arrives.
 struct ShiftCardSkeleton: View {
+    /// Stands in for a feature card: the same deep teal, so nothing flashes white when the card arrives.
+    var feature = false
     @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 136
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let large = typeSize.isAccessibilitySize
         let side = large ? min(max(scaled, 168), 200) : min(scaled, 152)
+        let ink = feature ? SurfaceInk.feature : SurfaceInk.card
         VStack(alignment: .leading, spacing: 0) {
             HStack { Bone(width: 96, height: 16); Spacer(); Bone(width: 60, height: 12) }
                 .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 6)
             (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))) {
-                Circle().stroke(NV.Color.quiet, lineWidth: 10).frame(width: side, height: side)
+                Circle().stroke(ink.quiet, lineWidth: 10).frame(width: side, height: side)
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
                     VStack(alignment: .leading, spacing: 6) { Bone(width: 40, height: 10); Bone(width: 72, height: 20) }
@@ -146,27 +150,36 @@ struct ShiftCardSkeleton: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, NV.Space.inset).padding(.top, 6).padding(.bottom, 20)
-            Rectangle().fill(NV.Color.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
+            Rectangle().fill(ink.line).frame(height: 1).padding(.horizontal, NV.Space.inset)
             VStack(alignment: .leading, spacing: 10) { Bone(width: 110, height: 11); Bone(width: 200, height: 13) }
                 .padding(.horizontal, NV.Space.inset).padding(.top, 16).padding(.bottom, 16)
-            Rectangle().fill(NV.Color.line).frame(height: 1)
+            Rectangle().fill(ink.line).frame(height: 1)
             Color.clear.frame(height: 54)
         }
         .modifier(Shimmer())
-        .card(padding: 0)
+        .modifier(SkeletonSurface(feature: feature, padding: 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
         .transition(.inPlace)
     }
 }
 
+private struct SkeletonSurface: ViewModifier {
+    let feature: Bool
+    var padding: CGFloat = NV.Space.inset
+    func body(content: Content) -> some View {
+        if feature { content.featureCard(padding: padding) } else { content.card(padding: padding) }
+    }
+}
+
 struct RowsSkeleton: View {
     var rows = 3
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(0..<rows, id: \.self) { i in
                 HStack(spacing: 12) {
-                    Circle().fill(NV.Color.quiet).frame(width: 36, height: 36)
+                    Circle().fill(surface.quiet).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 8) { Bone(width: i == 1 ? 150 : 200, height: 13); Bone(width: 96, height: 11) }
                 }
             }
@@ -233,12 +246,13 @@ struct Note: View {
     var glyph: String? = nil
     let title: Text
     var detail: Text? = nil
+    @Environment(\.surfaceInk) private var surface
     var body: some View {
         HStack(alignment: detail == nil ? .center : .top, spacing: 12) {
             NoteMark(tone: tone, glyph: glyph)
             VStack(alignment: .leading, spacing: 3) {
-                title.font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink)
-                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2) }
+                title.font(NV.Font.bodyStrong).foregroundStyle(surface.ink)
+                if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(surface.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, detail == nil ? 0 : 7)

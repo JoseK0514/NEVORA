@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>P3 · Your week in hours, and a receipt for every shift</title>
+<link rel="stylesheet" href="kit.css"><script src="icons.js"></script><script src="dial.js"></script>
+<style>
+.bars { display: flex; justify-content: space-between; align-items: flex-end; height: 132px; margin-top: 16px; padding: 0 2px; }
+.bars .d { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 38px; }
+.bars .slot { width: 24px; height: 104px; position: relative; display: flex; align-items: flex-end; }
+.bars .sched { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 7px; border: 1.5px dashed #B9C7C5; }
+.bars .work { width: 100%; border-radius: 7px; background: var(--teal); position: relative; }
+.bars .lbl { font-size: 12px; font-weight: 600; color: var(--grey); }
+.bars .today .lbl { color: var(--ink); }
+.legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.tl { position: relative; height: 34px; margin: 14px 0 4px; }
+.tl .track { position: absolute; left: 0; right: 0; top: 13px; height: 8px; border-radius: 4px; background: var(--quiet); }
+.tl .seg { position: absolute; top: 13px; height: 8px; border-radius: 4px; background: var(--teal); }
+.tl .brk { position: absolute; top: 13px; height: 8px; background: repeating-linear-gradient(135deg, #B9C7C5 0 3px, transparent 3px 6px); }
+.tl .sch { position: absolute; top: 8px; height: 18px; border-radius: 9px; border: 1.5px dashed #B9C7C5; }
+.punch { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.punch + .punch { border-top: 1px solid var(--line); }
+.punch .t { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pdot { width: 10px; height: 10px; border-radius: 5px; border: 2.5px solid var(--teal); flex: none; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 118px; background: #fff; border-radius: 30px 30px 0 0; box-shadow: 0 -10px 40px rgba(16,40,38,.2); z-index: 18; padding: 10px 18px; }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: #D5DADC; margin: 0 auto 14px; }
+.scrim { position: absolute; inset: 0; background: rgba(10,30,28,.35); z-index: 17; }
+</style></head>
+<body>
+<div class="sheet-title">P3 · Your week in hours, and a receipt for every shift</div>
+<div class="sheet-sub">Time today is a list of punches. This turns the top of Time into a calm picture of the week: hours worked (teal) against
+hours scheduled (dashed), one bar per day, the total on the band. A tap on a day opens a receipt: the shift on a 24-hour line, every punch the
+Clocker recorded, the break, and where the week stands with the dueño. Hours only, never pay: pay stays on approved pay screens. Fictional data.</div>
+<div class="row" id="frames"></div>
+<div class="note">Motion: bars rise from the baseline once, 350 ms, staggered 30 ms; the band total counts with <code>contentTransition(.numericText())</code>.
+Reduce Motion: the bars are simply there. VoiceOver: the chart is one element per day (“Tuesday, worked 6 hours 6 minutes of 6 scheduled”) with
+an Audio Graph (Swift Charts gives it for free). Colour is never the only signal: the dashed outline and the numbers say the same. No overtime or
+legal hour warnings here; those wait for the lawyer (gap report). Uses the hours the Time tab already loads; no backend work.</div>
+<script>
+const st = (t) => `<div class="status"><span>${t}</span><span class="sys">${ico('position',16,'#fff')}</span></div><div class="island"></div>`;
+const tabs = (on) => `<div class="tabbar">${[['house','Home'],['calendar','Schedule'],['clock','Time'],['requests','Requests'],['more','More']]
+  .map(([i, n]) => `<div class="tab ${n === on ? 'on' : ''}">${ico(i + (n === on ? '.fill' : ''), 24, n === on ? '#0B6E69' : '#111517')}<span>${n}</span></div>`).join('')}</div><div class="home-ind"></div>`;
+const week = [['Mon',6,6.1],['Tue',6,6.1],['Wed',6,5.9],['Thu',0,0],['Fri',8,6.0,'today'],['Sat',6,0],['Sun',0,0]];
+const max = 8;
+const bars = `<div class="bars">${week.map(([d, s, w, t]) => `<div class="d ${t || ''}"><div class="slot">${s ? `<div class="sched" style="height:${s/max*100}%"></div>` : ''}
+  ${w ? `<div class="work" style="height:${w/max*100}%;${t ? 'background:linear-gradient(180deg,#0B6E69 0%,#0B6E69 100%);opacity:.95' : ''}"></div>` : ''}</div>
+  <div class="lbl">${d}</div></div>`).join('')}</div>`;
+const band = `<div class="band" style="padding:62px 18px 66px"><div style="position:relative;z-index:2">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="wordmark">NEVORA</span><span class="glassbtn">LO</span></div>
+  <div class="eyebrow" style="margin-top:22px">Dec 7 – 13 · Time</div><div class="hero">24 h 06 min</div>
+  <div class="strip" style="margin-top:16px"><div><div class="k">Scheduled</div><div class="v">32 h</div></div><div><div class="k">Still to work</div><div class="v">8 h</div></div></div></div></div>`;
+const weekCard = `<div class="card" style="margin:-50px 14px 0;position:relative;z-index:3"><div class="ch">This week<span class="t">24 of 32 h</span></div>${bars}
+  <div class="legend"><span><i class="dot" style="background:#0B6E69;width:10px;height:10px;border-radius:3px"></i>Worked</span><span><i style="width:10px;height:10px;border-radius:3px;border:1.5px dashed #9AAAA8;display:inline-block"></i>Scheduled</span></div></div>`;
+const list = `<div class="card" style="margin:12px 14px 0"><div class="ch">Shifts</div>
+  ${[['Friday, Dec 11','On shift now','6 h so far','info'],['Wednesday, Dec 9','Fix waiting','5 h 54 min','wait'],['Tuesday, Dec 8','Recorded by the Clocker','6 h 06 min','grey']].map(([d, s, h, tone]) =>
+  `<div class="punch"><div><div class="strong">${d}</div><div class="chip" style="margin-top:3px"><span class="dot" style="background:${{info:'#0B6E69',wait:'#8A4B00',done:'#1D6B45',grey:'#6A7176'}[tone]}"></span>${s}</div></div>
+  <span class="t">${h}</span><span style="color:#B5BBBF">${ico('caretRight',16,'#B5BBBF')}</span></div>`).join('')}</div>`;
+const p1 = `<div class="phone">${st('2:58')}${band}${weekCard}${list}${tabs('Time')}</div>`;
+const H = (h) => `${(h/24*100).toFixed(2)}%`;
+const receipt = `<div class="phone">${st('2:58')}${band}${weekCard}<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="meta">Shift receipt</div><div style="font-size:20px;font-weight:700;letter-spacing:-.01em">Tuesday, Dec 8</div></div>
+  <span class="glassbtn" style="background:#F0F2F3;border:none;color:#111517;width:36px;height:36px">${ico('close',16,'#111517')}</span></div>
+  <div style="display:flex;align-items:center;gap:16px;margin-top:16px">${dial({size:92,start:8.97,end:15.07,width:9,ticks:true,label:'<div style="font-size:15px;font-weight:700">6 h 06</div>'})}
+  <div><div class="chip"><span class="dot" style="background:#8A4B00"></span>Week waiting for approval</div><div class="meta" style="margin-top:6px">Barista · Calle Loíza</div><div class="meta">Scheduled 9:00 AM – 3:00 PM</div></div></div>
+  <div class="tl"><div class="track"></div><div class="sch" style="left:${H(9)};width:${H(6)}"></div>
+  <div class="seg" style="left:${H(8.97)};width:${H(11.5-8.97)}"></div><div class="brk" style="left:${H(11.5)};width:${H(.5)}"></div><div class="seg" style="left:${H(12)};width:${H(15.07-12)}"></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:#6A7176"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
+  <div class="hair" style="margin:14px 0 4px"></div>
+  ${[['Clocked in','Clocker · Calle Loíza','8:58 AM'],['Break started','','11:30 AM'],['Break ended','30 min','12:00 PM'],['Clocked out','Clocker · Calle Loíza','3:04 PM']].map(([a, b, t]) =>
+  `<div class="punch"><span class="pdot"></span><div><div class="body">${a}</div>${b ? `<div class="meta">${b}</div>` : ''}</div><span class="t">${t}</span></div>`).join('')}
+  <div class="btn secondary" style="margin-top:14px">Something’s wrong? Ask for a fix</div></div></div>`;
+document.getElementById('frames').innerHTML =
+  `<div class="col">${p1}<div class="cap"><b>Time:</b> the week at a glance. Worked against scheduled, today in the middle of its shift, then each shift with its status.</div></div>` +
+  `<div class="col">${receipt}<div class="cap"><b>Receipt:</b> a tap on a day or shift opens it as a sheet (zoom transition from the bar). The same dial, the punches and the break, against the schedule.</div></div>`;
+</script>
+</body></html>
