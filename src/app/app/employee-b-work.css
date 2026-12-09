@@ -412,6 +412,18 @@
 }
 
 
+/* Time off's All day / Part of day (Dec 9, 2026), as on the iPhone's DayKindToggle: a 44px track with a 4px inset and a
+ * 36px white thumb. Each option's own box is now 44px tall (it was the 36px thumb, and only its ::after reached 44px):
+ * the segment item height is the 44px target here, which every B segment rule reads, including b-foundation's 200%
+ * text rule (height auto, so a wrapped label still grows). A -4px margin keeps the track 44px, and the thumb is drawn
+ * 4px inside the box. Inside nv-b, the id steps outrank the touch rule above (10 ids). */
+@layer nv-b {
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page .tof-seg:not(#tof-a):not(#tof-b):not(#tof-c):not(#tof-d):not(#tof-e):not(#tof-f):not(#tof-g):not(#tof-h) { --b-seg-item-h: var(--b-target); }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page .tof-seg:not(#tof-a):not(#tof-b):not(#tof-c):not(#tof-d):not(#tof-e):not(#tof-f):not(#tof-g):not(#tof-h) > button { margin: calc(-1 * var(--b-seg-pad)) 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page .tof-seg:not(#tof-a):not(#tof-b):not(#tof-c):not(#tof-d):not(#tof-e):not(#tof-f):not(#tof-g):not(#tof-h) > button::before { inset: var(--b-seg-pad) 0 !important; }
+  :is(#c-root, html) :is(#c-root, body) :is(#c-root, .app-shell)[data-nv-b] .c-page .tof-seg:not(#tof-a):not(#tof-b):not(#tof-c):not(#tof-d):not(#tof-e):not(#tof-f):not(#tof-g):not(#tof-h) > button::after { inset: 0 !important; }
+}
+
 /* Phase 3 Spanish: the title can hyphenate rather than push outside its band;
  * posted-shift navigation is a wrapping link, never a truncated button. */
 @layer nv-b {

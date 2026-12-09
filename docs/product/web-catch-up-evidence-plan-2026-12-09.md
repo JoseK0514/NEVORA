@@ -68,9 +68,10 @@ card. The temporary `turbopack.root` and env file were removed after the run.
   - Things to do receives the no-clock-in list, which proves Luis shows once.
   - The band light sheet now loads.
 
-### Follow-ups found (not changed in this round)
+### Follow-ups found
 
-- The time off sheet's All day / Part of day segments are 36 px tall (under 44 px).
+- The time off sheet's All day / Part of day segments were 36 px tall (under 44 px). Fixed afterwards; see "All day / Part
+  of day at 44 px" below.
 
 ## Decision after the run (December 9, 2026)
 
@@ -80,3 +81,30 @@ Home layouts: the new Home (`owner-b/home-b.tsx`) and the older desktop cards (`
 test now checks that Today shows. Checked in the browser with the default first-release profile at 390 and 1440 px, in
 English and Spanish. The Today card needs today's clock-in read on Development. That read is Codex's to confirm before
 the combined test.
+
+## All day / Part of day at 44 px (December 9, 2026)
+
+The main session asked for the time off sheet's All day / Part of day options to reach 44 px, at every width and in
+English and Spanish, matching the iPhone's `DayKindToggle`. On the iPhone the track is 44 pt, inset 4 pt, with a 36 pt
+white thumb.
+
+Before, each option's box was the 36 px thumb and only an invisible `::after` reached 44 px. Now each option's own box
+is 44 px tall. The thumb is still drawn 4 px inside the box, and the track stays 44 px, so the look is unchanged and
+matches the iPhone (`employee-b-work.css`, inside `@layer nv-b`). The rule sets the segment item height to the 44 px
+target, so the 200% text rule in `b-foundation.css` still lets a wrapped label grow. The change is in CSS only, so the
+words are the same in both languages.
+
+- **Checked:** `src/app/app/time-off-toggle-44.test.ts` checks the values. It also checks that the new rule outranks
+  every layered rule that sets the options' margins and insets. The typecheck and lint are clean, and 670 related unit
+  tests pass.
+- **Not yet checked in the browser:** both heavy test slots were in use, so the measured heights at 320, 390, 768 and
+  1440 px in EN and ES wait until the main session frees a slot.
+- **Not changed:** the Owner's own time off form (`own-time-off.tsx`, `.c-own-off__seg`) has the same toggle and was
+  not part of this request.
+
+## Known failure from before this round
+
+`src/test/manual-publication.test.ts` fails with "Stale or foreign application content hash". It already fails on
+881329cd6, the commit this branch started from. The published guides are tied to fe7cdfad0 (December 2). Every app
+commit since then makes them stale. The fix is to rebuild the guides, which counts as publishing and needs Jose's
+yes (gaps ledger G44).
