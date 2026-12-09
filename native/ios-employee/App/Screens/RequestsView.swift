@@ -6,15 +6,18 @@ import NevoraEmployeeKit
 struct RequestsView: View {
     let store: TimeOffStore
     let schedule: ScheduleStore
+    /// Set by Home's Time off action: Requests opens the time-off form as it appears.
+    var askTimeOff: Binding<Bool> = .constant(false)
     @Environment(ShiftChangeStore.self) private var shifts
+    @Environment(AppModel.self) private var app
+    /// For the way into Shifts to pick up, the same list Schedule opens.
+    @State private var openShifts: OpenShiftsStore?
     @State private var filter: Filter = .waiting
     @State private var opened: TimeOffRequest?
     @State private var openedChange: ShiftChangeSummary?
     @State private var picking: PickMode?
-    @State private var pickingUp: PickUpShift?
     @State private var composing = false
-    @State private var sentNote: LocalizedStringKey?
-    @State private var pickUpProblem: String?
+    @State private var sentNote: String?
     @State private var successes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,12 +33,12 @@ struct RequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: reload) {
-            HeroTopBar()
+            HeroTopBar(help: "timeOff")
             HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
             filterSwitch.padding(.top, 16)
         } content: {
             if let sentNote {
-                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(sentNote), detail: nil, trailing: { EmptyView() })
+                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(verbatim: sentNote), detail: nil, trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
                     .dropIn()
@@ -49,7 +52,7 @@ struct RequestsView: View {
                 if !(changes?.incoming.isEmpty ?? true) { incomingCard(changes!).arrive(0).dropIn() }
                 AskCard(timeOff: list.enabled, shiftChanges: changes.map { $0.enabled && $0.intakeOpen } ?? false,
                         newTimeOff: { composing = true }, pick: { picking = PickMode(id: $0) }).arrive(0)
-                if let changes, changes.enabled, !changes.pickUp.isEmpty { pickUpCard(changes).arrive(1).dropIn() }
+                if let openShifts { PickUpEntry(store: openShifts, identifier: "requests.pickUp").arrive(1).dropIn() }
                 listCard(items(list, changes)).arrive(1)
             } else if let error = store.list.error {
                 LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await reload() }
@@ -59,14 +62,25 @@ struct RequestsView: View {
         }
         .motion(Motion.arrive, value: shifts.list.value)
         .motion(Motion.arrive, value: store.list.value)
-        .motion(Motion.arrive, value: pickUpProblem)
         .feedback(.done, trigger: successes)
-        .feedback(.refused, trigger: pickUpProblem) { _, now in now != nil }
-        .feedback(.threshold, trigger: pickingUp) { _, now in now != nil }
         .task {
+            if openShifts == nil { openShifts = OpenShiftsStore(app: app, owner: false) }
             async let a: Void = store.list == .idle ? store.load() : ()
             async let b: Void = shifts.list == .idle ? shifts.load() : ()
-            _ = await (a, b)
+            async let c: Void = openShifts?.load() ?? ()
+            _ = await (a, b, c)
+        }
+        // Home's Time off lands here with the form open, one step instead of two. The form waits for the list so it
+        // knows whether time off is on; when it's off, the ask card already says what the person can do.
+        // The flag resets last: changing the task's id earlier would cancel the load it waits on.
+        .task(id: askTimeOff.wrappedValue) {
+            guard askTimeOff.wrappedValue else { return }
+            if store.list == .idle { await store.load() }
+            while case .loading = store.list {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { askTimeOff.wrappedValue = false; return }
+            }
+            if store.list.value?.enabled ?? false { composing = true }
+            askTimeOff.wrappedValue = false
         }
         .sheet(item: $opened) { request in
             TimeOffDetail(request: store.list.value.flatMap { find(request.id, in: $0) } ?? request, timeZone: store.list.value?.timeZone ?? "UTC", store: store)
@@ -76,23 +90,16 @@ struct RequestsView: View {
         .sheet(isPresented: $composing) {
             TimeOffForm(store: store, timeZone: store.list.value?.timeZone ?? TimeZone.current.identifier) {
                 filter = .waiting
-                show("Request sent. Your manager will review it.")
+                show(String(localized: "Request sent. Your manager will review it."))
             }
-        }
-        .confirmation(Text("Pick up this shift?"), isPresented: Binding(get: { pickingUp != nil }, set: { if !$0 { pickingUp = nil } })) {
-            if let shift = pickingUp {
-                Button("Pick up") { Task { await pickUp(shift) } }
-                Button("Not now", role: .cancel) {}
-            }
-        } message: {
-            if let shift = pickingUp { Text(verbatim: Dotted.join([Format.longDay(shift.date), Format.timeRange(shift.startTime, shift.endTime), shift.location])) }
         }
     }
 
     private func reload() async {
         async let a: Void = store.load()
         async let b: Void = shifts.load()
-        _ = await (a, b)
+        async let c: Void = openShifts?.load() ?? ()
+        _ = await (a, b, c)
     }
 
     private func items(_ list: TimeOffList, _ changes: ShiftChanges?) -> [Item] {
@@ -203,47 +210,6 @@ struct RequestsView: View {
         .card(padding: 0)
     }
 
-    /// Shifts a teammate offered that the server says you can take. The whole row opens the pick-up question (no pill on
-    /// each row, Jose, Dec 7, 2026); a row the server won't let you take says why and opens nothing.
-    private func pickUpCard(_ changes: ShiftChanges) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Shifts you can pick up"))
-            ForEach(Array(changes.pickUp.enumerated()), id: \.element.id) { index, shift in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
-                let busy = shifts.working.contains(shift.id)
-                let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.timeRange(shift.startTime, shift.endTime)),
-                                  detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {
-                    if busy { ProgressView().controlSize(.small).tint(NV.Color.grey).transition(.opacity) }
-                    else if shift.eligible { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
-                })
-                if shift.eligible {
-                    Button { pickUpProblem = nil; pickingUp = shift } label: { row.animation(.easeOut(duration: 0.15), value: busy) }
-                        .buttonStyle(RowPressStyle())
-                        .disabled(busy)
-                        .accessibilityHint(Text("Asks before you pick it up"))
-                        .accessibilityIdentifier("requests.pickUp.\(index)")
-                        .transition(.inPlace)
-                } else {
-                    row.accessibilityElement(children: .combine)
-                        .transition(.inPlace)
-                }
-            }
-            if let pickUpProblem { InsetNote(icon: "warning", tone: .warning, title: Text(verbatim: pickUpProblem)).padding(.horizontal, 12).padding(.bottom, 12).dropIn() }
-            Spacer().frame(height: 4)
-        }
-        .card(padding: 0)
-    }
-
-    private func pickUp(_ shift: PickUpShift) async {
-        switch await shifts.send(.respond("ACCEPT", requestId: shift.id, revision: shift.revision), key: shift.id) {
-        case .success(.done): filter = .waiting; show("Picked up. Your manager will confirm it.")
-        case .success(.changed): pickUpProblem = String(localized: "This shift changed or was taken. The list is up to date now.")
-        case .success(.refused(let code)): pickUpProblem = ShiftChangeText.refusal(code)
-        case .failure(.offline): pickUpProblem = String(localized: "You’re offline. Nothing was sent.")
-        default: pickUpProblem = String(localized: "We couldn’t confirm it. Try again. It won’t go through twice.")
-        }
-    }
-
     @ViewBuilder private func listCard(_ rows: [Item]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text(filter == .waiting ? "Waiting" : "Decided"))
@@ -294,10 +260,11 @@ struct RequestsView: View {
         (list.waiting + list.decided).first { $0.id == id }
     }
 
-    private func show(_ note: LocalizedStringKey) {
+    private func show(_ note: String) {
         successes += 1
         withMotion(Motion.arrive) { sentNote = note }
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "Request sent"))
+        // VoiceOver hears the line that shows, not a fixed "Request sent" (a pick-up isn't a request).
+        UIAccessibility.post(notification: .announcement, argument: note)
         Task {
             try? await Task.sleep(for: .seconds(5))
             withMotion(Motion.leave) { sentNote = nil }

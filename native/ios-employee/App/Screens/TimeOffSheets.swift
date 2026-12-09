@@ -154,7 +154,7 @@ struct TimeOffForm: View {
             if let problem {
                 StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
             }
-
+        } action: {
             Button { Task { await send() } } label: {
                 CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { store.own ? Text("Save time off") : Text("Send request") }
             }
@@ -167,8 +167,11 @@ struct TimeOffForm: View {
             }
             StillWorking(busy: sending)
         }
-        .interactiveDismissDisabled(sending)
-        .onAppear { start = today; end = today }
+        // A typed note survives a stray swipe down; Close still leaves on purpose.
+        .interactiveDismissDisabled(sending || (!delivered && !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        // An Employee's request starts tomorrow: the manager needs time to decide, and today's absence is Can't work. The
+        // Owner's own time off is saved approved, so it starts today. Today stays one tap away in the picker.
+        .onAppear { start = store.own ? today : firstDay; end = start }
         .feedback(.refused, trigger: refusals)
         .feedback(.selection, trigger: partOfDay)
         .motion(Motion.arrive, value: problem)
@@ -177,6 +180,7 @@ struct TimeOffForm: View {
     }
 
     private var today: Date { CalendarMath.date(Format.today(in: timeZone)) ?? .now }
+    private var firstDay: Date { CalendarMath.addDays(1, to: Format.today(in: timeZone)).flatMap(CalendarMath.date) ?? today }
 
     /// Any change to what is asked makes it a new request.
     private var draftKey: String { "\(partOfDay)|\(iso(start))|\(iso(end))|\(hhmm(from))|\(hhmm(to))|\(note)" }
@@ -326,14 +330,18 @@ struct DetailRow: View {
     }
 }
 
-/// Phone sheet: canvas, a large title with a close button, content in cards.
-struct SheetScaffold<Content: View>: View {
+/// Phone sheet: canvas, a large title with a close button, content in cards, and an optional main action pinned to the
+/// bottom edge.
+struct SheetScaffold<Content: View, Action: View>: View {
     let title: Text
     let close: () -> Void
     /// For a one-word title ("Notificaciones", "Accesibilidad"): at the largest text it shrinks to fit one line
     /// instead of breaking the word.
     var oneLineTitle = false
     @ViewBuilder var content: Content
+    /// The sheet's main button (Send, Save) and what belongs right under it. It stays at the bottom edge, in the thumb's
+    /// reach at every text size, and above the keyboard; the content scrolls under it (usability pass, Dec 8, 2026).
+    @ViewBuilder var action: Action
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -357,8 +365,28 @@ struct SheetScaffold<Content: View>: View {
             .padding(.horizontal, NV.Space.gutter + 4).padding(.bottom, 28)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if Action.self != EmptyView.self {
+                VStack(spacing: 8) { action }
+                    .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 14).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        // The scrolled content fades out under the button instead of meeting a hard edge (as Punch).
+                        LinearGradient(stops: [.init(color: NV.Color.canvas.opacity(0), location: 0), .init(color: NV.Color.canvas, location: 0.3)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
+            }
+        }
         .background(NV.Color.canvas.ignoresSafeArea())
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
+    }
+}
+
+extension SheetScaffold where Action == EmptyView {
+    /// A sheet without a main action (reading, a list, a choice that acts on tap).
+    init(title: Text, close: @escaping () -> Void, oneLineTitle: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, close: close, oneLineTitle: oneLineTitle, content: content, action: { EmptyView() })
     }
 }

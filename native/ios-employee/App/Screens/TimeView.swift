@@ -19,11 +19,11 @@ struct TimeView: View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar()
+                    HeroTopBar(help: "clock")
                     HeroTitle(title: Text("Time"), sub: Text(verbatim: " ")).padding(.top, 10)
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
-                    if let error = store.now.error { ScheduleProblem(error: error) { await store.start() } } else { WeekSkeleton() }
+                    if let error = store.now.error { ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.start() } } else { WeekSkeleton() }
                 }
             } else {
                 ScrollView(.horizontal) {
@@ -129,7 +129,7 @@ struct TimeWeekPage: View {
             async let shifts: Void = isThisWeek ? schedule.reload(weekStart) : ()
             _ = await (hours, shifts)
         }) {
-            HeroTopBar()
+            HeroTopBar(help: "clock")
             HeroTitle(title: Text("Time"), sub: state.value.map(summary) ?? Text(verbatim: " "), subID: visible ? "time.summary" : "")
                 .padding(.top, 10)
             weekCard.padding(.top, 16)
@@ -143,7 +143,7 @@ struct TimeWeekPage: View {
                           open: { openPunch($0, week.timeZone) }, ask: { fix(.entry($0)) }).arrive(1)
                 fixCard(week).arrive(2)
             } else if let error = state.error {
-                ScheduleProblem(error: error) { await store.show(weekStart) }
+                ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.show(weekStart) }
             } else {
                 WeekSkeleton()
             }
@@ -221,12 +221,20 @@ struct NowCard: View {
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
                 .accessibilityElement(children: .combine)
             } else {
-                Group {
-                    if now.todaySeconds > 0 { Text("Not clocked in. \(Format.duration(seconds: now.todaySeconds)) recorded today.") }
-                    else { Text("Not clocked in. No time recorded today.") }
+                // Punches happen on the Clocker, not on the phone; say where, so nobody hunts for a clock-in button here.
+                VStack(alignment: .leading, spacing: 4) {
+                    Group {
+                        if now.todaySeconds > 0 { Text("Not clocked in. \(Format.duration(seconds: now.todaySeconds)) recorded today.") }
+                        else { Text("Not clocked in. No time recorded today.") }
+                    }
+                    .font(NV.Font.bodySmall).foregroundStyle(surface.ink2)
+                    Text("Clock in and out on the Clocker at work.").font(NV.Font.meta).foregroundStyle(surface.grey)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .font(NV.Font.bodySmall).foregroundStyle(surface.ink)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("time.now.where")
             }
         }
         .featureCard(padding: 0)

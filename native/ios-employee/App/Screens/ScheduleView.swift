@@ -18,7 +18,7 @@ struct ScheduleView: View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar()
+                    HeroTopBar(help: "confirm")
                     HeroTitle(title: Text("Schedule"), sub: Text(verbatim: " ")).padding(.top, 10)
                 } content: {
                     if let error = store.lastError { ScheduleProblem(error: error, drawing: true) { await store.start() } } else { WeekSkeleton() }
@@ -136,7 +136,7 @@ struct WeekPage: View {
     var body: some View {
         let state = store.week(weekStart)
         HeroScreen(refresh: { await store.show(weekStart); await openShifts?.load() }) {
-            HeroTopBar()
+            HeroTopBar(help: "confirm")
             HeroTitle(title: Text("Schedule"), sub: state.value.map(summary) ?? Text(verbatim: " ")).padding(.top, 10)
             weekCard(state.value).padding(.top, 16)
         } content: {
@@ -150,7 +150,7 @@ struct WeekPage: View {
                 if visible, weekStart == store.currentWeekStart { PushPrompt(owner: false).arrive(1) }
                 // Open shifts sit on this week and the weeks ahead, never on a week that's over.
                 if let openShifts, let current = store.currentWeekStart, weekStart >= current {
-                    OpenShiftsEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "") { EmployeeOpenShiftsView(store: openShifts) }
+                    PickUpEntry(store: openShifts, identifier: visible ? "openShifts.entry" : "")
                         .arrive(1)
                 }
                 // A published week with no shifts at all: the one calm moment on Schedule (brief: empty week). It
@@ -363,7 +363,8 @@ struct ShiftRow: View {
 
     private var time: some View {
         let callout = shift.calloutApproved == true
-        return RangeTitle(start: Format.time(shift.startTime), end: Format.time(shift.endTime))
+        return RangeTitle(start: Format.time(shift.startTime),
+                          end: Format.endsNextDay(shift.startTime, shift.endTime) ? "\(Format.time(shift.endTime))\u{00A0}\(Format.nextDay)" : Format.time(shift.endTime))
             .font(NV.Font.rowTitle).monospacedDigit()
             .foregroundStyle(callout ? NV.Color.grey : NV.Color.ink)
             .strikethrough(callout, color: NV.Color.grey)
@@ -406,8 +407,8 @@ struct ChangeLine: View {
         guard change.kind == .changed else { return Text("New shift") }
         guard let before = change.before else { return Text("Changed") }
         if before.date != shift.date || before.startTime != shift.startTime || before.endTime != shift.endTime {
-            let when = before.date == shift.date ? Format.timeRange(before.startTime, before.endTime)
-                : "\(Format.longDay(before.date)) · \(Format.timeRange(before.startTime, before.endTime))"
+            let when = before.date == shift.date ? Format.shiftRange(before.startTime, before.endTime)
+                : "\(Format.longDay(before.date)) · \(Format.shiftRange(before.startTime, before.endTime))"
             return Text("Changed · was \(when)")
         }
         if !before.locationName.isEmpty, before.locationName != shift.locationName { return Text("Changed · was at \(before.locationName)") }
@@ -427,7 +428,7 @@ struct RemovedShifts: View {
 
     private var detail: Text {
         let lines = slots.map { slot in
-            Dotted.join([Format.longDay(slot.date), Format.timeRange(slot.startTime, slot.endTime), slot.locationName])
+            Dotted.join([Format.longDay(slot.date), Format.shiftRange(slot.startTime, slot.endTime), slot.locationName])
         }
         return Text(verbatim: lines.joined(separator: "\n"))
     }
@@ -437,9 +438,11 @@ struct ScheduleProblem: View {
     let error: APIError
     /// Only Schedule shows the offline drawing; Time and Availability keep the plain panel.
     var drawing = false
+    /// What didn't load, in the worker's words: Time loads hours and Availability loads availability.
+    var failed = Text("Your schedule didn’t load.")
     var retry: () async -> Void
     var body: some View {
-        LoadProblem(error: error, failed: Text("Your schedule didn’t load."), drawing: drawing, retry: retry)
+        LoadProblem(error: error, failed: failed, drawing: drawing, retry: retry)
     }
 }
 

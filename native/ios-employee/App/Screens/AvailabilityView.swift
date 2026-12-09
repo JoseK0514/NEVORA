@@ -47,7 +47,7 @@ struct AvailabilityView: View {
                         }
                     }
                 } else if let error = selection.flatMap({ store.read($0).error }) {
-                    ScheduleProblem(error: error) { await load() }
+                    ScheduleProblem(error: error, failed: Text("Your availability didn’t load.")) { await load() }
                 } else {
                     RowsSkeleton()
                 }

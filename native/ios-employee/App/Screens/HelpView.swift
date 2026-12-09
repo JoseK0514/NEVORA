@@ -8,10 +8,18 @@ import NevoraEmployeeKit
 struct HelpView: View {
     enum Role: String, Identifiable { case employee, owner; var id: String { rawValue } }
     let role: Role
+    /// The topic opened from a tab's Help button: it starts open and in view.
+    let topic: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: String?
     @State private var reading: LegalDocument.Slug?
+
+    init(role: Role, topic: String? = nil) {
+        self.role = role
+        self.topic = topic
+        _open = State(initialValue: topic)
+    }
 
     struct Topic: Identifiable {
         let id: String
@@ -21,6 +29,12 @@ struct HelpView: View {
     }
 
     static let employee: [Topic] = [
+        // The everyday job first. The phone has no clock-in, so this says where it happens (usability audit, Dec 8, 2026).
+        Topic(id: "clock", title: "Clock in, take a break, clock out", glyph: "clock", steps: [
+            "Use the Clocker at work to clock in, start and end your break, and clock out.",
+            "Open Time to see what was recorded. It updates after each punch.",
+            "If a punch is missing, open Time and choose Add missed time. If one is wrong, choose that punch.",
+        ]),
         Topic(id: "confirm", title: "Confirm your week", glyph: "calendar", steps: [
             "Open Schedule and go to the week.",
             "Read your shifts. New and changed shifts stay marked until you’ve seen them.",
@@ -36,10 +50,20 @@ struct HelpView: View {
             "Choose the shift and follow the steps.",
             "The shift stays yours until your manager approves the change.",
         ]),
+        Topic(id: "pickUp", title: "Pick up a shift", glyph: "pickUp", steps: [
+            "Open Schedule or Requests and choose Shifts to pick up.",
+            "Shifts from teammates come first: choose one, then Pick up. For a shift the owner posted, choose Claim, then Claim shift.",
+            "The app says whether it’s yours right away or waits for your manager to confirm it.",
+        ]),
         Topic(id: "fixTime", title: "Change my hours", glyph: "fixTime", steps: [
             "Open Time and choose the punch.",
             "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.",
             "Choose Send for review. Your time stays as recorded until your manager approves the change.",
+        ]),
+        Topic(id: "availability", title: "Change when you can work", glyph: "availability", steps: [
+            "Open More, then Availability.",
+            "Choose One week or Usual week, then set the hours for each day.",
+            "Choose Save availability. Your manager sees it when making the schedule.",
         ]),
         Topic(id: "calendar", title: "Add shifts to your calendar", glyph: "calendar", steps: [
             "Open More, then Add shifts to your calendar.",
@@ -82,6 +106,7 @@ struct HelpView: View {
     var body: some View {
         // The app's sheet frame (title and a Close button that grow with text), like Accessibility and Delete my account.
         SheetScaffold(title: Text("Help"), close: { dismiss() }, oneLineTitle: true) {
+            ScrollViewReader { scroller in
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 VStack(alignment: .leading, spacing: 0) {
                     CardHeader(title: Text("How to"))
@@ -101,6 +126,10 @@ struct HelpView: View {
                 .buttonStyle(RowPressStyle())
                 .card(padding: 0)
                 .accessibilityIdentifier("help.support")
+            }
+            // At large text the opened topic can sit below the fold; scroll only as far as it takes to show it, so the
+            // title and Close stay in view when it already fits.
+            .onAppear { if let topic { scroller.scrollTo(topic) } }
             }
         }
         .sheet(item: $reading) { LegalSheet(slug: $0) }
@@ -136,6 +165,7 @@ struct HelpView: View {
             }
             .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
             .frame(minHeight: 64)
+            .id(topic.id)
             if isOpen {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(topic.steps.enumerated()), id: \.offset) { number, step in
@@ -151,6 +181,39 @@ struct HelpView: View {
                 .transition(.inPlace)
                 .accessibilityIdentifier("help.\(topic.id).steps")
             }
+        }
+    }
+}
+
+// MARK: - Help from every tab
+
+/// Opens Help from a tab's top bar (usability pass, Dec 8, 2026). The tabs set it; where nothing does, no button shows.
+private struct OpenHelpKey: EnvironmentKey { static let defaultValue: (@MainActor @Sendable (String) -> Void)? = nil }
+
+extension EnvironmentValues {
+    var openHelp: (@MainActor @Sendable (String) -> Void)? {
+        get { self[OpenHelpKey.self] }
+        set { self[OpenHelpKey.self] = newValue }
+    }
+}
+
+/// Which Help sheet is open: the topic it opens to ("" for none).
+struct HelpRequest: Identifiable { let id: String }
+
+/// The question mark in a tab's top bar: Help, opened to the topic for that tab.
+struct HelpButton: View {
+    let topic: String
+    @Environment(\.openHelp) private var openHelp
+    var body: some View {
+        if let openHelp {
+            Button { openHelp(topic) } label: {
+                Icon("help", size: 18).foregroundStyle(.white)
+                    .frame(width: 36, height: 36).heroGlass(Circle())
+                    .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(Text("Help"))
+            .accessibilityIdentifier("tab.help")
         }
     }
 }

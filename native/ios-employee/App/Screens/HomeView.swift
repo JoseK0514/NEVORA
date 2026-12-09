@@ -11,12 +11,14 @@ struct HomeView: View {
     let inbox: InboxStore
     let checklists: ChecklistsStore
     let openInbox: () -> Void
+    /// Home's Time off: opens Requests with the time-off form showing.
+    var askTimeOff: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: RequestsView.PickMode?
 
     var body: some View {
         HeroScreen(refresh: { await reload() }) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox))
+            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox), help: "")
             HeroTitle(eyebrow: Text(verbatim: eyebrow), title: Text("Hi, \(me.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
             HeroFigures(figures: figures).padding(.top, 16).arrive(1)
@@ -98,7 +100,9 @@ struct HomeView: View {
     }
 
     private var quickActions: some View {
-        QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { picking = RequestsView.PickMode(id: $0) })
+        QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { mode in
+            if mode == "timeOff" { askTimeOff() } else { picking = RequestsView.PickMode(id: mode) }
+        })
     }
 }
 
@@ -166,7 +170,9 @@ struct NextShiftCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 time(Text("Starts"), shift.startTime)
-                time(Text("Ends"), shift.endTime)
+                // An overnight end says so in the caption, in the caption's own style (Jose, Dec 8, 2026).
+                time(Format.endsNextDay(shift.startTime, shift.endTime) ? Text("Ends") + Text(verbatim: " · \(Format.nextDay)") : Text("Ends"),
+                     shift.endTime)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Format.longDay(shift.date)) · \(Format.hours(minutes: shift.minutes))\u{00A0}h")
@@ -345,7 +351,7 @@ struct QuickActions: View {
     @State private var taps = 0
 
     private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
-        ("Time off", "timeOff", .requests, nil), ("Can’t work", "cantWork", .requests, "callout"),
+        ("Time off", "timeOff", .requests, "timeOff"), ("Can’t work", "cantWork", .requests, "callout"),
         ("Swap shift", "swap", .requests, "swap"), ("Change my hours", "fixTime", .time, nil),
     ]
 
