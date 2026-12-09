@@ -206,6 +206,9 @@ struct ShiftDial: View {
         let outer = side / 2 - Self.ring / 2
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
+            // At accessibility sizes the words outgrow any ring that fits the card, so they sit under it at full width
+            // and the ring keeps only the day (independent check M7, Dec 9, 2026; the type is never capped).
+            VStack(spacing: 12) {
             ZStack {
                 Circle().stroke(surface.quiet, lineWidth: Self.ring)
                 ForEach(0..<4, id: \.self) { quarter in mark(quarter, radius: outer - Self.ring - 3) }
@@ -217,9 +220,11 @@ struct ShiftDial: View {
                     nowDot(at, radius: outer)
                         .animation(reduceMotion ? nil : Motion.settle, value: at)
                 }
-                centre(now)
+                if !typeSize.isAccessibilitySize { centre(now) }
             }
             .frame(width: side, height: side)
+            if typeSize.isAccessibilitySize { centre(now).frame(maxWidth: .infinity) }
+            }
         }
         .onAppear {
             guard drawn == 0 else { return }

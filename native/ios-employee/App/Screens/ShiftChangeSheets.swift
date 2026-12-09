@@ -130,12 +130,13 @@ struct CalloutForm: View {
     var body: some View {
         let busy = store.working.contains(operationId.uuidString)
         SheetScaffold(title: Text("Can’t work"), close: close) {
-        ShiftSummaryCard(shift: shift)
+        // First, above the shift, so it's seen before Send at the largest text sizes too (recheck N3).
         if start == nil {
             StatePanel(tone: .info, icon: "offline", title: Text("No signal right now"),
                        message: Text("You can still send it. It waits on this phone and goes to your manager on its own when you’re back online."))
                 .accessibilityIdentifier("callout.noSignal")
         }
+        ShiftSummaryCard(shift: shift)
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Why can’t you work?"))
             ForEach(Array(CalloutReason.allCases.enumerated()), id: \.element) { index, item in
@@ -576,7 +577,10 @@ struct ShiftPicker: View {
     private var upcoming: [Shift] {
         weeks.flatMap { week in
             let today = Format.today(in: week.timeZone)
-            return week.shifts.filter { $0.date >= today && $0.calloutApproved != true }
+            // A shift that has started can't be called out, swapped or given away (recheck N6).
+            return week.shifts.filter {
+                $0.date >= today && $0.calloutApproved != true && ($0.interval(timeZone: week.timeZone)?.start ?? .distantFuture) > .now
+            }
         }
         .sorted { ($0.date, $0.startTime) < ($1.date, $1.startTime) }
     }

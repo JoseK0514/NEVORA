@@ -220,6 +220,23 @@ Still to fix (each needs a fix and a test or screenshot):
     field shows 12/10/2026 in Spanish; a custom date button is a design change for Jose); m8 and m9 (system glass tab
     bar and the fixed seven-day strip, both deliberate); m11 (Appearance is a phone setting, like iOS's own); m13
     (the request note measures 8.67:1, and grey on white is 4.96:1); m14 docs; m15 is E-29; m16 icon styles (design call).
+- Independent re-check of these fixes (Dec 9, 2026; report kept in the session scratchpad): M2, M3, M4, M5 and m2, m5,
+  m10, m12 confirmed fixed on a fresh build against a local stub. It found what the first pass missed:
+  - [x] M7 (missed in the first pass) At accessibility sizes the Home dial's countdown sits under the ring at full width; the
+    ring keeps the day. Dynamic Type stays uncapped.
+  - [x] M8 (missed in the first pass) The pinned bar holds only the button now: Change password's "signs you out" note and
+    the Owner's "approved when you save it" moved into the form, so at AX XXXL the bar is a strip, not half the screen.
+    The button stays pinned at every size, as Jose approved in P4. Pinned bars keep a 28 pt fade above them, so rows
+    stop touching the button (Jose's screenshot, Dec 9).
+  - [x] N1 (major, part of M1) A request saved offline survived only while the app kept running: opening the app with
+    no session cleared it. Opening with requests waiting now reads as an ended session, so sign-in says they wait.
+    Kit tests: theyStayWhenTheAppOpensAgainAfterTheSessionEnded, openingWithNothingWaitingIsAPlainSignIn.
+  - [x] N2 Time off's All day / Part of day options are a full 44 pt each (the first fix went into the other switch).
+  - [x] N3 Can't work's "No signal right now" note comes first, above the shift, so it shows before Send at AX XXXL.
+  - [x] N4 "Saved on this phone" on Requests is an information row with the offline mark, no success beat, 8 s.
+  - [x] N5 Face ID prompt in Spanish says "aplicación".
+  - [x] N6 The shift picker leaves out shifts that have started.
+  - [ ] Pull-to-refresh: the 19 list screens now keep their reload when the screen redraws (c1aa05dfb, Owner test 19).
 - [x] From the Owner session (Phase 2 test 18): a checklist read that started before Stop landed could answer last and
   put the stopped checklist back. OwnerChecklistsStore, TimeOffStore and ShiftChangeStore now let only the newest
   read write the list. Kit test `anOlderReadAnsweringLastDoesNotWin` fails without the fix and passes with it.

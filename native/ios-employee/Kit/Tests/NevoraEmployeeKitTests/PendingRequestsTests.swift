@@ -127,6 +127,25 @@ struct PendingRequestsTests {
         #expect(sent.json["requestId"] as? String == draft.requestId)
     }
 
+    /// The app closed after the session ended and opens with no session saved: the requests still wait (recheck N1).
+    @Test func theyStayWhenTheAppOpensAgainAfterTheSessionEnded() async throws {
+        let item = try PendingRequest.timeOff(TimeOffDraft(startDate: "2026-12-20", endDate: "2026-12-20"), at: .now)
+        let store = MemoryPendingRequestStore(PendingRequests(employeeId: "AUDIT-E", workplace: nil, items: [item]))
+        let client = APIClient(origin: origin, transport: StubTransport(), tokens: MemoryTokenStore(nil), appVersion: "t")
+        let app = AppModel(client: client, pendingRequests: store)
+        await app.launch()
+        #expect(app.phase == .signedOut(.sessionEnded), "Sign-in says the request is waiting")
+        #expect(app.unsentOnPhone == 1)
+        #expect(store.read()?.items.count == 1)
+    }
+
+    @Test func openingWithNothingWaitingIsAPlainSignIn() async throws {
+        let client = APIClient(origin: origin, transport: StubTransport(), tokens: MemoryTokenStore(nil), appVersion: "t")
+        let app = AppModel(client: client, pendingRequests: MemoryPendingRequestStore())
+        await app.launch()
+        #expect(app.phase == .signedOut(nil))
+    }
+
     @Test func someoneElseSigningInDeletesThem() async throws {
         let item = try PendingRequest.timeOff(TimeOffDraft(startDate: "2026-12-20", endDate: "2026-12-20"), at: .now)
         let store = MemoryPendingRequestStore(PendingRequests(employeeId: "SOMEONE-ELSE", workplace: nil, items: [item]))

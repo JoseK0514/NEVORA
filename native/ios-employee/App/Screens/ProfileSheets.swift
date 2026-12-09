@@ -352,10 +352,12 @@ struct ChangePasswordSheet: View {
                 Button { showPasswords.toggle() } label: {
                     HStack(spacing: 8) { Icon(showPasswords ? "eyeSlash" : "eye", size: 18); Text(showPasswords ? "Hide passwords" : "Show passwords") }
                     .frame(minHeight: NV.target).contentShape(Rectangle()) // The whole row is the target, not just the words.
-                        .frame(minHeight: NV.target).contentShape(Rectangle())
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .accessibilityIdentifier("password.show")
+                // In the form, not under the button, so the bar holds only the button (independent check M8).
+                Text("Setting a new password signs you out on every device.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                 if let problem { ProblemNote(problem: problem).dropIn() }
             }
             .card(padding: 18)
@@ -367,9 +369,6 @@ struct ChangePasswordSheet: View {
             .disabled(working || current.isEmpty || !long || !same)
             .accessibilityIdentifier("password.submit")
             StillWorking(busy: working)
-            Text("Setting a new password signs you out on every device.")
-                .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .interactiveDismissDisabled(working)
         .motion(Motion.arrive, value: problem)

@@ -225,6 +225,9 @@ final class AccountExtrasUITests: XCTestCase {
         // the "Password changed" message added here counts.
         let signIn = name.hasSuffix("sign-in")
         let held = Held()
+        var retried = false
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             // More's initials circle (MoreView's hero, unchanged here) keeps its letters inside a fixed circle; listed
             // apart for a follow-up.
@@ -312,6 +315,12 @@ final class AccountExtrasUITests: XCTestCase {
             found.lines.append("    detail: \(issue.detailedDescription.replacingOccurrences(of: "\n", with: " "))")
             if let element { found.lines.append("    element: \(element.debugDescription.split(separator: "\n").prefix(3).joined(separator: " | "))") }
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && !retried {
+            retried = true // The audit can time out on a busy Mac; once only, and listed.
+            found.lines.append("\(name): audit timed out once; retried")
+        }
         }
         // Our text counts as covered only where the bubble's frame overlaps it; anything else still counts.
         for finding in held.contrast {

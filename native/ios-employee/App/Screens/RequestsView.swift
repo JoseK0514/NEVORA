@@ -18,6 +18,8 @@ struct RequestsView: View {
     @State private var picking: PickMode?
     @State private var composing = false
     @State private var sentNote: String?
+    /// Saved on this phone, not sent: an info row with the offline mark and no success beat (recheck N4).
+    @State private var sentWaits = false
     @State private var successes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -41,7 +43,7 @@ struct RequestsView: View {
             filterSwitch.padding(.top, 16)
         } content: {
             if let sentNote {
-                CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(verbatim: sentNote), detail: nil, trailing: { EmptyView() })
+                CardRow(leading: { RowGlyph(name: sentWaits ? "offline" : "checkCircle", tone: sentWaits ? .info : .success) }, title: Text(verbatim: sentNote), detail: nil, trailing: { EmptyView() })
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
                     .dropIn()
@@ -100,7 +102,7 @@ struct RequestsView: View {
                         waiting: {
                             filter = .waiting
                             // On screen as well as spoken, as Can't work and time fixes do.
-                            show(String(localized: "Saved on this phone. It goes out on its own when you’re back online."))
+                            show(String(localized: "Saved on this phone. It goes out on its own when you’re back online."), waits: true)
                         }) {
                 filter = .waiting
                 show(String(localized: "Request sent. Your manager will review it."))
@@ -289,14 +291,16 @@ struct RequestsView: View {
         (list.waiting + list.decided).first { $0.id == id }
     }
 
-    private func show(_ note: String) {
-        successes += 1
+    private func show(_ note: String, waits: Bool = false) {
+        if !waits { successes += 1 }
+        sentWaits = waits
         withMotion(Motion.arrive) { sentNote = note }
         // VoiceOver hears the line that shows, not a fixed "Request sent" (a pick-up isn't a request).
         UIAccessibility.post(notification: .announcement, argument: note)
         Task {
-            try? await Task.sleep(for: .seconds(5))
-            withMotion(Motion.leave) { sentNote = nil }
+            // A saved-not-sent note stays longer; the waiting card under it keeps saying so after it goes.
+            try? await Task.sleep(for: .seconds(waits ? 8 : 5))
+            if sentNote == note { withMotion(Motion.leave) { sentNote = nil } }
         }
     }
 }

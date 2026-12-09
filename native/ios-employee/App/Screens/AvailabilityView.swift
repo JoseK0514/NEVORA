@@ -57,7 +57,7 @@ struct AvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar } }
+        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar.background(.regularMaterial) } }
         .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
@@ -145,7 +145,6 @@ struct AvailabilityView: View {
             StillWorking(busy: phase == .busy)
         }
         .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 10).padding(.bottom, 6)
-        .background(.regularMaterial)
     }
 
     private func save(confirmEmpty: Bool) async {

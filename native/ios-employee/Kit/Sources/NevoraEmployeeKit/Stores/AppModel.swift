@@ -94,7 +94,9 @@ public final class AppModel {
     public var shownId: String? { signedInId ?? savedSchedule?.employeeId }
 
     public func launch() async {
-        guard await client.hasSession else { phase = .signedOut(nil); return }
+        // No session saved. Requests waiting on this phone mean the last one ended (signing out deletes them), so the
+        // app opens as it would have when it ended: sign-in says they're waiting and keeps them for the same person.
+        guard await client.hasSession else { phase = .signedOut(unsentOnPhone > 0 ? .sessionEnded : nil); return }
         await confirm()
     }
 

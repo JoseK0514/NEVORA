@@ -154,6 +154,11 @@ struct TimeOffForm: View {
             }
             .card(padding: 18)
             .motion(Motion.arrive, value: partOfDay)
+            // In the form, so the pinned bar holds only the button (independent check M8).
+            if store.own {
+                Text("It’s approved when you save it.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if let problem {
                 StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
@@ -166,9 +171,6 @@ struct TimeOffForm: View {
             .disabled(sending || delivered)
             .accessibilityLabel(store.own ? Text(sending ? "Saving time off" : "Save time off") : Text(sending ? "Sending request" : "Send request"))
             .accessibilityIdentifier("timeOff.send")
-            if store.own {
-                Text("It’s approved when you save it.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill).frame(maxWidth: .infinity)
-            }
             StillWorking(busy: sending)
         }
         // A typed note survives a stray swipe down; Close still leaves on purpose.
@@ -275,8 +277,7 @@ struct DayKindToggle: View {
             option(false, "All day")
             option(true, "Part of day")
         }
-        .padding(4)
-        .frame(minHeight: NV.target)
+        .padding(.horizontal, 4).padding(.vertical, stacked ? 4 : 0)
         .background(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous).fill(NV.Color.quiet))
     }
 
@@ -286,8 +287,9 @@ struct DayKindToggle: View {
             Text(title).font(NV.Font.bodySmallStrong).lineLimit(1)
                 .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
                 .padding(.vertical, stacked ? 8 : 0)
-                .frame(maxWidth: .infinity, minHeight: stacked ? NV.target : 36)
-                .background { if selected { RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
+                // Each option is a full 44 pt target; on one line the thumb sits 4 pt inside it, as QuietSegments (recheck N2).
+                .frame(maxWidth: .infinity, minHeight: NV.target)
+                .background { if selected { RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb).padding(.vertical, stacked ? 0 : 4).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -352,9 +354,12 @@ struct SheetScaffold<Content: View, Action: View>: View {
     /// instead of breaking the word.
     var oneLineTitle = false
     @ViewBuilder var content: Content
-    /// The sheet's main button (Send, Save) and what belongs right under it. It stays at the bottom edge, in the thumb's
-    /// reach at every text size, and above the keyboard; the content scrolls under it (usability pass, Dec 8, 2026).
+    /// The sheet's main button (Send, Save). It stays at the bottom edge at every text size, in the thumb's reach and
+    /// above the keyboard, and the content scrolls under it (usability pick P4, approved by Jose, Dec 8, 2026). The bar
+    /// holds the button only, never body copy, so at accessibility sizes it stays a strip, not half the screen
+    /// (independent check M8, Dec 9, 2026): notes about the action go in the form.
     @ViewBuilder var action: Action
+    private var pinned: Bool { Action.self != EmptyView.self }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -381,7 +386,7 @@ struct SheetScaffold<Content: View, Action: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if Action.self != EmptyView.self {
+            if pinned {
                 VStack(spacing: 8) { action }
                     .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 14).padding(.bottom, 10)
                     .frame(maxWidth: .infinity)
@@ -389,10 +394,14 @@ struct SheetScaffold<Content: View, Action: View>: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("sheet.pinned")
                     .background {
-                        // The scrolled content fades out under the button instead of meeting a hard edge (as Punch).
-                        LinearGradient(stops: [.init(color: NV.Color.canvas.opacity(0), location: 0), .init(color: NV.Color.canvas, location: 0.3)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .ignoresSafeArea(edges: .bottom)
+                        NV.Color.canvas.ignoresSafeArea(edges: .bottom)
+                    }
+                    // A 28 pt fade above the bar, so rows scrolling under it clear the button instead of touching it
+                    // (Jose's screenshot, Dec 9, 2026). Drawn over the content, not part of the bar, so it never takes
+                    // a tap meant for a field under it.
+                    .overlay(alignment: .top) {
+                        LinearGradient(colors: [NV.Color.canvas.opacity(0), NV.Color.canvas], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 28).offset(y: -28).allowsHitTesting(false).accessibilityHidden(true)
                     }
             }
         }
