@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { firstReleaseEnabled } from "@/lib/first-release";
 import { CompactActionLabel } from "../compact-action-label";
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { dateRange, durationTotal } from "@/lib/duration-format";
-import { addDays, isDateInWeek } from "@/lib/date-utils";
+import { addDays, isDateInWeek, weekStartFor } from "@/lib/date-utils";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { ClockUserIcon } from "@phosphor-icons/react/dist/ssr/ClockUser";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
@@ -23,26 +23,24 @@ import { isStaffingRepair, minutesText, repairWhen } from "@/lib/time-off-staffi
 import { actionCenterNavigation } from "@/components/action-center-navigation";
 import { openShiftCount, type NeedsYou } from "@/lib/action-center/needs-you";
 import { needsYouTotal, paydayReview, type PaydayPeriod } from "@/lib/action-center/review-routing";
-import { lateText } from "@/lib/action-center/request-details";
 import { reviewCopy } from "@/components/review-details/copy";
 import { Explain } from "@/components/review-details/explain";
 import type { ActionItem } from "@/lib/action-center/project";
 import type { Today, TodayShift } from "@/lib/today/project";
-import type { ClockMonitor, ClockMonitorEmployee } from "@/lib/time-clock";
+import type { ClockMonitor } from "@/lib/time-clock";
 import type { ActionCenterConnection } from "@/components/manager-action-center";
 import { HomeSetupProgress } from "@/components/owner-setup-card";
 import type { HomePayrollStatus } from "@/lib/payroll/backlog-read";
 import { payDay, periodRange } from "@/components/payroll/payroll-format";
 import { keepWhole } from "@/lib/keep-whole";
 import { formatClockTime, wholeTime } from "@/lib/date-utils";
-import { notClockedInText } from "@/components/team-live";
 import { ownerBCopy, clockIn, ATTENDANCE, type OwnerBCopy, type OwnerBLang } from "./owner-b-copy";
 import { WholeWordHeading } from "@/components/whole-word-heading";
 import { useViewLang } from "./use-owner-lang";
 import type { ReviewCopy } from "@/components/review-details/copy";
-import { BAvatar, BButtonLink, BCard, BChip, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BSegs, BStack, BState, BStatusText, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
-import { StaffingInspection, type StaffSelection } from "./staffing-inspection";
+import { BAvatar, BButtonLink, BCard, BGlyph, BHero, BIcon, BInk, BList, BLive, BRow, BScreen, BSegs, BStack, BState, BSwapNames, BWhen, partOfDay, type BLiveItem } from "./b-kit";
 import { ERROR_SCREENS_COPY } from "@/components/error-screens-copy";
+import { TodayCard } from "./today-card";
 
 /* Direction B, Owner and Manager Home on a phone (mock screen "Owner · Home"). The same reads as the corporate Home: Today's
  * shifts and the clock-in monitor for the live figures, the shared needs-you read for the sentence, the card and the count,
@@ -135,13 +133,9 @@ const shortRange = (start: string, end: string, locale = "en-US") => dateRange(s
 // Phase 3 (OW-002): a request row's title is the person; the line under it says the kind and the dates.
 /** Phase 4 (U09): a shift request says what it is from the typed kind; a cover request is never called a swap. */
 const kindWord = (item: ActionItem, w: Words) => item.type === "EXCHANGE" && item.request?.exchangeKind === "COVERAGE" ? w.t.coverRequest : w.c.requestWord[item.type];
-/** Phase 3 (MG-011): On now shows up to six people. */
-const ON_NOW_ROWS = 6;
 /** "7:02 AM", kept whole (the one time format). */
 const clockText = (iso: string, timeZone: string, lang: OwnerBLang = "en") =>
   lang === "es" ? formatClockTime(iso, timeZone, "es-PR").replace(/\s+/g, "\u00a0") : wholeTime(formatClockTime(iso, timeZone));
-/** Phase 8 (a.md #11, #36): Team's live word, and Employee Home's sentence for a punch that runs past the shift's end. */
-const stillOn = (w: Words, time: string | null) => time ? w.c.stillClockedInSince(time) : w.c.stillClockedIn;
 
 function HomeFitLabel({ full, short, kind }: { full: string; short: string; kind: "stat" | "attendance" }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -249,8 +243,21 @@ export function HomeB(props: HomeBProps) {
   const overduePay = props.payrollStatus?.state === "ready" && !!props.payrollStatus.overdue;
   const holdBelow = (connection === "loading" || connection === "reconnecting") && (!value || !props.timecardsReady);
 
-  const attendanceCard = showToday && ready && (value || (connection !== "loading" && connection !== "reconnecting"))
-    ? <OnNow shifts={ready.shifts} open={open} timeZone={ready.timeZone} observedAt={ready.observedAt} waitingListed={!!value} attendanceHref={attendanceHref} w={w} />
+  // Web catch-up, gap 2 (Dec 9, 2026; Jose's Owner Home v2, Dec 8): Today is the green feature card, the verdict, the faces
+  // and the one person worth a look, in place of On now and the two-hour chart (plan D2). Gaps G56 still holds: while
+  // Things to do's read is on its way, Today shows its own loading shape instead of a figure that would then move.
+  const day = ready?.today ?? props.businessDay;
+  const dayParams = new URLSearchParams();
+  if (day) { dayParams.set("week", weekStartFor(day)); dayParams.set("day", day); }
+  if (props.week?.locationId) dayParams.set("location", props.week.locationId);
+  const dayHref = dayParams.size ? `/app/schedule?${dayParams}` : "/app/schedule";
+  const weekDays = props.week && props.week.thisWeek !== false ? props.week.days : [];
+  const nextShiftDay = weekDays.find(item => (!day || item.date > day) && item.shiftCount > 0)?.date ?? null;
+  const waitingForWork = connection === "loading" || connection === "reconnecting";
+  const attendanceCard = !showToday ? null
+    : today?.state === "unavailable" ? <TodayCard today={today} open={open} offline={offline} lang={lang} dayHref={dayHref} />
+    : ready ? <TodayCard today={value || !waitingForWork ? ready : null} open={open} offline={offline} lang={lang} dayHref={dayHref} nextShiftDay={nextShiftDay} />
+    : offline || waitingForWork ? <TodayCard today={null} open={open} offline={offline} lang={lang} dayHref={dayHref} />
     : null;
   const setup = <Fragment key="setup">{props.setupCard ? props.setup
     : props.setup ? <BCard label={c.finishSetup}><div className="b-setup"><HomeSetupProgress.Provider value={ready?.setupProgress ?? null}>{props.setup}</HomeSetupProgress.Provider></div></BCard> : null}</Fragment>;
@@ -267,7 +274,8 @@ export function HomeB(props: HomeBProps) {
       <div className="b-hrow"><span className="b-date" aria-hidden="true"><CalendarBlankIcon size={15} weight="bold" />{props.dateLabel}</span>{props.week?.place ?? null}</div>
       <div className="b-home-strip">
       <BLive label={c.rightNow} items={[
-        ...(noClock ? [clockTile] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && shiftNow?.onShift ? <>{" "}<span className="b-home-of">{c.ofOnShiftNow(shiftNow.onShift)}</span></> : undefined,
+        // Web catch-up (plan D3): with the Today card on Home, the band leaves "Clocked in" to it (no figure twice).
+        ...(noClock ? [clockTile] : showToday ? [attendance] : [{ label: c.clockedIn, dot: "live" as const, value: checking ? CORP_NO_VALUE : onShift, small: !checking && shiftNow?.onShift ? <>{" "}<span className="b-home-of">{c.ofOnShiftNow(shiftNow.onShift)}</span></> : undefined,
           href: checking ? undefined : attendanceHref },
         attendance]),
         { label: lang === "es" ? <HomeFitLabel full={c.openShifts} short={c.openShiftsShort} kind="stat" /> : c.openShifts, dot: gaps?.length ? "warn" : undefined, value: gaps ? openShiftCount(gaps) : CORP_NO_VALUE, href: gaps?.length ? openHref : undefined },
@@ -290,13 +298,17 @@ export function HomeB(props: HomeBProps) {
         {/* SCRUM-218 (Nov 19, 2026): the Owner's setup slot is the first-week card, a whole card of its own with its own
           read; the older setup rows (the preview) keep their "Finish setting up" card. */}
         {setupFirst ? setup : null}
+        {/* Web catch-up (Dec 9, 2026; Owner Home v2): Today is the screen's one feature card, so it leads, under the
+          * setup card while setup shows. A daily Owner's Today keeps its right column on desktop and leads on phones
+          * through order (today-card.css). */}
+        {todayInOwnColumn ? null : attendanceCard}
         {work}
         {/* Jose (Nov 22, 2026: no fact twice): once Things to do lists who hasn't clocked in, Today doesn't list them again.
           Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it, so it doesn't list those
           people, then drop them and move. A read that failed (or offline) keeps them on Today.
           Dec 2 UX review (finding 3): on phones and tablets Today comes straight after Things to do, then the shortcuts,
           then setup once the first schedule is out. */}
-        {todayInOwnColumn ? null : <>{attendanceCard}{shortcuts}{setupFirst ? null : setup}</>}
+        {todayInOwnColumn ? null : <>{shortcuts}{setupFirst ? null : setup}</>}
       </div>
       {!dailyOwner || showToday ? <div className="b-home-col b-home-col--b">
         {todayInOwnColumn ? attendanceCard : holdBelow ? null : <>
@@ -419,65 +431,6 @@ function NeedsYouCard({ value, connection, offline, gapRows, openHref, today, on
   </BCard>;
 }
 
-/** Phase 3 (MG-011, OW-031): who is working right now, from Today's shifts (the read Home already has). People on the
- * clock first (a late arrival says so in Jose's words), then people whose shift began with no clock-in. No estimate: a
- * shift that hasn't started isn't listed, and when nobody is on the card says so and names the next start. */
-function OnNow({ shifts, open, timeZone, observedAt, waitingListed = false, attendanceHref = "/app?view=attendance", w }: { shifts: TodayShift[]; open: ClockMonitorEmployee[] | null; timeZone: string; observedAt: string; waitingListed?: boolean; attendanceHref?: string; w: Words }) {
-  const { c, t, lang } = w, A = ATTENDANCE[lang];
-  const [selection, setSelection] = useState<StaffSelection | null>(null);
-  const byStart = (a: TodayShift, b: TodayShift) => a.startAt.localeCompare(b.startAt) || a.employeeName.localeCompare(b.employeeName);
-  const seen = new Set<string>();
-  const once = (shift: TodayShift) => seen.has(shift.employeeId) ? false : (seen.add(shift.employeeId), true);
-  // Dec 2 UX review (finding 2): the people who need a look come first (not clocked in, clocked in late, still on the
-  // clock after their shift), then everyone else on, each group by start time.
-  const exceptional = (shift: TodayShift) => shift.status === "not_clocked_in" || (shift.status === "clocked_in" && Date.parse(observedAt) > Date.parse(shift.endAt))
-    || (shift.status !== "on_break" && shift.late);
-  // A person's shift on the clock wins over another of theirs with no punch (one row each, as before).
-  const on = [...shifts.filter(working).sort(byStart), ...(waitingListed ? [] : shifts.filter(shift => shift.status === "not_clocked_in").sort(byStart))].filter(once)
-    .sort((a, b) => Number(exceptional(b)) - Number(exceptional(a)) || byStart(a, b));
-  // A real clock-in can have no scheduled match. Keep that person visible, with the actual start only;
-  // a matching Today row remains the single row for that person. Retired monitor data supplies no extras.
-  const extra = (open ?? []).filter(person => !seen.has(person.employeeId)).filter(person => (seen.add(person.employeeId), true))
-    .sort((a, b) => a.clockInAt.localeCompare(b.clockInAt) || a.employeeName.localeCompare(b.employeeName));
-  const total = on.length + extra.length;
-  const next = shifts.filter(shift => shift.status === "upcoming" || shift.status === "starting").sort(byStart)[0];
-  // A row names its place only when the card shows more than one (a single place is named once, on the band or nowhere).
-  const places = new Set([...shifts.map(shift => shift.locationName), ...(open ?? []).map(person => person.locationName)]).size > 1;
-  // Dec 2 UX review (finding 2): who is in and who isn't leads the card; the day's plan (figures and bars) follows.
-  return <BCard title={c.today} id="b-home-on" link={{ href: attendanceHref, label: c.seeEveryone, aria: c.seeEveryoneAria }}>
-    {total ? <BList label={c.onNow}>{[...on.map(shift => {
-      const waiting = shift.status === "not_clocked_in";
-      // Phase 8 (a.md #36): someone still on the clock after their shift ended says so in amber, in the words Employee
-      // Home uses ("Still clocked in since 9:02 AM"); that matters more than how late they arrived.
-      const over = shift.status === "clocked_in" && Date.parse(observedAt) > Date.parse(shift.endAt);
-      // Phase 9 (spec 3.1): the normal states are quiet grey words ("Clocked in" with the green live dot, "On break"); only
-      // an exception is a chip, amber with the live dot, and "Not clocked in" says for how long, as Team does.
-      const waited = notClockedInText(Math.floor((Date.parse(observedAt) - Date.parse(shift.startAt)) / 60_000), A.notClockedIn);
-      const exception = waiting ? waited
-        : over ? (shift.firstClockInAt ? stillOn(w, clockText(shift.firstClockInAt, timeZone, lang)) : stillOn(w, null))
-        : shift.status !== "on_break" && shift.late ? lateText(shift, A.late, t) : null;
-      const state = exception ?? (shift.status === "on_break" ? c.onBreak : c.clockedIn);
-      const when = `${clockText(shift.startAt, timeZone, lang)} – ${clockText(shift.endAt, timeZone, lang)}`;
-      // Dec 2 UX review (Wave 1 C): the row is named by what it shows, in the order it shows it (name, time and place,
-      // status). Its old label put the status before the time, so voice control and screen readers heard other words
-      // (axe label-content-name-mismatch).
-      return <BRow key={shift.id} onClick={() => setSelection({employeeId: shift.employeeId})} lead={<BAvatar name={shift.employeeName} ring={waiting || shift.late || over ? "late" : "on"} />} title={shift.employeeName}
-        sub={keepWhole(places ? `${when} · ${shift.locationName}` : when)}
-        end={exception ? <BChip tone="amber" dot>{exception}</BChip> : <BStatusText dot={shift.status === "on_break" ? undefined : "green"}>{state}</BStatusText>} />;
-    }), ...extra.map(person => <BRow key={`clock:${person.timeEntryId}`} onClick={() => setSelection({employeeId: person.employeeId})} lead={<BAvatar name={person.employeeName} ring="on" />} title={person.employeeName}
-      // Jose (Nov 22, 2026: no wording twice): the row's status already says "Clocked in", so the line says since when
-      // (Who's working's words).
-      sub={keepWhole(places ? `${c.inSince(clockText(person.clockInAt, timeZone, lang))} · ${person.locationName}` : c.inSince(clockText(person.clockInAt, timeZone, lang)))}
-      end={<BStatusText dot={person.state === "ON_BREAK" ? undefined : "green"}>{person.state === "ON_BREAK" ? c.onBreak : c.clockedIn}</BStatusText>} />)].slice(0, ON_NOW_ROWS)}</BList>
-      : <p className="b-state">{next ? c.nobodyNext(clockText(next.startAt, timeZone, lang)) : c.nobody}</p>}
-    {/* Premium pass FA (final verification A #22, B #25): the people the card leaves out are one teal action to the list of
-      * everyone, on the rows' text edge (it was grey "+1 more" text that did nothing). */}
-    {total > ON_NOW_ROWS ? <Link className="b-on-more" href={attendanceHref} aria-label={c.seeMoreAria(total - ON_NOW_ROWS)}>{c.seeMore(total - ON_NOW_ROWS)}</Link> : null}
-    <DayChart shifts={shifts} timeZone={timeZone} observedAt={observedAt} w={w} onSelectHour={(hour, hours) => setSelection({hour, hours})} />
-    <StaffingInspection selection={selection} onSelect={setSelection} onClose={() => setSelection(null)} shifts={shifts} open={open ?? []} timeZone={timeZone} lang={lang} />
-  </BCard>;
-}
-
 /** Final polish (Nov 20, 2026): today's schedule as one picture. Each bar is a stretch of the day (`span` hours, from the
  * first shift's hour) and its height is how many people the published schedule has working in it; stretches already past
  * are grey, the current one is teal. Two figures go with it: people scheduled today and their scheduled hours (Dec 2,
@@ -513,76 +466,6 @@ export function initialStaffingScroll(viewport: {left: number; width: number; sc
   if (viewport.scrollWidth <= viewport.width) return 0;
   return Math.max(0, Math.min(viewport.scrollWidth - viewport.width,
     viewport.scrollLeft + hour.left - viewport.left + hour.width / 2 - viewport.width / 2));
-}
-
-function DayChart({ shifts, timeZone, observedAt, w, onSelectHour }: { shifts: TodayShift[]; timeZone: string; observedAt: string; w: Words; onSelectHour: (hour: number, hours: number) => void }) {
-  const labelsRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<HTMLDivElement>(null);
-  const positioned = useRef(false);
-  useLayoutEffect(() => {
-    const viewport = chartRef.current;
-    if (!viewport || positioned.current || !viewport.clientWidth) return;
-    positioned.current = true;
-    const current = viewport.querySelector<HTMLElement>('.staff-hour[data-state="now"]');
-    if (!current) return;
-    viewport.scrollLeft = initialStaffingScroll({left: viewport.getBoundingClientRect().left, width: viewport.clientWidth,
-      scrollLeft: viewport.scrollLeft, scrollWidth: viewport.scrollWidth}, current.getBoundingClientRect());
-  }, [shifts, observedAt]);
-  useLayoutEffect(() => {
-    const axis = labelsRef.current;
-    if (!axis) return;
-    const ticks = Array.from(axis.children);
-    const current = ticks.find(tick => tick.getAttribute("data-state") === "now");
-    if (!current) return;
-    const range = document.createRange();
-    const bounds = (tick: Element) => {
-      range.selectNodeContents(tick);
-      return range.getBoundingClientRect();
-    };
-    const measure = () => {
-      const now = bounds(current);
-      for (const tick of ticks) {
-        if (tick !== current && tick.textContent) {
-          tick.toggleAttribute("data-collides-with-now", hourLabelTouchesNow(bounds(tick), now));
-        }
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(axis);
-    document.fonts?.addEventListener("loadingdone", measure);
-    return () => {
-      observer.disconnect();
-      document.fonts?.removeEventListener("loadingdone", measure);
-      for (const tick of ticks) tick.removeAttribute("data-collides-with-now");
-    };
-  }, [w.lang, observedAt, shifts, timeZone]);
-  const day = dayHours(shifts, observedAt, CHART_SPAN_HOURS);
-  if (!day) return null;
-  const { c, locale } = w;
-  // The one time format (Nov 23, 2026): "7:00 AM", kept whole (it was "7 AM").
-  const hourText = (at: number) => keepWhole(formatClockTime(at, timeZone, locale));
-  const max = Math.max(1, day.peak.people);
-  // Two hours per bar (Dec 2, 2026): a label under the first bar, then every second, so the labels never touch ("11:00
-  // AM" is about two bars wide in the Owner's desktop column). The last bar carries none, and a label that meets "Now" is
-  // hidden where it is measured (data-collides-with-now).
-  return <div className="b-tdy">
-    <div className="b-kv">
-      <div><b className="c-num">{day.people}</b><span>{day.people === 1 ? c.person : c.personMany}</span></div>
-      <div><b className="c-num">{durationTotal(day.minutes).replace(" ", "\u00a0")}</b><span>{c.scheduled}</span></div>
-    </div>
-    <p className="b-days-cap">{c.byHour}</p>
-    <div ref={chartRef} className="staff-chart"><div className="staff-chart__in" style={{ "--n": day.hours.length } as CSSProperties}>
-    <div className="b-tdy-bars" role="group" style={{ "--n": day.hours.length } as CSSProperties}
-      aria-label={c.byHour}>
-      {day.hours.map(hour => <button key={hour.at} type="button" className="staff-hour" data-state={hour.state} aria-label={`${hourText(hour.at)} – ${hourText(hour.end)}${hour.state === "now" ? ` · ${c.now}` : ""} · ${hour.people} ${hour.people === 1 ? c.person : c.personMany}`} onClick={() => onSelectHour(hour.at, (hour.end - hour.at) / HOUR)}><i aria-hidden="true" style={{height: `${Math.max(6, Math.round(hour.people / max * 100))}%`}} /></button>)}
-    </div>
-    <div ref={labelsRef} className="b-tdy-l" aria-hidden="true" style={{ "--n": day.hours.length } as CSSProperties}>
-      {day.hours.map((hour, index) => <span key={hour.at} data-state={hour.state}>{hour.state === "now" ? c.now
-        : index % 2 === 0 && index < day.hours.length - 1 ? hourText(hour.at) : ""}</span>)}
-    </div>
-    </div></div>
-  </div>;
 }
 
 /** Phase 8 (a.md #5): what Payroll says in red, said on Home in Payroll's own words, from the preparation facts Home

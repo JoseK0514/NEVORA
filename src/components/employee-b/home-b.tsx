@@ -12,7 +12,7 @@ import {UserMinusIcon} from '@phosphor-icons/react/dist/ssr/UserMinus';
 import Link from 'next/link';
 import {BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BList, BLive, BNote, BRow, BScreen, BStack, BState, BStatusText, compactRange, type BLiveItem} from '../owner-b/b-kit';
 import {HOME_SOURCES} from '../../lib/employee-home/project';
-import type {AttentionItem, HomeSnapshot, PublishedAssignment} from '../../lib/employee-home/types';
+import type {AttentionItem, HomeSnapshot} from '../../lib/employee-home/types';
 import {homePublishedNames} from '../../lib/publication-note';
 import {keepWhole} from '../../lib/keep-whole';
 import {recordedWeek} from '../../lib/employee-recorded-week';
