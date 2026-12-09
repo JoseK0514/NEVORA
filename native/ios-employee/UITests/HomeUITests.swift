@@ -154,6 +154,13 @@ final class HomeUITests: XCTestCase {
             (0..<4).map { app.buttons["home.quick.\($0)"] }.filter { $0.exists }.map { $0.frame }
         }
         try app.performAccessibilityAudit { @Sendable issue in
+            // Schedule's day strip (tests that visit Schedule) stops growing at xxxLarge on purpose: seven columns, and the
+            // list below carries the same days at any size. Listed apart, as in ScheduleUITests.
+            if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .staticText,
+               element.label.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).count <= 3, element.frame.height < 30 {
+                found.lines.append("\(name) (day strip, capped at xxxLarge on purpose): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
                ["Time off", "Can’t work", "Swap shift", "Change my hours"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
@@ -443,5 +450,116 @@ final class HomeUITests: XCTestCase {
         let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar turno")
         XCTAssertEqual(swap.label, "Intercambiar turno", "Swap in Spanish: \(swap.label)")
         checkTarget(swap, "Intercambiar turno")
+    }
+
+    // MARK: Approved usability changes (Dec 8, 2026)
+
+    /// P7: an overnight shift says its end is the next day: on Home's dial card, Ends only, and on Schedule's row.
+    func test10OvernightEnds() throws {
+        mode("overnight")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let details = el(app, "home.shiftDetails")
+        waitFor(details, "The shift")
+        XCTAssertTrue(details.label.contains("Ends · +1\u{00A0}day"), "Ends says the next day: \(details.label)")
+        XCTAssertFalse(details.label.contains("Starts · +1"), "Starts doesn't: \(details.label)")
+        snapshot("after-p7-home-overnight")
+        try audit(app, "en-overnight-home", into: found)
+        app.tabBars.buttons["Schedule"].tap()
+        let row = text(app, containing: "+1\u{00A0}day")
+        waitFor(row, "The overnight row on Schedule")
+        _ = reveal(app, row, "The overnight row")
+        snapshot("after-p7-schedule-overnight")
+        try audit(app, "en-overnight-schedule", into: found)
+        report(found, "overnight-audit")
+    }
+
+    /// P5: every tab but More (which lists Help) has Help in its top bar, opened to that tab's topic.
+    func test11HelpFromEveryTab() throws {
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        let tabs: [(tab: String, topic: String?)] = [("Home", nil), ("Schedule", "confirm"), ("Time", "clock"), ("Requests", "timeOff")]
+        for (tab, topic) in tabs {
+            app.tabBars.buttons[tab].tap()
+            waitFor(app.buttons["tab.help"], "Help on \(tab)")
+            settle(app)
+            // Schedule and Time draw a top bar on each week page; the one on screen is the one to tap.
+            guard let help = app.buttons.matching(identifier: "tab.help").allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+                return XCTFail("No Help button on screen on \(tab)")
+            }
+            checkTarget(help, "Help on \(tab)")
+            XCTAssertEqual(help.label, "Help")
+            help.tap()
+            waitFor(el(app, "help"), "Help from \(tab)")
+            if let topic {
+                let row = el(app, "help.\(topic)")
+                waitFor(row, "The \(topic) topic")
+                XCTAssertEqual(row.value as? String, "Expanded", "\(tab) opens \(topic)")
+            } else {
+                XCTAssertEqual(el(app, "help.clock").value as? String, "Collapsed", "Home opens the whole list")
+            }
+            snapshot("after-p5-help-from-\(tab.lowercased())")
+            app.buttons["sheet.close"].tap()
+            XCTAssertTrue(until(el(app, "help"), "exists == false"), "Help closes")
+        }
+    }
+
+    /// P2: one list of shifts to pick up, the same from Requests and from Schedule: teammates' offers, then open shifts.
+    func test12OnePickUpList() throws {
+        mode("overnight")
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        app.tabBars.buttons["Requests"].tap()
+        let entry = reveal(app, el(app, "requests.pickUp"), "Shifts to pick up on Requests")
+        XCTAssertTrue(entry.label.contains("Shifts to pick up"), entry.label)
+        XCTAssertTrue(entry.label.contains("2 you can claim") && entry.label.contains("2 from teammates"), entry.label)
+        let words = entry.label
+        snapshot("after-p2-requests-entry")
+        try audit(app, "en-requests-entry", into: found)
+        entry.tap()
+        waitFor(el(app, "pickUp.teammates"), "Teammates' offers")
+        XCTAssertTrue(el(app, "openShifts.open").exists, "The owner's open shifts, in the same list")
+        XCTAssertTrue(app.navigationBars["Shifts to pick up"].exists, "The list's title")
+        snapshot("after-p2-list")
+        try audit(app, "en-pick-up-list", into: found)
+        el(app, "pickUp.teammate.0").tap()
+        let alert = app.alerts["Pick up this shift?"]
+        waitFor(alert, "The pick-up question")
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '+1'")).firstMatch.exists, "The overnight offer says +1 day")
+        snapshot("after-p2-pick-up-question")
+        alert.buttons["Not now"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Schedule"].tap()
+        let fromSchedule = reveal(app, el(app, "openShifts.entry"), "Shifts to pick up on Schedule")
+        XCTAssertEqual(fromSchedule.label, words, "Both ways in say the same")
+        fromSchedule.tap()
+        waitFor(el(app, "pickUp.teammates"), "The same list from Schedule")
+        report(found, "pick-up-audit")
+    }
+
+    /// P4: at the largest Spanish text the time-off form's Send sits on the bottom edge, reachable without scrolling.
+    func test13PinnedSendSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Inicio")
+        app.tabBars.buttons["Solicitudes"].tap()
+        reveal(app, app.buttons["requests.newTimeOff"], "Pedir tiempo libre").tap()
+        let send = app.buttons["timeOff.send"]
+        waitFor(send, "The form")
+        settle(app)
+        XCTAssertTrue(send.isHittable, "Send shows without scrolling: \(send.frame)")
+        XCTAssertGreaterThan(send.frame.maxY, app.windows.firstMatch.frame.height * 0.8, "Send sits at the bottom edge: \(send.frame)")
+        snapshot("after-p4-es-xxxl-time-off")
+        try audit(app, "es-xxxl-time-off-pinned", into: found)
+        report(found, "pinned-send-audit")
+    }
+
+    private func until(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval = 10) -> Bool {
+        XCTWaiter().wait(for: [expectation(for: NSPredicate(format: predicate), evaluatedWith: element)], timeout: timeout) == .completed
     }
 }
