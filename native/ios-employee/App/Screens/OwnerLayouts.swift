@@ -114,3 +114,13 @@ extension View {
             }
     }
 }
+
+extension View {
+    /// The Owner week card's surface on the band: a darker well where the hero glass is lighter. The glass's white fill
+    /// lifted the band under the white day numbers below 4.5:1 once the card scrolled into the band's lighter top; a dark
+    /// tint keeps them readable at every size and in every light. Same edge as the glass.
+    func weekWell<S: InsettableShape>(_ shape: S) -> some View {
+        background(shape.fill(Color.black.opacity(0.16)))
+            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+    }
+}

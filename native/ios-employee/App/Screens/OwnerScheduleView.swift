@@ -212,7 +212,7 @@ struct OwnerScheduleView: View {
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .weekWell(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func pageButton(_ icon: String, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {

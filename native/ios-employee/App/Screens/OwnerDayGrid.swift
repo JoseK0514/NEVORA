@@ -130,10 +130,11 @@ struct OwnerDayGrid: View {
         let saving = placing[shift.id] != nil
         let pending = shift.state != .published
         return VStack(alignment: .leading, spacing: 1) {
-            // A block is as wide as its column: the range, or the start alone at accessibility sizes, on one line.
+            // A block is as wide as its column: the range, or the start alone at accessibility sizes. In a narrow column
+            // (shifts side by side) it wraps onto a second line rather than cutting the end time.
             Text(verbatim: typeSize.isAccessibilitySize ? Format.time(span.startTime) : Format.shiftRange(span.startTime, span.endTime))
             .font(NV.Font.inter(13, .semibold, relativeTo: .footnote)).foregroundStyle(NV.Color.ink).monospacedDigit()
-            .lineLimit(1)
+            .lineLimit(2)
             .strikethrough(shift.calledOut, color: NV.Color.grey)
             if height >= 52 {
                 Text(verbatim: shift.employeeName).font(NV.Font.inter(12.5, .medium, relativeTo: .caption)).foregroundStyle(NV.Color.ink2).lineLimit(1)

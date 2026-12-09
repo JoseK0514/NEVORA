@@ -158,13 +158,17 @@ struct OwnerHomeView: View {
             step("Publish your first week", icon: "calendar", done: setup.published, id: "owner.setup.publish") { tab = .schedule }
             RowDivider(inset: NV.Space.inset + 48)
             step("Choose a plan", icon: "checkCircle", done: setup.plan, id: "owner.setup.plan") { showingPlan = true }
+            // Teal words, 44 pt tall, built like Schedule's Add shift (which the audit reads at its true 6:1), centred
+            // under the steps with white all round.
             Button { withMotion(Motion.leave) { firstStepHidden += setupKey } } label: {
                 Text("Hide this list").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
-                    .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+                    .padding(.horizontal, 4).frame(minHeight: NV.target)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(BareButtonStyle())
-            .padding(.bottom, 6)
+            .buttonStyle(PressableStyle())
             .accessibilityIdentifier("owner.setup.hide")
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4).padding(.bottom, 10)
         }
         .card(padding: 0)
         .accessibilityElement(children: .contain)

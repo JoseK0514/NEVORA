@@ -84,7 +84,8 @@ struct TeamAvailabilityView: View {
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .transition(.inPlace)
             }
-            PairOrStack { deadlineButtons(week, store: store) }
+            // One above the other at every size: side by side, "Change deadline" doesn't fit its half on a phone.
+            VStack(spacing: 10) { deadlineButtons(week, store: store) }
             StillWorking(busy: store.savingDeadline)
         }
         .card(padding: 18)
