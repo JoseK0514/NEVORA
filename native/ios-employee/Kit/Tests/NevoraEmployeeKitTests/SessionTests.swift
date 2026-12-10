@@ -93,6 +93,29 @@ struct SessionTests {
         #expect(transport.calls.isEmpty)
     }
 
+    @Test func unexpectedSessionResponseLeavesTheLaunchScreenAndCanRecover() async {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
+        let (app, transport, _) = make(tokens)
+        transport.on("GET", "/api/mobile/v1/employee/me", 503, #"{"state":"unavailable"}"#)
+        await app.launch()
+        #expect(app.phase == .unreachable)
+        #expect(tokens.read() != nil)
+        transport.on("GET", "/api/mobile/v1/employee/me", 200, Fixtures.me)
+        await app.resume()
+        #expect(app.me != nil)
+    }
+
+    @Test func savedSessionFromAnotherOriginIsNotSentToASingleWorkplace() async {
+        let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E",
+                                                   origin: URL(string: "https://qa-workplace.example")))
+        let (app, transport, _) = make(tokens)
+        await app.launch()
+        #expect(app.phase == .signedOut(nil))
+        await #expect(throws: APIError.sessionEnded) { try await app.client.me() }
+        #expect(transport.calls.isEmpty)
+        #expect(tokens.read() != nil)
+    }
+
     @Test func revokedSessionSignsOutOnResumeAndClearsKeychain() async throws {
         let tokens = MemoryTokenStore(StoredSession(token: Fixtures.token, expiresAt: .distantFuture, employeeId: "AUDIT-E"))
         let (app, transport, _) = make(tokens)

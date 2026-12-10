@@ -90,7 +90,14 @@ public actor APIClient {
         self.userAgent = "NEVORA-Employee-iOS/\(appVersion)"
     }
 
-    public var hasSession: Bool { tokens.read() != nil }
+    public var hasSession: Bool { sessionForActiveServer != nil }
+
+    private var sessionForActiveServer: StoredSession? {
+        guard let session = tokens.read() else { return nil }
+        guard let issuer = session.origin else { return session }
+        let matches = usesWorkplaces ? companyOrigin(issuer) != nil : issuer == origin.url
+        return matches ? session : nil
+    }
     /// Each company has its own address, so sign-in first needs to know which one.
     public nonisolated var usesWorkplaces: Bool { hosting != .single }
 
@@ -138,26 +145,26 @@ public actor APIClient {
         }
     }
     /// The role saved with this phone's session, if any (a hint for which home to load; the server decides).
-    public var savedRole: EmployeeRole? { tokens.read()?.role }
+    public var savedRole: EmployeeRole? { sessionForActiveServer?.role }
     /// Whose session this phone holds, for matching the glance snapshot. A hint only, like the role.
-    public var savedEmployeeId: String? { tokens.read()?.employeeId }
+    public var savedEmployeeId: String? { sessionForActiveServer?.employeeId }
 
     // MARK: Session
 
     public func signIn(employeeId: String, password: String) async throws -> SignInOutcome {
         struct Body: Encodable { let employeeId: String; let password: String }
         struct Reply: Decodable { let state: String; let token: String?; let expiresAt: Date?; let employee: SignedInEmployee?; let replacementProof: String? }
-        let (data, status) = try await perform("api/mobile/v1/auth/sign-in", method: "POST", body: Body(employeeId: employeeId, password: password), authorized: false)
+        let issuer = base(.company, authorized: false)
+        let (data, status) = try await perform("api/mobile/v1/auth/sign-in", method: "POST", body: Body(employeeId: employeeId, password: password), authorized: false, to: .origin(issuer))
         let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
         switch (status, reply?.state) {
         case (200, "signed_in"):
             guard let token = reply?.token, let expiresAt = reply?.expiresAt, let employee = reply?.employee else { throw APIError.unreadable }
             do {
-                let issuer = usesWorkplaces ? base(.company, authorized: false).url : nil
-                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id, role: employee.role, origin: issuer))
+                try tokens.save(StoredSession(token: token, expiresAt: expiresAt, employeeId: employee.id, role: employee.role, origin: issuer.url))
             } catch {
                 // The Keychain refused the token: end the session just issued, so none is left on the server unused.
-                _ = try? await perform("api/mobile/v1/auth/sign-out", method: "POST", body: Optional<String>.none, authorized: true, bearer: token)
+                _ = try? await perform("api/mobile/v1/auth/sign-out", method: "POST", body: Optional<String>.none, authorized: true, bearer: token, to: .origin(issuer))
                 throw APIError.unavailable
             }
             return .signedIn(employee)
@@ -582,7 +589,7 @@ public actor APIClient {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if authorized {
-            guard let token = bearer ?? tokens.read()?.token else { throw APIError.sessionEnded }
+            guard let token = bearer ?? sessionForActiveServer?.token else { throw APIError.sessionEnded }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
