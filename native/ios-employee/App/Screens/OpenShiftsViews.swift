@@ -251,7 +251,7 @@ struct OwnerOpenShiftsView: View {
 
     @ViewBuilder private func postAction(_ board: OpenShiftBoard) -> some View {
         if board.locations.isEmpty {
-            Notice(tone: .info, icon: "location", text: Text("Add a location on the web before posting a shift."))
+            NoLocationNote(text: Text("Add a location before posting a shift."), identifier: "openShifts.addLocation") { await store.load() }
                 .padding(.horizontal, 4)
         } else if board.positions.isEmpty {
             Notice(tone: .info, icon: "position", text: Text("Add a position on the web before posting a shift. A posted shift needs one."))

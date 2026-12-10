@@ -1,9 +1,9 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export and
-/// checklists. Clocker tablets sit under Your company. History is on Requests, and sign-in help and time-off balances
-/// are on each person in Team.
+/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export,
+/// checklists and locations. Clocker tablets sit under Your company. History is on Requests, and sign-in help,
+/// time-off balances and no-show history are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
     var checklists: OwnerChecklistsStore?
@@ -25,6 +25,10 @@ struct OwnerManageCard: View {
                            id: "owner.manage.checklists") {
                     OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone)
                 }
+            }
+            NavLinkRow(icon: "location", title: Text("Locations"), detail: Text("Add, change or close where your team works"),
+                       id: "owner.manage.locations") {
+                LocationsView()
             }
         }
         .accessibilityElement(children: .contain)
@@ -128,7 +132,7 @@ struct OwnerClockerTablets: View {
     }
 }
 
-/// On a person in Team: help them sign in, and their time-off balance.
+/// On a person in Team: help them sign in, their time-off balance, and their no-shows.
 struct PersonHelpCard: View {
     let person: PersonDetail
 
@@ -142,6 +146,12 @@ struct PersonHelpCard: View {
             }
             NavLinkRow(icon: "timeOff", title: Text("Time off balance"), detail: Text("Balances, history and adjustments"), id: "person.balance") {
                 TimeOffBalanceView(employeeId: person.id, name: person.firstName)
+            }
+            if person.role != .owner {
+                RowDivider(inset: NV.Space.rowText)
+                NavLinkRow(icon: "cantWork", title: Text("No-show history"), detail: Text("Shifts missed with no notice"), id: "person.noShows") {
+                    NoShowHistoryView(employeeId: person.id, name: person.firstName)
+                }
             }
         }
         .padding(.vertical, 4)

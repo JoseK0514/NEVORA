@@ -17,6 +17,10 @@ struct TeamView: View {
     /// Raised by Home's first-step card: the add form opens once the roster is here.
     var addRequests = 0
     @State private var adding = false
+    /// Add several at once, opened from the Add person sheet once it has closed.
+    @State private var addingSeveral = false
+    @State private var switchingToSeveral = false
+    @State private var addedSeveral: Int?
     @State private var handledAdds = 0
     @State private var newPerson: String?
     @State private var query = ""
@@ -43,7 +47,13 @@ struct TeamView: View {
                     StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
                 }
                 if team.locations.isEmpty {
-                    Notice(tone: .warning, text: Text("Your company has no active location, so no one can be added yet."))
+                    NoLocationNote(text: Text("Your company has no open location, so no one can be added yet."), tone: .warning,
+                                   identifier: "team.addLocation") { await store.load() }
+                }
+                if let addedSeveral {
+                    Notice(tone: .success, text: addedSeveral == 1 ? Text("Added 1 person. Open them to send their invitation.")
+                           : Text("Added \(addedSeveral) people. Open each one to send their invitation."))
+                        .dropIn().accessibilityIdentifier("team.addedSeveral")
                 }
                 roster(team)
             } else if let error = store.team.error {
@@ -56,9 +66,23 @@ struct TeamView: View {
             if store.team.value == nil { await store.load() }
             if addRequests > handledAdds, store.team.value?.locations.isEmpty == false { handledAdds = addRequests; adding = true }
         }
-        .sheet(isPresented: $adding, onDismiss: { store.discardDraft() }) {
-            if let team = store.team.value { AddPersonSheet(store: store, team: team) { newPerson = $0 } }
+        .sheet(isPresented: $adding, onDismiss: {
+            store.discardDraft()
+            if switchingToSeveral { switchingToSeveral = false; addingSeveral = true }
+        }) {
+            if let team = store.team.value {
+                AddPersonSheet(store: store, team: team, added: { newPerson = $0 }, several: { addedSeveral = nil; switchingToSeveral = true; adding = false })
+            }
         }
+        .sheet(isPresented: $addingSeveral) {
+            if let team = store.team.value {
+                RosterSheet(team: team) { count in
+                    withMotion(Motion.arrive) { addedSeveral = count }
+                    Task { await store.load() }
+                }
+            }
+        }
+        .feedback(.done, trigger: addedSeveral) { _, now in now != nil }
         .navigationDestination(item: $newPerson) { PersonView(store: store, id: $0) }
         .navigationDestination(for: TeamRoute.self) { route in
             switch route {
@@ -319,6 +343,8 @@ struct AddPersonSheet: View {
     let store: TeamStore
     let team: Team
     let added: (String) -> Void
+    /// Switches to adding several at once; nil hides the link.
+    var several: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewPerson()
     @State private var opened: NewPerson?
@@ -332,6 +358,16 @@ struct AddPersonSheet: View {
 
     var body: some View {
         SheetScaffold(title: Text("Add a person"), close: { if dirty { discarding = true } else { dismiss() } }) {
+            if let several {
+                Button { several() } label: {
+                    HStack(spacing: 8) { Icon("team", size: 16); Text("Add several at once, from Contacts or a list").fixedSize(horizontal: false, vertical: true) }
+                        .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                        .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .disabled(store.adding)
+                .accessibilityIdentifier("addPerson.several")
+            }
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
