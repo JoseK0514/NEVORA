@@ -79,52 +79,13 @@ final class TeamAccessibilityUITests: XCTestCase {
 
     private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
 
-    final class Found: @unchecked Sendable { var lines: [String] = [] }
+    typealias Found = AuditTally
 
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
-        sleep(1)
-        let screen = app.windows.firstMatch.frame
-        let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
-        do { try run(app, name, bar: bar, screen: screen, into: found) } catch let error as NSError where error.code == -56 {
-            // "Audit failed to complete in time": seen on Set up your account (the system Paste control) in three runs.
-            // Try once more; if it times out again, say so in the report and go on to the other screens.
-            sleep(2)
-            do { try run(app, name, bar: bar, screen: screen, into: found) } catch let again as NSError where again.code == -56 {
-                // The Paste control shows in every state of this step, so there is no state without it to audit.
-                // Audit everything but the text-size pass, which lays the screen out again at other sizes, and say so.
-                sleep(2)
-                do {
-                    try run(app, name, types: XCUIAccessibilityAuditType.all.subtracting(.dynamicType), bar: bar, screen: screen, into: found)
-                    found.lines.append("\(name): NOT AUDITED for text size (full audit timed out twice; open). Other audit types: audited")
-                } catch let third as NSError where third.code == -56 {
-                    found.lines.append("\(name): NOT AUDITED (timed out three times; open)")
-                }
-                return
-            }
-        }
-        found.lines.append("\(name): audited")
+        try triagedAudit(app, name, into: found)
     }
 
-    private func run(_ app: XCUIApplication, _ name: String, types: XCUIAccessibilityAuditType = .all, bar: CGFloat, screen: CGRect,
-                     into found: Found) throws {
-        try app.performAccessibilityAudit(for: types) { @Sendable issue in
-            // Rows scrolled under the tab bar's material are measured through the blur; they're listed apart.
-            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */, frame.maxY > bar || frame.minY < screen.minY || frame.maxY > screen.maxY {
-                found.lines.append("\(name) (under the bar or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
-                return true
-            }
-            found.lines.append("\(name): \(issue.auditType) · \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
-            return true
-        }
-    }
-
-    private func report(_ found: Found, _ name: String) {
-        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
-    }
+    private func report(_ found: Found, _ name: String) { assertAudited(found, name) }
 
     /// Set up your account (the full-size Paste control), then Team, a person, Edit details, and the deactivated states.
     func test1Audit() throws {
@@ -177,6 +138,7 @@ final class TeamAccessibilityUITests: XCTestCase {
         XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10), "Set up your account opens")
         sleep(1)
         snapshot("xxxl-es-00-setup")
+        elementShot(el(app, "setup.paste"), "xxxl-es-00-setup-paste")
         for step in 1...4 { app.swipeUp(); sleep(1); snapshot("xxxl-es-00-setup-scrolled-\(step)") }
         app.terminate()
 
