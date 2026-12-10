@@ -21,6 +21,7 @@ struct MoreView: View {
                 showProfile = true
             }
         } content: {
+            EmployeeUpdatesRow()
             // Related rows share a card, split by hairlines (no stack of one-row cards).
             CardGroup(title: Text("Your work")) {
                 NavLinkRow(icon: "availability", title: Text("Availability"), detail: Text("When you can work"), id: "more.availability") {

@@ -27,6 +27,8 @@ struct MainTabs: View {
     /// Home's Fix my time: the missed-time form, on Home.
     @State private var fixingTime = false
     @State private var helping: HelpRequest?
+    @State private var updates: UpdatesFocus?
+    @State private var timeSection: TimeSection = .hours
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -41,7 +43,7 @@ struct MainTabs: View {
                 if let home, let schedule, let inbox, let checklists {
                     HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true },
                              askTimeOff: { askingTimeOff = true; tab = .requests }, fixMyTime: fixMyTime,
-                             openRequest: { openingRequest = $0; tab = .requests }, openFix: { openingFix = $0; tab = .time })
+                             openRequest: { openingRequest = $0; tab = .requests }, openFix: { openingFix = $0; timeSection = .hours; tab = .time })
                         .modifier(profile)
                 }
             }
@@ -50,7 +52,7 @@ struct MainTabs: View {
             NavigationStack { if let schedule { ScheduleView(store: schedule).modifier(profile) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(AppTab.schedule)
-            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule, openFix: $openingFix).modifier(profile) } }
+            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule, section: $timeSection, openFix: $openingFix).modifier(profile) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
             NavigationStack {
@@ -90,6 +92,7 @@ struct MainTabs: View {
         // Help from each tab's top bar, opened to that tab's topic.
         .environment(\.openHelp) { helping = HelpRequest(id: $0) }
         .sheet(item: $helping) { HelpView(role: .employee, topic: $0.id.isEmpty ? nil : $0.id) }
+        .sheet(item: $updates) { EmployeeUpdatesSheet(focus: $0.target) }
         .environment(\.pageTurn, turn)
         .modifier(EmployeeGlance(employeeId: me.employee.id, home: home, hours: hours))
         .onChange(of: links.pending, initial: true) { follow(links.take()) }
@@ -115,6 +118,7 @@ struct MainTabs: View {
     /// so that case goes to Time, which says what can be done.
     private func fixMyTime() {
         if let hours, let week = hours.currentWeekStart.flatMap({ hours.week($0).value }), week.status == .finalized {
+            timeSection = .hours
             tab = .time
         } else {
             fixingTime = true
@@ -128,7 +132,7 @@ struct MainTabs: View {
         case .schedule(let day)?:
             tab = .schedule
             if let day, let week = CalendarMath.weekStart(of: day), let schedule { Task { await schedule.show(week) } }
-        case .time?: tab = .time
+        case .time?: timeSection = .hours; tab = .time
         case .requests?, .timeOff?: tab = .requests
         case nil: break
         }
@@ -147,6 +151,8 @@ struct MainTabs: View {
             availability?.requestedWeek = week
             tab = .more
             showingAvailability = true
+        case .updates(let id): updates = UpdatesFocus(target: id)
+        case .pay: timeSection = .pay; tab = .time
         case .none: break
         }
     }

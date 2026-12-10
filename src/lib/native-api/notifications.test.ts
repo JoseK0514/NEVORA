@@ -55,7 +55,13 @@ it('maps web destinations to the screens the app has, and everything else to non
   expect(nativeDestination('/app/availability?week=2026-12-07', 'EMPLOYEE')).toEqual({screen: 'availability', week: '2026-12-07'});
   expect(nativeDestination('/app/inbox', 'OWNER')).toEqual({screen: 'home'});
   expect(nativeDestination('/app', 'EMPLOYEE')).toEqual({screen: 'home'});
-  expect(nativeDestination('/app/updates/u-1', 'EMPLOYEE')).toEqual({screen: 'none'});
+  expect(nativeDestination('/app/updates/u-1', 'EMPLOYEE')).toEqual({screen: 'updates', id: 'u-1'});
+  expect(nativeDestination('/app/updates/u-1', 'OWNER')).toEqual({screen: 'updates', id: 'u-1'});
+  expect(nativeDestination('/app/updates', 'OWNER')).toEqual({screen: 'updates', id: null});
+  expect(nativeDestination('/app/updates/compose', 'OWNER')).toEqual({screen: 'updates', id: null});
+  expect(nativeDestination('/app/updates/a/b', 'EMPLOYEE')).toEqual({screen: 'none'});
+  expect(nativeDestination('/app/my-pay?statement=s-1', 'EMPLOYEE')).toEqual({screen: 'pay'});
+  expect(nativeDestination('/app/my-pay', 'OWNER')).toEqual({screen: 'none'});
   expect(nativeDestination('/app/pay', 'EMPLOYEE')).toEqual({screen: 'none'});
 });
 

@@ -61,7 +61,10 @@ struct InboxTests {
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"home"}}"#) == .opened(.home))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"none"}}"#) == .opened(.none))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"schedule"}}"#) == .opened(.none))
-        #expect(try outcome(#"{"state":"opened","destination":{"screen":"pay"}}"#) == .opened(.none))
+        #expect(try outcome(#"{"state":"opened","destination":{"screen":"pay"}}"#) == .opened(.pay))
+        #expect(try outcome(#"{"state":"opened","destination":{"screen":"updates","id":"u-1"}}"#) == .opened(.updates(id: "u-1")))
+        #expect(try outcome(#"{"state":"opened","destination":{"screen":"updates","id":null}}"#) == .opened(.updates(id: nil)))
+        #expect(try outcome(#"{"state":"opened","destination":{"screen":"memos"}}"#) == .opened(.none))
         #expect(try outcome(#"{"state":"gone"}"#) == .gone)
         #expect(try outcome(#"{"state":"odd"}"#) == nil)
     }

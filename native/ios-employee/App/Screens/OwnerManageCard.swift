@@ -1,8 +1,8 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export,
-/// checklists and locations. Clocker tablets sit under Your company. History is on Requests, and sign-in help,
+/// More's way into the Owner's work that isn't a tab: Timecards, team availability, Team updates, checklists and the
+/// hours export, then breaks and time off and locations. Clocker tablets sit under Your company. History is on Requests, and sign-in help,
 /// time-off balances and no-show history are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
@@ -10,6 +10,7 @@ struct OwnerManageCard: View {
 
     var body: some View {
         CardGroup(title: Text("Manage")) {
+            // Weekly work first, then setup that changes rarely.
             NavLinkRow(icon: "clock", title: Text("Timecards"), detail: Text("Approve weeks and fix time"), id: "owner.manage.timecards") {
                 TimecardsView(timeZone: owner.profile.timeZone)
             }
@@ -17,14 +18,22 @@ struct OwnerManageCard: View {
                        id: "owner.manage.availability") {
                 TeamAvailabilityView()
             }
-            NavLinkRow(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
-                HoursExportView(timeZone: owner.profile.timeZone)
+            NavLinkRow(icon: "megaphone", title: Text("Team updates"), detail: Text("Send a message and see who read it"),
+                       id: "owner.manage.updates") {
+                OwnerUpdatesView()
             }
             if let checklists {
                 NavLinkRow(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"),
                            id: "owner.manage.checklists") {
                     OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone)
                 }
+            }
+            NavLinkRow(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
+                HoursExportView(timeZone: owner.profile.timeZone)
+            }
+            NavLinkRow(icon: "coffee", title: Text("Breaks and time off"), detail: Text("Break types and time-off policies"),
+                       id: "owner.manage.policies") {
+                OwnerPoliciesView()
             }
             NavLinkRow(icon: "location", title: Text("Locations"), detail: Text("Add, change or close where your team works"),
                        id: "owner.manage.locations") {
