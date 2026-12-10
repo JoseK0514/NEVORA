@@ -93,6 +93,8 @@ struct TeamView: View {
             .accessibilityIdentifier("team.people")
             .arrive(2)
             .transition(.inPlace)
+            // People no longer active still show, as the subtitle counts them (independent review, Dec 9, 2026).
+            if !former.isEmpty { formerCard(former) }
         } else if active.isEmpty && former.isEmpty {
             StatePanel(tone: .info, title: noMatch)
                 .arrive(2)
@@ -109,18 +111,20 @@ struct TeamView: View {
                 .arrive(2)
                 .transition(.inPlace)
             }
-            if !former.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    CardHeader(title: Text("No longer active"))
-                    rows(former)
-                }
-                .card(padding: 0)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("team.former")
-                .arrive(3)
-                .transition(.inPlace)
-            }
+            if !former.isEmpty { formerCard(former) }
         }
+    }
+
+    private func formerCard(_ former: [TeamMember]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("No longer active"))
+            rows(former)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("team.former")
+        .arrive(3)
+        .transition(.inPlace)
     }
 
     private var noMatch: Text {
@@ -269,18 +273,22 @@ struct Initials: View {
     let first: String
     let last: String
     var muted = false
-    /// The circle grows with the text size, up to a limit that keeps the row's name readable beside it; past that the
-    /// letters shrink to fit rather than truncating to "…".
+    /// The circle grows with the text size, as the letters do, never past what the two letters need, so the row's name
+    /// keeps its width (rows put the circle above the name at accessibility sizes). The letters never shrink to fit
+    /// (independent review, Dec 9, 2026).
     /// The person page's header uses the large circle.
     var large = false
     @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
     @ScaledMetric(relativeTo: .title2) private var largeSide: CGFloat = 48
+    /// The letters' point size at this text size: the widest two capitals in Inter semibold ("MW") take about 1.9 times it.
+    @ScaledMetric(relativeTo: .subheadline) private var letters: CGFloat = 14
+    @ScaledMetric(relativeTo: .title2) private var largeLetters: CGFloat = 18
     var body: some View {
-        let diameter = large ? min(largeSide, 80) : min(side, 64)
+        let diameter = large ? max(min(largeSide, 80), largeLetters * 1.9 + 16) : max(min(side, 64), letters * 1.9 + 16)
         Text(verbatim: "\(first.prefix(1))\(last.prefix(1))".uppercased())
             .font(large ? NV.Font.inter(18, .semibold, relativeTo: .title2) : NV.Font.inter(14, .semibold, relativeTo: .subheadline))
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .fixedSize()
             .padding(4)
             // Teal words on the tinted circle: about 5.3:1 in light, 7:1 in dark.
             .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
