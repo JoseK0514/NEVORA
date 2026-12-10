@@ -11,6 +11,10 @@ struct AvailabilityView: View {
     @State private var week: String?
     @State private var draft: [AvailabilityWindow] = []
     @State private var loadedBasis: String?
+    /// Which week (or "normal") the draft holds. The week label and save target change at once on a week change, so the
+    /// editor and Save show only while the draft is that week's: one week's hours never save into another
+    /// (Codex inspection, Dec 10).
+    @State private var draftFor: String?
     @State private var phase: CommandPhase = .idle
     @State private var message: (tone: Tone, text: LocalizedStringKey)?
     @State private var confirmEmpty = false
@@ -20,8 +24,12 @@ struct AvailabilityView: View {
 
     private var selection: String? { mode == .usual ? "normal" : week }
     private var read: Availability? { selection.flatMap { store.read($0).value } }
+    /// The selected week's hours, only once the draft holds them.
+    private var shown: Availability? { draftFor == selection ? read : nil }
     private var locked: Bool { read?.locked ?? true }
     private var changed: Bool { read.map { !AvailabilityRules.same($0.windows, draft) } ?? false }
+    /// A week still "Not submitted" can be submitted as it stands, even when its hours match the usual week.
+    private var canSubmitAsIs: Bool { mode == .week && shown.map { !$0.submitted && !$0.locked } == true }
     private var problem: AvailabilityProblem? { AvailabilityRules.problem(draft) }
 
     var body: some View {
@@ -32,7 +40,7 @@ struct AvailabilityView: View {
                     .accessibilityIdentifier("availability.mode")
 
                 if mode == .week, let week { weekBar(week) }
-                if let read {
+                if let read = shown {
                     status(read)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
                     // One card for the week, a hairline between days, like a settings list: seven separate cards read
@@ -57,7 +65,7 @@ struct AvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar.background(.regularMaterial) } }
+        .safeAreaInset(edge: .bottom) { if shown != nil && !locked { saveBar.background(.regularMaterial) } }
         .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
@@ -68,7 +76,7 @@ struct AvailabilityView: View {
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
-        .onChange(of: selection) { _, _ in Task { await load() } }
+        .onChange(of: selection) { _, _ in takeCached(); Task { await load() } }
     }
 
     private func binding(_ day: Int) -> Binding<[AvailabilityWindow]> {
@@ -92,7 +100,13 @@ struct AvailabilityView: View {
     /// Takes the server's hours into the draft, unless the person is part-way through editing the same read.
     private func adopt() {
         guard let read else { return }
-        if loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis }
+        if draftFor != selection || loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis; draftFor = selection }
+    }
+
+    /// On a week change, the new week's saved hours replace the draft at once, or the editor waits for them.
+    private func takeCached() {
+        message = nil
+        if let read { draft = read.windows; loadedBasis = read.basis; draftFor = selection } else { draftFor = nil }
     }
 
     private func weekBar(_ start: String) -> some View {
@@ -140,7 +154,7 @@ struct AvailabilityView: View {
                 CommandLabel(phase: phase) { Text("Save availability") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
-            .disabled(!changed || problem != nil || phase != .idle)
+            .disabled(!(changed || canSubmitAsIs) || problem != nil || phase != .idle || draftFor != selection)
             .accessibilityIdentifier("availability.save")
             StillWorking(busy: phase == .busy)
         }
@@ -148,7 +162,7 @@ struct AvailabilityView: View {
     }
 
     private func save(confirmEmpty: Bool) async {
-        guard let selection else { return }
+        guard let selection, draftFor == selection else { return }
         withMotion(Motion.arrive) { phase = .busy }
         let result = await store.save(selection, windows: draft, confirmEmpty: confirmEmpty)
         switch result {

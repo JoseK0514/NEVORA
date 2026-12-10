@@ -102,7 +102,8 @@ public final class AppModel {
 
     /// Foreground return. Skips a re-check within a few seconds of the last one so quick app-switches stay instant.
     public func resume(now: Date = .now) async {
-        guard signedInId != nil || phase == .unreachable else { return }
+        // Still at the logo counts too: a launch that failed without an answer must try again (Codex inspection, Dec 10).
+        guard signedInId != nil || phase == .unreachable || phase == .launching else { return }
         if let lastConfirmed, now.timeIntervalSince(lastConfirmed) < 5, phase != .unreachable { return }
         await confirm()
     }
@@ -120,6 +121,9 @@ public final class AppModel {
         } catch {
             phase = .unreachable
         }
+        // Any other failure at launch (a 503, a reply the app can't read) would leave the logo up for good: the
+        // unreachable screen says so, offers Try again, and is re-checked on every return to the app.
+        if phase == .launching { phase = .unreachable }
         if phase == .unreachable { await readSavedSchedule() }
         // NEVORA answered: anything left waiting on the phone goes out now.
         if me != nil, pending.contains(where: \.isWaiting) { Task { await sendPending() } }
