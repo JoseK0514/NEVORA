@@ -767,7 +767,7 @@ struct TeammatePickUps: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("From teammates"), stacksTrailing: true) { CountPill(count: offers.count) }
             ForEach(Array(offers.enumerated()), id: \.element.id) { index, shift in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 let busy = shifts.working.contains(shift.id)
                 let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),
                                   detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {

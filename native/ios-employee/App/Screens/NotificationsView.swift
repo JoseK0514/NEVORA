@@ -165,13 +165,10 @@ struct NotificationsRow: View {
 
     var body: some View {
         if push.state != .unavailable && push.state != .checking {
-            NavigationLink { NotificationsView(owner: owner) } label: {
-                CardRow(leading: { RowGlyph(name: "notifications", tone: push.state == .blocked ? .warning : nil) }, title: Text("Notifications"),
-                        detail: detail, trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-            }
-            .buttonStyle(RowPressStyle())
+            // Amber only when iPhone Settings has them off: the tint means something here.
+            NavLinkRow(icon: "notifications", tone: push.state == .blocked ? .warning : nil, title: Text("Notifications"), detail: detail,
+                       id: "more.notifications") { NotificationsView(owner: owner) }
             .rowCard()
-            .accessibilityIdentifier("more.notifications")
         }
     }
 

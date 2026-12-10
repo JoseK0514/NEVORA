@@ -1,9 +1,10 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Employee More: your name on the hero opens Profile (your details, password, Face ID, Sign out, Delete my account).
-/// Below it, your work week (Availability, calendar, notifications, Lock Screen), Help and support, and the Privacy
-/// Policy and Terms of Use (Jose, Dec 9, 2026).
+/// Employee More: your name on the hero opens Profile (your details, password, Face ID, Sign out, Delete my account),
+/// as the initials do on every other tab. Below it, grouped by purpose (clean-up pass, Dec 10, 2026): Your work
+/// (Availability, calendar), This iPhone (notifications, Lock Screen, language, appearance), Help and support, then the
+/// Privacy Policy and Terms of Use (Jose, Dec 9, 2026).
 struct MoreView: View {
     let me: Me
     let availability: AvailabilityStore
@@ -14,36 +15,27 @@ struct MoreView: View {
 
     var body: some View {
         HeroScreen(refresh: { await app.confirm() }) {
-            HeroTopBar()
-            ProfileHeader(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: role) {
+            // Help on More too, as on every other tab and on the Owner's More.
+            HeroTopBar(help: "")
+            ProfileHeader(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: ProfileView.role(me)) {
                 showProfile = true
             }
         } content: {
             // Related rows share a card, split by hairlines (no stack of one-row cards).
-            CardGroup {
-                NavigationLink { AvailabilityView(store: availability) } label: {
-                    CardRow(leading: { RowGlyph(name: "availability") }, title: Text("Availability"), detail: Text("When you can work"), trailing: {
-                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                    })
+            CardGroup(title: Text("Your work")) {
+                NavLinkRow(icon: "availability", title: Text("Availability"), detail: Text("When you can work"), id: "more.availability") {
+                    AvailabilityView(store: availability)
                 }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("more.availability")
                 CalendarLinkRow()
+            }
+            PhoneSettingsCard {
                 NotificationsRow(owner: false)
                 LockScreenShiftRow()
             }
-            SupportSections(howTo: .employee)
+            SupportSections(howTo: .employee, phoneSettings: false)
         }
         .navigationDestination(isPresented: $showAvailability) { AvailabilityView(store: availability) }
-        .navigationDestination(isPresented: $showProfile) {
-            ProfileView(person: .init(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: role,
-                                      employeeId: me.employee.id, locations: me.profile.locations,
-                                      email: me.profile.email, phone: me.profile.phone))
-        }
-    }
-
-    private var role: Text {
-        me.profile.role == "Lead" ? Text("Lead · \(me.profile.workspace)") : Text("Employee · \(me.profile.workspace)")
+        .navigationDestination(isPresented: $showProfile) { ProfileView.employee(me) }
     }
 
     /// "(787) 555-0101" for a 10-digit North American number; anything else as stored.
@@ -57,8 +49,8 @@ struct MoreView: View {
 }
 
 /// Owner More: the name on the hero opens Profile, as for an Employee (the phone and the sign-in email are edited there,
-/// Jose, Dec 6, 2026, option A). Below it, the company and plan, Manage, notifications, Help and support, and the
-/// policies.
+/// Jose, Dec 6, 2026, option A). Below it, grouped by purpose (clean-up pass, Dec 10, 2026): Your company (plan,
+/// Clocker tablets), Manage (the weekly work tools), This iPhone, Help and support, and the policies.
 struct OwnerMoreView: View {
     let owner: OwnerMe
     var team: TeamStore?
@@ -69,24 +61,70 @@ struct OwnerMoreView: View {
     var body: some View {
         HeroScreen(refresh: { await app.confirm() }) {
             HeroTopBar(help: "")
-            ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName, sub: sub) {
+            ProfileHeader(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
+                          sub: ProfileView.ownerRole(owner)) {
                 showProfile = true
             }
         } content: {
-            OwnerCompanyCard(owner: owner)
-            OwnerManageCard(owner: owner, team: team, checklists: checklists)
-            NotificationsRow(owner: true)
-            SupportSections(howTo: .owner)
+            OwnerCompanyCard(owner: owner, team: team)
+            OwnerManageCard(owner: owner, checklists: checklists)
+            PhoneSettingsCard { NotificationsRow(owner: true) }
+            SupportSections(howTo: .owner, phoneSettings: false)
         }
-        .navigationDestination(isPresented: $showProfile) {
-            ProfileView(person: .init(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
-                                      sub: sub, employeeId: owner.employee.id, locations: owner.profile.locations,
-                                      allLocations: owner.profile.locationScope == "all", email: owner.profile.email, phone: owner.profile.phone),
-                        owner: true, team: team)
-        }
+        .navigationDestination(isPresented: $showProfile) { ProfileView.owner(owner, team: team) }
+    }
+}
+
+/// One Profile for every way in: the name on More and the initials on each tab.
+extension ProfileView {
+    static func employee(_ me: Me) -> ProfileView {
+        ProfileView(person: .init(name: me.profile.name, firstName: me.employee.firstName, lastName: me.employee.lastName, sub: role(me),
+                                  employeeId: me.employee.id, locations: me.profile.locations,
+                                  email: me.profile.email, phone: me.profile.phone))
     }
 
-    private var sub: Text { Text("Owner · \(owner.profile.workspace)") }
+    static func owner(_ owner: OwnerMe, team: TeamStore?) -> ProfileView {
+        ProfileView(person: .init(name: owner.profile.name, firstName: owner.employee.firstName, lastName: owner.employee.lastName,
+                                  sub: ownerRole(owner), employeeId: owner.employee.id, locations: owner.profile.locations,
+                                  allLocations: owner.profile.locationScope == "all", email: owner.profile.email, phone: owner.profile.phone),
+                    owner: true, team: team)
+    }
+
+    static func role(_ me: Me) -> Text {
+        me.profile.role == "Lead" ? Text("Lead · \(me.profile.workspace)") : Text("Employee · \(me.profile.workspace)")
+    }
+
+    static func ownerRole(_ owner: OwnerMe) -> Text { Text("Owner · \(owner.profile.workspace)") }
+
+    /// The initials the tab bar's avatar shows.
+    static func initials(_ first: String, _ last: String) -> String { "\(first.prefix(1))\(last.prefix(1))".uppercased() }
+}
+
+/// This iPhone: the settings that belong to this phone, not the account. The caller's rows come first (Notifications,
+/// and the Lock Screen for an Employee), then Language and Appearance.
+struct PhoneSettingsCard<Rows: View>: View {
+    @ViewBuilder var rows: Rows
+    var body: some View {
+        CardGroup(title: Text("This iPhone")) {
+            rows
+            LanguageRow()
+            AppearanceRow()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("more.thisPhone")
+    }
+}
+
+/// Language opens the app's page in Settings, where iOS keeps the per-app language.
+struct LanguageRow: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        NavRow(icon: "language", title: Text("Language"), detail: Text("Change the app’s language in Settings"), way: .external,
+               id: "more.language") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .accessibilityHint(Text("Opens Settings"))
+    }
 }
 
 /// Initials in a glass circle and the name on the teal band, then a chevron: tapping your name opens Profile, as your
@@ -207,14 +245,8 @@ struct ProfileDetails<Top: View>: View {
 struct PasswordRow: View {
     let open: () -> Void
     var body: some View {
-        Button(action: open) {
-            CardRow(leading: { RowGlyph(name: "lock") }, title: Text("Change password"), trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
-        }
-        .buttonStyle(RowPressStyle())
-        .rowCard()
-        .accessibilityIdentifier("more.password")
+        NavRow(icon: "lock", title: Text("Change password"), id: "more.password", action: open)
+            .rowCard()
     }
 }
 
@@ -270,12 +302,15 @@ struct AccountActions: View {
     }
 }
 
-/// Help and support for every role (Help, Accessibility, Language, Appearance, Email support), then, unless the caller
-/// places them, the Privacy Policy and Terms of Use and the version at the foot of the page.
+/// Help and support for every role (Help, Accessibility, Email support), then, unless the caller places them, the
+/// Privacy Policy and Terms of Use and the version at the foot of the page. More puts Language and Appearance under
+/// This iPhone; the paused screen, which has no This iPhone card, keeps them here (`phoneSettings`).
 struct SupportSections: View {
     /// Whose how-to Help opens. None (a paused workspace) opens the Support page, as before.
     var howTo: HelpView.Role? = nil
     var policies = true
+    /// Language and Appearance in this card, for a screen without a This iPhone card.
+    var phoneSettings = true
     @Environment(\.openURL) private var openURL
     @State private var copied = false
     @State private var reading: LegalDocument.Slug?
@@ -293,45 +328,25 @@ struct SupportSections: View {
     }
 
     /// Help opens the person's how-to (Phase 2), or the Support page inside the app (the same words as the public page)
-    /// where there's no how-to. Language opens the app's page in Settings, where iOS keeps the per-app language. The
-    /// address is printed, not hidden behind a tap, and copies itself when the phone has no mail app set up.
+    /// where there's no how-to. The address is printed, not hidden behind a tap, and copies itself when the phone has no
+    /// mail app set up.
     private var support: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Help and support"))
-            Button { if let howTo { helping = howTo } else { reading = .support } } label: {
-                CardRow(leading: { RowGlyph(name: "help") }, title: Text("Help"),
-                        detail: howTo == nil ? Text("Answers and how to reach support") : Text("How-to, answers and support"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
+        CardGroup(title: Text("Help and support")) {
+            NavRow(icon: "help", title: Text("Help"),
+                   detail: howTo == nil ? Text("Answers and how to reach support") : Text("How-to, answers and support"), id: "more.help") {
+                if let howTo { helping = howTo } else { reading = .support }
             }
-            .buttonStyle(RowPressStyle())
-            .accessibilityIdentifier("more.help")
             .sheet(item: $helping) { HelpView(role: $0) }
-            RowDivider(inset: NV.Space.inset + 48)
-            Button { accessibility = true } label: {
-                CardRow(leading: { RowGlyph(name: "accessibility") }, title: Text("Accessibility"), detail: Text("VoiceOver, Larger Text and Reduce Motion"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
-            }
-            .buttonStyle(RowPressStyle())
-            .accessibilityIdentifier("more.accessibility")
+            NavRow(icon: "accessibility", title: Text("Accessibility"), detail: Text("VoiceOver, Larger Text and Reduce Motion"),
+                   id: "more.accessibility") { accessibility = true }
             .sheet(isPresented: $accessibility) { AccessibilityHelpView() }
-            RowDivider(inset: NV.Space.inset + 48)
-            Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
-                CardRow(leading: { RowGlyph(name: "language") }, title: Text("Language"), detail: Text("Change the app’s language in Settings"),
-                        trailing: { Icon("external", size: 15).foregroundStyle(NV.Color.chevron) })
+            if phoneSettings {
+                LanguageRow()
+                AppearanceRow()
             }
-            .buttonStyle(RowPressStyle())
-            .accessibilityHint(Text("Opens Settings"))
-            .accessibilityIdentifier("more.language")
-            RowDivider(inset: NV.Space.inset + 48)
-            AppearanceRow()
-            RowDivider(inset: NV.Space.inset + 48)
             Button { emailSupport() } label: {
-                CardRow(leading: { RowGlyph(name: copied ? "check" : "mail", tone: copied ? .success : nil) },
-                        title: Text("Email support"),
-                        detail: copied ? Text("Address copied") : Text(verbatim: Self.supportEmail),
-                        trailing: { Icon("external", size: 15).foregroundStyle(NV.Color.chevron) })
+                NavRowLabel(icon: copied ? "check" : "mail", tone: copied ? .success : nil, title: Text("Email support"),
+                            detail: copied ? Text("Address copied") : Text(verbatim: Self.supportEmail), way: .external)
                     .contentTransition(.interpolate) // The detail's words change in place (E-26).
             }
             .buttonStyle(RowPressStyle())
@@ -340,7 +355,6 @@ struct SupportSections: View {
             }
             .accessibilityIdentifier("more.emailSupport")
         }
-        .card(padding: 0)
     }
 
     /// Privacy Policy and Terms of Use, always visible at the foot of More, then the version.
@@ -456,9 +470,8 @@ struct AppearanceRow: View {
             } label: { Text("Appearance") }
             .pickerStyle(.inline)
         } label: {
-            CardRow(leading: { RowGlyph(name: "appearance") }, title: Text("Appearance"),
-                    detail: choice == .automatic ? Text("Automatic, like your iPhone") : Text(choice.title),
-                    trailing: { Icon("caretDown", size: 14).foregroundStyle(NV.Color.chevron) })
+            NavRowLabel(icon: "appearance", title: Text("Appearance"),
+                        detail: choice == .automatic ? Text("Automatic, like your iPhone") : Text(choice.title), way: .menu)
                 .contentTransition(.interpolate)
         }
         .buttonStyle(RowPressStyle())

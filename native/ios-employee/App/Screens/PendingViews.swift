@@ -19,7 +19,7 @@ struct PendingCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: Text("Waiting to send")) { CountPill(count: items.count) }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: NV.Space.rowText) }
                     Button { chosen = item } label: { PendingRow(request: item, timeZone: timeZone) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("\(prefix).pending.\(index)")

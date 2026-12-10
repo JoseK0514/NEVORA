@@ -216,13 +216,9 @@ struct CalendarLinkView: View {
 /// More → Add shifts to your calendar.
 struct CalendarLinkRow: View {
     var body: some View {
-        NavigationLink { CalendarLinkView() } label: {
-            CardRow(leading: { RowGlyph(name: "calendar") }, title: Text("Add shifts to your calendar"), detail: Text("Apple, Google or Outlook"), trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
+        NavLinkRow(icon: "calendar", title: Text("Add shifts to your calendar"), detail: Text("Apple, Google or Outlook"), id: "more.calendar") {
+            CalendarLinkView()
         }
-        .buttonStyle(RowPressStyle())
         .rowCard()
-        .accessibilityIdentifier("more.calendar")
     }
 }

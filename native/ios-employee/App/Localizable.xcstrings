@@ -621,6 +621,46 @@
         }
       }
     },
+    "%lld time fixes are waiting for review.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time fix is waiting for review."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time fixes are waiting for review."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld corrección de tiempo espera revisión."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld correcciones de tiempo esperan revisión."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld changes aren’t published": {
       "localizations": {
         "es": {
@@ -1161,6 +1201,16 @@
         }
       }
     },
+    "1 time fix is waiting for review.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 corrección de tiempo espera revisión."
+          }
+        }
+      }
+    },
     "1 change isn’t published": {
       "localizations": {
         "es": {
@@ -1451,6 +1501,16 @@
         }
       }
     },
+    "A time fix for these times is already waiting. You’ll see the decision under Your time fixes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay una corrección pendiente para estas horas. Verás la decisión en Tus correcciones de tiempo."
+          }
+        }
+      }
+    },
     "A code can’t be made for them right now.": {
       "localizations": {
         "es": {
@@ -1607,6 +1667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un turno, o parte de uno, que no se registró"
+          }
+        }
+      }
+    },
+    "Add time that didn’t get recorded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade tiempo que no se registró"
           }
         }
       }
@@ -2592,12 +2662,32 @@
         }
       }
     },
+    "Fix the times on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir las horas del %@"
+          }
+        }
+      }
+    },
     "Ask to change these times": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pedir cambio de horas"
+          }
+        }
+      }
+    },
+    "Fix these times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir estas horas"
           }
         }
       }
@@ -3492,6 +3582,16 @@
         }
       }
     },
+    "Say what happened, for example that you forgot to clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di lo que pasó, por ejemplo, que se te olvidó ponchar la salida."
+          }
+        }
+      }
+    },
     "Choose Confirm this week. It tells your manager you saw this version.": {
       "localizations": {
         "es": {
@@ -3528,6 +3628,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elige Enviar para revisión. Tu tiempo se queda como está registrado hasta que tu gerente apruebe el cambio."
+          }
+        }
+      }
+    },
+    "Choose Send for review. Your time stays as recorded until your manager approves the time fix.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Enviar para revisión. Tu tiempo se queda como está registrado hasta que tu gerente apruebe la corrección."
           }
         }
       }
@@ -7412,6 +7522,16 @@
         }
       }
     },
+    "NEVORA didn’t confirm it yet. Check Your time fixes before sending again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA todavía no lo confirmó. Revisa Tus correcciones de tiempo antes de enviar de nuevo."
+          }
+        }
+      }
+    },
     "NEVORA didn’t confirm the save yet. Pull to refresh before saving again.": {
       "localizations": {
         "es": {
@@ -7988,6 +8108,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No hay tiempo registrado esta semana"
+          }
+        }
+      }
+    },
+    "Hours show up here after people clock in on the Clocker.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las horas aparecen aquí cuando el equipo poncha la entrada en el Clocker."
           }
         }
       }
@@ -8952,6 +9082,16 @@
         }
       }
     },
+    "For time that wasn’t recorded, choose Fix my time on Home or Time. For a wrong punch, open Time, choose the punch, then Fix these times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para tiempo que no se registró, elige Corregir mi tiempo en Inicio o en Tiempo. Para un ponche equivocado, abre Tiempo, elige el ponche y luego Corregir estas horas."
+          }
+        }
+      }
+    },
     "Open shift": {
       "localizations": {
         "es": {
@@ -9678,6 +9818,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perfil y ajustes"
+          }
+        }
+      }
+    },
+    "Your profile": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu perfil"
           }
         }
       }
@@ -12342,6 +12492,16 @@
         }
       }
     },
+    "That shift is still running. You can fix its times after you clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese turno sigue en curso. Puedes corregir sus horas después de ponchar la salida."
+          }
+        }
+      }
+    },
     "That time overlaps other recorded time.": {
       "localizations": {
         "es": {
@@ -14222,6 +14382,16 @@
         }
       }
     },
+    "To fix these times, talk to your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para corregir estas horas, habla con tu gerente."
+          }
+        }
+      }
+    },
     "To get them, open Settings, tap Notifications, then turn on Allow Notifications.": {
       "localizations": {
         "es": {
@@ -15802,12 +15972,32 @@
         }
       }
     },
+    "You can ask for another time fix after your manager decides.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes pedir otra corrección de tiempo cuando tu gerente decida."
+          }
+        }
+      }
+    },
     "You can ask to change these times after you clock out.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Puedes pedir un cambio de horas después de ponchar la salida."
+          }
+        }
+      }
+    },
+    "You can fix these times after you clock out.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes corregir estas horas después de ponchar la salida."
           }
         }
       }
@@ -16142,12 +16332,42 @@
         }
       }
     },
+    "Your time fixes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus correcciones de tiempo"
+          }
+        }
+      }
+    },
     "Your company": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu empresa"
+          }
+        }
+      }
+    },
+    "This iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone"
+          }
+        }
+      }
+    },
+    "Your work": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu trabajo"
           }
         }
       }
@@ -16318,6 +16538,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu gerente la revisa. La decisión aparece en Tus solicitudes de cambio."
+          }
+        }
+      }
+    },
+    "Your manager reviews it. The decision shows under Your time fixes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu gerente la revisa. La decisión aparece en Tus correcciones de tiempo."
           }
         }
       }
@@ -21072,6 +21302,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Si falta un ponche, abre Tiempo y elige Añadir tiempo no registrado. Si uno está mal, elige ese ponche."
+          }
+        }
+      }
+    },
+    "If a punch is missing, open Time and choose Fix my time. If one is wrong, choose that punch.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si falta un ponche, abre Tiempo y elige Corregir mi tiempo. Si uno está mal, elige ese ponche."
           }
         }
       }

@@ -18,7 +18,7 @@ struct ScheduleView: View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar(help: "confirm")
+                    HeroTopBar(profile: true, help: "confirm")
                     HeroTitle(title: Text("Schedule"), reserveSub: true).padding(.top, 10)
                 } content: {
                     if let error = store.lastError { ScheduleProblem(error: error, drawing: true) { await store.start() } } else { WeekSkeleton() }
@@ -136,7 +136,7 @@ struct WeekPage: View {
     var body: some View {
         let state = store.week(weekStart)
         HeroScreen(refresh: { await store.show(weekStart); await openShifts?.load() }) {
-            HeroTopBar(help: "confirm")
+            HeroTopBar(profile: true, help: "confirm")
             HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             weekCard(state.value).padding(.top, 16)
         } content: {
