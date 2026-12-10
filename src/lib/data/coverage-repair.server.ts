@@ -73,19 +73,30 @@ export function deriveCoverageRepair(source: GenerationSource, supplied: Coverag
   return { status, locator: currentLocator, block, targets, location, position: facts.positions.find(p => p.id === currentLocator.positionId), designatedLead, candidates, sourceVersion: sourceVersion(source), workspaceId: facts.workspace.id };
 }
 
-function rankForPeriod(facts: SchedulingSourceFacts, locator: CoveragePeriod, location: ReturnType<typeof coverageLocation>, designatedLead: boolean) {
+function coverageLedgerByEmployee(ledger: SchedulingSourceFacts['ledger']) {
+  const byEmployee = new Map<string, SchedulingSourceFacts['ledger']>();
+  for (const shift of ledger) {
+    const rows = byEmployee.get(shift.employeeId) ?? [];
+    rows.push(shift);
+    byEmployee.set(shift.employeeId, rows);
+  }
+  return byEmployee;
+}
+
+function rankForPeriod(facts: SchedulingSourceFacts, locator: CoveragePeriod, location: ReturnType<typeof coverageLocation>, designatedLead: boolean, byEmployee?: ReturnType<typeof coverageLedgerByEmployee>) {
   const inputs = facts.employees.map(employee => {
+    const employeeLedger = byEmployee ? byEmployee.get(employee.id) ?? [] : facts.ledger.filter(shift => shift.employeeId === employee.id);
     let priorUnderTargetWeeks = 0;
     if (employee.targetWeeklyHours !== undefined) for (let i = 1; i <= 3; i++) {
       const week = addDays(locator.weekStart, -i * 7);
-      const minutes = facts.ledger.filter(s => s.employeeId === employee.id && !s.isCalloutApproved).reduce((sum, s) => sum + minutesInWorkweek(shiftPeriod(s), week), 0);
+      const minutes = employeeLedger.filter(s => !s.isCalloutApproved).reduce((sum, s) => sum + minutesInWorkweek(shiftPeriod(s), week), 0);
       if (minutes >= employee.targetWeeklyHours * 60) break;
       priorUnderTargetWeeks++;
     }
     return { employeeName: `${employee.firstName} ${employee.lastName}`, role: employee.role, primaryLocationId: employee.primaryLocationId, priorUnderTargetWeeks,
       rules: { candidate: { employeeId: employee.id, locationId: locator.locationId, date: locator.date, startTime: locator.startTime, endTime: locator.endTime, positionId: locator.positionId, isDesignatedLead: designatedLead },
         workspace: facts.workspace, location, position: facts.positions.find(p => p.id === locator.positionId), employee,
-        existingShifts: facts.ledger, availability: employee.availability, weeklyAvailability: employee.weeklyAvailability,
+        existingShifts: byEmployee ? employeeLedger : facts.ledger, availability: employee.availability, weeklyAvailability: employee.weeklyAvailability,
         managementRestrictions: employee.managementRestrictions,
         availabilityExceptions: employee.availabilityExceptions, approvedTimeOff: employee.approvedTimeOff, operationalProfile: employee.operationalProfile, policy: facts.policy } };
   });
@@ -333,6 +344,7 @@ export async function readScopedCoverageWeek(proof: SessionMutationProof, weekSt
   return scopedCoverageRead(proof, undefined, (source, locationIds, workspaceId) => {
     const facts = coverageFacts(source, weekStart, workspaceId);
     const today = businessDate(new Date(), facts.workspace.timeZone);
+    const byEmployee = coverageLedgerByEmployee(facts.ledger);
     const gaps = coverageHealth(facts, weekStart, locationIds).coverageBlocks
       .filter(block => !block.covered && block.gap !== null && block.requiresLead !== null && block.date >= today)
       .map(block => {
@@ -340,7 +352,7 @@ export async function readScopedCoverageWeek(proof: SessionMutationProof, weekSt
         const position = block.positionCoverage.find(p => p.missing > 0);
         const period = {weekStart, locationId: block.locationId, date: block.date, startTime: block.startTime, endTime: block.endTime, positionId: position?.positionId};
         let candidates: ReturnType<typeof rankForPeriod> = [];
-        try { candidates = safeCandidates(facts, block.locationId, rankForPeriod(facts, period, coverageLocation(facts, period), needsLead)); }
+        try { candidates = safeCandidates(facts, block.locationId, rankForPeriod(facts, period, coverageLocation(facts, period), needsLead, byEmployee)); }
         catch (error) { if (!(error instanceof CoverageRepairConflictError)) throw error; }
         const location = facts.locations.find(l => l.id === block.locationId);
         return { key: block.key, locationId: block.locationId, locationName: location?.name ?? block.locationName, date: block.date,

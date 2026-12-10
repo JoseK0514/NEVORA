@@ -45,6 +45,9 @@ export const POST = (request: Request, { params }: Params) => withNativeOwner(re
   const before = await readOperationalEmployeeProfile(proof, employeeId);
   if (before.state !== 'ready') return nativeFailure(before.reason === 'access_denied' ? 'not_found' : 'unavailable', before.reason === 'access_denied' ? 404 : 503);
   const current = before.data.profile;
+  if (current.id === proof.employee.id && edit.person.email !== (current.email?.trim() ?? null)) {
+    return nativeJson({ apiVersion: NATIVE_API_VERSION, state: 'invalid', reason: 'use_account_email' }, 400);
+  }
   const details = await saveEmployeeCoreAccessProfile(proof, {
     operationId: edit.operationId, employeeId, expectedEmployeeUpdatedAt: edit.expectedVersion,
     profile: { firstName: edit.person.firstName, lastName: edit.person.lastName, phone: edit.person.phone, email: edit.person.email,

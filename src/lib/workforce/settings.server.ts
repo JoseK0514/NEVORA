@@ -68,6 +68,22 @@ export async function readWorkforceSettings(proof: SessionMutationProof, executo
   };
 }
 
+/** Read the immutable revision the phone edited, so retries rebuild the same canonical command. */
+export async function readOwnerPtoPolicyBasis(proof:SessionMutationProof, code:string, revision:number, executor:SqlExecutor=neonNotificationExecutor()){
+  const workspace=await getWorkspace(executor);
+  const guards=workforceSessionGuards(proof,workspace,true);
+  const rows=await readTransaction(executor,[
+    ...guards,
+    {text:`SELECT basis.earned_minutes_per_100_hours AS "earnedMinutesPer100Hours",
+      basis.carryover_cap_minutes AS "carryoverCapMinutes"
+      FROM pto_policies_current policy LEFT JOIN pto_policy_revisions basis
+      ON basis.workspace_id=policy.workspace_id AND basis.code=policy.code AND basis.revision=$3
+      WHERE policy.workspace_id=$1 AND policy.code=$2`,values:[workspace.id,code,revision]},
+    ...guards.slice(-2),
+  ]);
+  return rows[guards.length]?.[0] as {earnedMinutesPer100Hours:number|null;carryoverCapMinutes:number|null}|undefined;
+}
+
 /** An employee can see their own balance. Company Owners can audit another account. */
 export async function readPtoAccount(proof: SessionMutationProof, employeeId = proof.employee.id, executor: SqlExecutor = neonNotificationExecutor()) {
   const workspace = await getWorkspace(executor);

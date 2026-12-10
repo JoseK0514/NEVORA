@@ -12,12 +12,13 @@ import { readEmployeePlanning } from '../../lib/data/employee-planning.server';
 import { createTimeOffRequest, listEmployeeTimeOffRequests, listWorkforceLeave, reviewTimeOffRequest } from '../../lib/data/requests';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
-import { applyWorkforceCommand, readPtoAccount, readWorkforceSettings } from '../../lib/workforce/settings.server';
+import { applyWorkforceCommand, readOwnerPtoPolicyBasis, readPtoAccount, readWorkforceSettings } from '../../lib/workforce/settings.server';
 import { GET, POST } from '../../app/api/workforce/[resource]/[[...selector]]/route';
 import { requireSessionMutationProof } from '../../lib/auth/session';
 import * as actualExecutor from '../../lib/data/sql-executor' with { rstest: 'importActual' };
 import { neonNotificationExecutor } from '../../lib/data/sql-executor';
 import { companyAccessFixture } from './company-access-fixture';
+import { policyCommand } from '../../lib/native-api/owner-policies';
 
 rs.mock('server-only', () => ({}));
 rs.mock('../../lib/auth/session', () => ({ requireSessionMutationProof: rs.fn() }));
@@ -356,4 +357,23 @@ it('lets the sole Owner record scheduling unavailability without creating leave 
   }, f.db.executor)).toMatchObject({ changed: true });
   expect(await f.q('SELECT id FROM time_off_requests')).toEqual([]);
   expect(await f.q('SELECT id FROM pto_ledger')).toEqual([]);
+});
+
+it('replays a native PTO edit after the web changes the non-editable policy fields', async () => {
+  const settings = { kind:'PTO_POLICY', code:'VACATION', label:'Vacation', enabled:true,
+    fullDayMinutes:480, earnedMinutesPer100Hours:0, carryoverCapMinutes:0 };
+  const web = (expectedRevision:number, change = {}) =>
+    applyWorkforceCommand(f.owner, {...settings, ...change, expectedRevision, operationId:randomUUID()}, f.db.executor);
+  expect(await web(0)).toMatchObject({state:'saved', receipt:{revision:1}});
+  const phone = { operationId:randomUUID(), code:'VACATION', label:'Fictional annual leave', enabled:true, fullDayMinutes:420, expectedRevision:1 };
+  const command = async () => {
+    const basis = await readOwnerPtoPolicyBasis(f.owner, phone.code, phone.expectedRevision, f.db.executor);
+    if (basis?.earnedMinutesPer100Hours == null || basis.carryoverCapMinutes == null) throw Error('Policy revision unavailable');
+    return policyCommand(phone, {earnedMinutesPer100Hours:basis.earnedMinutesPer100Hours,carryoverCapMinutes:basis.carryoverCapMinutes});
+  };
+  const saved = await applyWorkforceCommand(f.owner, await command(), f.db.executor);
+  expect(saved).toMatchObject({state:'saved', receipt:{revision:2}});
+  expect(await web(2, {earnedMinutesPer100Hours:10, carryoverCapMinutes:240})).toMatchObject({state:'saved', receipt:{revision:3}});
+  expect(await applyWorkforceCommand(f.owner, await command(), f.db.executor)).toEqual(saved);
+  expect((await readWorkforceSettings(f.owner,f.db.executor)).policies).toMatchObject([{revision:3,earnedMinutesPer100Hours:10,carryoverCapMinutes:240}]);
 });

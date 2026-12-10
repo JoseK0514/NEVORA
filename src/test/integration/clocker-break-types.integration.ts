@@ -73,3 +73,20 @@ it('a silently suppressed settings audit cannot commit a catalog edit',async()=>
  expect(await listBreakTypes(f.owner,f.db.executor)).toEqual([row]);
  expect(await f.q('SELECT version FROM clocker_break_type_events')).toEqual([{version:1}]);
 });
+
+it('replays the original native break-type receipt after another revision is saved',async()=>{
+ const add={...input,expectedVersion:0,operationId:'c1d26887-6b0c-46d2-be68-0a3cf93da2dd'};
+ const created=await saveBreakType(f.owner,add,f.db.executor);
+ await saveBreakType(f.owner,{...input,id:created.id,expectedVersion:1,targetMinutes:20},f.db.executor);
+ expect(await saveBreakType(f.owner,add,f.db.executor)).toEqual(created);
+ await expect(saveBreakType(f.owner,{...add,targetMinutes:25},f.db.executor)).rejects.toMatchObject({code:'STALE'});
+ await expect(saveBreakType(f.owner,{...add,operationId:'38db53fd-f4af-4dba-a1a1-daa773dc7937'},f.db.executor)).rejects.toMatchObject({code:'DUPLICATE'});
+ expect(await f.q('SELECT version FROM clocker_break_type_events ORDER BY version')).toEqual([{version:1},{version:2}]);
+});
+
+it('commits concurrent retries with the same native break-type operation only once',async()=>{
+ const add={...input,expectedVersion:0,operationId:'a3c13dff-b1ea-43b8-9399-0768602b0da5'};
+ const [first,again]=await Promise.all([saveBreakType(f.owner,add,f.db.executor),saveBreakType(f.owner,add,f.db.executor)]);
+ expect(again).toEqual(first);
+ expect(await f.q('SELECT version FROM clocker_break_type_events')).toEqual([{version:1}]);
+});

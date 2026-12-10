@@ -1,10 +1,10 @@
-import { validateBreakType, type BreakType, type BreakTypeInput } from '@/lib/clocker/break-types';
+import { validateBreakType, type BreakTypeInput } from '@/lib/clocker/break-types';
 
 /**
  * Breaks and time off for the Owner's iPhone (Dec 10, 2026): the break types Clocker offers (GET/POST
  * /owner/break-types) and the time-off policies (GET/POST /owner/time-off/policies), on the web's own services. The
  * phone edits a policy's name, full-day hours and on/off; its earn rate and carryover cap stay as the web set them and
- * are copied from the current policy on the server, never from the phone.
+ * are copied from the named policy revision on the server, never from the phone.
  */
 
 export type Reply = { status: number; body: Record<string, unknown> };
@@ -30,22 +30,6 @@ export function parseBreakTypeWrite(input: unknown): BreakTypeWrite | null {
   let settings: BreakTypeInput;
   try { settings = validateBreakType({ name: input.name, category: input.category, targetMinutes: input.targetMinutes, active: input.active }); } catch { return null; }
   return { operationId: input.operationId.toLowerCase(), id, expectedVersion: input.expectedVersion, settings };
-}
-
-const sameSettings = (row: BreakType, s: BreakTypeInput) =>
-  row.name === s.name && row.category === s.category && row.targetMinutes === s.targetMinutes && row.active === s.active;
-
-/**
- * The break-type service keeps no operation receipts, so a retry after a lost answer is judged by value: the write
- * landed if the type now reads exactly as asked at the version that write would have made. Otherwise a duplicate name
- * is refused and a stale version is changed.
- */
-export function judgeBreakTypeRetry(write: BreakTypeWrite, code: 'DUPLICATE' | 'STALE', current: BreakType[]): Reply {
-  const landed = write.id === null
-    ? current.find(row => row.version === 1 && sameSettings(row, write.settings))
-    : current.find(row => row.id === write.id && row.version === write.expectedVersion + 1 && sameSettings(row, write.settings));
-  if (landed) return reply(200, { state: 'done', breakType: landed });
-  return code === 'DUPLICATE' ? reply(422, { state: 'refused', reason: 'duplicate_name' }) : reply(409, { state: 'changed', reason: 'conflict' });
 }
 
 // MARK: Time-off policies
@@ -74,11 +58,11 @@ export function parsePolicyWrite(input: unknown): PolicyCommandInput | null {
   return { operationId: operationId.toLowerCase(), code, expectedRevision, label: label.trim(), enabled, fullDayMinutes };
 }
 
-/** The web's PTO_POLICY command, with the earn rate and carryover cap of the policy as it stands now. */
-export function policyCommand(write: PolicyCommandInput, current: PtoPolicyRow) {
+/** The web's PTO_POLICY command, with the earn rate and carryover cap from the revision the Owner edited. */
+export function policyCommand(write: PolicyCommandInput, basis: Pick<PtoPolicyRow, 'earnedMinutesPer100Hours' | 'carryoverCapMinutes'>) {
   return { kind: 'PTO_POLICY' as const, operationId: write.operationId, code: write.code, label: write.label, enabled: write.enabled,
-    fullDayMinutes: write.fullDayMinutes, earnedMinutesPer100Hours: current.earnedMinutesPer100Hours,
-    carryoverCapMinutes: current.carryoverCapMinutes, expectedRevision: write.expectedRevision };
+    fullDayMinutes: write.fullDayMinutes, earnedMinutesPer100Hours: basis.earnedMinutesPer100Hours,
+    carryoverCapMinutes: basis.carryoverCapMinutes, expectedRevision: write.expectedRevision };
 }
 
 type Outcome = { state: 'saved'; receipt: { revision?: number } } | { state: 'conflict' | 'invalid' | 'unknown' } | { state: 'review_required'; reasons: string[] };

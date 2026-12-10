@@ -76,6 +76,14 @@ describe("coverage preference ranking uses the shared eligibility engine", () =>
         candidate("B", "Luis", 32, 40, 3),
       ]).map((item) => item.employeeId),
     ).toEqual(["A", "B"]));
+  it("counts shared unkeyed assignments once per employee when comparing target completion", () => {
+    const ana = candidate("A", "Ana", 30, 40);
+    const luis = candidate("B", "Luis", 18, 20);
+    const shared = [...ana.rules.existingShifts, ...luis.rules.existingShifts];
+    ana.rules.existingShifts = shared;
+    luis.rules.existingShifts = shared;
+    expect(rankCoverageCandidates([ana, luis]).map(item => item.employeeId)).toEqual(["A", "B"]);
+  });
   it("retains employees without a target behind eligible employees needing hours", () =>
     expect(
       rankCoverageCandidates([

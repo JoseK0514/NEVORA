@@ -1,5 +1,5 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { ClockerOwnerProof } from './devices.server';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { neonNotificationExecutor } from '../data/notification-transactions';
@@ -43,32 +43,62 @@ export async function listBreakTypes(proof:ClockerOwnerProof,executor:SqlExecuto
   return result.at(-1) as BreakType[];
  }catch(error){return normalize(error);}
 }
+type BreakTypeCommand = BreakTypeInput & {id?:string;expectedVersion:number;operationId?:string};
+
+async function readBreakTypeReceipt(executor:SqlExecutor, proof:ClockerOwnerProof, workspace:Awaited<ReturnType<typeof getWorkspace>>, eventId:string, input:BreakTypeCommand, settings:BreakTypeInput):Promise<BreakType|undefined>{
+ const result=await executor.transaction([
+  ...workspaceReadGuard(workspace),...ownerGuards(proof,workspace.id),
+  s(`SELECT e.settings FROM clocker_break_type_events e JOIN clocker_break_types t ON t.id=e.break_type_id
+    WHERE e.id=$1 AND e.actor_employee_id=$2 AND t.workspace_id=$3`,[eventId,proof.employeeId,workspace.id]),
+  ownerAssertion(proof,workspace.id),
+ ]);
+ const saved=(result.at(-2)?.[0] as {settings:BreakType}|undefined)?.settings;
+ if(!saved)return undefined;
+ if((input.id!==undefined && saved.id!==input.id)||saved.version!==input.expectedVersion+1||
+    saved.name!==settings.name||saved.category!==settings.category||saved.targetMinutes!==settings.targetMinutes||saved.active!==settings.active)
+  throw new BreakTypeError('STALE');
+ return saved;
+}
 /** Owner-only catalog revision with optimistic version and audit-event checks.
  * targetMinutes is a reference duration; saving a type does not classify payroll
  * break treatment or rewrite snapshots already captured on recorded breaks. */
-export async function saveBreakType(proof:ClockerOwnerProof,input:BreakTypeInput & {id?:string;expectedVersion:number},executor:SqlExecutor=neonNotificationExecutor()):Promise<BreakType>{
+export async function saveBreakType(proof:ClockerOwnerProof,input:BreakTypeCommand,executor:SqlExecutor=neonNotificationExecutor()):Promise<BreakType>{
  let settings:BreakTypeInput;
  try{settings=validateBreakType({name:input?.name,category:input?.category,targetMinutes:input?.targetMinutes,active:input?.active});}
  catch{throw new BreakTypeError('INVALID');}
  if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0||input.expectedVersion>=2147483647||
     (input.id===undefined?input.expectedVersion!==0:typeof input.id!=='string'||!input.id||input.id.length>128||input.expectedVersion<1))throw new BreakTypeError('INVALID');
- const id=input.id??randomUUID(),eventId=randomUUID();
+ if(input.operationId!==undefined&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(input.operationId))throw new BreakTypeError('INVALID');
+ const id=input.id??randomUUID();
  try{
   const workspace=await getWorkspace(executor);
-  const result=await executor.transaction([
-   ...workspaceReadGuard(workspace),...ownerGuards(proof,workspace.id),
-   ...(input.id?[s('SELECT id FROM clocker_break_types WHERE id=$1 AND workspace_id=$2 FOR UPDATE',[id,workspace.id]),
-    s("SELECT (CASE WHEN EXISTS(SELECT 1 FROM clocker_break_types WHERE id=$1 AND workspace_id=$2 AND version=$3) THEN '1' ELSE 'clocker_break_STALE' END)::integer",[id,workspace.id,input.expectedVersion])]:[]),
-   input.id?s(`UPDATE clocker_break_types SET name=$1,category=$2,target_minutes=$3,active=$4,version=version+1,updated_by=$5,updated_at=clock_timestamp() WHERE id=$6 AND workspace_id=$7`,[settings.name,settings.category,settings.targetMinutes,settings.active,proof.employeeId,id,workspace.id])
-    :s('INSERT INTO clocker_break_types(id,workspace_id,name,category,target_minutes,active,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$7)',[id,workspace.id,settings.name,settings.category,settings.targetMinutes,settings.active,proof.employeeId]),
-   s(`INSERT INTO clocker_break_type_events(id,break_type_id,version,actor_employee_id,settings)
-     SELECT $1,id,version,$2,jsonb_build_object('id',id,'name',name,'category',category,'targetMinutes',target_minutes,'active',active,'version',version)
-     FROM clocker_break_types WHERE id=$3 AND workspace_id=$4`,[eventId,proof.employeeId,id,workspace.id]),
-   s("SELECT (CASE WHEN EXISTS(SELECT 1 FROM clocker_break_type_events WHERE id=$1 AND break_type_id=$2 AND version=$3) THEN '1' ELSE 'clocker_break_audit_missing' END)::integer",[eventId,id,input.expectedVersion+1]),
-   ownerAssertion(proof,workspace.id),
-   s(`SELECT ${fields} FROM clocker_break_types WHERE id=$1 AND workspace_id=$2`,[id,workspace.id]),
-  ]);
-  const row=result.at(-1)?.[0] as BreakType|undefined;
-  if(!row)throw new BreakTypeError('UNAVAILABLE');return row;
+  // The append-only audit event is also the native receipt. Keep the web's existing event identity.
+  const eventId=input.operationId
+   ?createHash('sha256').update(JSON.stringify(['NEVORA break type v1',workspace.id,proof.employeeId,input.operationId])).digest('hex').slice(0,32)
+   :randomUUID();
+  const replay=()=>readBreakTypeReceipt(executor,proof,workspace,eventId,input,settings);
+  const prior=input.operationId?await replay():undefined;
+  if(prior)return prior;
+  try{
+   const result=await executor.transaction([
+    ...workspaceReadGuard(workspace),...ownerGuards(proof,workspace.id),
+    ...(input.id?[s('SELECT id FROM clocker_break_types WHERE id=$1 AND workspace_id=$2 FOR UPDATE',[id,workspace.id]),
+     s("SELECT (CASE WHEN EXISTS(SELECT 1 FROM clocker_break_types WHERE id=$1 AND workspace_id=$2 AND version=$3) THEN '1' ELSE 'clocker_break_STALE' END)::integer",[id,workspace.id,input.expectedVersion])]:[]),
+    input.id?s(`UPDATE clocker_break_types SET name=$1,category=$2,target_minutes=$3,active=$4,version=version+1,updated_by=$5,updated_at=clock_timestamp() WHERE id=$6 AND workspace_id=$7`,[settings.name,settings.category,settings.targetMinutes,settings.active,proof.employeeId,id,workspace.id])
+     :s('INSERT INTO clocker_break_types(id,workspace_id,name,category,target_minutes,active,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$7)',[id,workspace.id,settings.name,settings.category,settings.targetMinutes,settings.active,proof.employeeId]),
+    s(`INSERT INTO clocker_break_type_events(id,break_type_id,version,actor_employee_id,settings)
+      SELECT $1,id,version,$2,jsonb_build_object('id',id,'name',name,'category',category,'targetMinutes',target_minutes,'active',active,'version',version)
+      FROM clocker_break_types WHERE id=$3 AND workspace_id=$4`,[eventId,proof.employeeId,id,workspace.id]),
+    s("SELECT (CASE WHEN EXISTS(SELECT 1 FROM clocker_break_type_events WHERE id=$1 AND break_type_id=$2 AND version=$3) THEN '1' ELSE 'clocker_break_audit_missing' END)::integer",[eventId,id,input.expectedVersion+1]),
+    ownerAssertion(proof,workspace.id),
+    s(`SELECT ${fields} FROM clocker_break_types WHERE id=$1 AND workspace_id=$2`,[id,workspace.id]),
+   ]);
+   const row=result.at(-1)?.[0] as BreakType|undefined;
+   if(!row)throw new BreakTypeError('UNAVAILABLE');return row;
+  }catch(error){
+   const committed=input.operationId?await replay():undefined;
+   if(committed)return committed;
+   throw error;
+  }
  }catch(error){return normalize(error);}
 }

@@ -1,10 +1,10 @@
 import 'server-only';
 import { BreakTypeError, listBreakTypes, saveBreakType } from '@/lib/clocker/break-types.server';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
-import { applyWorkforceCommand, readWorkforceSettings } from '@/lib/workforce/settings.server';
+import { applyWorkforceCommand, readOwnerPtoPolicyBasis, readWorkforceSettings } from '@/lib/workforce/settings.server';
 import { moduleEnabled } from '@/lib/workspace-presentation/current.server';
 import {
-  judgeBreakTypeRetry, parseBreakTypeWrite, parsePolicyWrite, policyCommand, policyReply, projectPolicy,
+  parseBreakTypeWrite, parsePolicyWrite, policyCommand, policyReply, projectPolicy,
   type PtoPolicyRow, type Reply,
 } from './owner-policies';
 
@@ -40,14 +40,11 @@ export async function writeOwnerBreakType(proof: SessionMutationProof, body: unk
   if (!write) return { status: 400, body: { state: 'invalid' } };
   try {
     if (!(await moduleEnabled('breaks'))) return off();
-    const saved = await saveBreakType(owner(proof), { ...write.settings, ...(write.id ? { id: write.id } : {}), expectedVersion: write.expectedVersion });
+    const saved = await saveBreakType(owner(proof), { ...write.settings, ...(write.id ? { id: write.id } : {}), expectedVersion: write.expectedVersion, operationId: write.operationId });
     return { status: 200, body: { state: 'done', breakType: saved } };
   } catch (error) {
-    if (error instanceof BreakTypeError && (error.code === 'DUPLICATE' || error.code === 'STALE')) {
-      try { return judgeBreakTypeRetry(write, error.code, await listBreakTypes(owner(proof))); }
-      catch (read) { return breakFailure(read); }
-    }
-    // The transaction's result can't be known; sending the same body again is judged by value above.
+    if (error instanceof BreakTypeError && error.code === 'DUPLICATE') return { status: 422, body: { state: 'refused', reason: 'duplicate_name' } };
+    if (error instanceof BreakTypeError && error.code === 'STALE') return { status: 409, body: { state: 'changed', reason: 'conflict' } };
     if (error instanceof BreakTypeError && error.code === 'UNAVAILABLE') return { status: 202, body: { state: 'unknown' } };
     return breakFailure(error);
   }
@@ -67,8 +64,10 @@ export async function writeOwnerPolicy(proof: SessionMutationProof, body: unknow
   if (!write) return { status: 400, body: { state: 'invalid' } };
   if (proof.employee.role !== 'OWNER') return { status: 403, body: { state: 'denied' } };
   try {
-    const current = ((await readWorkforceSettings(proof)).policies as PtoPolicyRow[]).find(p => p.code === write.code);
-    if (!current) return { status: 404, body: { state: 'not_found' } };
-    return policyReply(await applyWorkforceCommand(proof, policyCommand(write, current)));
+    const basis = await readOwnerPtoPolicyBasis(proof, write.code, write.expectedRevision);
+    if (!basis) return { status: 404, body: { state: 'not_found' } };
+    const { earnedMinutesPer100Hours, carryoverCapMinutes } = basis;
+    if (earnedMinutesPer100Hours === null || carryoverCapMinutes === null) return policyReply({ state: 'conflict' });
+    return policyReply(await applyWorkforceCommand(proof, policyCommand(write, { earnedMinutesPer100Hours, carryoverCapMinutes })));
   } catch { return { status: 503, body: { state: 'unavailable' } }; }
 }

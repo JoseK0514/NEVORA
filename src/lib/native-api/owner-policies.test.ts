@@ -1,6 +1,5 @@
 import { expect, it } from '@rstest/core';
-import type { BreakType } from '@/lib/clocker/break-types';
-import { judgeBreakTypeRetry, parseBreakTypeWrite, parsePolicyWrite, policyCommand, policyReply, projectPolicy } from './owner-policies';
+import { parseBreakTypeWrite, parsePolicyWrite, policyCommand, policyReply, projectPolicy } from './owner-policies';
 
 const op = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const write = { operationId: op.toUpperCase(), id: null, expectedVersion: 0, name: '  Lunch ', category: 'MEAL', targetMinutes: 30, active: true };
@@ -17,18 +16,6 @@ it('reads a break type write exactly, adding with version 0 and editing at a ver
   expect(parseBreakTypeWrite({ ...write, operationId: 'nope' })).toBeNull();
   const { operationId: _, ...missing } = write;
   expect(parseBreakTypeWrite(missing)).toBeNull();
-});
-
-it('judges a retried break type by value, since the service keeps no receipt', () => {
-  const lunch: BreakType = { id: 'bt-9', name: 'Lunch', category: 'MEAL', targetMinutes: 30, active: true, version: 1 };
-  const create = parseBreakTypeWrite(write)!;
-  expect(judgeBreakTypeRetry(create, 'DUPLICATE', [lunch])).toEqual({ status: 200, body: { state: 'done', breakType: lunch } });
-  expect(judgeBreakTypeRetry(create, 'DUPLICATE', [{ ...lunch, targetMinutes: 45 }])).toEqual({ status: 422, body: { state: 'refused', reason: 'duplicate_name' } });
-  expect(judgeBreakTypeRetry(create, 'DUPLICATE', [{ ...lunch, version: 2 }]).status).toBe(422);
-  const edit = parseBreakTypeWrite({ ...write, id: 'bt-9', expectedVersion: 1 })!;
-  expect(judgeBreakTypeRetry(edit, 'STALE', [{ ...lunch, version: 2 }]).body.state).toBe('done');
-  expect(judgeBreakTypeRetry(edit, 'STALE', [{ ...lunch, version: 3 }])).toEqual({ status: 409, body: { state: 'changed', reason: 'conflict' } });
-  expect(judgeBreakTypeRetry(edit, 'STALE', [{ ...lunch, version: 2, active: false }]).status).toBe(409);
 });
 
 const policy = { id: 'p-1', code: 'VACATION', revision: 4, label: 'Vacation', enabled: true, fullDayMinutes: 480, earnedMinutesPer100Hours: 500, carryoverCapMinutes: 2400 };
