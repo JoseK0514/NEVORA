@@ -257,6 +257,8 @@ struct OwnerDecisionSheet: View {
     /// The person's shifts during a time-off request, read from the schedule before the Owner approves.
     enum Conflicts: Equatable {
         case checking, none, shifts([OwnerShift], places: [String: String]), unclear, unavailable
+        /// No shifts in the weeks checked, but the request runs past them.
+        case noneChecked(weeks: Int)
     }
 
     var body: some View {
@@ -321,7 +323,8 @@ struct OwnerDecisionSheet: View {
         guard let shifts = TimeOffConflicts.shifts(for: request, in: weeks) else { return .unclear }
         var places: [String: String] = [:]
         for week in weeks { for location in week.locations { places[location.id] = location.name } }
-        return shifts.isEmpty ? .none : .shifts(shifts, places: places)
+        if shifts.isEmpty { return TimeOffConflicts.fitsCheck(request) ? .none : .noneChecked(weeks: mondays.count) }
+        return .shifts(shifts, places: places)
     }
 
     private func conflictTitle(_ count: Int) -> Text {
@@ -352,6 +355,10 @@ struct OwnerDecisionSheet: View {
                 .card(padding: 0)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("owner.decision.conflicts")
+        case .noneChecked(let weeks):
+            InsetNote(icon: "warning", tone: .warning, title: Text("No shifts in the first \(weeks) weeks of this time off."),
+                      detail: Text("Check the later weeks on Schedule before you approve."))
+                .card(padding: 0).accessibilityElement(children: .combine).accessibilityIdentifier("owner.decision.conflicts.partial")
         case .unclear:
             InsetNote(icon: "warning", tone: .warning, title: Text("More than one person is named \(item.employeeName), so their shifts aren’t shown here."))
                 .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.unclear")

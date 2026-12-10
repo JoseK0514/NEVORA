@@ -55,6 +55,8 @@ public struct OutsideApprover: Sendable {
     /// Time off goes ahead only when the Owner's schedule shows it lands on no shift.
     func timeOffClear(_ item: OwnerTimeOff) async -> Bool {
         let client = client
+        // A request longer than the check goes to the app: "no shifts" must hold for every day of it.
+        guard TimeOffConflicts.fitsCheck(item) else { return false }
         let mondays = TimeOffConflicts.weeks(for: item)
         guard !mondays.isEmpty else { return false }
         var weeks: [OwnerWeek] = []

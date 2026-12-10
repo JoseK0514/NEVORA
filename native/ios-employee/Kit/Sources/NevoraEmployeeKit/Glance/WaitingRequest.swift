@@ -80,6 +80,6 @@ public enum OutsideApproval: Equatable, Sendable {
     /// Time off approved from outside the app only when the Owner's schedule shows it lands on no shift. A conflict, or
     /// a name two people share, sends it to the app, where the Owner sees which shifts.
     public static func timeOffClear(_ request: OwnerTimeOff, weeks: [OwnerWeek]) -> Bool {
-        TimeOffConflicts.shifts(for: request, in: weeks) == []
+        TimeOffConflicts.covered(request, by: weeks) && TimeOffConflicts.shifts(for: request, in: weeks) == []
     }
 }

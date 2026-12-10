@@ -22165,6 +22165,26 @@
           }
         }
       }
+    },
+    "No shifts in the first %lld weeks of this time off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay turnos en las primeras %lld semanas de estos días libres."
+          }
+        }
+      }
+    },
+    "Check the later weeks on Schedule before you approve.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa las semanas siguientes en Horario antes de aprobar."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
