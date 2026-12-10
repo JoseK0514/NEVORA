@@ -110,7 +110,7 @@ struct TimeOffBalanceView: View {
     }
 
     private func history(_ read: OwnerTimeOffBalance) -> some View {
-        let labels = Dictionary(uniqueKeysWithValues: read.balances.map { ($0.code, $0.label) })
+        let labels = Dictionary(read.balances.map { ($0.code, $0.label) }, uniquingKeysWith: { first, _ in first })
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("History"))
             if read.entries.isEmpty { InsetNote(icon: "timeOff", title: Text("Nothing recorded yet.")) }
@@ -192,7 +192,7 @@ struct AdjustTimeOffSheet: View {
                 .accessibilityIdentifier("adjust.direction")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hours").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    TextField(text: $hours) { Text(verbatim: "8") }
+                    TextField(text: $hours) { Text("For example, 8") }
                         .keyboardType(.decimalPad)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink).monospacedDigit()
                         .padding(.horizontal, 14).frame(minHeight: NV.touch)

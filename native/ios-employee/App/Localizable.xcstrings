@@ -2407,7 +2407,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprobar todas las limpias"
+            "value": "Aprobar las que están en orden"
           }
         }
       }
@@ -3527,7 +3527,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige Aprobar semana para una persona, o Aprobar todas las limpias para todos los que no tienen nada que corregir."
+            "value": "Elige Aprobar semana para una persona, o Aprobar las que están en orden para todos los que no tienen nada que corregir."
           }
         }
       }
@@ -4457,7 +4457,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La cubierta no está abierta para este turno."
+            "value": "La búsqueda de reemplazo no está abierta para este turno."
           }
         }
       }
@@ -5697,7 +5697,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar cubierta"
+            "value": "Buscar reemplazo"
           }
         }
       }
@@ -5707,7 +5707,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar cubierta no cargó."
+            "value": "Buscar reemplazo no cargó."
           }
         }
       }
@@ -5717,7 +5717,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar cubierta para %@"
+            "value": "Buscar reemplazo para %@"
           }
         }
       }
@@ -8937,7 +8937,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo se abre cuando apruebas un no puedo trabajar."
+            "value": "Solo se abre cuando apruebas un “No puedo trabajar”."
           }
         }
       }
@@ -9187,7 +9187,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Buscar cubierta"
+            "value": "Abre Buscar reemplazo"
           }
         }
       }
@@ -12901,7 +12901,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La cubierta cambió. Revisa la lista e intenta otra vez."
+            "value": "La búsqueda de reemplazo cambió. Revisa la lista e intenta otra vez."
           }
         }
       }
@@ -13741,7 +13741,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta solicitud de cubierta está cerrada."
+            "value": "Esta búsqueda de reemplazo está cerrada."
           }
         }
       }
@@ -19506,16 +19506,6 @@
         }
       }
     },
-    "e.g. Front counter": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "p. ej., Mostrador"
-          }
-        }
-      }
-    },
     "Due by %@": {
       "localizations": {
         "es": {
@@ -20406,16 +20396,6 @@
         }
       }
     },
-    "e.g. Opening": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "p. ej., Apertura"
-          }
-        }
-      }
-    },
     "Give the checklist a name.": {
       "localizations": {
         "es": {
@@ -21181,7 +21161,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contesta un no puedo trabajar"
+            "value": "Contesta un “No puedo trabajar”"
           }
         }
       }
@@ -21191,7 +21171,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contesta los no puedo trabajar"
+            "value": "Contesta los “No puedo trabajar”"
           }
         }
       }
@@ -21221,7 +21201,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contesta cambios y no puedo trabajar"
+            "value": "Contesta cambios y “No puedo trabajar”"
           }
         }
       }
@@ -21622,6 +21602,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "El código funciona una vez, por 15 minutos. Se oculta mientras compartes la pantalla."
+          }
+        }
+      }
+    },
+    "For example, Front counter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, Mostrador"
+          }
+        }
+      }
+    },
+    "For example, Opening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, Apertura"
+          }
+        }
+      }
+    },
+    "For example, 8": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, 8"
           }
         }
       }

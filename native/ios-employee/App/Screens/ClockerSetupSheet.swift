@@ -99,7 +99,7 @@ struct ClockerSetupSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             FieldBox(label: "Tablet name", errorText: nameError) {
                 // Wraps at the largest text sizes instead of clipping. A name is one line, so Return finishes it.
-                TextField(text: $name, axis: .vertical) { Text("e.g. Front counter") }
+                TextField(text: $name, axis: .vertical) { Text("For example, Front counter") }
                     .lineLimit(1...3)
                     .textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled()

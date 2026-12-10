@@ -141,7 +141,7 @@ struct ChecklistEditorSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             FieldHeader(title: Text("Name"), count: title.utf16.count, limit: 120)
             // One line, as tall as the box: a vertical-axis field's tap area is only its text, under 44 points.
-            TextField(text: Binding(get: { title }, set: { title = String($0.prefix(120)) }), prompt: Text("e.g. Opening")) { Text("Name") }
+            TextField(text: Binding(get: { title }, set: { title = String($0.prefix(120)) }), prompt: Text("For example, Opening")) { Text("Name") }
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                 .padding(.horizontal, 14).frame(minHeight: 50)
                 .background(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).fill(NV.Color.card))
