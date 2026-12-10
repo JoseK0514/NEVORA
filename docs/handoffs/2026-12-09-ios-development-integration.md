@@ -4,7 +4,7 @@ The combined iPhone backend runs on the dedicated fictional Development service.
 
 Owner Home receives minutes since shift start for a person who still has to clock in, reads the waiting claim count from Today, and reads one summary for ready timecards. The company-local date remains on the schedule week. The existing weekly timecard read is the fallback for earlier backends. The targeted Owner contracts passed 21 tests.
 
-Build 5 stalled on the launch logo on the physical iPhone. The regression tests reproduced a launch that never left the logo after a failed session read and a known QA session being sent to a different server. Build 6 includes the app-only fix at `9cfbdb85fe16d49cfebf545dd9240f8d51adda8e`. The app now offers recovery when session verification fails and keeps an origin-bound saved session with its issuing server. All 344 Swift kit tests passed. Build 6 was signed, installed, and launched. Jose confirmed he got back into the app. An authenticated Owner Today receipt on the combined Development service remains open.
+Build 5 stalled on the launch logo on the physical iPhone. The regression tests reproduced a launch that never left the logo after a failed session read and a known QA session being sent to a different server. Build 6 includes the app-only fix at `9cfbdb85fe16d49cfebf545dd9240f8d51adda8e`. The app now offers recovery when session verification fails and keeps an origin-bound saved session with its issuing server. All 344 Swift kit tests passed. Signed Build 6 loaded Owner Home on the physical iPhone from the signup QA service using the saved session. The authenticated Owner Today check on the combined Render Development service remains open.
 
 ## Web and security
 
@@ -14,6 +14,6 @@ Draft security pull request #79 updates Next.js and its ESLint config to 16.4.6.
 
 ## Signup and Apple Sandbox
 
-The native signup integration suite passed both cases on owned PostgreSQL, including Owner activation and isolation between companies. The Swift signup and session checks passed on Build 6 source. The earlier physical QA run used the browser for registration and password setup. A fresh fully native registration on the hosted QA backend remains open. [Signup QA record](2026-12-09-ios-signup-qa-acceptance.md)
+The native signup integration suite passed both cases on owned PostgreSQL, including Owner activation and isolation between companies. The Swift signup and session checks passed on Build 6 source. The physical Build 4 QA run completed registration and password setup in the browser, then signed in and reached Owner Home in NEVORA. A fresh registration fully inside the app on the hosted QA backend remains open. [Signup QA record](2026-12-09-ios-signup-qa-acceptance.md)
 
 The Apple QA commerce configuration selects Sandbox for the App Store bundle. The six Apple verification tests and the 273-test commerce suite passed on owned fixtures. The hosted QA notification route rejected a request without a signature with HTTP 400. A genuine Apple Sandbox purchase and an Apple-delivered subscription notification remain open. [Billing setup](2026-12-06-plan-limits-30-50.md#configuration-for-development)
