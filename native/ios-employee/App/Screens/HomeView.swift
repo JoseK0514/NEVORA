@@ -61,7 +61,13 @@ struct HomeView: View {
     /// Two figures the cards below don't repeat: scheduled hours this week and the shifts still ahead in it.
     private var figures: [HeroFigure] {
         let week = schedule.currentWeekStart.flatMap { schedule.week($0).value }
-        let left = week.map { week in week.workedShifts.filter { $0.date >= Format.today(in: week.timeZone) }.count }
+        // Shifts that haven't ended yet: one that finished this morning no longer counts (Codex inspection, Dec 10).
+        let now = Date.now
+        let left = week.map { week in
+            week.workedShifts.filter { shift in
+                shift.interval(timeZone: week.timeZone).map { $0.end > now } ?? (shift.date >= Format.today(in: week.timeZone))
+            }.count
+        }
         return [
             HeroFigure(id: "week", label: Text("Scheduled this week"),
                        value: week.map { Text(verbatim: Format.hours(minutes: $0.totalMinutes)) }, unit: week == nil ? nil : Text("h"),

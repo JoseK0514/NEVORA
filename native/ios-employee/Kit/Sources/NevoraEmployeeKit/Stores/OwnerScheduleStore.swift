@@ -41,7 +41,12 @@ public final class OwnerScheduleStore {
     /// Loads this week first (the server knows the company's today). Returns its Monday.
     @discardableResult
     public func loadCurrent() async -> String? {
-        if let currentWeek { await load(currentWeek); return currentWeek }
+        if let currentWeek {
+            await load(currentWeek)
+            // Monday can arrive while the app is open: the server's answer moves "this week" on (Codex inspection, Dec 10).
+            if let moved = self.currentWeek, moved != currentWeek { await load(moved) }
+            return self.currentWeek
+        }
         firstLoadError = nil
         do {
             let week = try await app.client.ownerWeek("current")
@@ -57,7 +62,12 @@ public final class OwnerScheduleStore {
     public func load(_ monday: String) async {
         let previous = weeks[monday]?.value
         weeks[monday] = .loading(previous: previous)
-        do { weeks[monday] = .loaded(try await app.client.ownerWeek(monday)) }
+        do {
+            let week = try await app.client.ownerWeek(monday)
+            weeks[monday] = .loaded(week)
+            // Every week carries the company's this-week, so the pointer follows the calendar on any read.
+            if currentWeek != nil, currentWeek != week.currentWeekStart { currentWeek = week.currentWeekStart }
+        }
         catch let error as APIError { app.handle(error); weeks[monday] = .failed(error, previous: previous) }
         catch is CancellationError { weeks[monday] = .cancelled(previous: previous) }
         catch { weeks[monday] = .failed(.unavailable, previous: previous) }

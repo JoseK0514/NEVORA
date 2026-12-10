@@ -117,6 +117,8 @@ public final class HoursStore {
 public final class AvailabilityStore {
     public private(set) var reads: [String: Loadable<Availability>] = [:]
     public private(set) var saving = false
+    /// The week a notice asked to open (an availability reminder names it). Availability takes it once, on opening.
+    public var requestedWeek: String?
     let app: AppModel
 
     public init(app: AppModel) { self.app = app }

@@ -30,7 +30,10 @@ public struct OfflineSchedule: Codable, Equatable, Sendable {
         byStart[week.weekStart] = week
         let kept = byStart.values.filter { $0.isPublished && $0.weekStart >= current && $0.weekStart <= last }
             .sorted { $0.weekStart < $1.weekStart }
-        return OfflineSchedule(employeeId: employeeId, workplace: workplace, savedAt: now, weeks: kept)
+        // "Saved" moves only when this week is one the copy keeps: opening a past week changes nothing saved
+        // (Codex inspection, Dec 10).
+        let keepsThis = kept.contains { $0.weekStart == week.weekStart }
+        return OfflineSchedule(employeeId: employeeId, workplace: workplace, savedAt: keepsThis ? now : savedAt, weeks: kept)
     }
 
     /// The weeks that still matter on `day` (the company's date, yyyy-MM-dd): a week whose last day has passed is gone.

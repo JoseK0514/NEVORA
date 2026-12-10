@@ -115,7 +115,7 @@ struct InboxSheet: View {
         case .success(.gone):
             note = Message(tone: .info, text: "That notice is no longer available, so it left the list.")
         case .success(.opened(.none)):
-            note = Message(tone: .info, text: "This notice has no screen in the app yet. It’s marked as read.")
+            note = Message(tone: .info, text: "This notice has no screen in the app yet. Open NEVORA on the web to see it.")
         case .success(.opened(let destination)):
             dismiss()
             go(destination)
@@ -136,7 +136,9 @@ struct InboxSheet: View {
     private func groups(_ items: [InboxItem], zone: String?) -> [DayGroup] {
         let zone = zone ?? TimeZone.current.identifier
         let today = Format.today(in: zone)
-        let yesterday = Format.instantISODay(.now.addingTimeInterval(-86_400), timeZone: zone)
+        // The calendar day before today, not 24 hours ago: a clock change makes some days 23 or 25 hours (Codex
+        // inspection, Dec 10).
+        let yesterday = CalendarMath.addDays(-1, to: today) ?? Format.instantISODay(.now.addingTimeInterval(-86_400), timeZone: zone)
         let named = Dictionary(grouping: items) { item -> GroupName in
             let day = Format.instantISODay(item.at, timeZone: zone)
             return day == today ? .today : day == yesterday ? .yesterday : .earlier

@@ -101,7 +101,9 @@ struct MainTabs: View {
         case .schedule(let week):
             tab = .schedule
             if let schedule { Task { await schedule.show(week) } }
-        case .availability:
+        case .availability(let week):
+            // The reminder's own week, not whichever week Availability would pick (Codex inspection, Dec 10).
+            availability?.requestedWeek = week
             tab = .more
             showingAvailability = true
         case .none: break

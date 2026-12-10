@@ -353,7 +353,7 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(publish.label.contains("Publish this week"), publish.label)
         XCTAssertTrue(cards.label.contains("Approve timecards"), cards.label)
         XCTAssertTrue(cards.label.contains("Last week"), cards.label)
-        XCTAssertTrue(cards.label.contains("3 ready"), cards.label)
+        XCTAssertEqual(cards.value as? String, "3", "The badge carries how many are ready; the line doesn't repeat it")
         // From Thursday Home adds next week (Build or Publish), so the count is one more.
         XCTAssertTrue(app.staticTexts[Self.lateInWeek ? "5 things" : "4 things"].exists, "The count of things")
         XCTAssertEqual(el(app, "owner.needs.nextWeek").exists, Self.lateInWeek, "Next week shows from Thursday, not before")

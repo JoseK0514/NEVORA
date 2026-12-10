@@ -38,10 +38,11 @@ public final class ScheduleStore {
 
     public func week(_ start: String) -> Loadable<ScheduleWeek> { weeks[start] ?? .idle }
 
-    /// Page order for the pager: four weeks back, eight ahead of the company's current week.
+    /// Page order for the pager: twelve weeks back (about three months, so past schedules stay reachable; Codex
+    /// inspection, Dec 10), eight ahead of the company's current week.
     public var pages: [String] {
         guard let current = currentWeekStart else { return [] }
-        return (-4...8).compactMap { CalendarMath.addWeeks($0, to: current) }
+        return (-12...8).compactMap { CalendarMath.addWeeks($0, to: current) }
     }
 
     public func start() async {

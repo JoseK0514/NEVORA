@@ -201,7 +201,9 @@ struct OwnerHomeView: View {
 
     @ViewBuilder private var forYou: some View {
         if let requests = store.requests.value, store.today.value != nil {
-            OwnerForYouCard(todos: todos(requests)) { pushed = $0 }
+            // A section that didn't load is never "all caught up" (Codex inspection, Dec 10).
+            OwnerForYouCard(todos: todos(requests),
+                            incomplete: requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable) { pushed = $0 }
         } else if let error = store.requests.error, store.today.value != nil {
             LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
         } else if store.today.error == nil {
@@ -261,9 +263,8 @@ struct OwnerHomeView: View {
             let hours = Format.hours(minutes: cards.recordedMinutes)
             list.append(OwnerTodo(id: "timecards", kind: .yours,
                                   title: cards.ready == 1 ? Text("Approve a timecard") : Text("Approve timecards"),
-                                  detail: Dotted.join([String(localized: "Last week"),
-                                                       cards.ready == 1 ? String(localized: "1 ready") : String(localized: "\(cards.ready) ready"),
-                                                       "\(hours)\u{00A0}h"]),
+                                  // The count badge carries how many are ready; the line doesn't repeat it (Codex inspection, Dec 10).
+                                  detail: Dotted.join([String(localized: "Last week"), "\(hours)\u{00A0}h"]),
                                   count: cards.ready, destination: .push(.timecards(week: cards.week.startDate))))
         }
         if let week, let nextMonday, let next = nextWeek, Self.dayIndex(of: week.today, in: week.weekStart) >= 3 {

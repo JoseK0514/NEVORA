@@ -73,6 +73,7 @@ struct AvailabilityView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
+            if let asked = store.requestedWeek { store.requestedWeek = nil; mode = .week; week = asked }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }

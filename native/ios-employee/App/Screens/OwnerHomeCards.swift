@@ -35,10 +35,28 @@ enum OwnerHomePush: Hashable, Identifiable {
 /// The list, or one calm line when nothing waits.
 struct OwnerForYouCard: View {
     let todos: [OwnerTodo]
+    /// Some requests didn't load: the card says so rather than "all caught up".
+    var incomplete = false
     let push: (OwnerHomePush) -> Void
 
     var body: some View {
-        if todos.isEmpty {
+        VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+            if incomplete {
+                InsetNote(icon: "warning", tone: .warning, title: Text("Some requests didn’t load."),
+                          detail: Text("Pull down to try again, or open Requests."))
+                    .card(padding: 0)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("owner.needs.incomplete")
+                    .transition(.inPlace)
+            }
+            list
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        if todos.isEmpty && incomplete {
+            EmptyView()
+        } else if todos.isEmpty {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("You’re all caught up").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)

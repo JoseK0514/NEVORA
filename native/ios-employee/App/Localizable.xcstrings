@@ -22185,6 +22185,36 @@
           }
         }
       }
+    },
+    "Some requests didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas solicitudes no cargaron."
+          }
+        }
+      }
+    },
+    "Pull down to try again, or open Requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia abajo para intentarlo de nuevo, o abre Solicitudes."
+          }
+        }
+      }
+    },
+    "This notice has no screen in the app yet. Open NEVORA on the web to see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este aviso todavía no tiene pantalla en la app. Abre NEVORA en la web para verlo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
