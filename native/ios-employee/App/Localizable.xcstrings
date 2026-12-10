@@ -22655,6 +22655,206 @@
           }
         }
       }
+    },
+    "Pay": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pago"
+          }
+        }
+      }
+    },
+    "Time section": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sección de Tiempo"
+          }
+        }
+      }
+    },
+    "Your pay stubs from your employer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus comprobantes de pago de tu patrono"
+          }
+        }
+      }
+    },
+    "Your pay stubs didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus comprobantes de pago no se actualizaron."
+          }
+        }
+      }
+    },
+    "Pay stubs are turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los comprobantes de pago están desactivados"
+          }
+        }
+      }
+    },
+    "Your employer doesn’t share pay stubs in NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu patrono no comparte comprobantes de pago en NEVORA."
+          }
+        }
+      }
+    },
+    "No pay stubs yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay comprobantes de pago"
+          }
+        }
+      }
+    },
+    "Your pay stubs show here when your employer shares them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus comprobantes de pago aparecen aquí cuando tu patrono los comparta."
+          }
+        }
+      }
+    },
+    "Each stub is your employer’s own document. NEVORA doesn’t calculate pay. Questions about your pay go to your employer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada comprobante es el documento de tu patrono. NEVORA no calcula pagos. Si tienes preguntas sobre tu pago, habla con tu patrono."
+          }
+        }
+      }
+    },
+    "Your pay stubs didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus comprobantes de pago no cargaron."
+          }
+        }
+      }
+    },
+    "Pay stubs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobantes de pago"
+          }
+        }
+      }
+    },
+    "Opens the PDF": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el PDF"
+          }
+        }
+      }
+    },
+    "Older stubs didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los comprobantes anteriores no cargaron. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Show older stubs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver comprobantes anteriores"
+          }
+        }
+      }
+    },
+    "This pay stub isn’t available anymore. Pull down to refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este comprobante ya no está disponible. Desliza hacia abajo para actualizar."
+          }
+        }
+      }
+    },
+    "You’re offline. Connect, then open the pay stub again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Conéctate y abre el comprobante otra vez."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t open this pay stub. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo abrir este comprobante. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "Payday %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día de pago: %@"
+          }
+        }
+      }
+    },
+    "Hidden while your screen is shared": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculto mientras compartes tu pantalla"
+          }
+        }
+      }
+    },
+    "Your pay stub shows again when recording or mirroring stops.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu comprobante aparece otra vez cuando termine la grabación o la duplicación de pantalla."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

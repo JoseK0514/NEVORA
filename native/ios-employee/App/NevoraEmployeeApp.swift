@@ -17,6 +17,8 @@ struct NevoraEmployeeApp: App {
     init() {
         // An hours file left from an earlier run (the app closed while the share sheet was open) goes now.
         HoursExportStore.sweep()
+        // So does a pay stub left open when the app was closed.
+        PayStubFile.sweep()
         NavigationTitles.apply()
         if let origin = Self.backendOrigin() {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"

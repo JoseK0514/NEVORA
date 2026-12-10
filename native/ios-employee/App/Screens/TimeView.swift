@@ -8,6 +8,9 @@ struct TimeView: View {
     let store: HoursStore
     /// The published schedule, for this week's estimate.
     let schedule: ScheduleStore
+    /// Hours or My pay. Pay shows once the company shares pay stubs; a notice about a new stub opens it.
+    @Binding var section: TimeSection
+    @State private var pay: PayStubsStore?
     @State private var visible: String?
     @State private var pageTurns = 0
     @State private var fixing: CorrectionTarget?
@@ -18,10 +21,28 @@ struct TimeView: View {
 
     var body: some View {
         Group {
+            if section == .pay, let pay { MyPayView(store: pay, section: $section) } else { hours }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task {
+            if pay == nil { pay = PayStubsStore(app: app) }
+            if pay?.list.value == nil { await pay?.load() }
+        }
+    }
+
+    /// The switch shows only while pay stubs are on, so a company that doesn't use them sees Time as before.
+    private var paySwitch: Binding<TimeSection>? {
+        guard let pay, !pay.off, pay.list.value != nil else { return nil }
+        return $section
+    }
+
+    private var hours: some View {
+        Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
                     HeroTopBar(help: "clock")
                     HeroTitle(title: Text("Time"), reserveSub: true).padding(.top, 10)
+                    if let paySwitch { HoursPaySwitch(section: paySwitch).padding(.top, 16) }
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
                     if let error = store.now.error { ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.start() } } else { WeekSkeleton() }
@@ -32,7 +53,7 @@ struct TimeView: View {
                         ForEach(store.pages, id: \.self) { start in
                             TimeWeekPage(weekStart: start, store: store, schedule: schedule, visible: start == visible, turn: turn,
                                          fix: { fixing = $0 }, open: { openedFix = $0 },
-                                         openPunch: { openedPunch = OpenedPunch(entry: $0, timeZone: $1) })
+                                         openPunch: { openedPunch = OpenedPunch(entry: $0, timeZone: $1) }, paySwitch: paySwitch)
                                 .containerRelativeFrame(.horizontal)
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                     content
@@ -123,6 +144,7 @@ struct TimeWeekPage: View {
     let fix: (CorrectionTarget) -> Void
     let open: (Correction) -> Void
     let openPunch: (HoursEntry, String) -> Void
+    var paySwitch: Binding<TimeSection>? = nil
     @Environment(AppModel.self) private var app
 
     private var isThisWeek: Bool { weekStart == store.currentWeekStart }
@@ -139,6 +161,7 @@ struct TimeWeekPage: View {
             HeroTopBar(help: "clock")
             HeroTitle(title: Text("Time"), sub: state.value.map(summary), subID: visible ? "time.summary" : "", reserveSub: true)
                 .padding(.top, 10)
+            if let paySwitch { HoursPaySwitch(section: paySwitch).padding(.top, 16) }
             weekCard.padding(.top, 16)
         } content: {
             if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0)

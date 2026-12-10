@@ -22,6 +22,7 @@ struct MainTabs: View {
     @State private var askingTimeOff = false
     @State private var helping: HelpRequest?
     @State private var updates: UpdatesFocus?
+    @State private var timeSection: TimeSection = .hours
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -39,7 +40,7 @@ struct MainTabs: View {
             NavigationStack { if let schedule { ScheduleView(store: schedule) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(AppTab.schedule)
-            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule) } }
+            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule, section: $timeSection) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
             NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule, askTimeOff: $askingTimeOff) } }
@@ -107,7 +108,7 @@ struct MainTabs: View {
             tab = .more
             showingAvailability = true
         case .updates(let id): updates = UpdatesFocus(target: id)
-        case .pay: tab = .time
+        case .pay: timeSection = .pay; tab = .time
         case .none: break
         }
     }
