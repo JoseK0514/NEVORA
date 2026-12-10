@@ -53,8 +53,7 @@ struct ShiftTimesView: View {
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
             if read.locations.isEmpty {
-                StatePanel(tone: .info, icon: "location", title: Text("Add a location first."),
-                           message: Text("Shift times belong to a location. Add one in More, under Locations."))
+                NoLocationNote(text: Text("Add a location first. Shift times belong to a location."), identifier: "shiftTimes.addLocation") { await store.load() }
             } else {
                 let ordered = focus.flatMap { id in read.locations.first { $0.id == id } }.map { [$0] + read.locations.filter { $0.id != focus } } ?? read.locations
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, location in

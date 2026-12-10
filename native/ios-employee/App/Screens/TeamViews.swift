@@ -41,7 +41,8 @@ struct TeamView: View {
                     StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
                 }
                 if team.locations.isEmpty {
-                    Notice(tone: .warning, text: Text("Your company has no active location, so no one can be added yet."))
+                    NoLocationNote(text: Text("Your company has no open location, so no one can be added yet."), tone: .warning,
+                                   identifier: "team.addLocation") { await store.load() }
                 }
                 roster(team)
             } else if let error = store.team.error {

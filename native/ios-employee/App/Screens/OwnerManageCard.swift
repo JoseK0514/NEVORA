@@ -2,7 +2,7 @@ import SwiftUI
 import NevoraEmployeeKit
 
 /// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export, checklists
-/// and Clocker tablets. History is on Requests, and sign-in help and time-off balances are on each person in Team.
+/// Clocker tablets and locations. History is on Requests, and sign-in help and time-off balances are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
     var team: TeamStore?
@@ -34,6 +34,10 @@ struct OwnerManageCard: View {
                     id: "owner.manage.clocker") {
                     OwnerClockerTablets(team: team, timeZone: owner.profile.timeZone)
                 }
+            }
+            RowDivider(inset: NV.Space.inset + 52)
+            row(icon: "location", title: Text("Locations"), detail: Text("Add, change or close where your team works"), id: "owner.manage.locations") {
+                LocationsView()
             }
             Spacer().frame(height: 6)
         }

@@ -161,7 +161,8 @@ struct ClockerSetupSheet: View {
 
     @ViewBuilder private var locationField: some View {
         if let team = team.team.value, team.locations.isEmpty {
-            Notice(tone: .warning, icon: "warning", text: Text("Add a location on the web first, under Settings. A tablet belongs to one location."))
+            NoLocationNote(text: Text("Add a location first. A tablet belongs to one location."), tone: .warning,
+                           identifier: "clocker.addLocation") { await self.team.load() }
                 .accessibilityIdentifier("clocker.noLocations")
         } else if let team = team.team.value {
             VStack(alignment: .leading, spacing: 6) {
