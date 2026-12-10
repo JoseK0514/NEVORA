@@ -42,6 +42,6 @@ and reuses a tested form. A direct edit would need an endpoint for the Owner's o
 
 ## Evidence
 
-UI tests on stand-in servers with fictional data (Simulator, iPhone 17 Pro, iOS 26):
+UI tests on stand-in servers with fictional data (Simulator, iPhone 17, iOS 27.0):
 `ProfileUITests/test7ProfileFromMore`, `test8ProfileSpanishLargestText`, `TeamTabUITests/test3OwnerProfileAndName`,
 `test4OwnerProfileSpanishLargestText`. The live Development fixture (`FirstFlowUITests`) was not run overnight.

@@ -439,7 +439,7 @@ final class ProfileUITests: XCTestCase {
         waitFor(password, "The current password field")
         XCTAssertEqual(password.label, "Contraseña actual", "The password field's name, in Spanish")
         snapshot("profile-xxxl-es-21-owner-password")
-        try audit(app, "ES XXXL Owner, current password", into: found)
+        try audit(app, "ES XXXL Owner, current password", into: found, editing: "contact.email")
         paste(app, password, try self.password("ANA"))
         saveContact(app)
         waitFor(el(app, "contact.pending"), "The pending link card")
