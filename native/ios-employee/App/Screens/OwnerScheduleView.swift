@@ -58,6 +58,7 @@ struct OwnerScheduleView: View {
                 // Right after a publish, the result line already says the week is published; the card would repeat it.
                 if !(justSucceeded && !value.isEmpty && !value.publish.needed) { statusCard(value).arrive(0).transition(.inPlace) }
                 OpenShiftsEntry(store: openShifts) { OwnerOpenShiftsView(store: openShifts, schedule: store) }.arrive(1).transition(.inPlace)
+                ScheduleSetupEntry(schedule: store).arrive(1).transition(.inPlace)
                 // An empty week says so once, with its two next steps; views and filters arrive with the first shift.
                 if !value.isEmpty {
                     controls(value).arrive(1).transition(.inPlace)

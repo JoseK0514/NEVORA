@@ -370,15 +370,21 @@ export type ShiftTimeInput = {
 };
 
 export async function saveShiftTime(
-  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof },
+  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof; expectedVersion?: string },
   executor?: SqlExecutor,
 ) {
   return saveShiftTimes({ ...input, shifts: [input] }, executor);
 }
 
-/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. */
+/** One location's shift times as a fingerprint of its daily rows (day, hours, people). The iPhone reads it with the
+ * list and sends it back with a save (Dec 10, 2026), so two editors don't silently overwrite each other; the web keeps
+ * last-save-wins. `location` is a SQL expression naming the location id. */
+export const shiftTimesVersionSql = (location: string) => `(SELECT md5(COALESCE(string_agg(w.day_of_week::text||'|'||w.start_time::text||'|'||w.end_time::text||'|'||COALESCE(w.minimum_staff::text,''), ',' ORDER BY w.day_of_week, w.start_time, w.end_time), '')) FROM location_coverage_windows w WHERE w.location_id=${location})`;
+
+/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. With
+ * `expectedVersion`, the save is refused (`shift_times_changed`) unless the locked rows still match that fingerprint. */
 export async function saveShiftTimes(
-  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof },
+  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof; expectedVersion?: string },
   executor?: SqlExecutor,
 ) {
   assertManagementProof(input.proof, input.actorEmployeeId);
@@ -394,6 +400,9 @@ export async function saveShiftTimes(
     { text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM locations WHERE id=$1 AND workspace_id=$2 AND active=true) THEN '1' ELSE 'coverage_location_invalid' END)::integer",
       values: [input.locationId, workspace.id] },
     { text: 'SELECT id FROM location_coverage_windows WHERE location_id=$1 ORDER BY id FOR UPDATE', values: [input.locationId] },
+    ...(input.expectedVersion === undefined ? [] : [{
+      text: `SELECT (CASE WHEN ${shiftTimesVersionSql('$1')}=$2 THEN '1' ELSE 'shift_times_changed' END)::integer`,
+      values: [input.locationId, input.expectedVersion] }]),
     ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
     ...writes,
     ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),

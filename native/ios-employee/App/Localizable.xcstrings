@@ -22156,12 +22156,392 @@
         }
       }
     },
+    "%@ already has a shift time at these hours on one of these days. Change the hours or the days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya tiene un horario de turno a estas horas en uno de estos días. Cambia las horas o los días."
+          }
+        }
+      }
+    },
+    "%@ is closed, so its shift times can’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está cerrada, así que sus horarios de turno no pueden cambiar."
+          }
+        }
+      }
+    },
+    "%@ to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "Add a location first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una localidad primero."
+          }
+        }
+      }
+    },
+    "Add a shift time at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un horario de turno en %@"
+          }
+        }
+      }
+    },
+    "Add at least one shift time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade al menos un horario de turno."
+          }
+        }
+      }
+    },
+    "Add shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir horario de turno"
+          }
+        }
+      }
+    },
+    "Added %@ at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió %1$@ en %2$@."
+          }
+        }
+      }
+    },
+    "Change or remove this shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia o quita este horario de turno"
+          }
+        }
+      }
+    },
     "Change your sign-in email on Profile.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cambia en Perfil tu correo para iniciar sesión."
+          }
+        }
+      }
+    },
+    "Check the hours, people and days, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa las horas, las personas y los días, y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Días"
+          }
+        }
+      }
+    },
+    "Each location’s shifts and how many people they need": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los turnos de cada localidad y cuántas personas necesitan"
+          }
+        }
+      }
+    },
+    "Ends before it starts. A shift time can’t run past midnight.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina antes de empezar. Un horario de turno no puede pasar de la medianoche."
+          }
+        }
+      }
+    },
+    "Fill the week and the staffing warnings use these. Weeks you already published don’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llenar la semana y los avisos de personal usan estos horarios. Las semanas que ya publicaste no cambian."
+          }
+        }
+      }
+    },
+    "Fill the week can’t staff this location until it has at least one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llenar la semana no puede asignar personal a esta localidad hasta que tenga al menos uno."
+          }
+        }
+      }
+    },
+    "Fill the week stops staffing these hours at %@. Weeks you already published don’t change.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llenar la semana deja de asignar personal a estas horas en %@. Las semanas que ya publicaste no cambian."
+          }
+        }
+      }
+    },
+    "How many people work these hours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuántas personas trabajan en estas horas."
+          }
+        }
+      }
+    },
+    "Mon to Fri": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lun a vie"
+          }
+        }
+      }
+    },
+    "NEVORA skipped these. Finish their setup, then fill the week again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no trabajó estos. Termina su configuración y vuelve a llenar la semana."
+          }
+        }
+      }
+    },
+    "New shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo horario de turno"
+          }
+        }
+      }
+    },
+    "No shift times yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay horarios de turno."
+          }
+        }
+      }
+    },
+    "Only the Owner can change shift times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño puede cambiar los horarios de turno."
+          }
+        }
+      }
+    },
+    "People on this shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personas en este turno"
+          }
+        }
+      }
+    },
+    "Remove shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar horario de turno"
+          }
+        }
+      }
+    },
+    "Remove this shift time?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar este horario de turno?"
+          }
+        }
+      }
+    },
+    "Removed %@ at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitó %1$@ en %2$@."
+          }
+        }
+      }
+    },
+    "Save shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar horario de turno"
+          }
+        }
+      }
+    },
+    "Saved %@ at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guardó %1$@ en %2$@."
+          }
+        }
+      }
+    },
+    "Scheduling setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuración del horario"
+          }
+        }
+      }
+    },
+    "Set shift times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar horarios de turno"
+          }
+        }
+      }
+    },
+    "Shift time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario de turno"
+          }
+        }
+      }
+    },
+    "Shift times belong to a location. Add one in More, under Locations.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los horarios de turno pertenecen a una localidad. Añade una en Más, en Localidades."
+          }
+        }
+      }
+    },
+    "Shift times didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los horarios de turno no cargaron."
+          }
+        }
+      }
+    },
+    "Shift times didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los horarios de turno no se actualizaron."
+          }
+        }
+      }
+    },
+    "Shift times, staffing and requests": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horarios de turno, personal y solicitudes"
+          }
+        }
+      }
+    },
+    "Some days differ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos días varían"
+          }
+        }
+      }
+    },
+    "Some days need a different number of people. Saving sets every day to %lld.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos días necesitan otra cantidad de personas. Al guardar, todos los días quedan en %lld."
+          }
+        }
+      }
+    },
+    "Someone changed this location’s shift times after they loaded. Nothing was saved. Close this and check the latest times.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió los horarios de turno de esta localidad después de que cargaron. No se guardó nada. Cierra esto y revisa los horarios más recientes."
           }
         }
       }

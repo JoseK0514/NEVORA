@@ -18,6 +18,9 @@ struct FillWeekSheet: View {
     @State private var result: FillResult?
     @State private var allGaps = false
     @State private var confirmingBuild = false
+    /// Shift times opened from Needs setup, at the location that has none.
+    @State private var settingUp: SetupTarget?
+    struct SetupTarget: Identifiable { let locationId: String; var id: String { locationId } }
 
     init(week: OwnerWeek, store: OwnerScheduleStore, report: @escaping (Outcome) -> Void) {
         self.week = week; self.store = store; self.report = report
@@ -50,6 +53,12 @@ struct FillWeekSheet: View {
         .problemFeedback(problem)
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .interactiveDismissDisabled(phase == .busy)
+        .sheet(item: $settingUp) { target in
+            NavigationStack {
+                ShiftTimesView(focus: target.locationId)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settingUp = nil }.accessibilityIdentifier("shiftTimes.done") } }
+            }
+        }
         .confirmation(Text("Rebuild the draft?"), isPresented: $confirmingBuild) {
             Button("Build the draft") { Task { await fill() } }
             Button("Cancel", role: .cancel) {}
@@ -233,9 +242,21 @@ struct FillWeekSheet: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("owner.fill.setup.\(index)")
             }
-            Text("NEVORA skipped these. Finish their setup on the web, under Schedule, then fill the week again.")
+            Text("NEVORA skipped these. Finish their setup, then fill the week again.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, NV.Space.inset).padding(.top, 4).padding(.bottom, 16)
+                .padding(.horizontal, NV.Space.inset).padding(.top, 4).padding(.bottom, 4)
+            // Shift times are set here on the phone (Dec 10, 2026); the rest of the setup stays on the web.
+            if let place = result.setupExceptions.first(where: { $0.issues.contains { $0.code == "COVERAGE_NOT_CONFIGURED" } }) {
+                Button { settingUp = SetupTarget(locationId: place.locationId) } label: {
+                    HStack(spacing: 8) { Icon("clock", size: 16); Text("Set shift times").fixedSize(horizontal: false, vertical: true) }
+                        .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                        .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
+                        .padding(.horizontal, NV.Space.inset).contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.fill.setup.shiftTimes")
+            }
+            Spacer().frame(height: 12)
         }
         .card(padding: 0)
         .accessibilityElement(children: .contain)
@@ -372,7 +393,7 @@ enum FillWords {
     static func setup(_ code: String) -> String {
         switch code {
         case "STAFFING_NOT_CONFIGURED": String(localized: "Set minimum staffing and the lead rule.")
-        case "COVERAGE_NOT_CONFIGURED": String(localized: "Add at least one coverage period.")
+        case "COVERAGE_NOT_CONFIGURED": String(localized: "Add at least one shift time.")
         case "POSITION_REQUIREMENT_INVALID": String(localized: "Fix a position in a coverage period.")
         case "NO_ELIGIBLE_EMPLOYEES": String(localized: "Choose who can work here.")
         case "LOCATION_INACTIVE": String(localized: "This location isn’t active.")
