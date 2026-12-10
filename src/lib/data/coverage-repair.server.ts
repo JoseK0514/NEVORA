@@ -324,3 +324,31 @@ export async function readScopedCoverageRepairSelection(token: string, proof: Se
     }
   }, executor);
 }
+
+/** The iPhone's Coverage (Dec 10, 2026): the week's open places from today on, in every location the session may see,
+ * each with the people the shared rules allow, ranked as Find cover ranks them. One read of the scheduling source.
+ * A place missing a position is offered with that position; one missing a Lead is offered as a Lead shift. */
+export async function readScopedCoverageWeek(proof: SessionMutationProof, weekStart: string, executor?: SqlExecutor) {
+  if (!isValidWeekStart(weekStart)) return {state:'unavailable' as const,reason:'access_denied' as const};
+  return scopedCoverageRead(proof, undefined, (source, locationIds, workspaceId) => {
+    const facts = coverageFacts(source, weekStart, workspaceId);
+    const today = businessDate(new Date(), facts.workspace.timeZone);
+    const gaps = coverageHealth(facts, weekStart, locationIds).coverageBlocks
+      .filter(block => !block.covered && block.gap !== null && block.requiresLead !== null && block.date >= today)
+      .map(block => {
+        const needsLead = !!block.requiresLead && !block.leadCovered;
+        const position = block.positionCoverage.find(p => p.missing > 0);
+        const period = {weekStart, locationId: block.locationId, date: block.date, startTime: block.startTime, endTime: block.endTime, positionId: position?.positionId};
+        let candidates: ReturnType<typeof rankForPeriod> = [];
+        try { candidates = safeCandidates(facts, block.locationId, rankForPeriod(facts, period, coverageLocation(facts, period), needsLead)); }
+        catch (error) { if (!(error instanceof CoverageRepairConflictError)) throw error; }
+        const location = facts.locations.find(l => l.id === block.locationId);
+        return { key: block.key, locationId: block.locationId, locationName: location?.name ?? block.locationName, date: block.date,
+          startTime: block.startTime, endTime: block.endTime, gap: block.gap ?? 0, needsLead,
+          position: position ? {id: position.positionId, name: position.positionName, missing: position.missing} : undefined,
+          draft: draftCover(source, period),
+          candidates: candidates.map(c => ({employeeId: c.employeeId, employeeName: c.employeeName, scheduledHours: c.scheduledHours, targetHours: c.targetHours})) };
+      });
+    return { today, gaps };
+  }, executor);
+}
