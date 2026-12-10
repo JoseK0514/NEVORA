@@ -87,7 +87,8 @@ it('renders all mixed employee issue reasons without changing their order or exp
  expect(positions).toEqual([...positions].sort((a,b)=>a-b));
  expect(rendered).not.toMatch(/Approve timecard|Approve with no hours|Finalize period|Reopen period|Selected timecard review/);
 });
-it('requires explicit selection, a rendered reviewed set and fresh confirmation before approval',async()=>{
+it('requires a Manager’s explicit selection, reviewed set and fresh confirmation before approval',async()=>{
+ viewerIsOwner=false;
  transport();await mount();enterSelect();expect(control(n=>n.type==='button'&&n.props.children==='Review selected timecards').disabled).toBe(true);
  expect(control(n=>n.type==='input'&&n.props['aria-label']==='Select PRIVATE OWNER').disabled).toBe(true);
  check('Select PRIVATE E1');click('Review selected timecards');expect(html()).toMatch(/Approve \d+ timecards?\?/);expect(html()).not.toContain('Revision 0');
@@ -476,14 +477,27 @@ it('wide: the selected set is the kit card with kit buttons',async()=>{
  expect(reviewed).not.toContain('c-card c-tc-flow');
  expect(reviewed).toMatch(/class="b-btn b-btn--teal"[^>]*>Approve 1 timecard</);
 });
-it('phone: the independent review explanation has a wrapping status hook',async()=>{
- phoneWindow();transport();await mountAll();
+it('phone: the Manager’s independent review explanation has a wrapping status hook',async()=>{
+ viewerIsOwner=false;phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-tc-sub c-tc-sub--independent');
  (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
  expect(html()).toContain('c-tc-sheet__state c-tc-sheet__state--independent');
 });
-it('phone: Select in the top bar opens eligible cards; self-review stays excluded with its reason',async()=>{
- phoneWindow();transport();await mountAll();
+it('offers an Owner the normal confirmation on their own approved card',async()=>{
+ phoneWindow();
+ const item=recordedCard('OWNER');
+ const history=[{operationId:'22222222-2222-4222-8222-222222222222',revision:1,action:'APPROVE',
+   occurredAt:'2026-09-29T12:00:00Z',actorName:'Fictional Owner',note:null,sourceHash:item.sourceHash,snapshot:item.source,ownChange:true}];
+ rs.stubGlobal('fetch',async()=>Response.json({...ready(),cards:[{...item,state:'APPROVED',revision:1,history}]}));
+ await mountAll();
+ (control(n=>n.type===BRow&&n.props.title==='PRIVATE OWNER').onClick as ()=>void)();
+ expect(html()).toContain('Finalize timecard');
+ click('Finalize timecard');
+ expect(html()).toMatch(/Finalize .+ timecard\?/);
+ expect(commands).toHaveLength(0);
+});
+it('phone: Select in the top bar excludes a Manager’s own card with its reason',async()=>{
+ viewerIsOwner=false;phoneWindow();transport();await mountAll();
  expect(html()).toContain('c-page c-tc"');expect(html()).not.toContain('Selected timecard review');
  click('Select');const page=html();
  expect(page).toContain('Selected timecard review');expect(page).toContain('2 ready · 1 can’t be approved yet');

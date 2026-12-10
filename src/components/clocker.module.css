@@ -5,7 +5,7 @@
  * teal information. Touch targets 56px+ (Phase 6, Nov 17, 2026; they were 48px+); keypad keys 56px (a small landscape
  * tablet) to 96px (portrait). A company brand (B1) may set the
  * four --clocker-* accent tokens; the band stays NEVORA teal. */
-@font-face { font-family: 'Nevora Clocker'; src: url('/fonts/clocker/inter-variable.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Nevora Clocker'; src: url('/fonts/typeface/inter/variable.woff2') format('woff2'), url('/fonts/clocker/inter-variable.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 
 .page {
   --ck-accent: var(--clocker-accent, #0C726C);
@@ -382,6 +382,14 @@
 @media (forced-colors: active) { .doneMark { forced-color-adjust: none; background: CanvasText; color: Canvas; box-shadow: none; } }
 .face { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 1.375rem; font-weight: 700; }
 .strow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b-space-8) var(--b-space-12); margin: var(--b-space-8) 0 0 66px; }
+/* Offline (Dec 8, 2026) there is no face beside the title, so the state row starts at the title's edge. */
+.strow[data-offline] { margin-left: 0; }
+/* When the state and its start time wrap onto two lines on a phone, they stay one pair: no browser paragraph margin between them. */
+@media (max-width: 599px) {
+  .strow { row-gap: var(--b-space-4); }
+  .strow .chip { margin-block: 0; }
+  .strow[data-offline] { margin-top: var(--b-space-16); }
+}
 /* Premium pass (Nov 21, 2026): the state is a dot and its words, no pill: grey Off clock, green Clocked in, amber On
  * break. The words are ink; the colour is the dot. */
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 0; font-size: .9375rem; font-weight: 700; color: var(--ck-ink2); }
@@ -535,7 +543,7 @@
 
 /* ---------- motion: never under reduced motion; the words carry every state ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .page *, .page *::before, .page *::after { transition: none !important; scroll-behavior: auto !important; }
+  .page *, .page *::before, .page *::after { transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
   .pin[data-shake], .spin, .progress > i, .check svg path, .check::after { animation: none !important; }
   /* The receipt's bar steps down once a second (a width change, not motion) instead of staying full (NV-304). */
   .countdown > i { animation: ckClear 8s steps(8, end) forwards !important; }

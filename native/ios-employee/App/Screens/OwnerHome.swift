@@ -28,7 +28,7 @@ struct OwnerHomeView: View {
     @State private var showingPlan = false
     @State private var addingTablet = false
     /// Last week's timecards, for "Approve timecards".
-    @State private var timecards: TimecardsStore?
+    @State private var timecards: OwnerTimecardSummary?
     @State private var pushed: OwnerHomePush?
 
     var body: some View {
@@ -60,8 +60,12 @@ struct OwnerHomeView: View {
         .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) { Task { await store.loadToday() } } }
         .task { await refresh(initial: true) }
         .onChange(of: pushed) { old, new in
-            // Back from Timecards: approvals made there leave the list.
-            if old != nil, new == nil { Task { await loadTimecards() } }
+            guard let old, new == nil else { return }
+            switch old {
+            case .claims: Task { await loadClaimCount() }
+            case .timecards: Task { await loadTimecards() }
+            case .checklists: break
+            }
         }
     }
 
@@ -75,19 +79,23 @@ struct OwnerHomeView: View {
     private func refresh() async { await refresh(initial: false) }
     private func refresh(initial: Bool) async {
         if initial && store.today.value != nil { return }
-        async let t: Void = store.loadToday()
+        async let t: Void = loadClaimCount()
         async let r: Void = store.loadRequests()
         async let n: Void = inbox.load()
         async let p: Void = team.load()
         async let w: String? = schedule.loadCurrent()
         async let c: Void = checklists.load(date: OwnerChecklistsStore.today(in: owner.profile.timeZone))
-        async let o: Void = openShifts.load()
         if !initial { await app.confirm() }
-        let (_, _, _, _, week, _, _) = await (t, r, n, p, w, c, o)
+        let (_, _, _, _, week, _) = await (t, r, n, p, w, c)
         if let week { thisWeek = week }
         async let next: Void = loadNextWeek()
         async let cards: Void = loadTimecards()
         _ = await (next, cards)
+    }
+
+    private func loadClaimCount() async {
+        await store.loadToday()
+        if store.today.value?.pendingOpenShiftClaims == nil { await openShifts.load() }
     }
 
     private var initials: String { "\(owner.employee.firstName.prefix(1))\(owner.employee.lastName.prefix(1))".uppercased() }
@@ -105,9 +113,7 @@ struct OwnerHomeView: View {
     /// Last week's timecards: the week an Owner approves once it's over. A failed read leaves the row out.
     private func loadTimecards() async {
         guard let lastMonday else { return }
-        let cards = timecards ?? TimecardsStore(app: app)
-        timecards = cards
-        await cards.show(week: lastMonday)
+        timecards = try? await app.client.ownerTimecardSummary(week: lastMonday)
     }
 
     // MARK: Today
@@ -229,13 +235,14 @@ struct OwnerHomeView: View {
                                   detail: Self.names(fixes.map(\.employeeName)), count: fixes.count,
                                   destination: .action { tab = .requests }))
         }
-        // Claims waiting for the Owner (open shifts): publishing that week confirms them, on the Open shifts page. Read from
-        // the open shifts list until the server counts them in Today (open shifts handoff, item 3).
-        if let board = openShifts.board.value, !openShifts.off, !board.waiting.isEmpty {
-            let waiting = board.waiting
+        // Today counts claims waiting for the Owner. Earlier backends give us the count through the Open shifts board.
+        let waiting = openShifts.off ? [] : (openShifts.board.value?.waiting ?? [])
+        let claims = store.today.value?.pendingOpenShiftClaims ?? waiting.count
+        if claims > 0 {
             list.append(OwnerTodo(id: "claims", kind: .waiting,
-                                  title: waiting.count == 1 ? Text("Confirm an open shift claim") : Text("Confirm open shift claims"),
-                                  detail: Self.names(waiting.compactMap { $0.claimant?.name }), count: waiting.count,
+                                  title: claims == 1 ? Text("Confirm an open shift claim") : Text("Confirm open shift claims"),
+                                  detail: waiting.count == claims ? Self.names(waiting.compactMap { $0.claimant?.name }) : "",
+                                  count: claims,
                                   destination: .push(.claims)))
         }
         let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
@@ -250,15 +257,14 @@ struct OwnerHomeView: View {
             list.append(OwnerTodo(id: "publish", kind: .yours, title: Text("Publish this week"),
                                   detail: Self.unseen(week), destination: .action { openWeek(week.weekStart) }))
         }
-        if let cards = timecards?.week.value, cards.week.startDate == lastMonday, !cards.clean.isEmpty {
-            let ready = cards.clean
-            let hours = Format.hours(minutes: ready.reduce(0) { $0 + $1.recordedMinutes })
+        if let cards = timecards, cards.week.startDate == lastMonday, cards.ready > 0 {
+            let hours = Format.hours(minutes: cards.recordedMinutes)
             list.append(OwnerTodo(id: "timecards", kind: .yours,
-                                  title: ready.count == 1 ? Text("Approve a timecard") : Text("Approve timecards"),
+                                  title: cards.ready == 1 ? Text("Approve a timecard") : Text("Approve timecards"),
                                   detail: Dotted.join([String(localized: "Last week"),
-                                                       ready.count == 1 ? String(localized: "1 ready") : String(localized: "\(ready.count) ready"),
+                                                       cards.ready == 1 ? String(localized: "1 ready") : String(localized: "\(cards.ready) ready"),
                                                        "\(hours)\u{00A0}h"]),
-                                  count: ready.count, destination: .push(.timecards(week: cards.week.startDate))))
+                                  count: cards.ready, destination: .push(.timecards(week: cards.week.startDate))))
         }
         if let week, let nextMonday, let next = nextWeek, Self.dayIndex(of: week.today, in: week.weekStart) >= 3 {
             if next.shifts.isEmpty {

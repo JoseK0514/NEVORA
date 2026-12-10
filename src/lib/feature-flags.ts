@@ -21,6 +21,7 @@ export const FEATURE_FLAGS = Object.freeze({
   ownerAdvisorBusinessImports: 'NEVORA_OWNER_ADVISOR_BUSINESS_IMPORTS_ENABLED',
   ownerAdvisorBusinessRetrieval: 'NEVORA_OWNER_ADVISOR_BUSINESS_RETRIEVAL_ENABLED',
   clockerPunch: 'NEVORA_CLOCKER_PUNCH_ENABLED',
+  clockerOffline: 'NEVORA_CLOCKER_OFFLINE_ENABLED',
   // Retained for development's legacy renderer until reviewed UI integration.
   clockerUiV2: 'NEVORA_CLOCKER_UI_V2',
   // Public-page visit counts only; see src/lib/analytics/redact.ts.

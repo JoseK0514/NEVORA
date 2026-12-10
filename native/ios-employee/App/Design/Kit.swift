@@ -515,4 +515,3 @@ struct QuietSegments<Value: Hashable>: View {
         .feedback(.selection, trigger: selection)
     }
 }
-

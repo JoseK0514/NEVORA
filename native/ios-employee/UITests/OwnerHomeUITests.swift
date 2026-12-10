@@ -75,6 +75,47 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 30), "Owner Home")
     }
 
+    /// Uses native-open-shifts-home-stub.py, whose only claim is fictional.
+    func testPendingClaimOpensWaitingBoard() throws {
+        try pendingClaim()
+    }
+
+    func testPendingClaimAtLargestTextSize() throws {
+        try pendingClaim(large: true)
+    }
+
+    private func pendingClaim(large: Bool = false) throws {
+        let app = launch(large ? ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        let id = app.textFields["signIn.employeeId"]
+        XCTAssertTrue(id.waitForExistence(timeout: 30))
+        id.tap(); id.typeText("QAOWNER")
+        let password = app.secureTextFields["signIn.password"]
+        password.tap(); password.typeText("fictional-local-only")
+        el(app, "signIn.submit").tap()
+        let row = el(app, "owner.needs.openShifts")
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        el(app, "inbox.bell").tap()
+        let notice = el(app, "inbox.row.claim-notice")
+        XCTAssertTrue(notice.waitForExistence(timeout: 15))
+        XCTAssertTrue(notice.label.contains(large ? "Turno reclamado" : "Open shift claimed"))
+        snapshot(large ? "open-shifts-owner-notice-large" : "open-shifts-owner-notice")
+        notice.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        scrollTo(app, row)
+        tall(row, "Pending claim")
+        XCTAssertTrue(row.label.contains(large ? "1 turno reclamado por confirmar" : "1 claimed shift to confirm"))
+        snapshot(large ? "open-shifts-home-pending-large" : "open-shifts-home-pending")
+        row.tap()
+        let claim = el(app, "openShifts.waiting.claim-fixture")
+        XCTAssertTrue(claim.waitForExistence(timeout: 15))
+        XCTAssertTrue(el(app, "openShifts.review.2035-12-10").exists)
+        snapshot(large ? "open-shifts-home-destination-large" : "open-shifts-home-destination")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 15), .completed)
+        snapshot(large ? "open-shifts-home-cleared-large" : "open-shifts-home-cleared")
+    }
+
     private func scrollTo(_ app: XCUIApplication, _ element: XCUIElement) {
         for _ in 0..<8 where !element.isHittable { app.swipeUp() }
         XCTAssertTrue(element.isHittable, "\(element) on screen")

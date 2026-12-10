@@ -246,7 +246,10 @@ const en = {
     conflict: "Scheduling inputs changed or are busy. Reload this week and try again.",
     permission: "Your scheduling permission changed. Reload and try again.",
     scope: "Choose a valid Monday, location scope and Draft schedule.",
-    failed: "The schedule could not be updated. Please try again.",
+    undoDone: "Fill undone. Review the draft before publishing.",
+    undoChanged: "The schedule changed after filling, so it wasn’t undone. Review the current draft.",
+    undoUnknown: "We couldn’t confirm the undo. Check the schedule before trying again.",
+    failed: "We couldn’t confirm the update. Check this week before trying again.",
     locationUnavailable: "Location unavailable", positionUnavailable: "Position unavailable",
     explanations: {
       MANAGER_EXCLUDED: "Manager excluded · Automatic fill off.", COUPLED_RESERVATION: "A Lead assignment would recreate Manager-excluded staffing.",
@@ -499,7 +502,10 @@ const es: typeof en = {
     conflict: "Los datos del horario cambiaron o están en uso. Recarga esta semana e inténtalo de nuevo.",
     permission: "Tu permiso para programar cambió. Recarga e inténtalo de nuevo.",
     scope: "Elige un lunes válido, las localidades y un horario en borrador.",
-    failed: "No pudimos actualizar el horario. Inténtalo de nuevo.",
+    undoDone: "Se deshizo el llenado. Revisa el borrador antes de publicar.",
+    undoChanged: "El horario cambió después del llenado y no se pudo deshacer. Revisa el borrador actual.",
+    undoUnknown: "No pudimos confirmar si se deshizo. Revisa el horario antes de volver a intentarlo.",
+    failed: "No pudimos confirmar el cambio. Revisa esta semana antes de volver a intentarlo.",
     locationUnavailable: "Localidad no disponible", positionUnavailable: "Puesto no disponible",
     explanations: {
       MANAGER_EXCLUDED: "Excluido por el gerente · Llenado automático desactivado.", COUPLED_RESERVATION: "Una asignación de líder volvería a crear personal excluido por el gerente.",

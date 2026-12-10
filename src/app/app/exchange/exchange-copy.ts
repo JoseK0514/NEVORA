@@ -142,7 +142,7 @@ const en = {
   claimPendingOwner: 'Pending Owner confirmation',
   claimNeedsPublishReview: 'The Owner needs to review and publish this location’s schedule before you can claim this shift.',
   postNeedsPublishReview: 'Review and publish this location’s schedule first. Then you can post this shift.',
-  reservedShifts: 'Shifts waiting for confirmation',
+  reservedShifts: 'Waiting for the owner',
   feedbackWithdrawn: 'The posting was withdrawn.',
   feedbackFilled: 'This shift has already been filled.',
   feedbackExpired: 'This shift has already started.',
@@ -175,6 +175,13 @@ const en = {
   canClaim: 'Shifts you can claim',
   claimAria: (position: string, title: string) => `Claim ${position} shift on ${title}`,
   noneToClaim: 'There are no posted shifts you can claim right now.',
+  // Dec 8, 2026: claims waiting for the Owner, with who took each and the week to publish.
+  waitingForYou: 'Waiting for you',
+  waitingIntro: 'They claimed these shifts. Publishing the week confirms them and puts each shift on their schedule.',
+  reviewAndPublish: 'Review and publish',
+  reviewAria: (name: string, title: string) => `Review and publish the week of ${title}, claimed by ${name}`,
+  takenBy: (name: string) => `Taken by ${name}`,
+  someone: 'Someone',
 };
 
 const es: typeof en = {
@@ -292,7 +299,7 @@ const es: typeof en = {
   claimPendingOwner: 'Pendiente de confirmación del dueño',
   claimNeedsPublishReview: 'El dueño tiene que revisar y publicar el horario de esta localidad antes de que puedas tomar este turno.',
   postNeedsPublishReview: 'Revisa y publica el horario de esta localidad primero. Luego podrás publicar este turno.',
-  reservedShifts: 'Turnos pendientes de confirmación',
+  reservedShifts: 'En espera del dueño',
   feedbackWithdrawn: 'La publicación se retiró.',
   feedbackFilled: 'Alguien ya tomó este turno.',
   feedbackExpired: 'Este turno ya empezó.',
@@ -325,6 +332,12 @@ const es: typeof en = {
   canClaim: 'Turnos que puedes tomar',
   claimAria: (position: string, title: string) => `Tomar el turno de ${position} del ${title}`,
   noneToClaim: 'Ahora no hay turnos publicados que puedas tomar.',
+  waitingForYou: 'Esperan por ti',
+  waitingIntro: 'Tomaron estos turnos. Al publicar la semana los confirmas y cada turno pasa a su horario.',
+  reviewAndPublish: 'Revisar y publicar',
+  reviewAria: (name: string, title: string) => `Revisar y publicar la semana del ${title}, turno que tomó ${name}`,
+  takenBy: (name: string) => `Lo tomó ${name}`,
+  someone: 'Alguien',
 };
 
 export const EXCHANGE_COPY: Record<ExchangeLang, typeof en> = { en, es };

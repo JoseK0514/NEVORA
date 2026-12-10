@@ -4,6 +4,13 @@
 <dict>
 	<key>aps-environment</key>
 	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:nevora-ios-development-20261207.onrender.com</string>
+		<string>applinks:signup-ios-qa.nevora.team</string>
+		<string>applinks:company-a.portal-ios-qa.nevora.team</string>
+		<string>applinks:company-b.portal-ios-qa.nevora.team</string>
+	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.com.velani.nevora.employee.development</string>

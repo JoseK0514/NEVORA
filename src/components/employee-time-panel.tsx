@@ -47,7 +47,7 @@ function EntryDetails({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
  return <details className="employee-time-entry">
   <summary>
    <span className="employee-time-entry-date" aria-hidden="true"><span>{new Intl.DateTimeFormat(LOCALE[lang],{timeZone:zone,weekday:'short'}).format(new Date(entry.clockInAt))}</span><b>{new Intl.DateTimeFormat(LOCALE[lang],{timeZone:zone,day:'numeric'}).format(new Date(entry.clockInAt))}</b></span>
-   <span className="employee-time-entry-label"><strong><time dateTime={entry.clockInAt}>{keepWhole(entryDate(entry.clockInAt,zone,lang))}</time></strong><small className="employee-time-entry-range">{entryRange(entry,zone,lang)}</small><small className="employee-time-entry-location"><MapPinIcon size={14} weight="bold" aria-hidden="true" />{entry.locationName}</small></span>
+   <span className="employee-time-entry-label"><strong><time dateTime={entry.clockInAt}>{keepWhole(entryDate(entry.clockInAt,zone,lang))}</time></strong><small className="employee-time-entry-range">{entryRange(entry,zone,lang)}</small><small className="employee-time-entry-location"><MapPinIcon size={14} weight="bold" aria-hidden="true" />{entry.locationName}</small>{entry.recordedOffline?<small className="employee-time-entry-offline" data-recorded-offline="">{t.recordedOffline}</small>:null}</span>
    <span className="employee-time-entry-total">{duration(entry.elapsedSeconds)}<small>{entry.clockOutAt?t.completed:t.inProgress}</small></span>
    <span className="employee-time-disclosure" aria-hidden="true"><PlusIcon className="entry-expand" size={18} weight="bold"/><MinusIcon className="entry-collapse" size={18} weight="bold"/></span>
   </summary>
@@ -56,6 +56,7 @@ function EntryDetails({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
    {entry.breaks.map(b=><div className="employee-time-break" key={b.id}><dt>{b.name??t.breakWord}</dt><dd><time dateTime={b.startAt}>{stamp(b.startAt,zone,lang)}</time><span> → {b.endAt?<time dateTime={b.endAt}>{stamp(b.endAt,zone,lang)}</time>:t.inProgress}</span><small>{duration(b.elapsedSeconds)}{t.recordedBreak}</small></dd></div>)}
    <div><dt>{t.clockOut}</dt><dd>{entry.clockOutAt?<time dateTime={entry.clockOutAt}>{stamp(entry.clockOutAt,zone,lang)}</time>:t.notRecordedYet}</dd></div></dl>
    <p>{keepWhole(t.elapsed(formatRecordedDuration(entry.elapsedSeconds),formatRecordedDuration(entry.breakSeconds)))}</p>
+   {entry.recordedOffline?<p data-recorded-offline-note="">{t.offlineNote}</p>:null}
    <EmployeeEntryCorrection entry={entry} zone={zone}/>
   </div>
  </details>;
@@ -125,7 +126,7 @@ export function EmployeeTimeView({state,compact=false,corporate=false,onRefresh}
 export type MyTimeContext={todayLabel:string;payLine?:string};
 function EntrySheetRow({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
  const lang=usePortalLang(),t=employeeTimeCopy(lang);
- return <SheetRow sheetTitle={t.timeEntry} title={<><time dateTime={entry.clockInAt}>{keepWhole(entryDate(entry.clockInAt,zone,lang))}</time></>} detail={<>{entryRange(entry,zone,lang)} · {entry.locationName}</>} value={duration(entry.elapsedSeconds)}>
+ return <SheetRow sheetTitle={t.timeEntry} title={<><time dateTime={entry.clockInAt}>{keepWhole(entryDate(entry.clockInAt,zone,lang))}</time></>} detail={<>{entryRange(entry,zone,lang)} · {entry.locationName}{entry.recordedOffline?<> · <span data-recorded-offline="">{t.recordedOffline}</span></>:null}</>} value={duration(entry.elapsedSeconds)}>
   <div className="q-hd"><h1>{keepWhole(entryDate(entry.clockInAt,zone,lang))}</h1><p>{entry.locationName} · {entry.clockOutAt?t.completed:t.inProgress}</p></div>
   <ul className="q-list" style={{marginTop:16}}>
    <li><div className="q-row q-row--one"><span className="q-rt"><b>{t.clockIn}</b></span><span className="q-rv q-rv--l"><time dateTime={entry.clockInAt}>{stamp(entry.clockInAt,zone,lang)}</time></span></div></li>
@@ -133,6 +134,7 @@ function EntrySheetRow({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
    <li><div className="q-row q-row--one"><span className="q-rt"><b>{t.clockOut}</b></span><span className="q-rv q-rv--l">{entry.clockOutAt?<time dateTime={entry.clockOutAt}>{stamp(entry.clockOutAt,zone,lang)}</time>:t.notRecordedYet}</span></div></li>
   </ul>
   <p className="q-help">{keepWhole(t.elapsed(formatRecordedDuration(entry.elapsedSeconds),formatRecordedDuration(entry.breakSeconds)))}</p>
+  {entry.recordedOffline?<p className="q-help" data-recorded-offline-note="">{t.offlineNote}</p>:null}
   <div className="q-entryfix"><EmployeeEntryCorrection entry={entry} zone={zone}/></div>
  </SheetRow>;
 }

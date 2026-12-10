@@ -4,6 +4,8 @@ import type {CSSProperties, ReactNode} from 'react';
 import {UserCheckIcon} from '@phosphor-icons/react/dist/ssr/UserCheck';
 import {BellIcon} from '@phosphor-icons/react/dist/ssr/Bell';
 import {MegaphoneIcon} from '@phosphor-icons/react/dist/ssr/Megaphone';
+import {ListChecksIcon} from '@phosphor-icons/react/dist/ssr/ListChecks';
+import {CHECKLISTS_COPY} from '@/app/app/checklists/checklists-copy';
 import {CalendarPlusIcon} from '@phosphor-icons/react/dist/ssr/CalendarPlus';
 import {ShieldCheckIcon} from '@phosphor-icons/react/dist/ssr/ShieldCheck';
 import {CaretRightIcon} from '@phosphor-icons/react/dist/ssr/CaretRight';
@@ -57,6 +59,7 @@ export function EmployeeMoreB({name, place, availability, has, count, lang = 'en
           {has.availability ? <BRow href="/app/availability" lead={grey(<UserCheckIcon weight="bold" />)} title={t.availability} sub={availability ?? undefined} /> : null}
           {has.notifications ? <BRow href="/app/notifications" lead={grey(<BellIcon weight="bold" />)} title={c.notifications} chip={count} sub={t.notificationsSub} /> : null}
           {has.updates ? <BRow href="/app/updates" lead={grey(<MegaphoneIcon weight="bold" />)} title={t.updates} sub={copy.updatesSub} /> : null}
+          <BRow href="/app/checklists" lead={grey(<ListChecksIcon weight="bold" />)} title={CHECKLISTS_COPY[lang].title} sub={CHECKLISTS_COPY[lang].moreSub} />
           <BRow href="/app/profile/calendar" lead={grey(<CalendarPlusIcon weight="bold" />)} title={t.calendar} sub={t.calendarSub} />
         </BList>
       </BCard>

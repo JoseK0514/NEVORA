@@ -307,6 +307,16 @@ public actor APIClient {
         try await get(week.map { "api/mobile/v1/owner/timecards/weeks/\(Self.pathSegment($0))" } ?? "api/mobile/v1/owner/timecards")
     }
 
+    public func ownerTimecardSummary(week: String) async throws -> OwnerTimecardSummary {
+        do {
+            return try await get("api/mobile/v1/owner/timecards/summary/\(Self.pathSegment(week))")
+        } catch APIError.notFound {
+            let cards = try await ownerTimecards(week: week)
+            return OwnerTimecardSummary(week: cards.week, ready: cards.clean.count,
+                                        recordedMinutes: cards.clean.reduce(0) { $0 + $1.recordedMinutes })
+        }
+    }
+
     /// Approves one person's week, bound to the revision and source the Owner looked at. One operation ID per tap.
     public func approveTimecard(_ person: OwnerTimecardWeek.Person, weekStart: String, operationId: UUID) async throws -> CommandOutcome {
         struct Body: Encodable { let operationId: String; let employeeId: String; let weekStart: String; let expectedRevision: Int; let expectedSourceHash: String }

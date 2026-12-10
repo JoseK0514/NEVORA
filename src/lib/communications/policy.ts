@@ -5,7 +5,7 @@ import {validateCommunicationDraft} from './validation';
  * Tasks7–8 must derive and recheck these facts under protected source/session locks. */
 export type CommunicationPolicyContext={
  actor:{id:string;role:string;active:boolean;workspaceId:string};workspaceId:string;workspaceActive:boolean;
- timeZone:string;observedAt:string;location:{id:string;workspaceId:string;active:boolean};
+ timeZone:string;observedAt:string;location:{id:string;workspaceId:string;active:boolean}|null;
  assignments:readonly {employeeId:string;workspaceId:string;locationId:string;sourceShiftId:string;assignmentEpisodeId:string;termsFingerprint:string;published:boolean;released:boolean;startAt:string;endAt:string}[];
 };
 /** Evaluate authorship from a current server observation: staff may post to today’s
@@ -14,13 +14,16 @@ export type CommunicationPolicyContext={
 export function canAuthorCommunication(input:unknown,c:CommunicationPolicyContext):boolean{
  try{
   const parsed=validateCommunicationDraft(input);if(!parsed.ok)return false;const d=parsed.value;
-  if(!c.workspaceActive||!c.actor.active||c.actor.workspaceId!==c.workspaceId||!c.location.active||c.location.workspaceId!==c.workspaceId||c.location.id!==d.scope.locationId)return false;
+  if(!c.workspaceActive||!c.actor.active||c.actor.workspaceId!==c.workspaceId)return false;
   const now=new Date(c.observedAt),today=businessDate(now,c.timeZone);
   if(d.expiresAt!==null&&Date.parse(d.expiresAt)<=now.getTime())return false;
+  if(d.scope.kind==='COMPANY')return c.actor.role==='OWNER';
+  const location=c.location;
+  if(!location?.active||location.workspaceId!==c.workspaceId||location.id!==d.scope.locationId)return false;
   const management=['OWNER','MANAGER'].includes(c.actor.role);
   if(!management&&!['EMPLOYEE','LEAD'].includes(c.actor.role))return false;
   if(!management&&(d.type!=='TODAYS_TEAM'||d.acknowledgement==='REQUIRED'))return false;
-  const eligible=c.assignments.filter(a=>a.workspaceId===c.workspaceId&&a.locationId===c.location.id&&a.published&&!a.released&&Number.isFinite(Date.parse(a.startAt))&&Date.parse(a.startAt)<Date.parse(a.endAt));
+  const eligible=c.assignments.filter(a=>a.workspaceId===c.workspaceId&&a.locationId===location.id&&a.published&&!a.released&&Number.isFinite(Date.parse(a.startAt))&&Date.parse(a.startAt)<Date.parse(a.endAt));
   if(d.scope.kind==='TODAYS_TEAM'){
    if(d.scope.businessDate!==today)return false;
    const first=Date.parse(localDateTimeToInstant(`${today}T00:00`,c.timeZone)),after=Date.parse(localDateTimeToInstant(`${addDays(today,1)}T00:00`,c.timeZone));
@@ -38,7 +41,8 @@ export function canManageCommunication(c:CommunicationPolicyContext):boolean{
  return c.workspaceActive&&c.actor.active&&c.actor.workspaceId===c.workspaceId&&['OWNER','MANAGER'].includes(c.actor.role);
 }
 export function canWithdrawCommunication(draft:unknown,authorId:string,c:CommunicationPolicyContext):boolean{
- if(canManageCommunication(c))return true;
  const parsed=validateCommunicationDraft(draft);
+ if(parsed.ok&&parsed.value.scope.kind==='COMPANY')return canManageCommunication(c)&&c.actor.role==='OWNER';
+ if(canManageCommunication(c))return true;
  return parsed.ok&&parsed.value.type==='TODAYS_TEAM'&&authorId===c.actor.id&&canAuthorCommunication(parsed.value,c);
 }

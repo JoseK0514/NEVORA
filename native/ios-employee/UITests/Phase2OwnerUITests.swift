@@ -1432,13 +1432,13 @@ final class Phase2OwnerUITests: XCTestCase {
         sent = clockerSent()
         XCTAssertEqual(sent.count, 3); XCTAssertEqual(Set(sent.compactMap { $0["operationId"] as? String }).count, 1, "Still one tablet")
 
-        // The tablet used it in the meantime: the code can't come back, and the web has a new one.
+        // The tablet used it in the meantime: the code can't come back, and the Owner can ask for a replacement.
         knob(["clocker": "used"])
         get.tap()
         let ended = el(app, "clocker.ended")
         XCTAssertTrue(ended.waitForExistence(timeout: 15))
         XCTAssertTrue(text(app, "This setup code was already used or has expired.").exists)
-        XCTAssertTrue(el(app, "clocker.web").exists)
+        XCTAssertTrue(el(app, "clocker.replace").exists)
         snapshot("cs-04-used")
         try audit(app, "Clocker code used", into: found)
         tapInView(app, el(app, "clocker.done"), "Done")
@@ -1451,6 +1451,7 @@ final class Phase2OwnerUITests: XCTestCase {
         // More: problems first. Offline sends nothing it can confirm; denied and a code that didn't arrive each say so.
         knob(["clocker": NSNull(), "offline": "clocker-devices"])
         openManage(app, "clocker")
+        tapInView(app, el(app, "clocker.tablets.add"), "Add a Clocker tablet")
         XCTAssertTrue(get.waitForExistence(timeout: 10), "The sheet, from More")
         name.tap(); name.typeText("Back office\n")
         el(app, "clocker.location").tap()
@@ -1496,6 +1497,7 @@ final class Phase2OwnerUITests: XCTestCase {
         let app = launch(Self.english + ["-nevora-hide-codes"])
         try signIn(app)
         openManage(app, "clocker")
+        tapInView(app, el(app, "clocker.tablets.add"), "Add a Clocker tablet")
         let get = el(app, "clocker.get")
         XCTAssertTrue(get.waitForExistence(timeout: 10))
         el(app, "clocker.name").tap(); el(app, "clocker.name").typeText("Front counter tablet\n")
@@ -1520,7 +1522,8 @@ final class Phase2OwnerUITests: XCTestCase {
         let app = launch(Self.spanishLargest + ["-nevora-hide-codes"])
         try signIn(app)
         openManage(app, "clocker")
-        XCTAssertEqual(el(app, "owner.manage.clocker").label.contains("Añadir una tableta de Clocker"), true, el(app, "owner.manage.clocker").label)
+        XCTAssertTrue(app.navigationBars["Tabletas de Clocker"].waitForExistence(timeout: 10))
+        tapInView(app, el(app, "clocker.tablets.add"), "Añadir una tableta de Clocker")
         let get = el(app, "clocker.get")
         XCTAssertTrue(get.waitForExistence(timeout: 10))
         XCTAssertEqual(get.label, "Obtener código")
@@ -1553,7 +1556,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(until(hidden, "exists == false", 10))
         // A used code, in Spanish.
         knob(["clocker": "changed"])
-        openManage(app, "clocker")
+        tapInView(app, el(app, "clocker.tablets.add"), "Añadir una tableta de Clocker")
         name.tap(); name.typeText("Caja\n")
         for _ in 0..<3 where !place.isHittable { app.swipeUp() }
         place.tap()
@@ -1568,6 +1571,30 @@ final class Phase2OwnerUITests: XCTestCase {
         for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("cs-es-04-used-\(step)") }
         try audit(app, "ES XXXL Clocker code used, scrolled", into: found)
         report(found, "clocker-setup-es-xxxl-audit")
+    }
+
+    func testClockerTabletInventoryAndReplacement() throws {
+        let app = launch(Self.english + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        let row = el(app, "clocker.tablet.clocker-ui-tablet")
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertEqual(row.label, "Front counter")
+        XCTAssertTrue(row.value as? String == "Santurce · Code expired")
+        tapInView(app, row, "Front counter")
+        let replacement = el(app, "clocker.replace")
+        XCTAssertTrue(replacement.waitForExistence(timeout: 8))
+        replacement.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Connect Front counter").exists)
+        XCTAssertFalse(el(app, "clocker.code.text").exists)
+        let sent = clockerSent()
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(sent.first?["expectedVersion"] as? Int, 3)
+        XCTAssertEqual(sent.first?["deviceId"] as? String, "clocker-ui-tablet")
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(row, "value CONTAINS 'Waiting for setup'", 15))
     }
 
     func test8ApproveAllAfterStaleReload() throws {

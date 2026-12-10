@@ -226,17 +226,17 @@ export function CorpPastTimecards({authority,data,period,today,entryId,onRefresh
   </CorpCard>
  </>;
 }
-function CorpTimecardDay({entry,zone,status,pill,period}:{entry:TimecardEntry;zone:string;status:{word:string;tone:StatusTone};pill:ReactNode;period:Period}){
+export function CorpTimecardDay({entry,zone,status,pill,period}:{entry:TimecardEntry;zone:string;status:{word:string;tone:StatusTone};pill:ReactNode;period:Period}){
  const lang=useMobileLang(),t=hoursCorpCopy[lang].day;
  const length=span(entry.startAt,entry.endAt),moved=(raw:string|null,now:string|null)=>!!raw&&!!now&&raw!==now;
  const missing=!entry.rawStartAt,breakTotal=entry.breaks.reduce((sum,item)=>sum+(span(item.startAt,item.endAt)??0),0);
  return <DayCards seconds={length} running={false} status={status} pill={pill} location={entry.locationName}
-  line={[entry.positionName,missing?t.approvedMissing:entry.adjustmentId?t.includesCorrection:null,breakTotal?t.breaksOf(boardDuration(breakTotal)):t.noBreaks].filter(Boolean).join(' · ')}
+  line={[entry.positionName,missing?t.approvedMissing:entry.adjustmentId?t.includesCorrection:null,entry.recordedOffline?t.recordedOffline:null,breakTotal?t.breaksOf(boardDuration(breakTotal)):t.noBreaks].filter(Boolean).join(' · ')}
   punches={[{key:'in',title:t.clockIn,detail:moved(entry.rawStartAt,entry.startAt)?t.recordedAt(clockAt(entry.rawStartAt!,zone,lang)):undefined,value:clockAt(entry.startAt,zone,lang)},
    ...entry.breaks.map(item=>{const time=span(item.startAt,item.endAt);return {key:item.id,title:item.name,detail:(time===null?t.inProgress:boardDuration(time))+(item.adjustmentId?t.corrected:''),value:clockRange(item.startAt,item.endAt,zone,lang)};}),
    {key:'out',title:t.clockOut,detail:moved(entry.rawEndAt,entry.endAt)?t.recordedAt(clockAt(entry.rawEndAt!,zone,lang)):undefined,value:entry.endAt?clockAt(entry.endAt,zone,lang):t.notYet,soft:!entry.endAt}]}
   fix={entry.rawStartAt&&entry.rawEndAt?'/app/my-time?view=corrections&edit='+encodeURIComponent('entry:'+entry.id)+'&from=cards&start='+period.startDate+'&end='+period.endDate:null}
-  notes={missing?[t.noDevicePunch]:entry.adjustmentId?[t.originalKept]:[]}/>;
+  notes={[...(missing?[t.noDevicePunch]:entry.adjustmentId?[t.originalKept]:[]),...(entry.recordedOffline?[t.offlineNote]:[])]}/>;
 }
 
 /* ---------- Corrections ---------- */

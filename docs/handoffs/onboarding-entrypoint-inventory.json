@@ -4978,6 +4978,735 @@
       "status": "CONVERTED",
       "reason": "GET uses the scoped neonNotificationExecutor/applicationSql, current Manager session and matching mutation proof, parent/Manager flags, and bounded location/week read guards. The provider-free guided API reads only authorized operational schedules; no Owner finance, knowledge administration or mutation is exposed.",
       "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "services/commerce/apple.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Apple signature, allowlisted offering and account token are checked before a caller-supplied catalog transaction records a company subscription. The helper has no application database connection.",
+      "isolatedBehavior": "SEPARATE_CATALOG"
+    },
+    {
+      "path": "src/app/api/auth/confirm-sign-in-email/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Explicit intent and the company-bound EMAIL_CHANGE proof guard the scoped update. The notice derives its origin from the company runtime.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/internal/workspace-closure/run/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Worker bearer precedes the registered WORKER binding. Closure writes and notice origin derive from that same company binding.",
+      "isolatedBehavior": "BOUND_WORKER"
+    },
+    {
+      "path": "src/app/api/mobile/v1/account/contact/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current allowed account role session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/account/deletion/check/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Password and attempt budgets guard lost-reply lookup through the company-bound application executor.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/account/deletion/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current allowed account role session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/account/password/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current allowed account role session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/account/workspace-closure/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/auth/activation/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company host and invitation envelope select the private claim. Only the scoped invitation service writes credentials.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/auth/recovery/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The uniform recovery receipt delegates to company-bound SQL and resolves the company runtime for mail delivery.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/auth/reset/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company-bound recovery proof guards the scoped reset and session revocation.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/auth/sign-in/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company host selects the executor. Credential and attempt checks precede the company/incarnation-bound session.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/auth/sign-out/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The optional bearer is opened for the current company before deleting its exact session token hash. Missing session is idempotent.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/availability/[week]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/calendar/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/home/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/hours/corrections/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/hours/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/hours/weeks/[week]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/me/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/notifications/device/challenge/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/notifications/device/status/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/notifications/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The inbox route factory uses the current Employee session and scoped inbox authority for both methods.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/schedule/[week]/confirm/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/schedule/[week]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/shift-changes/[request]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/shift-changes/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/shifts/[shift]/[mode]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/shifts/[shift]/coworkers/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/time-off/[request]/withdraw/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/time-off/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Employee session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/legal/[slug]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Public legal content comes from the shared policy definitions after native transport and visibility checks. The route has no company or provider data dependency.",
+      "isolatedBehavior": "BOUND_DEPENDENCIES"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/account/email/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current allowed account role session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/account/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current allowed account role session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/availability/deadline/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/availability/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/availability/weeks/[weekStart]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/billing/apple/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/billing/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-recovery/[commandId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-recovery/older/[cursor]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-recovery/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/cover/[calloutId]/offer/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/cover/[calloutId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/history/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/hours-export/[startDate]/[endDate]/[language]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/me/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/notifications/device/challenge/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/notifications/device/status/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/notifications/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The inbox route factory uses the current Owner session and scoped inbox authority for both methods.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/requests/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/shifts/[shiftId]/delete/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/shifts/[shiftId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/copy/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/publish/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/shifts/check/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/shifts/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/clocker-pin/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/invitation/link/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/invitation/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/owner/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/recovery/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/status/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/time-off/adjust/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/time-off/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/approve/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/fix/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/weeks/[weekStart]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/today/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The current Owner session is resolved for the registered company before the route invokes its scoped application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/activation/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The company host resolves a bootstrap binding and the one-use Owner grant. Activation is separate from ordinary sign-in and does not create a session.",
+      "isolatedBehavior": "BOUND_ORIGIN"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/current/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The exact signup origin and live signup session guard read-only registration status.",
+      "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/operations/[operationId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The live signup actor can poll only its own operation receipts on the signup origin.",
+      "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/owner-grant/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The live signup actor requests one grant tied to its workspace and operation; the proof is sealed for that company.",
+      "isolatedBehavior": "BOUND_CUSTODY"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/registration/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The configured signup origin, recipient admission and durable email and network budgets guard verification dispatch.",
+      "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "Only the configured signup origin can read admission and the current public policy versions. No company read or write.",
+      "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/verification/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The one-use verification proof and original operation receipt select the scoped signup session.",
+      "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/api/mobile/v1/signup/workspace/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The verified signup actor and versioned command reserve the original operation. The private provider worker has a separate credential.",
+      "isolatedBehavior": "CONTROL_PLANE"
     }
   ],
   "routingEvidence": "Task2: actual owned A/B PostgreSQL databases through installed Neon HTTP protocol; not hosted Neon evidence.",
@@ -5018,5 +5747,10 @@
       "src/app/api/owner/advisor/weekly/route.ts",
       "src/lib/owner-advisor/company-knowledge.integration.ts"
     ]
+  },
+  "nativeSignupReconciliation": {
+    "reviewedSource": "cc8f80bf14e23d0a697e2ee59773eb41c5c4805a",
+    "scope": "Reviewed the explicit native signup, native session and role boundaries, company closure worker and Apple catalog helper without changing the runtime classifier.",
+    "addedEntrypoints": 81
   }
 }

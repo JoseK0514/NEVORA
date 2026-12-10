@@ -1,5 +1,11 @@
 import Foundation
 
+public struct OwnerTimecardSummary: Decodable, Equatable, Sendable {
+    public let week: OwnerTimecardWeek.Week
+    public let ready: Int
+    public let recordedMinutes: Int
+}
+
 /// One Monday–Sunday week of timecards for the Owner (GET /owner/timecards[/weeks/{monday}]). The server reads the web's
 /// own timecards; approving is the web's own command. Payroll stays on the web.
 public struct OwnerTimecardWeek: Decodable, Equatable, Sendable {

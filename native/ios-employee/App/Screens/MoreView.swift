@@ -466,4 +466,3 @@ struct AppearanceRow: View {
         .feedback(.selection, trigger: stored)
     }
 }
-

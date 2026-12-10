@@ -807,4 +807,3 @@ final class HomeUITests: XCTestCase {
         report(found, "appearance-audit")
     }
 }
-

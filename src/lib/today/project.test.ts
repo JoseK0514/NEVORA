@@ -209,3 +209,15 @@ it('carries an optional position id through the projection and the browser check
   const { positionId: _drop, ...older } = today.shifts[0];
   expect(parseToday(JSON.parse(JSON.stringify({ ...today, shifts: [older], missed: [] }))).state).toBe("ready");
 });
+
+it('preserves validated pending open-shift counts and rejects malformed counts', () => {
+  for (const count of [0,1,12]) {
+    const result = ready(projectToday({...source([]),pendingOpenShiftClaims:count}));
+    expect(result.pendingOpenShiftClaims).toBe(count);
+    expect(parseToday(result).state).toBe('ready');
+  }
+  for (const count of [-1,1.5,'2',null]) {
+    expect(projectToday({...source([]),pendingOpenShiftClaims:count}).state).toBe('unavailable');
+    expect(parseToday({...ready(projectToday(source([]))),pendingOpenShiftClaims:count}).state).toBe('unavailable');
+  }
+});

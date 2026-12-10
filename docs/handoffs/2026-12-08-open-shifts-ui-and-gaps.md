@@ -1,7 +1,6 @@
 # Open shifts: screens done, and what's left (December 8, 2026)
 
-Status: open. Items 1 to 3 are for Codex, item 4 is done on the iPhone (web waits on item 3), and items 5 and 6 wait on Jose. Codex:
-update this line and each item when done.
+Status: items 1–5 implemented and locally verified. Item 6 is assembled. Real APNs and hosted Development acceptance are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Open shifts on iPhone" (section 4 of docs/handoffs/2026-12-08-codex-request-gap-picks.md), as
 Codex built it on origin/ios-nevora-codex-gap-picks: GET/POST /api/mobile/v1/owner/open-shifts and
@@ -44,32 +43,48 @@ including keyboard focus. Not run: VoiceOver by hand, and the real server (no co
 
 ## For Codex (server and data)
 
-1. Please confirm the publish review lists a claimed open shift as something the Owner is confirming, so the Owner sees
+1. **Verified with owned SQL.** Please confirm the publish review lists a claimed open shift as something the Owner is confirming, so the Owner sees
    what publishing approves. The stub models it that way; the iPhone and web both send the Owner there.
-2. The Employee's claim answer "pending" (reserved until the Owner publishes): please confirm the Employee hears when
+2. **Verified with owned SQL and fake-provider delivery.** The Employee's claim answer "pending" (reserved until the Owner publishes): please confirm the Employee hears when
    the Owner publishes (a push once APNs is in, and the Schedule showing the shift).
-3. An Owner gets no signal outside the Schedule when a claim waits for them. Proposal: count claims waiting for
-   confirmation in the Owner's Today or Requests payload, so Home can show it, and add a claim waiting for the Owner as
-   an action item in the web action center (Things to do and its sidebar count), linking to
-   /app/exchange/open-shifts. Claude then adds the web row and switches the iPhone to the count.
+3. **Implemented and verified: Today now includes `pendingOpenShiftClaims`.** An Owner previously got no signal outside the Schedule when a claim waits for them. Proposal: count claims waiting for
+   confirmation in the Owner's Today or Requests payload, so Home can show it.
 
 ## Next for Claude (UI)
 
-4. Done on the iPhone (Dec 8): Owner Home's "Needs you" card says "1 claim to confirm" with who claimed which shift
-   (or the names, for several), and opens Open shifts. Home and Schedule share one open shifts list, so a publish that
-   confirms the claim clears Home too. It reads the open shifts list until item 3 exists. The web waits for item 3:
-   web Home's Things to do and the sidebar count come from the action center, so a claim should arrive there as an
-   action item (with its count) rather than a separate read on the page, or the two would disagree.
+4. **Implemented by Codex under the combined task.** Owner Home shows waiting claims, opens the waiting board and refreshes when returning. English normal-size and Spanish largest-text-size simulator tests pass.
 
-## For Jose
+## Combined follow-up
 
-5. Push for "someone claimed your open shift" waits on the APNs key.
-6. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step: to test open
-   shifts end to end on Development, the server branch and both UI branches need to land together. Nothing is merged
-   yet.
+5. Claiming a pending shift now writes an Owner alert with the claim. A retry creates no duplicate. The signed-in Inbox can name the claimant. The device payload uses generic copy. Dispatch rechecks the active Owner role, current claim, and alert preference. The owned PostgreSQL suite verified fake-provider delivery and cancellation for a changed claim or role. The APNs Sandbox check is still open.
+6. The iPhone, phone web, desktop web, and server changes are assembled on the combined branch. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) records hosted acceptance.
 
 ## Release sequence
 
 Development with fictional data, then Claude and Jose test the combined backend and UI there (iPhone, desktop web,
 phone web), then the exact verified release goes to main only after Jose approves. This handoff doesn't authorise a
 main merge, a production deploy, production data or credentials, new paid services, live charges or weaker security.
+
+## Codex verification — December 8, 2026
+
+The isolated Codex follow-up adds `pendingOpenShiftClaims` to the scoped Today snapshot and native Owner payload. Owner Home shows a claim-count row that opens the existing waiting-claims board and refreshes Today when the Owner returns. Older servers omit the optional field without inventing a zero.
+
+Items 1–3 are verified against a freshly created owned PostgreSQL database for both a draft week and an already published week. The native publish review names the claimant and added shift; Employee Schedule excludes the reservation before publication and includes it afterward; Today changes from one pending claim to zero. Publication writes exactly one schedule notification. The existing SQL delivery worker accepts that notification through an injected no-network provider once and sends nothing on retry. Consent is recorded before publication. These checks reuse the existing schedule publication/notification domain; no new notification type or migration is required.
+
+The focused TypeScript suite passes 20 tests; the full Open shifts SQL file passes 31 tests; the native package passes 319 Swift Testing cases and 4 XCTest cases. Detailed commands and actual artifacts are in `.omo/evidence/open-shifts/README.md` in the isolated `nevora-dec08-open-shifts` worktree. The SQL invocation used a 60-second local deadline and Swift used serial execution because concurrent builds caused timing failures at the default settings. No assertion or repository timeout was changed.
+
+Item 4's signed simulator walkthrough passes both English normal-size and Puerto Rico Spanish largest-text-size tests: the claim row has a 44pt minimum target, opens the waiting board and disappears after the source count clears. Captured screenshots and `home-signed.xcresult` live alongside the test logs. Item 5’s real APNs activation and item 6’s hosted Development acceptance are tracked in the combined release handoff. This local evidence does not claim either is deployed or that Apple accepted a device alert. Codex owns backend/hosting; this bounded Home row was explicitly reassigned to Codex for the combined release. Production promotion still requires Jose's explicit approval.
+
+
+### Owner claim alert verification
+
+The isolated implementation passed 177 notification unit tests, all 35 Open
+shifts owned PostgreSQL cases, and 320 Swift Testing cases plus 4 XCTest cases.
+SQL covered the current Owner Inbox, exactly one fake-provider delivery for a
+valid pending claim, and cancellation after removal, publication, or Owner
+demotion. The alert uses the existing Shift changes preference and quiet hours.
+Its expiry cannot extend past the shift start.
+
+The signed simulator passed both English normal text and Spanish largest text.
+An Owner opened the alert from Inbox, reached Home, opened the waiting board,
+and saw the count clear after confirmation.

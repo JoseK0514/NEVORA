@@ -1,6 +1,6 @@
-# Clocker setup from the iPhone: screens done, and what's left (December 8, 2026)
+# Clocker setup from the iPhone (December 8, 2026)
 
-Status: open. Items 1 to 4 are for Codex, and item 5 waits on Jose. Codex: update this line and each item when done.
+The four Codex server items are complete on `ios-nevora-codex-gap-picks`. Item 5 has combined the screens and server on that branch. Hosted testing and a physical tablet scan are tracked in the [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release).
 
 Contract followed: "Clocker setup on iPhone" (section 8 of docs/handoffs/2026-12-08-codex-gap-picks-contracts.md), as
 Codex built it on origin/ios-nevora-codex-gap-picks: POST /api/mobile/v1/owner/clocker-devices with exactly
@@ -9,11 +9,11 @@ the same way as src/components/clocker-setup-link.ts.
 
 ## What Claude built (UI only, fictional data only)
 
-iPhone (branch ios-nevora, this commit):
+iPhone (branch `ios-nevora`, source commit `aebaf9011`):
 
 - Owner Home: "Set up the Clocker" (the checklist step, and the Needs you row once the checklist is put away) opens a
   sheet in the app instead of sending the Owner to the web.
-- Owner More, Manage: "Add a Clocker tablet".
+- Owner More, Manage: "Clocker tablets" opens the inventory. Owners can add a tablet or get a new code for an existing one.
 - The sheet, step 1: tablet name ("Only you see this name", 1 to 80 characters) and location. With one location it's
   chosen already; with more, the Owner picks one, since a tablet can't change location later. Nothing is sent until
   both are there.
@@ -25,7 +25,7 @@ iPhone (branch ios-nevora, this commit):
 - After leaving NEVORA, the sheet says the code left the screen and offers "Show the code again": the same request
   (same operation ID, name and place) replays the same code while it's good.
 - Expired, or used (409 changed): the sheet says so, and "Open Clocker tablets" opens the web page, where the tablet's
-  row has New code. A used code says "If the tablet connected, you're all set."
+  row has New code. A used code says "If the tablet connected, you can use it now."
 - One operation ID per name and place. An unknown answer (202), a dropped connection or 503 is sent again up to three
   times with the same ID; a changed name or place, or a 409, starts a new ID. Offline, denied, invalid and unavailable
   each have their own words; "We couldn't confirm the tablet was added. Try again: it won't add a second one."
@@ -60,23 +60,37 @@ Not run: VoiceOver by hand, a real tablet scanning a real code, and the real ser
 
 ## For Codex (server and data)
 
-1. A mobile route for a new code on an existing tablet (the web's New code). Today an expired or used code on the
-   iPhone ends with a link to the web. With a route, the sheet would offer "Get a new code" there.
-2. A mobile list of the company's tablets (name, location, state, last seen), so More can show them and their state
-   instead of only "Add a Clocker tablet".
-3. Please confirm Today's `clockerRegistered` turns true once a tablet is registered (PENDING), not only once it
-   connects. The checklist step reads it. The stub models PENDING as registered.
-4. Please confirm replaying an operation ID whose code was used or has expired answers 409 `changed`, which the app
-   reads as "already used or has expired". The app sends a 202, a dropped connection or a 503 again up to three times
-   with the same ID, as the contract allows.
+1. **Replacement code.** Owner `POST /api/mobile/v1/owner/clocker-devices/{deviceId}/rotate` accepts exactly
+   `{operationId,expectedVersion}`. It returns the existing setup ticket format. Use the tablet version from the current
+   list or the create response. The command replaces the prior code or active credential on the same tablet. Repeating
+   the operation with the original version reuses the same underlying one-use ticket and expiry. In isolated hosting the
+   ticket can be sealed again for its company. A consumed, expired, superseded, or conflicting operation returns
+   HTTP 409 `{apiVersion:1,state:"changed",reason:"conflict"}`. Retry an uncertain reply using the original inputs.
+2. **Tablet list.** Owner `GET /api/mobile/v1/owner/clocker-devices` returns
+   `{apiVersion:1,state:"ready",devices:[...]}`. Each row has `id`, `name`, `locationId`, `locationName`, `version`,
+   `signInMode`, `state`, `lastSeenAt`, and `enrollmentExpiresAt`. The last two fields are UTC ISO 8601 strings or null.
+   The list includes the company's pending, active, expired, revoked, and legacy unregistered rows. The response uses
+   native bearer authorization and private, no-store headers. Setup codes and credentials are excluded.
+3. **Today registration.** Owner Today sets `clockerRegistered` and the matching setup count as soon as the company has
+   an active tablet or a pending tablet with a usable code at an active location. Expired, revoked, and unregistered
+   tablets do not satisfy the check.
+4. **Create replay.** The existing create POST replays the same usable ticket for the same operation and returns HTTP 409
+   `changed` once it has been redeemed or expired. The owned PostgreSQL tests verify both cases through the native route.
 
-## For Jose
+## Combined follow-up
 
-5. Merging Codex's origin/ios-nevora-codex-gap-picks with the UI branches is a combined-branch step, as with open
-   shifts and Fill the week. Nothing is merged yet.
+5. The iPhone inventory now uses the private tablet list and versioned replacement-code endpoints. The Owner confirms when a new code would disconnect an active tablet. An uncertain replacement uses the same operation ID and reviewed version. A signed simulator test against a fictional server opened the inventory, replaced an expired tablet’s code, verified the submitted version, and saw the tablet awaiting setup. The earlier ticket was hidden throughout that test. The [Combined Development release](2026-12-08-codex-request-gap-picks.md#combined-development-release) tracks real tablet enrollment.
 
 ## Release sequence
 
 Development with fictional data, then Claude and Jose test the combined backend and UI there (iPhone, desktop web,
 phone web), then the exact verified release goes to main only after Jose approves. This handoff doesn't authorise a
 main merge, a production deploy, production data or credentials, new paid services, live charges or weaker security.
+
+## Server verification
+
+- Owned PostgreSQL exercised the native route handlers with real bearer verification. Coverage includes pending
+  registration, expired and redeemed code replies, the tablet list, replacement-code replay, version conflicts,
+  authenticated state changes, and separate company databases with workspace-bound tickets.
+- The Clocker device suite exercised real row locks, concurrent operations, transaction rollback, and the existing web
+  commands with fictional data.

@@ -88,7 +88,7 @@ type Shared = {recovery?: ReactNode; returnHref?: string | null; status?: BStatu
 // Phase 9 (spec 3.6): one glyph per concept, the navigation's: CalendarMinus for time off, UserMinus for can't work,
 // Megaphone for Updates. Final review C (row 4): UserCheck for Availability (the navigation's), and a schedule notice that
 // asks you to confirm the week is CalendarCheck, as Home's to-do and Schedule's Confirm this week are.
-const KIND_ICON: Record<NotificationKind, typeof BellIcon> = {SCHEDULE: CalendarBlankIcon, TIME_OFF: CalendarMinusIcon, EXCHANGE: ArrowsLeftRightIcon, CALLOUT: UserMinusIcon,
+const KIND_ICON: Record<NotificationKind, typeof BellIcon> = {STAFF_TASK: BellIcon,SCHEDULE: CalendarBlankIcon, TIME_OFF: CalendarMinusIcon, EXCHANGE: ArrowsLeftRightIcon, CALLOUT: UserMinusIcon,
   AVAILABILITY: UserCheckIcon, SELF_TEST: DeviceMobileIcon, COMMUNICATION: MegaphoneIcon, PAYROLL_STATEMENT: ReceiptIcon};
 /* A notice's lead glyph: approved leads with the done check (green); a declined one keeps its kind's glyph in the grey
  * circle (final review C, row 16: the x read as a dismiss control and is not in the spec's set), so "Time off declined" is

@@ -11,7 +11,7 @@ import {parseDelegatedTimeCorrections} from './delegated';
 
 export type CorrectionActionResponse =
   | {state:'pending';operationId:string;requestId:string;revision:number}
-  | {state:'approved';operationId:string;requestId:string;revision:number;adjustmentId:string}
+  | {state:'approved';operationId:string;requestId:string;revision:number;adjustmentId:string;ownChange?:true}
   | {state:'rejected';operationId:string;requestId:string;revision:number}
   | {state:'blocked';reason:'self_review'|'stale_source'|'overlap'|'live_state'|'invalid_interval'|'finalized_period'}
   | {state:'conflict'}
@@ -33,7 +33,7 @@ function action(value:unknown):CorrectionActionResponse{
   if(['pending','approved','rejected'].includes(value.state)&&uuid(value.operationId)&&uuid(value.requestId)&&revision(value.revision)){
     if(value.state==='approved'){
       if(!uuid(value.adjustmentId))throw new Error('Invalid correction response');
-      return {state:'approved',operationId:value.operationId,requestId:value.requestId,revision:value.revision,adjustmentId:value.adjustmentId};
+      return {state:'approved',operationId:value.operationId,requestId:value.requestId,revision:value.revision,adjustmentId:value.adjustmentId,...(value.ownChange===true?{ownChange:true as const}:{})};
     }
     return {state:value.state as 'pending'|'rejected',operationId:value.operationId,requestId:value.requestId,revision:value.revision};
   }

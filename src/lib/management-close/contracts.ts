@@ -15,6 +15,7 @@ export type ManagementCloseReceipt = {
   entryVersion: number;
   clockRevision: number;
   endedBreakId: string | null;
+  ownChange?: true;
 };
 
 export type ManagementCloseResult = ManagementCloseReceipt
@@ -30,5 +31,5 @@ export type ManagementCloseContext = {
   sourceHash: string;
   authority: string;
   validForMs: number;
-} | { state: 'closed';observedAt:string;authority:string;validForMs:number;recoveryScope:string }
+} | { state: 'closed';observedAt:string;authority:string;validForMs:number;recoveryScope:string;ownChange?:true }
   | { state: 'unavailable'; reason: 'access_denied' | 'read_failed' | 'schema_missing' };

@@ -67,6 +67,8 @@ async function handle(request: Request, context: Context, write: boolean) {
   } catch (error) {
     if (resource === 'leave' && error instanceof Error) {
       if (error instanceof TimeOffSubmissionConflict) return correctionJson({ state: 'conflict' }, 409);
+      if (error.message === 'pto_overlapping_approval') return correctionJson({ state: 'conflict', reason: 'pto_overlap' }, 409);
+      if (error.message === 'pto_insufficient_balance') return correctionJson({ state: 'conflict', reason: 'pto_balance' }, 409);
       if (error.message === 'pto_policy_changed') return correctionJson({ state: 'conflict', reason: 'pto-policy' }, 409);
       if (error.message === 'pto_request_minutes_changed') return correctionJson(invalid, 400);
       if (error.message.includes('"planning_module_disabled"')) return correctionJson({ state: 'disabled' }, 403);

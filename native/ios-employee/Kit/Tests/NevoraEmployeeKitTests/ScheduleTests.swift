@@ -26,16 +26,33 @@ struct ScheduleTests {
         for week in ["2026-11-30", "2026-12-14", "2026-12-21"] {
             transport.on("GET", "/api/mobile/v1/employee/schedule/\(week)", 200, Fixtures.week(week))
         }
+        let neighbours = ["2026-11-30", "2026-12-14"]
+        for week in neighbours { transport.hold("GET", "/api/mobile/v1/employee/schedule/\(week)") }
+        defer { for week in neighbours { transport.release("GET", "/api/mobile/v1/employee/schedule/\(week)") } }
         let store = ScheduleStore(app: app)
         await store.start()
         #expect(store.selectedWeek == "2026-12-07")
         #expect(store.pages.first == "2026-11-09" && store.pages.count == 13)
-        try await Task.sleep(for: .milliseconds(100))
+        // start returns while neighbour replies are held; observe requests, then release them explicitly.
+        try await waitForPrefetch { neighbours.allSatisfy { !transport.calls("/api/mobile/v1/employee/schedule/\($0)").isEmpty } }
+        #expect(neighbours.allSatisfy { store.week($0).isLoading })
+        for week in neighbours { transport.release("GET", "/api/mobile/v1/employee/schedule/\(week)") }
+        try await waitForPrefetch { neighbours.allSatisfy { store.week($0).value != nil } }
+        #expect(store.selectedWeek == "2026-12-07")
         #expect(store.week("2026-11-30").value != nil)
         #expect(store.week("2026-12-14").value != nil)
         await store.show("2026-12-14")
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitForPrefetch { store.week("2026-12-21").value != nil }
+        #expect(store.selectedWeek == "2026-12-14")
         #expect(store.week("2026-12-21").value?.weekStart == "2026-12-21")
+    }
+
+    /// Background prefetch has no fixed latency, especially with the entire suite running concurrently.
+    /// The deadline bounds a broken prefetch; it is not a delay that assumes the work has completed.
+    private func waitForPrefetch(_ completed: () -> Bool) async throws {
+        let clock = ContinuousClock(), deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while !completed(), clock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(completed(), "Neighbour prefetch completed before the deadline")
     }
 
     @Test func sessionEndedDuringScheduleSignsOut() async {

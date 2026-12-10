@@ -9,7 +9,7 @@ function normalized(input:CommunicationDraft):CommunicationDraft{
  return {...result.value,expiresAt:result.value.expiresAt===null?null:new Date(result.value.expiresAt).toISOString()};
 }
 function contentParts(d:CommunicationDraft):(string|null)[]{
- return [d.type,d.scope.kind,d.scope.locationId,d.scope.kind==='TODAYS_TEAM'?d.scope.businessDate:null,
+ return [d.type,d.scope.kind,d.scope.kind==='COMPANY'?null:d.scope.locationId,d.scope.kind==='TODAYS_TEAM'?d.scope.businessDate:null,
  d.scope.kind==='SHIFT'?d.scope.sourceShiftId:null,d.scope.kind==='SHIFT'?d.scope.assignmentEpisodeId:null,
  d.scope.kind==='SHIFT'?d.scope.termsFingerprint:null,d.title,d.body,d.acknowledgement,d.expiresAt];
 }
@@ -38,8 +38,8 @@ export function communicationRevisionInsert(input:CommunicationRevisionInsert):S
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11,$12,$13,$14,$15,$16::timestamptz,$17,$18,$19::timestamptz,$20::timestamptz)`,
  values:[input.revisionId,input.workspaceId,input.communicationId,input.version,input.actorId,...p,communicationContentHash(d),input.audienceFingerprint,input.observedAt,input.publishedAt]};
 }
-export type CommunicationGrantInsert={workspaceId:string;communicationId:string;revisionId:string;employeeId:string;contentHash:string;locationId:string;observedAt:string;provenance:Record<string,unknown>} &
- ({kind:'LOCATION'}|{kind:'ASSIGNMENT';sourceShiftId:string;assignmentEpisodeId:string;termsFingerprint:string});
+export type CommunicationGrantInsert={workspaceId:string;communicationId:string;revisionId:string;employeeId:string;contentHash:string;locationId:string|null;observedAt:string;provenance:Record<string,unknown>} &
+ ({kind:'LOCATION'|'COMPANY'}|{kind:'ASSIGNMENT';sourceShiftId:string;assignmentEpisodeId:string;termsFingerprint:string});
 export function communicationGrantInsert(g:CommunicationGrantInsert):SqlStatement{
  return {text:`INSERT INTO communication_recipients(workspace_id,communication_id,revision_id,employee_id,content_hash,location_id,grant_kind,source_shift_id,assignment_episode_id,terms_fingerprint,observed_at,provenance)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::timestamptz,$12::jsonb)`,values:[g.workspaceId,g.communicationId,g.revisionId,g.employeeId,g.contentHash,g.locationId,g.kind,g.kind==='ASSIGNMENT'?g.sourceShiftId:null,g.kind==='ASSIGNMENT'?g.assignmentEpisodeId:null,g.kind==='ASSIGNMENT'?g.termsFingerprint:null,g.observedAt,JSON.stringify(g.provenance)]};

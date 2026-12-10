@@ -181,7 +181,9 @@ function validEnvelope(value) {
       typeof value.tag !== 'string' || !/^fuel-[a-f0-9]{32}$/.test(value.tag)) return false;
   let title, body;
   // Must cover every kind in PUSH_KINDS (src/lib/notifications/payloads.ts); an unlisted kind is dropped silently.
-  if (value.kind === 'COMMUNICATION') {
+  if (['CHECKLIST_DUE','CHECKLIST_LATE'].includes(value.kind)) {
+    title = 'Checklist reminder'; body = 'Open NEVORA to review your checklists.';
+  } else if (value.kind === 'COMMUNICATION') {
     title = 'NEVORA update'; body = 'Open NEVORA to review an update.';
   } else if (['SCHEDULE_PUBLISHED', 'SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(value.kind)) {
     title = 'Your NEVORA Schedule Is Ready'; body = 'Open NEVORA to review your schedule.';
@@ -189,6 +191,8 @@ function validEnvelope(value) {
     title = 'Your NEVORA Schedule Changed'; body = 'Open NEVORA to review your schedule.';
   } else if (value.kind === 'COVERAGE_ATTENTION') {
     title = 'Coverage Needs Attention'; body = 'Open NEVORA to review coverage.';
+  } else if (value.kind === 'OPEN_SHIFT_CLAIM') {
+    title = 'Open shift claimed'; body = 'Open NEVORA to review it.';
   } else if (value.kind === 'MISSED_CLOCK_IN') {
     // New kind (Dec 2, 2026): it has no legacy pair, only the current one below.
     title = null; body = null;
@@ -198,7 +202,9 @@ function validEnvelope(value) {
   // Keep each legacy pair for workers receiving already-queued envelopes. New
   // copy is also exact and kind-bound; a title/body from different pairs fails.
   if (title !== null && value.title === title && value.body === body) return true;
-  if (value.kind === 'COMMUNICATION') {
+  if (['CHECKLIST_DUE','CHECKLIST_LATE'].includes(value.kind)) {
+    title = 'Checklist reminder'; body = 'Open NEVORA to review your checklists.';
+  } else if (value.kind === 'COMMUNICATION') {
     title = 'New team update'; body = 'Open NEVORA to read it.';
   } else if (['SCHEDULE_PUBLISHED', 'SCHEDULE_ACKNOWLEDGEMENT_REMINDER'].includes(value.kind)) {
     title = 'Your schedule is ready'; body = 'Open NEVORA to see it.';

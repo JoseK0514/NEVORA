@@ -331,6 +331,29 @@ struct ChecklistsTests {
         #expect(sync["kind"] as? String == "SYNC_TEMPLATE" && sync["expectedRevision"] as? Int == 4)
     }
 
+    @Test func revisionUsesExistingTemplateAndRetainsOperationAcrossUnconfirmedRetry() async throws {
+        let (app, transport) = signedIn(role: .owner)
+        transport.on("GET", Self.owner + "context", 200, Self.contextPage2)
+        transport.on("POST", Self.owner + "query", 200, Self.page([], templates: [Self.templateJSON(nextDate: "2027-01-08")]))
+        let store = OwnerChecklistsStore(app: app)
+        store.makeID = { Self.op(1) }
+        await store.load(date: "2026-12-08")
+        let template = try #require(store.templates.first)
+        var draft = template.draft; draft.title = "Closing revised"
+        transport.on("POST", Self.owner + "commands", 200, "{}")
+        transport.on("GET", Self.owner + "operations/" + Self.opText(1), 200, "{}")
+        #expect(await store.revise(template, draft: draft).problem == .unconfirmed)
+        transport.on("POST", Self.owner + "commands", 200, Self.committed(1, task: nil, revision: 5))
+        #expect(await store.revise(template, draft: draft).problem == nil)
+        let sent = commands(transport, owner: true)
+        #expect(sent.count == 2)
+        #expect(sent[0]["kind"] as? String == "REVISE_TEMPLATE")
+        #expect(sent[0]["templateId"] as? String == template.id)
+        #expect(sent[0]["expectedRevision"] as? Int == 4)
+        #expect(sent[0]["operationId"] as? String == sent[1]["operationId"] as? String)
+        #expect((sent[0]["draft"] as? [String: Any])?["title"] as? String == "Closing revised")
+    }
+
     @Test func draftsFollowTheServersTextRules() {
         #expect(ChecklistDraft.clean("  Count\tthe\n drawer \u{202E} ") == "Count the drawer")
         #expect(ChecklistDraft.clean(" Line one \n\n line two ", multiline: true) == "Line one\n\nline two")

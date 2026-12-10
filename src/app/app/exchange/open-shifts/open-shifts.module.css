@@ -13,6 +13,20 @@
   :global(html body .app-shell[data-nv-b] .rs) select.pick:invalid { color: var(--b-grey) !important; }
 }
 
+.intro { margin: 0; padding: 0 var(--b-inset) var(--b-space-8); }
+@media (min-width: 768px) { .intro { padding-inline: var(--b-inset-wide); } }
+
 .compose { margin-block: var(--b-space-16); }
 .compose > summary { width: fit-content; min-height: var(--b-target) !important; cursor: pointer; }
 .compose[open] > summary { margin-bottom: var(--b-space-12); }
+
+/* On a phone (under 480px) a row's quiet action ("Review and publish", Withdraw, Claim) drops below its text instead of
+ * squeezing the name and time into a narrow column (Dec 8, 2026). The label lines up with the text above; its press area
+ * still runs past it on both sides. */
+@media (max-width: 479px) {
+  :global(:is(#c-root, html) :is(#open-shift-waiting, #open-shift-postings, #open-shift-claimable) .c-row:has(> .c-row__trail .b-btn)) { flex-wrap: wrap; row-gap: var(--b-space-4); }
+  :global(:is(#c-root, html) :is(#open-shift-waiting, #open-shift-postings, #open-shift-claimable) .c-row:has(> .c-row__trail .b-btn) > .c-row__main) { flex-basis: 100%; }
+  :global(:is(#c-root, html) :is(#open-shift-waiting, #open-shift-postings, #open-shift-claimable) .c-row > .c-row__trail:has(.b-btn)) { flex-basis: 100%; justify-content: flex-start; margin-inline-start: calc(-1 * var(--b-space-12)); }
+  :global(:is(#c-root, html) :is(#open-shift-waiting, #open-shift-postings, #open-shift-claimable) .c-row > .c-row__trail .b-btn) { justify-content: flex-start; padding-inline: var(--b-space-12); }
+  :global(:is(#c-root, html) :is(#open-shift-waiting, #open-shift-postings, #open-shift-claimable) .c-row > .c-row__trail .b-busy) { justify-items: start; }
+}

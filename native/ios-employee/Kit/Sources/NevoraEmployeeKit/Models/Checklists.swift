@@ -218,6 +218,7 @@ public struct StaffTaskContext: Decodable, Equatable, Sendable {
 /// What a write asks for. Each one is a deliberate tap with its own operation ID.
 public enum StaffTaskAction: Equatable, Sendable {
     case create(templateId: String, draft: ChecklistDraft)
+    case revise(templateId: String, revision: Int, draft: ChecklistDraft)
     case sync(templateId: String, revision: Int)
     case archive(templateId: String, revision: Int)
     case check(taskId: String, revision: Int, itemId: String, checked: Bool)
@@ -228,6 +229,7 @@ public enum StaffTaskAction: Equatable, Sendable {
     var kind: String {
         switch self {
         case .create: "CREATE_TEMPLATE"
+        case .revise: "REVISE_TEMPLATE"
         case .sync: "SYNC_TEMPLATE"
         case .archive: "ARCHIVE_TEMPLATE"
         case .check: "CHECK_ITEM"
@@ -258,6 +260,10 @@ public struct StaffTaskCommand: Encodable, Equatable, Sendable {
         case .create(let id, let draft):
             try c.encode(id.lowercased(), forKey: .templateId)
             try c.encode(draft, forKey: .draft)
+        case .revise(let id, let revision, let draft):
+            try c.encode(id.lowercased(), forKey: .templateId)
+            try c.encode(revision, forKey: .expectedRevision)
+            try c.encode(draft, forKey: .draft)
         case .sync(let id, let revision), .archive(let id, let revision):
             try c.encode(id.lowercased(), forKey: .templateId)
             try c.encode(revision, forKey: .expectedRevision)
@@ -275,7 +281,7 @@ public struct StaffTaskCommand: Encodable, Equatable, Sendable {
     /// The task or checklist this write is about.
     public var target: String {
         switch action {
-        case .create(let id, _), .sync(let id, _), .archive(let id, _): id.lowercased()
+        case .create(let id, _), .revise(let id, _, _), .sync(let id, _), .archive(let id, _): id.lowercased()
         case .check(let id, _, _, _), .complete(let id, _), .reopen(let id, _), .cancel(let id, _): id.lowercased()
         }
     }

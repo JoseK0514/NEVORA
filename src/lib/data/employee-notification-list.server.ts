@@ -1,3 +1,5 @@
+import {checklistSourceSql} from '../staff-tasks/maintenance.server';
+import {openShiftClaimSourceSql} from '../notifications/open-shift-claim';
 import {notificationVisibleCandidateSql} from './notification-operational-sql';
 import {notificationListPresentation} from '../notifications/list-presentation';
 import {addDays,isValidIsoDate} from '../date-utils';
@@ -44,6 +46,7 @@ const ownTimeOffDetailSql=(p:string[])=>`SELECT jsonb_build_object('id',id,'stat
 type CommunicationStatus={version:string;requirement:string;acknowledged:boolean};
 export function projectNotificationDisplayState(source:SourceSnapshot,employeeId:string,read:boolean|null,communication:CommunicationStatus|null):Pick<EmployeeNotificationItem,'reviewState'|'actionState'>{
  const reviewState=read===null?'unavailable':read?'read':'unread';
+ if(source.kind==='STAFF_TASK')return {reviewState,actionState:'required'};
  if(source.kind==='SCHEDULE'){
   const ack=source.employeePublications?.[employeeId]?.acknowledgement;
   return !ack?{reviewState,actionState:'unavailable'}:ack.acknowledged?{reviewState:'confirmed',actionState:'complete'}:{reviewState,actionState:ack.needsAcknowledgement?'required':'none'};
@@ -61,7 +64,7 @@ export function projectNotificationDisplayState(source:SourceSnapshot,employeeId
 }
 /** Called only after current intent/source authorization; no private description enters this DTO. */
 export function notificationSubject(source:SourceSnapshot):EmployeeNotificationSubject|null{
- const startDate=source.kind==='SCHEDULE'?source.revision.weekStart:source.kind==='TIME_OFF'?source.record.startDate:source.kind==='EXCHANGE'?source.record.sourceShift.date:source.kind==='CALLOUT'?source.record.date:source.kind==='MISSED_CLOCK_IN'?source.shift.date:null;
+ const startDate=source.kind==='SCHEDULE'?source.revision.weekStart:source.kind==='TIME_OFF'?source.record.startDate:source.kind==='EXCHANGE'?source.record.sourceShift.date:source.kind==='CALLOUT'?source.record.date:source.kind==='MISSED_CLOCK_IN'?source.shift.date:source.kind==='OPEN_SHIFT_CLAIM'?source.date:null;
  if(!startDate||!isValidIsoDate(startDate))return null;
  const endDate=source.kind==='SCHEDULE'?addDays(startDate,6):source.kind==='TIME_OFF'?source.record.endDate:startDate;
  if(!isValidIsoDate(endDate)||endDate<startDate)return null;
@@ -71,6 +74,7 @@ type Template={name:string;args:number;sql:(args:string[])=>string;clockField?:'
 /** Finite canonical SELECT templates only. No SQL rewriting, arbitrary query
  * acceptance, mutation statements, or network/executor fallback during replay. */
 const templates:Template[]=[
+ {name:'checklist',args:1,sql:p=>checklistSourceSql+` AND i.id=${p[0]}::uuid`},
  {name:'presentationInstalled',args:0,sql:()=>"SELECT to_regclass('nevora_workspace_presentation_revisions') IS NOT NULL AS installed"},
  {name:'presentation',args:1,sql:p=>activePresentationSql(p[0])},
  {name:'ownReceipt',args:5,sql:ownReceiptSql},
@@ -95,6 +99,7 @@ const templates:Template[]=[
 ];
 type Entry={key:string;template:Template;values:readonly unknown[]};
 const managementTemplates:Template[]=[
+ {name:'openShiftClaim',args:1,sql:p=>openShiftClaimSourceSql(p[0])},
  {name:'operationalRecipient',args:1,sql:p=>notificationReadSql.operationalRecipient(p[0])},
  {name:'summarySeeds',args:4,sql:p=>notificationReadSql.summarySeeds(p[0],p[1],p[2],p[3])},
  {name:'missedClockIn',args:4,sql:p=>notificationReadSql.missedClockIn(p[0],p[1],p[2],p[3])},

@@ -14,7 +14,7 @@ import { isoInstant } from './projections';
 export type NativeBreak = { id: string; name: string | null; startAt: string; endAt: string | null };
 export type NativeHoursEntry = {
   id: string; locationId: string | null; locationName: string; startAt: string; endAt: string | null;
-  seconds: number; breakSeconds: number; breaks: NativeBreak[]; corrected: boolean; canFix: boolean;
+  seconds: number; breakSeconds: number; breaks: NativeBreak[]; corrected: boolean; canFix: boolean; recordedOffline?: true;
 };
 export type NativeHoursNow =
   | { state: 'ready'; timeZone: string; date: string; current: NativeHoursEntry | null; todaySeconds: number; todayBreakSeconds: number }
@@ -44,6 +44,7 @@ function liveEntry(e: EmployeeTimeEntry): NativeHoursEntry {
   return {
     id: e.id, locationId: null, locationName: e.locationName, startAt: isoInstant(e.clockInAt), endAt: isoInstant(e.clockOutAt),
     seconds: e.elapsedSeconds, breakSeconds: e.breakSeconds, corrected: false, canFix: false,
+    ...(e.recordedOffline ? { recordedOffline: true as const } : {}),
     breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: isoInstant(b.startAt), endAt: isoInstant(b.endAt) })),
   };
 }
@@ -75,6 +76,7 @@ export function projectHoursWeek(read: EmployeeHoursSnapshot, start: string, end
       id: e.id, locationId: e.locationId, locationName: e.locationName, startAt: isoInstant(e.startAt), endAt: isoInstant(e.endAt),
       seconds: seconds(e.startAt, e.endAt, now), breakSeconds: e.breaks.reduce((n, b) => n + seconds(b.startAt, b.endAt, now), 0), breaks,
       corrected: e.sourceKind === 'ADJUSTMENT',
+      ...(e.recordedOffline ? { recordedOffline: true as const } : {}),
       // The web's "Fix" targets a finished recorded punch; corrected time and a shift still running go through missed time.
       canFix: e.sourceKind === 'RECORDED' && e.endAt !== null && item.state !== 'FINALIZED',
     };

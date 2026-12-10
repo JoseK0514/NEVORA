@@ -399,10 +399,12 @@ struct OwnerChecklistTaskView: View {
 // MARK: - Owner, one checklist
 
 struct OwnerChecklistTemplateView: View {
+    @ScaledMetric(relativeTo: .caption) private var indexWidth = 18
     let store: OwnerChecklistsStore
     let templateId: String
     let report: (Outcome) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
     @State private var confirmingStop = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
@@ -434,7 +436,7 @@ struct OwnerChecklistTemplateView: View {
                             if index > 0 { RowDivider(inset: NV.Space.inset + 30) }
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Text(verbatim: "\(index + 1)").font(NV.Font.metaStrong).foregroundStyle(NV.Color.grey).monospacedDigit()
-                                    .frame(minWidth: 18, alignment: .trailing)
+                                    .frame(minWidth: indexWidth, alignment: .trailing)
                                 Text(verbatim: item.label).font(NV.Font.body).foregroundStyle(NV.Color.ink)
                                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -445,6 +447,10 @@ struct OwnerChecklistTemplateView: View {
                     }
                     .card(padding: 0)
                     VStack(spacing: 10) {
+                        Button("Edit checklist") { editing = true }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(phase != .idle)
+                            .accessibilityIdentifier("checklistTemplate.edit")
                         Button { confirmingStop = true } label: { CommandLabel(phase: phase, tint: NV.Color.red) { Text("Stop this checklist") } }
                             .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.45)))
                             .disabled(phase != .idle)
@@ -468,8 +474,9 @@ struct OwnerChecklistTemplateView: View {
             Button("Stop checklist", role: .destructive) { Task { await stop() } }
             Button("Keep it", role: .cancel) {}
         } message: {
-            Text("NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need.")
+            Text("Future days that haven’t started will be removed. Today and work already started stay unchanged.")
         }
+        .sheet(isPresented: $editing) { ChecklistEditorSheet(store: store, today: OwnerChecklistsStore.today(in: store.timeZone), template: template, report: report) }
         .accessibilityIdentifier("owner.checklistTemplate")
     }
 
@@ -489,7 +496,7 @@ struct OwnerChecklistTemplateView: View {
         case .success:
             phase = .done
             try? await Task.sleep(for: .milliseconds(500))
-            report(.done(String(localized: "Checklist stopped. Days already planned stay.")))
+            report(.done(String(localized: "Checklist stopped.")))
             dismiss()
         case .failure(let found):
             phase = .idle

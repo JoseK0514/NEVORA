@@ -1,12 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    " and %lld more": {
+    "Opening notification": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": " y %lld más"
+            "value": "Abriendo notificación"
+          }
+        }
+      }
+    },
+    "Open shift claimed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turno reclamado"
+          }
+        }
+      }
+    },
+    "1 claimed shift to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 turno reclamado por confirmar"
+          }
+        }
+      }
+    },
+    "%lld claimed shifts to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld turnos reclamados por confirmar"
           }
         }
       }
@@ -861,16 +891,6 @@
         }
       }
     },
-    "%lld requests on this phone haven’t been sent yet. Signing out deletes them.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay %lld solicitudes en este teléfono que todavía no se han enviado. Si cierras sesión, se borran."
-          }
-        }
-      }
-    },
     "%lld requests to answer": {
       "localizations": {
         "es": {
@@ -1077,16 +1097,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%lld waiting to send": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld por enviar"
           }
         }
       }
@@ -1311,16 +1321,6 @@
         }
       }
     },
-    "1 request on this phone hasn’t been sent yet. Signing out deletes it.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay 1 solicitud en este teléfono que todavía no se ha enviado. Si cierras sesión, se borra."
-          }
-        }
-      }
-    },
     "1 request to answer": {
       "localizations": {
         "es": {
@@ -1417,16 +1417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 espera una decisión"
-          }
-        }
-      }
-    },
-    "1 waiting to send": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 por enviar"
           }
         }
       }
@@ -2292,16 +2282,6 @@
         }
       }
     },
-    "Appearance": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apariencia"
-          }
-        }
-      }
-    },
     "Apple bills it, so closing %@ doesn’t stop it. Cancel it here or in iPhone Settings, under your name, then Subscriptions.": {
       "localizations": {
         "es": {
@@ -2592,16 +2572,6 @@
         }
       }
     },
-    "Ask for the swap": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pedir el intercambio"
-          }
-        }
-      }
-    },
     "Ask for time off": {
       "localizations": {
         "es": {
@@ -2688,26 +2658,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los registros de asistencia y pago se guardan por el tiempo que exige la ley y luego se borran."
-          }
-        }
-      }
-    },
-    "Automatic": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automática"
-          }
-        }
-      }
-    },
-    "Automatic, like your iPhone": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automática, como tu iPhone"
           }
         }
       }
@@ -3662,16 +3612,6 @@
         }
       }
     },
-    "Choose a password to finish setting up your account.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige una contraseña para terminar de configurar tu cuenta."
-          }
-        }
-      }
-    },
     "Choose a person": {
       "localizations": {
         "es": {
@@ -4558,16 +4498,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contraseña actual"
-          }
-        }
-      }
-    },
-    "Dark": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oscura"
           }
         }
       }
@@ -5802,16 +5732,6 @@
         }
       }
     },
-    "Fix my time": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corregir mi tiempo"
-          }
-        }
-      }
-    },
     "Fix saved": {
       "localizations": {
         "es": {
@@ -6652,16 +6572,6 @@
         }
       }
     },
-    "It goes out on its own when you’re back online. If you remove it, it won’t be sent.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se envía sola cuando vuelvas a tener conexión. Si la quitas, no se enviará."
-          }
-        }
-      }
-    },
     "It shows in %@’s history with your note.": {
       "localizations": {
         "es": {
@@ -7038,16 +6948,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Líder · %@"
-          }
-        }
-      }
-    },
-    "Light": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clara"
           }
         }
       }
@@ -7538,16 +7438,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "NEVORA no respondió"
-          }
-        }
-      }
-    },
-    "NEVORA didn’t take this request": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "NEVORA no aceptó esta solicitud"
           }
         }
       }
@@ -8072,16 +7962,6 @@
         }
       }
     },
-    "No signal right now": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora no hay señal"
-          }
-        }
-      }
-    },
     "No teammate has a shift you can trade for right now.": {
       "localizations": {
         "es": {
@@ -8572,16 +8452,6 @@
         }
       }
     },
-    "Nothing with your manager yet": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu gerente todavía no tiene nada"
-          }
-        }
-      }
-    },
     "Nothing you sent was lost. Try again in a moment.": {
       "localizations": {
         "es": {
@@ -8892,16 +8762,6 @@
         }
       }
     },
-    "Once a saved request is sent, it waits here for your manager.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando se envíe una solicitud guardada, quedará aquí hasta que tu gerente decida."
-          }
-        }
-      }
-    },
     "Once you confirm, we’ll let your current address know your sign-in email changed.": {
       "localizations": {
         "es": {
@@ -9208,16 +9068,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre Intercambiar y No puedo trabajar"
-          }
-        }
-      }
-    },
-    "Opens Try now and Remove": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Intentar ahora y Quitar"
           }
         }
       }
@@ -10062,16 +9912,6 @@
         }
       }
     },
-    "Remove from this phone": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar de este teléfono"
-          }
-        }
-      }
-    },
     "Remove the deadline?": {
       "localizations": {
         "es": {
@@ -10582,26 +10422,6 @@
         }
       }
     },
-    "Saved on this phone": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardada en este teléfono"
-          }
-        }
-      }
-    },
-    "Saved on this phone. It goes out on its own when you’re back online.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardada en este teléfono. Se envía sola cuando vuelvas a tener conexión."
-          }
-        }
-      }
-    },
     "Saved time off": {
       "localizations": {
         "es": {
@@ -10958,16 +10778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviando solicitud"
-          }
-        }
-      }
-    },
-    "Sends when you’re back online": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se envía al volver la conexión"
           }
         }
       }
@@ -11602,26 +11412,6 @@
         }
       }
     },
-    "Sign in again to send the %lld requests waiting on this phone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión de nuevo para enviar las %lld solicitudes que esperan en este teléfono."
-          }
-        }
-      }
-    },
-    "Sign in again to send the request waiting on this phone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión de nuevo para enviar la solicitud que espera en este teléfono."
-          }
-        }
-      }
-    },
     "Sign in as %@ to open %@.": {
       "localizations": {
         "es": {
@@ -11728,16 +11518,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invitación para entrar"
-          }
-        }
-      }
-    },
-    "Signing in": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iniciando sesión"
           }
         }
       }
@@ -11962,16 +11742,6 @@
         }
       }
     },
-    "Something changed since you asked. Remove it, then ask again if you still need it.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algo cambió desde que la pediste. Quítala y vuelve a pedirla si todavía la necesitas."
-          }
-        }
-      }
-    },
     "Something changed. Check the dates and save again.": {
       "localizations": {
         "es": {
@@ -12068,150 +11838,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empieza"
-          }
-        }
-      }
-    },
-    "There’s no signal right now. It goes to your manager on its own when you’re back online.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora no hay señal. Le llegará sola a tu gerente cuando vuelvas a tener conexión."
-          }
-        }
-      }
-    },
-    "This request is waiting on your phone": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta solicitud está esperando en tu teléfono"
-          }
-        }
-      }
-    },
-    "Try now": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intentar ahora"
-          }
-        }
-      }
-    },
-    "Waiting to send": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por enviar"
-          }
-        }
-      }
-    },
-    "You can still send it. It waits on this phone and goes to your manager on its own when you’re back online.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puedes enviarla igual. Se queda en este teléfono y le llegará sola a tu gerente cuando vuelvas a tener conexión."
-          }
-        }
-      }
-    },
-    "Your invitation is open": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu invitación está abierta"
-          }
-        }
-      }
-    },
-    "You’re signed out on every device. Sign in with your new password to send the %lld requests waiting on this phone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar las %lld solicitudes que esperan en este teléfono."
-          }
-        }
-      }
-    },
-    "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar la solicitud que espera en este teléfono."
-          }
-        }
-      }
-    },
-    "ends in": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "termina en"
-          }
-        }
-      }
-    },
-    "requests.filter.decided": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decided"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decididas"
-          }
-        }
-      }
-    },
-    "requests.filter.waiting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pendientes"
-          }
-        }
-      }
-    },
-    "starts in": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "empieza en"
-          }
-        }
-      }
-    },
-    "Ends in %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Termina en %@"
           }
         }
       }
@@ -19166,6 +18792,186 @@
         }
       }
     },
+    "Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Tablet status and setup codes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado y códigos de configuración"
+          }
+        }
+      }
+    },
+    "Get a new code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener un código nuevo"
+          }
+        }
+      }
+    },
+    "Replace this tablet’s code?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reemplazar el código de esta tableta?"
+          }
+        }
+      }
+    },
+    "This disconnects the tablet until it’s set up again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tableta se desconectará hasta que vuelvas a configurarla."
+          }
+        }
+      }
+    },
+    "No Clocker tablets yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Clocker tablets didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las tabletas de Clocker."
+          }
+        }
+      }
+    },
+    "Loading Clocker tablets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando las tabletas de Clocker"
+          }
+        }
+      }
+    },
+    "Waiting for setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En espera de configuración"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectada"
+          }
+        }
+      }
+    },
+    "Code expired": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código vencido"
+          }
+        }
+      }
+    },
+    "Access removed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceso revocado"
+          }
+        }
+      }
+    },
+    "Setup needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere configuración"
+          }
+        }
+      }
+    },
+    "%@ · %@\nLast seen %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@\nÚltima conexión: %@"
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the new code. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar el código nuevo. Vuelve a intentar."
+          }
+        }
+      }
+    },
+    "You can’t get a new code for this tablet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No puedes obtener un código nuevo para esta tableta."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t get a new code. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo obtener un código nuevo. Vuelve a intentar."
+          }
+        }
+      }
+    },
+    "If the tablet connected, you can use it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la tableta se conectó, ya puedes usarla."
+          }
+        }
+      }
+    },
     "A setup code the tablet scans": {
       "localizations": {
         "es": {
@@ -20632,6 +20438,580 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apertura, cierre y otras rutinas"
+          }
+        }
+      }
+    },
+    "Fill undone. Review the draft before publishing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se deshizo el llenado. Revisa el borrador antes de publicar."
+          }
+        }
+      }
+    },
+    "The schedule changed after filling, so it wasn’t undone. Review the current draft.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario cambió después del llenado y no se pudo deshacer. Revisa el borrador actual."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm the undo. Refresh the schedule to check it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar si se deshizo. Actualiza el horario para verificar."
+          }
+        }
+      }
+    },
+    "The draft couldn’t be restored. Review the current schedule.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo restaurar el borrador. Revisa el horario actual."
+          }
+        }
+      }
+    },
+    "Check the schedule before trying again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa el horario antes de volver a intentarlo."
+          }
+        }
+      }
+    },
+    "You can’t change this schedule anymore. Ask an owner to check whether the draft changed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no puedes cambiar este horario. Pide a un dueño que verifique si cambió el borrador."
+          }
+        }
+      }
+    },
+    "Edit checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar lista"
+          }
+        }
+      }
+    },
+    "Checklist updated.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista actualizada."
+          }
+        }
+      }
+    },
+    "Changes apply to unstarted days from tomorrow. Today and work already started stay unchanged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios aplican desde mañana a los días sin empezar. Hoy y los días ya empezados se conservan."
+          }
+        }
+      }
+    },
+    "Future days that haven’t started will be removed. Today and work already started stay unchanged.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitarán los días futuros sin empezar. Hoy y los días ya empezados se conservan."
+          }
+        }
+      }
+    },
+    "Checklist due soon": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista por vencer"
+          }
+        }
+      }
+    },
+    "Checklist overdue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista atrasada"
+          }
+        }
+      }
+    },
+    "Due reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorio de vencimiento"
+          }
+        }
+      }
+    },
+    "No advance reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin recordatorio anticipado"
+          }
+        }
+      }
+    },
+    "%lld minutes before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld minutos antes"
+          }
+        }
+      }
+    },
+    "Checklist stopped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista detenida."
+          }
+        }
+      }
+    },
+    " and %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " y %lld más"
+          }
+        }
+      }
+    },
+    "%lld requests on this phone haven’t been sent yet. Signing out deletes them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay %lld solicitudes en este teléfono que todavía no se han enviado. Si cierras sesión, se borran."
+          }
+        }
+      }
+    },
+    "%lld waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por enviar"
+          }
+        }
+      }
+    },
+    "1 request on this phone hasn’t been sent yet. Signing out deletes it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay 1 solicitud en este teléfono que todavía no se ha enviado. Si cierras sesión, se borra."
+          }
+        }
+      }
+    },
+    "1 waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 por enviar"
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        }
+      }
+    },
+    "Ask for the swap": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir el intercambio"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática"
+          }
+        }
+      }
+    },
+    "Automatic, like your iPhone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática, como tu iPhone"
+          }
+        }
+      }
+    },
+    "Choose a password to finish setting up your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una contraseña para terminar de configurar tu cuenta."
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oscura"
+          }
+        }
+      }
+    },
+    "Fix my time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir mi tiempo"
+          }
+        }
+      }
+    },
+    "It goes out on its own when you’re back online. If you remove it, it won’t be sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía sola cuando vuelvas a tener conexión. Si la quitas, no se enviará."
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clara"
+          }
+        }
+      }
+    },
+    "NEVORA didn’t take this request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no aceptó esta solicitud"
+          }
+        }
+      }
+    },
+    "No signal right now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal"
+          }
+        }
+      }
+    },
+    "Nothing with your manager yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu gerente todavía no tiene nada"
+          }
+        }
+      }
+    },
+    "Once a saved request is sent, it waits here for your manager.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se envíe una solicitud guardada, quedará aquí hasta que tu gerente decida."
+          }
+        }
+      }
+    },
+    "Opens Try now and Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Intentar ahora y Quitar"
+          }
+        }
+      }
+    },
+    "Remove from this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de este teléfono"
+          }
+        }
+      }
+    },
+    "Saved on this phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono"
+          }
+        }
+      }
+    },
+    "Saved on this phone. It goes out on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada en este teléfono. Se envía sola cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "Sends when you’re back online": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envía al volver la conexión"
+          }
+        }
+      }
+    },
+    "Sign in again to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "Sign in again to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión de nuevo para enviar la solicitud que espera en este teléfono."
+          }
+        }
+      }
+    },
+    "Signing in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando sesión"
+          }
+        }
+      }
+    },
+    "Something changed since you asked. Remove it, then ask again if you still need it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo cambió desde que la pediste. Quítala y vuelve a pedirla si todavía la necesitas."
+          }
+        }
+      }
+    },
+    "There’s no signal right now. It goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay señal. Le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "This request is waiting on your phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud está esperando en tu teléfono"
+          }
+        }
+      }
+    },
+    "Try now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intentar ahora"
+          }
+        }
+      }
+    },
+    "Waiting to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enviar"
+          }
+        }
+      }
+    },
+    "You can still send it. It waits on this phone and goes to your manager on its own when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes enviarla igual. Se queda en este teléfono y le llegará sola a tu gerente cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "Your invitation is open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu invitación está abierta"
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the %lld requests waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar las %lld solicitudes que esperan en este teléfono."
+          }
+        }
+      }
+    },
+    "You’re signed out on every device. Sign in with your new password to send the request waiting on this phone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión se cerró en todos los dispositivos. Inicia sesión con tu contraseña nueva para enviar la solicitud que espera en este teléfono."
+          }
+        }
+      }
+    },
+    "ends in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "termina en"
+          }
+        }
+      }
+    },
+    "requests.filter.decided": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decided"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decididas"
+          }
+        }
+      }
+    },
+    "requests.filter.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendientes"
+          }
+        }
+      }
+    },
+    "starts in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "empieza en"
+          }
+        }
+      }
+    },
+    "Ends in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina en %@"
           }
         }
       }

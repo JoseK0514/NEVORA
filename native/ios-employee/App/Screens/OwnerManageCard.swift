@@ -2,12 +2,11 @@ import SwiftUI
 import NevoraEmployeeKit
 
 /// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export, checklists
-/// and adding a Clocker tablet. History is on Requests, and sign-in help and time-off balances are on each person in Team.
+/// and Clocker tablets. History is on Requests, and sign-in help and time-off balances are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
     var team: TeamStore?
     var checklists: OwnerChecklistsStore?
-    @State private var addingTablet = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -31,15 +30,10 @@ struct OwnerManageCard: View {
             }
             if let team {
                 RowDivider(inset: NV.Space.inset + 52)
-                Button { addingTablet = true } label: {
-                    CardRow(leading: { RowGlyph(name: "tablet") }, title: Text("Add a Clocker tablet"),
-                            detail: Text("A setup code the tablet scans"), trailing: {
-                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                    })
+                row(icon: "tablet", title: Text("Clocker tablets"), detail: Text("Tablet status and setup codes"),
+                    id: "owner.manage.clocker") {
+                    OwnerClockerTablets(team: team, timeZone: owner.profile.timeZone)
                 }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("owner.manage.clocker")
-                .sheet(isPresented: $addingTablet) { ClockerSetupSheet(team: team) }
             }
             Spacer().frame(height: 6)
         }
@@ -56,6 +50,102 @@ struct OwnerManageCard: View {
         }
         .buttonStyle(RowPressStyle())
         .accessibilityIdentifier(id)
+    }
+}
+
+private struct OwnerClockerTablets: View {
+    let team: TeamStore
+    let timeZone: String
+    @Environment(AppModel.self) private var app
+    @State private var store: ClockerSetupStore?
+    @State private var sheet: Setup?
+
+    private enum Setup: Identifiable {
+        case add, replace(ClockerTablet)
+        var id: String {
+            switch self {
+            case .add: "add"
+            case .replace(let tablet): "tablet:" + tablet.id
+            }
+        }
+        var tablet: ClockerTablet? {
+            if case .replace(let tablet) = self { return tablet }
+            return nil
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                Button { sheet = .add } label: { Text("Add a Clocker tablet") }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("clocker.tablets.add")
+                inventory
+            }
+            .padding(.horizontal, NV.Space.gutter)
+            .padding(.vertical, 12)
+        }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        .navigationTitle(Text("Clocker tablets"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await store?.loadTablets() }
+        .task {
+            if store == nil { store = ClockerSetupStore(app: app) }
+            await store?.loadTablets()
+        }
+        .sheet(item: $sheet, onDismiss: { Task { await store?.loadTablets() } }) { action in
+            ClockerSetupSheet(team: team, replacement: action.tablet)
+        }
+    }
+
+    @ViewBuilder private var inventory: some View {
+        if let tablets = store?.tablets.value {
+            if tablets.isEmpty {
+                StatePanel(tone: .info, icon: "tablet", title: Text("No Clocker tablets yet"))
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(tablets) { tablet in
+                        if tablet.id != tablets.first?.id { RowDivider(inset: NV.Space.inset + 52) }
+                        Button { sheet = .replace(tablet) } label: {
+                            CardRow(leading: { RowGlyph(name: "tablet") }, title: Text(verbatim: tablet.name),
+                                    detail: tabletDetail(tablet), trailing: {
+                                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                            })
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityLabel(Text(verbatim: tablet.name))
+                        .accessibilityValue(tabletDetail(tablet))
+                        .accessibilityHint(Text("Get a new code"))
+                        .accessibilityIdentifier("clocker.tablet.\(tablet.id)")
+                    }
+                }
+                .card(padding: 0)
+            }
+        } else if let error = store?.tablets.error {
+            StatePanel(tone: .warning, icon: "warning",
+                       title: error == .offline ? Text("You’re offline.") : Text("Clocker tablets didn’t load."),
+                       actionTitle: "Try again", action: { await store?.loadTablets() })
+        } else {
+            ProgressView().frame(maxWidth: .infinity).padding()
+                .accessibilityLabel(Text("Loading Clocker tablets"))
+        }
+    }
+
+    private func tabletDetail(_ tablet: ClockerTablet) -> Text {
+        let location = Text(verbatim: tablet.locationName)
+        let status: Text
+        switch tablet.state {
+        case .pending: status = Text("Waiting for setup")
+        case .active: status = Text("Connected")
+        case .expired: status = Text("Code expired")
+        case .revoked: status = Text("Access removed")
+        case .unregistered: status = Text("Setup needed")
+        }
+        guard let seen = tablet.lastSeenAt else { return Text("\(location) · \(status)") }
+        let date = seen.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Format.locale,
+                                                   timeZone: TimeZone(identifier: timeZone) ?? .current))
+        return Text("\(location) · \(status)\nLast seen \(date)")
     }
 }
 

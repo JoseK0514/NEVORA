@@ -4,7 +4,7 @@ import {durationText} from './duration-text';
 import {Temporal} from '@js-temporal/polyfill';
 
 export type EmployeeBreak={id:string;startAt:string;endAt:string|null;name:string|null;elapsedSeconds:number};
-export type EmployeeTimeEntry={id:string;locationName:string;clockInAt:string;clockOutAt:string|null;state:'CLOCKED_IN'|'ON_BREAK'|'CLOCKED_OUT';elapsedSeconds:number;breakSeconds:number;breaks:EmployeeBreak[]};
+export type EmployeeTimeEntry={id:string;locationName:string;clockInAt:string;clockOutAt:string|null;state:'CLOCKED_IN'|'ON_BREAK'|'CLOCKED_OUT';elapsedSeconds:number;breakSeconds:number;breaks:EmployeeBreak[];recordedOffline?:true};
 export type EmployeeTimeReady={state:'ready';observedAt:string;validForMs:number;timeZone:string;date:string;weekBoundaries?:TimecardDayBoundary[];current:EmployeeTimeEntry|null;today:{entries:EmployeeTimeEntry[];recordedSeconds:number;breakSeconds:number};recent:{entries:EmployeeTimeEntry[];total:number;limit:20}};
 export type EmployeeTime=EmployeeTimeReady|{state:'unavailable';reason:'access_denied'|'read_failed'|'schema_missing'|'not_configured'};
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
@@ -39,7 +39,7 @@ function projectEntry(row:unknown,employeeId:string,at:bigint):EmployeeTimeEntry
  });
  if(open>1||(row.status==='ON_BREAK')!==(open===1)||breakNs>end-start)return fail();
  return {id:row.id,locationName:row.location_name,clockInAt:row.clock_in_at as string,clockOutAt:row.clock_out_at as string|null,
-  state:row.status as EmployeeTimeEntry['state'],elapsedSeconds:seconds(end-start),breakSeconds:seconds(breakNs),breaks};
+  state:row.status as EmployeeTimeEntry['state'],elapsedSeconds:seconds(end-start),breakSeconds:seconds(breakNs),breaks,...(row.recorded_offline===true?{recordedOffline:true as const}:{})};
 }
 
 /** Precise actual intervals, never scheduled or paid time. Breaks are separate, not deducted. */
@@ -72,9 +72,9 @@ function publicEntry(value:unknown):EmployeeTimeEntry{
  if(!object(value)||!integer(value.elapsedSeconds)||!integer(value.breakSeconds)||!Array.isArray(value.breaks))return fail();
  const breaks=value.breaks.map(b=>{if(!object(b)||!integer(b.elapsedSeconds)||!(b.name===null||text(b.name,80)))return fail();return {id:b.id,startAt:b.startAt,endAt:b.endAt,name:b.name,elapsedSeconds:b.elapsedSeconds};});
  return {id:value.id,locationName:value.locationName,clockInAt:value.clockInAt,clockOutAt:value.clockOutAt,state:value.state,
-  elapsedSeconds:value.elapsedSeconds,breakSeconds:value.breakSeconds,breaks} as EmployeeTimeEntry;
+  elapsedSeconds:value.elapsedSeconds,breakSeconds:value.breakSeconds,breaks,...(value.recordedOffline===true?{recordedOffline:true as const}:{})} as EmployeeTimeEntry;
 }
-function rawEntry(e:EmployeeTimeEntry){return {id:e.id,employee_id:'self',location_name:e.locationName,clock_in_at:e.clockInAt,clock_out_at:e.clockOutAt,status:e.state,history_valid:true,
+function rawEntry(e:EmployeeTimeEntry){return {id:e.id,employee_id:'self',location_name:e.locationName,clock_in_at:e.clockInAt,clock_out_at:e.clockOutAt,status:e.state,history_valid:true,recorded_offline:e.recordedOffline,
  breaks:e.breaks.map(b=>({id:b.id,break_start_at:b.startAt,break_end_at:b.endAt,break_type_id:b.name===null?null:'display',
   break_type_snapshot:b.name===null?null:{id:'display',version:1,name:b.name,category:'OTHER',targetMinutes:null}}))};}
 /** Strip extras and independently recompute durations/sections on every network response. */

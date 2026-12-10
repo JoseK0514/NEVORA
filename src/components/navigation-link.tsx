@@ -28,12 +28,20 @@ function Waiting(){
  },[pending]);
  return pending?<span ref={mark} className="c-nav-pending nv-link-pending" aria-hidden="true"/>:null;
 }
+/** Whether pressing this link loads another page of NEVORA in this tab: same site, opens here, not a download, and not
+ * the page already open (a hash on this page is left alone). Offline, such a press would leave NEVORA for the browser's
+ * own offline page, so the shell holds it (app-shell.tsx, holdOfflineLinks). */
+export function opensAnotherPage(link:{readonly href:string;readonly target:string;hasAttribute(name:string):boolean},here:string){
+ if((link.target&&link.target!=='_self')||link.hasAttribute('download'))return false;
+ let target:URL,at:URL;
+ try{target=new URL(link.href,here);at=new URL(here);}catch{return false;}
+ return target.origin===at.origin&&!(target.pathname===at.pathname&&target.search===at.search);
+}
 /** Offline, a press that would load another page stays here (a hash on this page, or a press something else already
  * handled, such as Back going back in history, is left alone). */
 function holdOffline(event:{defaultPrevented:boolean;preventDefault:()=>void;currentTarget:HTMLAnchorElement}){
  if(event.defaultPrevented||typeof navigator==='undefined'||navigator.onLine!==false)return;
- const target=new URL(event.currentTarget.href,window.location.href),here=new URL(window.location.href);
- if(target.origin===here.origin&&target.pathname===here.pathname&&target.search===here.search)return;
+ if(!opensAnotherPage(event.currentTarget,window.location.href))return;
  event.preventDefault();
  window.dispatchEvent(new CustomEvent(OFFLINE_LINK_EVENT));
 }

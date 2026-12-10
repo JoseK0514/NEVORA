@@ -197,4 +197,3 @@ struct TimecardsTests {
         #expect(read.people[0].entries[0].recordedOffline == true)
     }
 }
-

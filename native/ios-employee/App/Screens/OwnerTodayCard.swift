@@ -340,6 +340,9 @@ enum OwnerTodayWords {
     static func problem(_ shift: OwnerToday.Shift) -> Text {
         switch shift.status {
         case "no_punches": return Text("\(shift.employeeName) has no clock-in")
+        case "not_clocked_in":
+            if let minutes = shift.minutesSinceStart, minutes > 0 { return Text("\(shift.employeeName) is \(minutes) min late") }
+            return Text("\(shift.employeeName) isn’t in yet")
         case "clocked_in":
             if let minutes = shift.lateMinutes, minutes > 0 { return Text("\(shift.employeeName) is \(minutes) min late") }
             return Text("\(shift.employeeName) came in late")

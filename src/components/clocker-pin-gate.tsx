@@ -11,6 +11,9 @@ import { useReportTabletHealth } from './clocker-shell';
 import { ClockerNamePicker } from './clocker-name-picker';
 import { CLOCKER_ROSTER_COPY } from './clocker-roster-copy';
 import { fillDot, flipName, prefersReducedMotion, shakeDots, stopMotion } from './clocker-motion';
+import { ClockerOfflinePanel, type OfflineSave } from './clocker-offline-panel';
+import { offlinePickerPrincipal, openOfflineClockerJournal, type OfflineCaptureGrant, type OfflinePickerEntry } from '../lib/clocker/offline-journal.browser';
+import type { OfflinePunchCommand } from '../lib/clocker/offline-contract';
 import { RosterReadError, clearRosterHint, readRoster, readRosterHint, rosterReplyCurrent, selectionIsStale, verifyBody, writeRosterHint, type RosterHint, type RosterPerson, type RosterState } from './clocker-roster';
 type Verified={state:'verified';firstName:string;expiresAt:string};
 type Reply=Verified|{state:'idle'};
@@ -31,6 +34,8 @@ const EXPIRED='Your PIN timed out. Enter your Employee ID and PIN again.';
 const DENIED=clockerPinErrorKey({code:'PIN_DENIED'});
 /* A chosen name with the wrong PIN: the name is right, so only the PIN is named (the kiosk's own sentence). */
 const PICKED_DENIED='PIN not recognized. Try again or ask your manager to check your PIN.';
+/** Offline Clocker: the typed Employee ID as the tablet's store keys it (the tablet's keyboard types capitals). */
+const principalFor=(id:string)=>id.trim().toUpperCase();
 const browserFailure=(reason:unknown)=>reason instanceof TypeError||reason instanceof SyntaxError||(typeof DOMException!=='undefined'&&reason instanceof DOMException);
 /** One PIN request. Exported for its test; the gate is its only caller. */
 export async function requestPin(locationKey:string,body:object):Promise<Reply>{
@@ -74,14 +79,19 @@ function revealCard(field:HTMLInputElement|null){
  if(top>0)window.scrollBy({top,behavior:'instant'});
 }
 
-export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,initialRoster,layoutHint}:{locationKey:string;timeZone?:string;punchEnabled?:boolean;
+export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,offlineEnabled=false,offlineShell=false,initialRoster,layoutHint}:{locationKey:string;timeZone?:string;punchEnabled?:boolean;
+ /** Clocker during outages (Dec 8, 2026; NEVORA_CLOCKER_OFFLINE_ENABLED): punches are saved on this tablet while it can't
+  * reach NEVORA, for people who used their PIN on it online in the last 12 hours, and sent when it reconnects. */
+ offlineEnabled?:boolean;
+ offlineShell?:boolean;
  /** The layout hint the server read (the setup check drew the same waiting shape). */
  layoutHint?:RosterHint|null;
  /** Tests only: the roster's first state (the screen otherwise waits for the first read). */
  initialRoster?:RosterState}){
  const t=useClockerCopy(),{locale}=useClockerPresentation(),intl=useClockerIntlLocale();
  const input=useRef<HTMLInputElement>(null),busy=useRef(false),epoch=useRef(0),heading=useRef<HTMLHeadingElement>(null);
- const online=useClockerOnline();
+ const connected=useClockerOnline();
+ const online=connected&&!offlineShell;
  // Presentation only: a digit has been entered or removed since the PIN step opened, so the count is announced (RA-28).
  const [counted,setCounted]=useState(false);
  const [count,setCount]=useState(0),[pending,setPending]=useState(true);
@@ -114,11 +124,28 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
  const receiveDraft=useCallback((value:ClockContinuation|null)=>{draft.current=value;},[]);
  const [error,setError]=useState<string|null>(null),[blocked,setBlocked]=useState(false);
  const clearQueue=useRef<Promise<unknown>|null>(null);
+ /* Offline Clocker (Dec 8, 2026). The tablet's encrypted store (Codex's offline journal), opened once. The Employee ID and
+  * PIN of the person on screen are kept in memory only while their private screen is open, so the store can keep a check
+  * for their PIN with a fresh grant. The picker entry is stored with the encrypted grant after a successful verification. */
+ type Journal=Awaited<ReturnType<typeof openOfflineClockerJournal>>;
+ const journal=useRef<Promise<Journal>|null>(null),remember=useRef<{principal:string;pin:string;picker?:OfflinePickerEntry}|null>(null);
+ const [store,setStore]=useState<'ok'|'unavailable'>('ok');
+ const openJournal=useCallback(()=>{
+  if(!journal.current){journal.current=openOfflineClockerJournal(locationKey);journal.current.catch(()=>{journal.current=null;setStore('unavailable');});}
+  return journal.current;
+ },[locationKey]);
+ useEffect(()=>()=>{const opened=journal.current;journal.current=null;void opened?.then(j=>j.close(),()=>{});},[locationKey]);
+ // What the offline screen shows: the person proved their PIN on this tablet, or why it can't record them.
+ const [offlinePerson,setOfflinePerson]=useState<{proof:Parameters<Journal['save']>[0];capture:OfflineCaptureGrant;pending:OfflinePunchCommand[]}|null>(null);
+ const [offlineStop,setOfflineStop]=useState<'locked'|'expired'|'unknown'|'storage'|'reconnect'|null>(null);
+ // How many punches wait on this tablet, once the store has said (a count only, never whose).
+ const [queued,setQueued]=useState<number|null>(null),syncing=useRef(false);
  const advanceEpoch=useCallback(()=>++epoch.current,[]);
  const clearServer=useCallback(()=>{
+  if(offlineShell)return Promise.resolve({state:'idle'} as const);
   const operation=(clearQueue.current??Promise.resolve()).catch(()=>undefined).then(()=>requestPin(locationKey,{action:'clear'}));
   clearQueue.current=operation;return operation;
- },[locationKey]);
+ },[locationKey,offlineShell]);
  // Privacy: the typed Employee ID and PIN leave together, and the next person starts at the Employee ID.
  const clearEntry=useCallback(()=>{
   if(input.current)input.current.value='';if(idInput.current)idInput.current.value='';
@@ -129,6 +156,7 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
  const reset=useCallback(async(keepDraft=false)=>{
   if(!keepDraft)setHeld(null);draft.current=null;
   const generation=advanceEpoch();busy.current=true;setPending(true);setIdentity(null);clearEntry();setError(null);setPause(null);
+  remember.current=null;setOfflinePerson(null);setOfflineStop(null);
   try{await clearServer();if(generation===epoch.current)setBlocked(false);}
   catch{if(generation===epoch.current){setBlocked(true);setTone('stop');setError(UNREACHABLE);}}
   finally{if(generation===epoch.current){busy.current=false;setPending(false);}}
@@ -165,35 +193,91 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
   check();const timer=window.setInterval(check,250),hard=window.setTimeout(expire,left());
   return()=>{clearInterval(timer);clearTimeout(hard);};
  },[identity,reset]);
- // The 20-second idle clear covers the Employee ID as well as the PIN; a wrong-entry message leaves with them.
- const holding=count>0||idFilled||step==='pin'||searching||useId||notice!==null;
- useEffect(()=>{
-  if(!holding||pending||identity||blocked)return;
-  const clear=()=>{clearEntry();setError(null);};
-  const timer=window.setTimeout(clear,Math.max(0,editedAt+20000-performance.now()));return()=>clearTimeout(timer);
- },[holding,editedAt,pending,identity,blocked,clearEntry]);
  async function continueSecurely(){const target=draft.current;setHeld(target);await reset(true);}
  /* No connection at all (Phase 6, RA-6 and MK-8): the Employee ID and PIN steps give way to one card that says nothing
   * can be recorded and to tell a manager. Nothing typed stays on screen. The card goes by itself when the connection
   * returns; a card that says the server cannot be reached also checks again every 20 seconds while the tablet is in view. */
  const unreachable=Boolean(error&&blocked&&tone==='stop');
  const offline=!online&&!identity&&!(error&&blocked);
+ /* Offline Clocker: with no connection, or NEVORA out of reach, the Employee ID and PIN steps stay, checked against this
+  * tablet's store instead of NEVORA. Without the store (turned off, or the browser won't keep it) the old card stays. */
+ const capturing=Boolean(offlineEnabled&&store==='ok'&&!identity&&(offline||unreachable));
+ const locked=blocked&&!capturing;
+ const [offlineDenied,setOfflineDenied]=useState(false);
+ // The 20-second idle clear covers the Employee ID as well as the PIN; a wrong-entry message leaves with them.
+ const holding=count>0||idFilled||step==='pin'||searching||useId||notice!==null;
+ useEffect(()=>{
+  if(!holding||pending||identity||locked||offlinePerson||offlineStop)return;
+  const clear=()=>{clearEntry();setError(null);setOfflineDenied(false);};
+  const timer=window.setTimeout(clear,Math.max(0,editedAt+20000-performance.now()));return()=>clearTimeout(timer);
+ },[holding,editedAt,pending,identity,locked,offlinePerson,offlineStop,clearEntry]);
+ const finishOffline=useCallback(()=>{setOfflinePerson(null);setOfflineStop(null);setOfflineDenied(false);clearEntry();},[clearEntry]);
+ // The offline screens are private like the online one: they clear after 30 seconds (a saved receipt clears sooner).
+ useEffect(()=>{
+  if(!offlinePerson&&!offlineStop)return;
+  const timer=window.setTimeout(finishOffline,30000);return()=>clearTimeout(timer);
+ },[offlinePerson,offlineStop,finishOffline]);
+ /* Sending what waits on this tablet: when the gate opens online, when the connection returns, after an offline save made
+  * while online, and every minute while something waits. The journal sends in order per person and keeps anything NEVORA
+  * didn't confirm. */
+ const syncNow=useCallback(async()=>{
+  if(!offlineEnabled||syncing.current)return;syncing.current=true;
+  try{const result=await (await openJournal()).sync();setQueued(result.remaining);}catch{/* Kept; tried again later. */}
+  finally{syncing.current=false;}
+ },[offlineEnabled,openJournal]);
+ useEffect(()=>{if(offlineEnabled&&online)void syncNow();},[offlineEnabled,online,syncNow]);
+ useEffect(()=>{
+  if(!offlineEnabled||!online||!queued)return;
+  const timer=window.setInterval(()=>void syncNow(),60000);return()=>clearInterval(timer);
+ },[offlineEnabled,online,queued,syncNow]);
+ // The person's screen loaded, or a punch was recorded: keep a check for their PIN with a fresh grant (sent first, so an
+ // earlier grant with punches still waiting doesn't stop it). A failure only means this tablet won't know them offline.
+ const readyFor=useCallback((subject:string)=>{
+  const kept=remember.current;if(!offlineEnabled||!kept)return;
+  void (async()=>{try{await syncNow();await (await openJournal()).rememberVerifiedPin(kept.principal,kept.pin,subject,kept.picker);}catch{/* Not kept. */}})();
+ },[offlineEnabled,openJournal,syncNow]);
+ const saveOffline:OfflineSave=async command=>{
+  const person=offlinePerson;if(!person)return null;
+  try{const result=await (await openJournal()).save(person.proof,command);setQueued(n=>(n??0)+1);if(online)void syncNow();return result.command;}
+  catch{return null;}
+ };
+ async function offlineSubmit(principal:string,pin:string){
+  const generation=advanceEpoch();busy.current=true;setPending(true);setChecking(true);setOfflineDenied(false);
+  try{
+   const result=await (await openJournal()).verify(principal,pin);
+   if(generation!==epoch.current)return;
+   if(result.state==='verified'){clearEntry();setOfflinePerson({proof:result,capture:result.capture,pending:result.pending});return;}
+   if(result.state==='denied'){setOfflineDenied(true);setShake(n=>n+1);setEditedAt(performance.now());return;}
+   clearEntry();setOfflineStop(result.state==='locked'?'locked':result.state==='expired'?'expired':result.state==='reconnect_required'?'reconnect':'unknown');
+  }catch{if(generation===epoch.current){clearEntry();setOfflineStop('storage');}}
+  finally{setChecking(false);if(generation===epoch.current){busy.current=false;setPending(false);}}
+ }
  // The form leaves the screen with whatever was typed in it; the Employee ID kept for the PIN step goes too. The reset
  // that runs when the connection returns starts the next person at the Employee ID.
  useEffect(()=>{if(offline)employeeId.current='';},[offline]);
- const signIn=!identity&&!blocked&&!offline&&visible;
- // Leaving sign-in, or another location, drops the names and any chosen one from memory (set while rendering, as React
- // advises for a reset that follows a change).
- const rosterKey=signIn?locationKey:null,[rosterFor,setRosterFor]=useState(rosterKey);
+ const signIn=!identity&&(!blocked||capturing)&&(!offline||capturing)&&visible&&!offlinePerson&&!offlineStop;
+ const rosterKey=signIn?(capturing?'offline':'online'):null,[rosterFor,setRosterFor]=useState(rosterKey);
  if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);}
  useEffect(()=>{
   const generation=++rosterGen.current;let live=true;
-  if(rosterKey===null){selection.current=null;return;}
-  // A start over keeps the shown list while the new one is read, so the screen doesn't flash; the newest read wins.
-  readRoster(rosterKey).then(next=>{writeRosterHint(rosterKey,next);if(live&&rosterReplyCurrent(generation,rosterGen.current))setRoster(next);},
-   reason=>{if(reason instanceof RosterReadError&&reason.status===401)clearRosterHint(rosterKey);if(live&&rosterReplyCurrent(generation,rosterGen.current))setRoster({kind:'failed'});});
+  selection.current=null;
+  if(rosterKey===null)return;
+  const get=async():Promise<RosterState>=>{
+   if(rosterKey==='offline'){
+    const people=await (await openJournal()).pickerEntries();
+    return people.length?{kind:'picker',people}:{kind:'id'};
+   }
+   const next=await readRoster(locationKey);
+   writeRosterHint(locationKey,next);
+   if(offlineEnabled&&(next.kind==='id'||next.kind==='picker')){
+    void openJournal().then(j=>j.rememberPickerMode(next.kind==='picker'),()=>{}).catch(()=>{});
+   }
+   return next;
+  };
+  get().then(next=>{if(live&&rosterReplyCurrent(generation,rosterGen.current))setRoster(next);},
+   reason=>{if(reason instanceof RosterReadError&&reason.status===401)clearRosterHint(locationKey);if(live&&rosterReplyCurrent(generation,rosterGen.current))setRoster({kind:'failed'});});
   return()=>{live=false;};
- },[rosterKey,rosterTick]);
+ },[rosterKey,rosterTick,locationKey,openJournal,offlineEnabled]);
  const pickerOn=roster.kind==='picker'&&!useId&&step==='id';
  const rosterLoading=roster.kind==='loading';
  /* Until the roster answers (lead, Nov 25: the load shift), the card shows its title area and a quiet waiting area of
@@ -205,7 +289,30 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
  // A tablet that lost its setup forgets its hint, where the roster is dropped for it.
  useEffect(()=>{if(blocked&&tone==='device')clearRosterHint(locationKey);},[blocked,tone,locationKey]);
  useEffect(()=>{if(!rosterLoading)return;const timer=window.setTimeout(()=>setSlowRoster(true),1000);return()=>{clearTimeout(timer);setSlowRoster(false);};},[rosterLoading]);
- useWhenBackOnline(!identity&&!(error&&blocked&&tone!=='stop'),()=>{if(unreachable)void recheck();else void reset();});
+ useWhenBackOnline(!identity&&!offlinePerson&&!offlineStop&&!(error&&blocked&&tone!=='stop'),()=>{if(unreachable)void recheck();else void reset();});
+ const [reconnectRequested,setReconnectRequested]=useState(false);
+ useWhenBackOnline(offlineEnabled,()=>{
+  void syncNow();
+  if(offlineShell)setReconnectRequested(true);
+ });
+ useEffect(()=>{
+  if(!offlineShell||!connected||reconnectRequested)return;
+  let live=true;
+  const check=async()=>{
+   if(document.hidden)return;
+   try{
+    const response=await fetch(window.location.pathname,{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(live&&response.ok){void syncNow();setReconnectRequested(true);}
+   }catch{/* Continue offline. */}
+  };
+  const timer=window.setInterval(()=>void check(),5000);
+  return()=>{live=false;window.clearInterval(timer);};
+ },[offlineShell,connected,reconnectRequested,syncNow]);
+ useEffect(()=>{
+  if(offlineShell&&reconnectRequested&&connected&&!holding&&!pending&&!offlinePerson&&!offlineStop){
+   window.location.reload();
+  }
+ },[offlineShell,reconnectRequested,connected,holding,pending,offlinePerson,offlineStop]);
  useEffect(()=>{
   if(!unreachable)return;
   const timer=window.setInterval(()=>{if(!document.hidden)void recheck();},20000);return()=>clearInterval(timer);
@@ -214,14 +321,16 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
  // that has gone (RA-28). The card's message is the alert.
  const replaced=Boolean(error&&blocked)||offline||Boolean(identity&&!punchEnabled);
  useEffect(()=>{if(replaced)heading.current?.focus({preventScroll:true});},[replaced]);
+ // An offline stop replaces the sign-in, so its title takes focus and is read first (the offline panel focuses its own).
+ useEffect(()=>{if(offlineStop)heading.current?.focus({preventScroll:true});},[offlineStop]);
  useEffect(()=>{
-  if(pending||identity||blocked||offline)return;
+  if(pending||identity||locked||offline&&!capturing||offlinePerson||offlineStop)return;
   if(step==='pin'){input.current?.focus({preventScroll:true});revealCard(input.current);return;}
   // Back from the PIN step to the names, focus returns to the name that was chosen.
   if(pickerOn){if(lastPick.current)document.querySelector<HTMLButtonElement>(`[data-clocker-names] [data-selection="${lastPick.current}"]`)?.focus({preventScroll:true});return;}
   // Back from the PIN step, the Employee ID is still there to check or correct.
   if(idInput.current){idInput.current.value=employeeId.current;idInput.current.focus();}
- },[pending,identity,blocked,step,offline,pickerOn,rosterLoading]);
+ },[pending,identity,locked,step,offline,capturing,offlinePerson,offlineStop,pickerOn,rosterLoading]);
  // After the focus effect (and the PIN step's scroll), so the name lands where it is now. React runs these before paint
  // for a tap, so the name never flashes at its new place first.
  useEffect(()=>{
@@ -242,9 +351,9 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
   const motion=shakeDots(slots.current,prefersReducedMotion());return()=>stopMotion(motion);
  },[shake]);
  // The red wrong-PIN state answers one submit; the next keystroke starts a new PIN (Nov 10 review, NV-178).
- function typed(){if(error&&!blocked)setError(null);}
+ function typed(){if(error&&!blocked)setError(null);setOfflineDenied(false);}
  function key(value:string,editedAt:number,refocus=false){
-  if(busy.current||blocked||!input.current)return;
+  if(busy.current||locked||!input.current)return;
   typed();
   const current=input.current.value;
   input.current.value=value==='clear'?'':value==='delete'?current.slice(0,-1):current.length<4?current+value:current;
@@ -260,32 +369,34 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
   else if(event.key==='Backspace'){event.preventDefault();key('delete',editedAt);}
  }
  function continueToPin(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(busy.current||blocked)return;
+  event.preventDefault();if(busy.current||locked)return;
   const value=(idInput.current?.value??'').trim();
   if(!value)return;
   employeeId.current=value;selection.current=null;setPicked(null);typed();setStep('pin');setEditedAt(performance.now());
  }
  function pickPerson(person:RosterPerson){
-  if(busy.current||blocked)return;
+  if(busy.current||locked)return;
   const from=document.querySelector(`[data-clocker-names] [data-selection="${person.selection}"] .np-name`)?.getBoundingClientRect();
   flipFrom.current=from?{rect:from,to:'pin',selection:person.selection}:null;setReturning(null);
   selection.current=person.selection;lastPick.current=person.selection;employeeId.current='';setPicked(person);setNotice(null);setSearching(false);typed();setStep('pin');setEditedAt(performance.now());
  }
- function chooseUseId(){if(busy.current||blocked)return;setUseId(true);setNotice(null);setSearching(false);setEditedAt(performance.now());}
- function backToNames(){if(busy.current||blocked)return;if(idInput.current)idInput.current.value='';employeeId.current='';setIdFilled(false);setUseId(false);setEditedAt(performance.now());}
+ function chooseUseId(){if(busy.current||locked)return;setUseId(true);setNotice(null);setSearching(false);setEditedAt(performance.now());}
+ function backToNames(){if(busy.current||locked)return;if(idInput.current)idInput.current.value='';employeeId.current='';setIdFilled(false);setUseId(false);setEditedAt(performance.now());}
  function changeId(){
-  if(busy.current||blocked)return;
+  if(busy.current||locked)return;
   const from=picked&&lastPick.current?document.querySelector('[data-clocker-chosen]')?.getBoundingClientRect():undefined;
   flipFrom.current=from&&lastPick.current?{rect:from,to:'names',selection:lastPick.current}:null;setReturning(flipFrom.current?.selection??null);
   typed();if(input.current)input.current.value='';setCount(0);selection.current=null;setPicked(null);setStep('id');setEditedAt(performance.now());
  }
  async function submit(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(busy.current||blocked)return;
+  event.preventDefault();if(busy.current||locked)return;
   const fresh=performance.now()-editedAt>=0&&performance.now()-editedAt<20000;
   const pin=fresh?input.current?.value??'':'',id=fresh?employeeId.current:'',sel=fresh?selection.current:null;
   if(input.current)input.current.value='';setCount(0);
   if(!id&&!sel){clearEntry();return;}
   if(pin.length!==4||!/^[0-9]{4}$/.test(pin)){setError('Enter exactly four PIN digits.');setShake(n=>n+1);return;}
+  if(capturing){await offlineSubmit(sel?offlinePickerPrincipal(sel):principalFor(id),pin);return;}
+  const picker=sel&&picked?.selection===sel?picked:undefined;
   const generation=advanceEpoch();busy.current=true;setPending(true);setIdentity(null);setError(null);setChecking(true);
   try{
    // The verify reply carries the first name and the expiry, so the kiosk no longer asks for status as well: one round
@@ -298,6 +409,9 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
    const timing=privateScreenWindow(Date.now(),confirmed.expiresAt,performance.now());
    if(!timing)throw new PinRequestError(EXPIRED,true);
    clearEntry();
+   remember.current=offlineEnabled
+    ? picker?{principal:offlinePickerPrincipal(picker.selection),pin,picker}:id?{principal:principalFor(id),pin}:null
+    : null;
    setIdentity({...confirmed,...timing});setRemaining(privateScreenRemaining(timing,Date.now(),performance.now()));
   }catch(reason){if(generation===epoch.current){
    const blocking=!(reason instanceof PinRequestError)||reason.recover;
@@ -323,7 +437,8 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
   }}
   finally{setChecking(false);if(generation===epoch.current){busy.current=false;setPending(false);}}
  }
- const shown=error&&!blocked;
+ const shown=capturing?offlineDenied:Boolean(error&&!blocked);
+ const shownText=capturing?(picked?PICKED_DENIED:DENIED):error??'';
  const paused=Boolean(error&&blocked&&tone==='wait');
  /* Jose's approved lockout wording (Nov 11, 2026): name who is paused and show the real wait as a clock time. "Your PIN is
   * paused" when the limit is the person's; "This tablet is paused" only when the whole tablet is. A paused person doesn't
@@ -373,9 +488,32 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
  const seconds=Math.ceil(remaining/1000),warning=Boolean(identity&&remaining<=10000&&remaining>0);
  const milestone=warning?seconds<=3?3:10:null;
  const lang=locale==='es'?'es':'en',rc=CLOCKER_ROSTER_COPY[lang];
- const entry=!blocked&&!offline;
+ const entry=!blocked&&!offline||capturing;
+ /* Offline Clocker: what this sign-in is, said once under the title, and how many punches wait (a count, never whose). */
+ const captureNote=capturing?<div role="status" data-clocker-notice data-clocker-offline-entry="" className={styles.note} data-tone="amber"><ClockerIcon name="offline" size={20} mark/>
+  <p><strong>{t(!online?'This tablet is offline.':'NEVORA can’t be reached right now.')}</strong>{t('You can still clock in and out. Punches are saved on this tablet and sent when the connection returns.')}</p></div>:null;
+ const waitingLine=queued?t(queued===1?(capturing?'1 punch is saved on this tablet.':'1 punch saved on this tablet is being sent.'):(capturing?'{count} punches are saved on this tablet.':'{count} punches saved on this tablet are being sent.'),{count:queued}):null;
+ /* Why this tablet can't record the person offline: what happened, and what to do now. Same anatomy as the blocked cards. */
+ const stops={
+  reconnect:{title:'Reconnect needed',line:'Reconnect this tablet before recording time.'},
+  locked:{title:'Offline PIN checks are paused',line:'After five wrong PINs, this tablet stops checking PINs until it reconnects.'},
+  expired:{title:'This tablet can’t record you offline',line:'It can record you offline for 12 hours after you last used your PIN on it while online.'},
+  unknown:{title:'This tablet doesn’t know your PIN yet',line:'Check your Employee ID. If it’s right, use your PIN on this tablet once while it’s online, and it can record you during an outage.'},
+  storage:{title:'Time can’t be recorded',line:'This tablet can’t keep punches while it’s offline.'},
+ } as const;
+ if(offlinePerson)return <ClockerOfflinePanel capture={offlinePerson.capture} pending={offlinePerson.pending} timeZone={timeZone} onSave={saveOffline} onDone={finishOffline}/>;
+ if(offlineStop)return <div className={styles.content} data-align="center" data-clocker-offline-stop={offlineStop}>
+  <span className={styles.ring} data-tone={offlineStop==='locked'?'amber':'red'}><ClockerIcon name={offlineStop==='locked'?'pause':'stop'} size={28} mark/></span>
+  <h1 ref={heading} tabIndex={-1} className={styles.title}>{t(stops[offlineStop].title)}</h1>
+  <div className={styles.blocked}>
+   <p role="alert" className={styles.smsg}>{t(stops[offlineStop].line)}</p>
+   <p className={styles.blockedHint}>{t('Tell a manager so your time gets recorded.')}</p>
+   <button type="button" className={styles.btn} data-kind="primary" onClick={finishOffline}>{t('Done')}</button>
+   <p className={styles.clears}>{t('This screen clears after 30 seconds.')}</p>
+  </div>
+ </div>;
  return <div className={styles.content} data-align="center" aria-busy={pending} data-clocker-pin={identity?'verified':'entry'} data-clocker-step={identity?undefined:step}>
-  {identity&&punchEnabled?<ClockerPunchPanel screenMonotonicExpiresAt={identity.monotonicDeadline} screenExpiresAt={identity.deadline} locationKey={locationKey} timeZone={timeZone} onDone={finish} resume={held} onContinuationChange={receiveDraft}/>:identity?<>
+  {identity&&punchEnabled?<ClockerPunchPanel screenMonotonicExpiresAt={identity.monotonicDeadline} screenExpiresAt={identity.deadline} locationKey={locationKey} timeZone={timeZone} onDone={finish} resume={held} onContinuationChange={receiveDraft} onReadyFor={readyFor}/>:identity?<>
    <span className={styles.ring}><ClockerIcon name="info" size={28} mark/></span>
    <h1 ref={heading} tabIndex={-1} className={styles.title}>{t('Hi, {name}.',{name:identity.firstName})}</h1><p className={styles.lead}>{t("Your PIN works on this tablet.")}</p>
    {/* Punches are off for the workplace (JR-26): what that means, who can turn it on, and what to do meanwhile. */}
@@ -383,14 +521,14 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
    <div className={styles.stack}><button className={styles.btn} data-kind="secondary" type="button" onClick={()=>void reset()}>{t("Done")}</button></div>
    <p className={styles.clears}>{t("This screen clears after 30 seconds.")}</p>
   </>:<>
-   {blocked||offline?ring:null}
+   {(blocked||offline)&&!capturing?ring:null}
    <div className={styles.head} data-back={entry&&(step==='pin'||useId&&roster.kind==='picker')?'':undefined}>
     {step==='pin'&&entry?<button type="button" className={styles.back} aria-label={picked?rc.back:t('Change Employee ID')} disabled={pending} onClick={changeId}><ClockerIcon name="back" size={22}/></button>:null}
     {/* With names on the tablet, the Employee ID form chosen from them has a way back. */}
     {step==='id'&&entry&&useId&&roster.kind==='picker'?<button type="button" className={styles.back} aria-label={rc.backToNames} disabled={pending} onClick={backToNames}><ClockerIcon name="back" size={22}/></button>:null}
-    <h1 ref={heading} tabIndex={-1} className={styles.title} data-waiting={entry&&step==='id'&&rosterLoading?'':undefined}>{entry&&pickerOn?rc.title:t(paused?pausedTitle:offline||unreachable&&!online?'Time can’t be recorded':unreachable?'Can’t reach NEVORA':blocked&&tone==='device'?'This tablet needs to be set up again':step==='pin'?'Enter your PIN':'Enter your Employee ID')}</h1>
+    <h1 ref={heading} tabIndex={-1} className={styles.title} data-waiting={entry&&step==='id'&&rosterLoading?'':undefined}>{entry&&pickerOn?rc.title:capturing?t(step==='pin'?'Enter your PIN':'Enter your Employee ID'):t(paused?pausedTitle:offline||unreachable&&!online?'Time can’t be recorded':unreachable?'Can’t reach NEVORA':blocked&&tone==='device'?'This tablet needs to be set up again':step==='pin'?'Enter your PIN':'Enter your Employee ID')}</h1>
    </div>
-   {blockedCard}{offlineCard}
+   {capturing?captureNote:<>{blockedCard}{offlineCard}</>}
    {/* The Employee ID step: the tablet's own keyboard, capitals on, no autocorrect; Enter or Continue moves to the PIN. */}
    {entry&&pickerOn&&roster.kind==='picker'?<ClockerNamePicker key={rosterTick} people={roster.people} lang={lang} disabled={pending} notice={notice} returning={returning}
     onPick={pickPerson} onUseId={chooseUseId} onSearch={query=>{setSearching(query.trim()!=='');setEditedAt(performance.now());}}/>:null}
@@ -410,7 +548,7 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
     </fieldset>
    </form>:null}
    {/* While blocked, the state card above replaces the keypad (Direction B); the form returns on Check connection. */}
-   {!blocked&&!offline&&step==='pin'?<form onSubmit={submit} className={styles.pinForm}>
+   {entry&&step==='pin'?<form onSubmit={submit} className={styles.pinForm}>
     <fieldset disabled={pending}>
      <label className={styles.sr} htmlFor="clocker-pin">{t("Employee PIN")}</label>
      <div data-clocker-pin-entry className={styles.pin} data-error={shown?true:undefined} data-shake={shake?shake%2?'a':'b':undefined}>
@@ -421,7 +559,7 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
        * pass (#14): the field's help holds that place until a refusal takes it, so the space under the field is no longer an
        * empty band, and a red message has the red stop glyph. */}
      <div className={styles.pinMsg}>
-      <p id="clocker-pin-error" role="alert" className={styles.msg}>{shown?<><ClockerIcon name="stop" size={18}/><span><ClockerText text={error}/></span></>:null}</p>
+      <p id="clocker-pin-error" role="alert" className={styles.msg}>{shown?<><ClockerIcon name="stop" size={18}/><span><ClockerText text={shownText}/></span></>:null}</p>
       {shown?null:<p id="clocker-pin-help" className={styles.fieldHelp}>{t("Your PIN is not your NEVORA password.")}</p>}
      </div>
      {/* How many digits are in, for people who cannot see the dots; never the digits themselves (RA-28). */}
@@ -433,7 +571,8 @@ export function ClockerPinGate({locationKey,timeZone='UTC',punchEnabled=false,in
      :<button className={`${styles.btn} ${styles.continue}`} data-kind="primary" type="submit" aria-label={t("Continue")} disabled={count!==4}><span>{t("Continue")}</span><ClockerIcon name="arrow" size={20}/></button>}
     </fieldset>
    </form>:null}
-   <div className={styles.meta} data-clocker-foot="" data-align={blocked||offline?'center':'end'}><ClockerLanguageToggle/></div>
+   <div className={styles.meta} data-clocker-foot="" data-align={(blocked||offline)&&!capturing?'center':'end'}><ClockerLanguageToggle/></div>
+   {waitingLine&&entry?<p role="status" className={styles.clears} data-clocker-queued="">{waitingLine}</p>:null}
   </>}
   {warning?<aside className={styles.privacy} aria-label={t('Privacy reminder')}><span className={styles.count} aria-hidden="true">{seconds}</span><p aria-hidden="true">{t('Clears in {seconds} s',{seconds})}</p><button type="button" className={styles.btn} data-kind="secondary" onClick={()=>void continueSecurely()}>{t('Keep my place')}</button></aside>:null}
   <p role="status" className={styles.sr}>{milestone?t('This screen clears in {seconds} seconds.',{seconds:milestone}):''}</p>

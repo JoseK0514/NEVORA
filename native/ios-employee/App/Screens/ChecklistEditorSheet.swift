@@ -6,9 +6,11 @@ import NevoraEmployeeKit
 struct ChecklistEditorSheet: View {
     let store: OwnerChecklistsStore
     let today: String
+    var template: ChecklistTemplate? = nil
     let report: (Outcome) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var loadedInitial = false
     @State private var title = ""
     @State private var placeId = ""
     @State private var personId = ""
@@ -18,6 +20,7 @@ struct ChecklistEditorSheet: View {
     @State private var dueTime = "09:00"
     @State private var items: [ChecklistItem] = [ChecklistItem(label: "")]
     @State private var note = ""
+    @State private var reminder = 60
     @State private var showErrors = false
     @State private var phase: CommandPhase = .idle
     @State private var problem: Problem?
@@ -34,7 +37,9 @@ struct ChecklistEditorSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: Text("New checklist"), close: { if touched && phase == .idle { discarding = true } else { dismiss() } }) {
+        SheetScaffold(title: template == nil ? Text("New checklist") : Text("Edit checklist"), close: {
+            if touched && phase == .idle { discarding = true } else { dismiss() }
+        }) {
             if context == nil {
                 if let error = store.context.error {
                     LoadProblem(error: error, failed: Text("Your locations and team didn’t load.")) { await store.loadContext() }
@@ -42,15 +47,21 @@ struct ChecklistEditorSheet: View {
                     RowsSkeleton(rows: 3).task { await store.loadContext() }
                 }
             } else {
+                if template != nil { Notice(icon: "info", text: Text("Changes apply to unstarted days from tomorrow. Today and work already started stay unchanged.")) }
                 starters
                 nameField
                 whereWho
                 whenCard
                 itemsCard
                 noteField
+                Picker("Due reminder", selection: $reminder) {
+                    Text("No advance reminder").tag(-1)
+                    ForEach([15,30,60], id: \.self) { minutes in Text("\(minutes) minutes before").tag(minutes) }
+                }.pickerStyle(.menu).font(NV.Font.body).tint(NV.Color.teal)
+                    .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
                 if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("checklistEditor.problem") }
                 VStack(spacing: 10) {
-                    Button { Task { await save() } } label: { CommandLabel(phase: phase) { Text("Create checklist") } }
+                    Button { Task { await save() } } label: { CommandLabel(phase: phase) { Text(template == nil ? "Create checklist" : "Save changes") } }
                         .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                         .disabled(phase != .idle)
                         .accessibilityIdentifier("checklistEditor.save")
@@ -69,6 +80,13 @@ struct ChecklistEditorSheet: View {
         .feedback(.done, trigger: phase) { _, new in new == .done }
         .discardGuard(dirty: touched && phase == .idle, busy: phase != .idle, asking: $discarding) { dismiss() }
         .onAppear {
+            if !loadedInitial, let draft = template?.draft {
+                title = draft.title; placeId = draft.locationId; personId = draft.assigneeId
+                frequency = draft.schedule.frequency; weekdays = Set(draft.schedule.weekdays)
+                startDate = draft.schedule.startDate; dueTime = draft.schedule.dueTime
+                items = draft.checklist; note = draft.description; reminder = draft.reminderMinutesBefore ?? -1
+            }
+            loadedInitial = true
             if startDate.isEmpty { startDate = today }
             if placeId.isEmpty, places.count == 1 { placeId = places[0].id }
         }
@@ -76,13 +94,20 @@ struct ChecklistEditorSheet: View {
             if placeId.isEmpty, places.count == 1 { placeId = places[0].id }
         }
         .onChange(of: placeId) {
+            guard context != nil else { return }
             if !personId.isEmpty, !people.contains(where: { $0.id == personId }) { personId = "" }
             if personId.isEmpty, people.count == 1 { personId = people[0].id }
         }
     }
 
-    /// Typed something: a swipe down doesn't throw it away.
-    private var touched: Bool { !title.isEmpty || items.contains { !$0.label.isEmpty } || !note.isEmpty }
+    private var touched: Bool {
+        guard let draft = template?.draft else { return !title.isEmpty || items.contains { !$0.label.isEmpty } || !note.isEmpty }
+        guard loadedInitial else { return false }
+        return title != draft.title || placeId != draft.locationId || personId != draft.assigneeId
+            || frequency != draft.schedule.frequency || weekdays != Set(draft.schedule.weekdays)
+            || startDate != draft.schedule.startDate || dueTime != draft.schedule.dueTime
+            || items != draft.checklist || note != draft.description || reminder != (draft.reminderMinutesBefore ?? -1)
+    }
 
     // MARK: Starters
 
@@ -162,6 +187,9 @@ struct ChecklistEditorSheet: View {
                     .focused($focus, equals: .title)
                     .submitLabel(.done)
                     .accessibilityLabel(Text("Name"))
+                    .accessibilityValue(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(verbatim: title))
+                    .accessibilityHint(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(""))
+                    .textInputAutocapitalization(.sentences)
                     .accessibilityIdentifier("checklistEditor.name")
             }
             .font(NV.Font.body).foregroundStyle(NV.Color.ink)
@@ -382,6 +410,7 @@ struct ChecklistEditorSheet: View {
             TextField(text: label, prompt: Text("Item"), axis: .vertical) { Text("Item \(index + 1)") }
                 .lineLimit(1...3)
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)
+                .textInputAutocapitalization(.sentences)
                 .focused($focus, equals: .item(item.id))
                 .submitLabel(.next)
                 .frame(minHeight: 30, alignment: .leading)
@@ -439,6 +468,7 @@ struct ChecklistEditorSheet: View {
                 .background(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).fill(NV.Color.card))
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
                     .strokeBorder(focus == .note ? NV.Color.teal : NV.Color.fieldEdge.opacity(0.5), lineWidth: focus == .note ? 2 : 1))
+                .textInputAutocapitalization(.sentences)
                 .focused($focus, equals: .note)
                 .accessibilityIdentifier("checklistEditor.note")
         }
@@ -510,7 +540,8 @@ struct ChecklistEditorSheet: View {
         ChecklistDraft(title: clean(title), description: clean(note, multiline: true), locationId: placeId, assigneeId: personId,
                        checklist: items.map { ChecklistItem(id: $0.id, label: clean($0.label)) }.filter { !$0.label.isEmpty },
                        schedule: ChecklistSchedule(frequency: frequency, startDate: startDate.isEmpty ? today : startDate,
-                                                   weekdays: frequency == .weekly ? Array(weekdays) : [], dueTime: dueTime))
+                                                   endDate: template?.draft.schedule.endDate, weekdays: frequency == .weekly ? Array(weekdays) : [], dueTime: dueTime),
+                       reminderMinutesBefore: reminder < 0 ? nil : reminder)
     }
 
     private func save() async {
@@ -526,15 +557,17 @@ struct ChecklistEditorSheet: View {
             return
         }
         phase = .busy
-        switch await store.create(draft) {
+        let result = if let template { await store.revise(template, draft: draft) } else { await store.create(draft) }
+        switch result {
         case .success:
             phase = .done
             try? await Task.sleep(for: .milliseconds(600))
             let who = store.person(draft.assigneeId)?.firstName ?? ""
-            report(.done(who.isEmpty ? String(localized: "Checklist created.")
+            report(.done(template != nil ? String(localized: "Checklist updated.") : who.isEmpty ? String(localized: "Checklist created.")
                                      : String(localized: "Checklist created. \(who) sees it on the days it’s due.")))
             dismiss()
         case .failure(let found):
+            if template != nil && found == .changed { report(.problem(ChecklistWords.problem(found, owner: true))); dismiss(); return }
             phase = .idle
             problem = ChecklistWords.problem(found, owner: true)
         }

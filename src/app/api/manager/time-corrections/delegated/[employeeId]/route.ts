@@ -36,6 +36,7 @@ export async function POST(request:Request,context:Context){
   const denied=await admit(request,true);if(denied)return denied;
   let command;try{command=parseCorrectionRequestCommand(await readCorrectionJson(request));}catch{return correctionJson({state:'invalid'},400);}
   const result=await submitManagerDelegatedTimeCorrection((await context.params).employeeId,command);
+  if(result.status==='approved')return correctionJson({state:'approved',operationId:result.operationId,requestId:result.requestId,revision:result.revision,adjustmentId:result.adjustmentId,ownChange:result.ownChange});
   if(result.status==='pending')return correctionJson({state:'pending',operationId:result.operationId,requestId:result.requestId,revision:result.revision},202);
   if(result.status==='blocked')return correctionJson({state:'blocked',reason:result.reason},409);
   if(result.status==='conflict')return correctionJson({state:'conflict'},409);
