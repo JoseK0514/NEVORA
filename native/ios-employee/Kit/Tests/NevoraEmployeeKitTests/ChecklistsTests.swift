@@ -259,6 +259,37 @@ struct ChecklistsTests {
         #expect(commands(transport, owner: true).last?["operationId"] as? String != sent[0]["operationId"] as? String)
     }
 
+    /// The checklist was made but adding its days failed: Create again adds the days, never a second checklist
+    /// (independent review, Dec 9, 2026).
+    @Test func createAgainAfterTheDaysFailedAddsTheDaysOnly() async throws {
+        let (app, transport) = signedIn(role: .owner)
+        transport.on("GET", Self.owner + "context", 200, Self.context)
+        transport.on("POST", Self.owner + "context", 200, Self.contextPage2)
+        transport.on("POST", Self.owner + "query", 200, Self.page([]))
+        let store = OwnerChecklistsStore(app: app)
+        var n = 0
+        store.makeID = { n += 1; return Self.op(n) }
+        await store.load(date: "2026-12-08")
+        let draft = ChecklistDraft(title: "Opening", locationId: "loc-1", assigneeId: "BEN", checklist: [ChecklistItem(label: "Lights on")],
+                                   schedule: ChecklistSchedule(frequency: .daily, startDate: "2026-12-08", dueTime: "09:00"))
+        // IDs: 1 the checklist, 2 its creation, 3 the first round of days (refused), 4 the round on the next tap.
+        let templateId = Self.opText(1)
+        let path = Self.owner + "commands"
+        transport.then("POST", path, 200, Self.committed(2, template: templateId, task: nil, revision: 1))
+        transport.then("POST", path, 409, #"{"status":"conflict","reason":"state_changed"}"#)
+        #expect(await store.create(draft).problem == .changed)
+        transport.then("POST", path, 200, Self.committed(4, template: templateId, task: nil, revision: 2, more: false))
+        #expect(await store.create(draft).problem == nil)
+        let sent = commands(transport, owner: true)
+        #expect(sent.map { $0["kind"] as? String } == ["CREATE_TEMPLATE", "SYNC_TEMPLATE", "SYNC_TEMPLATE"])
+        #expect(sent[2]["templateId"] as? String == templateId && sent[2]["expectedRevision"] as? Int == 1)
+        // Done: the next Create, even of the same draft, is a new checklist.
+        transport.then("POST", path, 403, #"{"status":"blocked","reason":"access_denied"}"#)
+        _ = await store.create(draft)
+        #expect(commands(transport, owner: true).last?["kind"] as? String == "CREATE_TEMPLATE")
+        #expect(commands(transport, owner: true).last?["templateId"] as? String != templateId)
+    }
+
     /// Stop, then the list page reloading at the same time: the read that started first and answers last must not put
     /// the stopped checklist back (Owner Phase 2 test 18, Dec 9, 2026).
     @Test func anOlderReadAnsweringLastDoesNotWin() async throws {
