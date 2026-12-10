@@ -251,7 +251,10 @@ Still to fix (each needs a fix and a test or screenshot):
 - [ ] Reduce Motion repeats. Kit unit tests (`swift test`).
 - [ ] Every Employee screen: English and Spanish, default and AX5, Reduce Motion on and off, light and dark.
 - [ ] Video check of the exit transitions.
-- [ ] FirstFlowUITests (13) needs the QA backend. Report it as **not run**, never as passed.
+- [x] FirstFlowUITests ran on a signed iOS 27 simulator against the isolated QA PostgreSQL backend on December 9.
+  Ten cases passed in the 13-case run. The three failures passed in a fresh focused rerun after updating the test
+  selectors for alerts and request rows and taking the XCTest polling interval out of the tab switch timing.
+  All 13 cases passed across the two runs with zero skips.
 - [ ] **Independent strict E2E check of Employee:** a fresh agent that gets only the branch and the claimed-change list.
   - [ ] Fix its findings, and have it confirm.
   - [ ] It runs alone, never at the same time as the Owner check.
