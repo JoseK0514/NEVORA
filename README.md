@@ -44,3 +44,19 @@ To restore one: git branch <name> <commit>  (or: git push origin <commit>:refs/h
 | claude-codex-collab-nevora-staff | 83a43d0031f1957bb44856ddecf19ee83a78f1b6 |
 | claude-codex-collab-nevora-sweep-1 | 156a1735574e7e31576a9f56efc7e6577fa2a7f8 |
 | claude-codex-collab-nevora-timecards-final | 8e9c11eada97c532a69496963132be4eae3b2b04 |
+
+## December 10, 2026
+
+Jose asked for a GitHub cleanup. Four more branches were retired here; this commit's parents after the first are their
+last commits, in this order.
+
+| Branch | Last commit |
+|---|---|
+| claude-codex-collab-nevora | 8b1e4df57bc60c449e0ce93a421fffb4f3360785 |
+| claude/eager-meitner-wioy6k | 4a870529521d87983ee3f4b61e41fbf978169ebf |
+| claude/first-release-audit-2026-12-03 | 1bb8b0fb54d0f53cb0c314f3b41eaf63517428db |
+| claude/mobile-tap-response | c11000098825b2b8975d10a64e042230baee3776 |
+
+Deleted the same day because ios-nevora already holds their last commits (restore from there if needed):
+ios-nevora-phase3 (2ca394e6dcf6e68534ab740ea4cff5a2bdd34629), ios-nevora-phase4 (82486aedf661689f71974b1cce4fb69c93eeb090),
+preview/nevora-wave-1-20acd023-20261202 (20acd023c8ea9549f1e6906cb61f819df505bd40).
