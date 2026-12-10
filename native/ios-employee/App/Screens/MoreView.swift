@@ -19,6 +19,7 @@ struct MoreView: View {
                 showProfile = true
             }
         } content: {
+            EmployeeUpdatesRow()
             // Related rows share a card, split by hairlines (no stack of one-row cards).
             CardGroup {
                 NavigationLink { AvailabilityView(store: availability) } label: {

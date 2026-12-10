@@ -22,6 +22,10 @@ struct OwnerManageCard: View {
             row(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
                 HoursExportView(timeZone: owner.profile.timeZone)
             }
+            RowDivider(inset: NV.Space.inset + 52)
+            row(icon: "megaphone", title: Text("Team updates"), detail: Text("Send a message and see who read it"), id: "owner.manage.updates") {
+                OwnerUpdatesView()
+            }
             if let checklists {
                 RowDivider(inset: NV.Space.inset + 52)
                 row(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"), id: "owner.manage.checklists") {

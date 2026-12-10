@@ -51,7 +51,7 @@ it('an Employee opens their own item: it leads where the web link leads and, as 
  expect(await readAt(id)).toBeNull();
  expect(projectInbox(await readPortalNotificationList(employee,'test',db.executor))).toMatchObject({state:'ready',unread:1,items:[{id,read:false}]});
  // Team updates aren't in the app yet: the person stays in the inbox.
- expect(nativeDestination('/app/updates/'+updateId,'EMPLOYEE')).toEqual({screen:'none'});
+ expect(nativeDestination('/app/updates/'+updateId,'EMPLOYEE')).toEqual({screen:'updates',id:updateId});
 });
 
 it('nobody else can open it, the web mark-read still refuses Employees, and an ended session or wrong environment changes nothing',async()=>{

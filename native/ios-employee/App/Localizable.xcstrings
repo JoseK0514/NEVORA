@@ -22165,6 +22165,496 @@
           }
         }
       }
+    },
+    "Everyone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos"
+          }
+        }
+      }
+    },
+    "One location": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una localidad"
+          }
+        }
+      }
+    },
+    "Selected people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personas escogidas"
+          }
+        }
+      }
+    },
+    "This update changed. Read it again, then tap Got it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este aviso cambió. Léelo otra vez y toca Entendido."
+          }
+        }
+      }
+    },
+    "You can’t confirm this update anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no puedes confirmar este aviso."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm this. Trying again is safe: it never counts twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmarlo. Puedes intentarlo otra vez sin problema: nunca cuenta dos veces."
+          }
+        }
+      }
+    },
+    "Team updates are turned off.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos del equipo están desactivados."
+          }
+        }
+      }
+    },
+    "Team updates are turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos del equipo están desactivados"
+          }
+        }
+      }
+    },
+    "They aren’t available for your company yet. Nothing was sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no están disponibles para tu compañía. No se envió nada."
+          }
+        }
+      }
+    },
+    "Your employer hasn’t turned on team updates.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu patrono no ha activado los avisos del equipo."
+          }
+        }
+      }
+    },
+    "Team updates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos del equipo"
+          }
+        }
+      }
+    },
+    "Team updates didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos del equipo no se actualizaron."
+          }
+        }
+      }
+    },
+    "Team updates didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos del equipo no cargaron."
+          }
+        }
+      }
+    },
+    "No team updates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay avisos del equipo"
+          }
+        }
+      }
+    },
+    "When your employer sends an update, it shows here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando tu patrono envíe un aviso, aparece aquí."
+          }
+        }
+      }
+    },
+    "Your Got it wasn’t sent.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu Entendido no se envió."
+          }
+        }
+      }
+    },
+    "You confirmed it %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo confirmaste el %@"
+          }
+        }
+      }
+    },
+    "Your employer asked you to confirm you read this.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu patrono te pidió que confirmes que lo leíste."
+          }
+        }
+      }
+    },
+    "Got it, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entendido, %@"
+          }
+        }
+      }
+    },
+    "%lld to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld por confirmar"
+          }
+        }
+      }
+    },
+    "Messages from your employer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensajes de tu patrono"
+          }
+        }
+      }
+    },
+    "Write an update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir un aviso"
+          }
+        }
+      }
+    },
+    "No updates yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay avisos"
+          }
+        }
+      }
+    },
+    "Send your team a message. Ask them to confirm, and see who read it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envíale un mensaje a tu equipo. Pídeles que confirmen y ve quién lo leyó."
+          }
+        }
+      }
+    },
+    "%lld of %lld confirmed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld confirmaron"
+          }
+        }
+      }
+    },
+    "Update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso"
+          }
+        }
+      }
+    },
+    "You didn’t ask them to confirm this update.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No les pediste que confirmaran este aviso."
+          }
+        }
+      }
+    },
+    "Sent to %lld people. You didn’t ask them to confirm.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se envió a %lld personas. No les pediste que confirmaran."
+          }
+        }
+      }
+    },
+    "Who confirmed shows here once people get this update.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién confirmó aparece aquí cuando las personas reciban este aviso."
+          }
+        }
+      }
+    },
+    "Send a message and see who read it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía un mensaje y ve quién lo leyó"
+          }
+        }
+      }
+    },
+    "It goes to everyone you pick, in the app and by notification.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les llega a todas las personas que escojas, en la app y por notificación."
+          }
+        }
+      }
+    },
+    "Send update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar aviso"
+          }
+        }
+      }
+    },
+    "Send this update?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar este aviso?"
+          }
+        }
+      }
+    },
+    "It goes to 1 person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le llega a 1 persona."
+          }
+        }
+      }
+    },
+    "It goes to %lld people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les llega a %lld personas."
+          }
+        }
+      }
+    },
+    "Ask them to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedirles que confirmen"
+          }
+        }
+      }
+    },
+    "They tap Got it, and you see who read it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocan Entendido y ves quién lo leyó"
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título"
+          }
+        }
+      }
+    },
+    "For example, Closed on Monday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, Cerrado el lunes"
+          }
+        }
+      }
+    },
+    "Message": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensaje"
+          }
+        }
+      }
+    },
+    "What your team needs to know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que tu equipo necesita saber"
+          }
+        }
+      }
+    },
+    "Send to": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a"
+          }
+        }
+      }
+    },
+    "No one is in this audience yet. Pick another, or add people on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay nadie en este grupo. Escoge otro o añade personas en la web."
+          }
+        }
+      }
+    },
+    "This update can’t go to that audience. Check who it goes to, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este aviso no puede ir a ese grupo. Revisa a quién va y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Update sent to 1 person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso enviado a 1 persona."
+          }
+        }
+      }
+    },
+    "Update sent to %lld people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aviso enviado a %lld personas."
+          }
+        }
+      }
+    },
+    "Your team changed since you checked. Send again to see who gets it now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo cambió desde que revisaste. Envíalo otra vez para ver a quién le llega ahora."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t send this update. You may not manage that location anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo enviar este aviso. Puede que ya no administres esa localidad."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm it was sent. Sending again is safe: it never goes out twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar que se envió. Puedes enviarlo otra vez sin problema: nunca sale dos veces."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

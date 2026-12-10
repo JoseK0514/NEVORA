@@ -21,6 +21,7 @@ struct MainTabs: View {
     @State private var showingAvailability = false
     @State private var askingTimeOff = false
     @State private var helping: HelpRequest?
+    @State private var updates: UpdatesFocus?
     @State private var turn = PageTurn()
 
     var body: some View {
@@ -64,6 +65,7 @@ struct MainTabs: View {
         // Help from each tab's top bar, opened to that tab's topic.
         .environment(\.openHelp) { helping = HelpRequest(id: $0) }
         .sheet(item: $helping) { HelpView(role: .employee, topic: $0.id.isEmpty ? nil : $0.id) }
+        .sheet(item: $updates) { EmployeeUpdatesSheet(focus: $0.target) }
         .environment(\.pageTurn, turn)
         .modifier(EmployeeGlance(employeeId: me.employee.id, home: home, hours: hours))
         .onChange(of: links.pending, initial: true) { follow(links.take()) }
@@ -104,6 +106,8 @@ struct MainTabs: View {
         case .availability:
             tab = .more
             showingAvailability = true
+        case .updates(let id): updates = UpdatesFocus(target: id)
+        case .pay: tab = .time
         case .none: break
         }
     }

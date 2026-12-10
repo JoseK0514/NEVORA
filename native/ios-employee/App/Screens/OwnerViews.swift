@@ -24,6 +24,7 @@ struct OwnerTabs: View {
     /// Help, opened from a tab's top bar to that tab's topic.
     @State private var helping: HelpRequest?
     @State private var showingInbox = false
+    @State private var updates: UpdatesFocus?
     @State private var turn = PageTurn()
     /// Raised by Home's setup checklist to open Add person on the Team tab.
     @State private var teamAdds = 0
@@ -81,11 +82,13 @@ struct OwnerTabs: View {
                     case .requests: tab = .requests
                     case .home: tab = .home
                     case .schedule(let week): openWeek = week; tab = .schedule
-                    case .availability, .none: break
+                    case .updates(let id): updates = UpdatesFocus(target: id)
+                    case .availability, .pay, .none: break
                     }
                 }
             }
         }
+        .sheet(item: $updates) { OwnerUpdatesSheet(focus: $0.target) }
         // Help from each tab's top bar, opened to that tab's topic.
         .environment(\.openHelp) { helping = HelpRequest(id: $0) }
         .sheet(item: $helping) { HelpView(role: .owner, topic: $0.id.isEmpty ? nil : $0.id) }

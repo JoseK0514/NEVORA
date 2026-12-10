@@ -1,0 +1,94 @@
+import XCTest
+
+/// Team updates (Dec 10, 2026) against `scripts/ui-checks/native-team-updates-stub.py`:
+///   python3 -I scripts/ui-checks/native-team-updates-stub.py 48731
+/// with TEST_RUNNER_NEVORA_ORIGIN=http://127.0.0.1:48731 and TEST_RUNNER_NEVORA_OWNER_PASSWORD_FILE pointing at a
+/// fictional password. The Employee taps Got it; the Owner sees who confirmed, then writes and sends one to everyone;
+/// with updates turned off both say so. Apple's accessibility audit runs on each state.
+final class TeamUpdatesUITests: StubbedFeatureUITestCase {
+    private func commands() -> [[String: Any]] { get("/__p2/updates")["commands"] as? [[String: Any]] ?? [] }
+
+    func test1EmployeeGotIt() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app, as: "LUIS")
+        tab(app, 4)
+        tap(app, "more.updates", "More → Team updates")
+        let asking = el(app, "updates.item.u-ask")
+        XCTAssertTrue(asking.waitForExistence(timeout: 15), "The update that asks comes first")
+        XCTAssertTrue(el(app, "updates.item.u-old").exists)
+        XCTAssertFalse(el(app, "updates.gotIt.u-old").exists, "An update that asks nothing has no Got it")
+        try audit(app, "updates-employee-waiting", into: found)
+        tap(app, "updates.gotIt.u-ask")
+        XCTAssertTrue(el(app, "updates.confirmed.u-ask").waitForExistence(timeout: 15), "Confirmed after Got it")
+        let sent = commands()
+        XCTAssertEqual(sent.count, 1, "One Got it, sent once")
+        XCTAssertEqual(sent.first?["kind"] as? String, "ACKNOWLEDGE")
+        XCTAssertEqual(sent.first?["communicationId"] as? String, "u-ask")
+        XCTAssertEqual(sent.first?["expectedRevisionId"] as? String, "rev-u-ask")
+        try audit(app, "updates-employee-confirmed", into: found)
+        report(found, "updates-employee-audit")
+    }
+
+    func test2OwnerSeesWhoConfirmedAndSendsOne() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app, as: "ANA")
+        openManage(app, "updates")
+        tap(app, "updates.sent.u-sent")
+        XCTAssertTrue(el(app, "updates.detail.people").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, containing: "1 of 2 confirmed").exists)
+        XCTAssertTrue(el(app, "updates.detail.waiting.7").exists, "Sofía hasn't confirmed")
+        XCTAssertTrue(el(app, "updates.detail.confirmed.6").exists, "Luis confirmed")
+        try audit(app, "updates-owner-detail", into: found)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        tap(app, "updates.write")
+        let title = el(app, "updates.sheet.title")
+        XCTAssertTrue(title.waitForExistence(timeout: 15))
+        title.tap(); title.typeText("Inventory on Sunday")
+        let body = el(app, "updates.sheet.body")
+        body.tap(); body.typeText("Please come in at 7 AM to count stock.")
+        try audit(app, "updates-owner-compose", into: found)
+        tap(app, "updates.sheet.send")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts["It goes to 12 people."].exists, "The preview's count, before anything is sent")
+        XCTAssertTrue(commands().isEmpty, "Nothing is sent before the Owner confirms")
+        alert.buttons["Send update"].tap()
+        let outcome = el(app, "updates.outcome")
+        XCTAssertTrue(outcome.waitForExistence(timeout: 15))
+        XCTAssertTrue(outcome.label.contains("Update sent to 12 people."), outcome.label)
+        let sent = commands()
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(sent.first?["kind"] as? String, "PUBLISH")
+        XCTAssertEqual(sent.first?["audienceFingerprint"] as? String, String(repeating: "c", count: 64))
+        let draft = sent.first?["draft"] as? [String: Any]
+        XCTAssertEqual((draft?["scope"] as? [String: Any])?["kind"] as? String, "COMPANY")
+        XCTAssertEqual(draft?["acknowledgement"] as? String, "REQUIRED")
+        try audit(app, "updates-owner-sent", into: found)
+        report(found, "updates-owner-audit")
+    }
+
+    func test3TurnedOffSpanishLargest() throws {
+        let found = Found()
+        post("/__p2", ["off": true])
+        let app = launch(Self.spanishLargest)
+        try signIn(app, as: "ANA")
+        openManage(app, "updates")
+        XCTAssertTrue(el(app, "updates.off").waitForExistence(timeout: 15), "Turned off, said plainly")
+        XCTAssertFalse(el(app, "updates.write").exists, "No way to write while off")
+        try audit(app, "updates-owner-off-es", into: found)
+        report(found, "updates-off-audit")
+    }
+
+    func test4EmployeeRowHiddenWhileOff() throws {
+        post("/__p2", ["off": true])
+        let app = launch()
+        try signIn(app, as: "LUIS")
+        tab(app, 4)
+        XCTAssertTrue(el(app, "more.availability").waitForExistence(timeout: 15))
+        sleep(2)
+        XCTAssertFalse(el(app, "more.updates").exists, "More has no Team updates row while they are off")
+    }
+}
