@@ -60,7 +60,9 @@ public struct RosterEntry: Codable, Equatable, Sendable, Identifiable {
                 email = String(match.output); line.removeSubrange(match.range)
             }
             var phone = ""
-            if let match = line.firstMatch(of: /\+?\(?\d[\d\s().\-]{5,}\d/) {
+            // Any run of two or more digits is the phone, even one too short to be valid: the check then says so, instead
+            // of the digits ending up in the person's name ("José Ortiz 555-01", Simulator run, Dec 10, 2026).
+            if let match = line.firstMatch(of: /\+?\(?\d[\d\s().\-]*\d/) {
                 phone = String(match.output).trimmingCharacters(in: .whitespaces); line.removeSubrange(match.range)
             }
             let name = line.replacing(/[,;\t]/, with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")

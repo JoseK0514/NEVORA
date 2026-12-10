@@ -66,6 +66,10 @@ struct CountStepper: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
     let identifier: String
+    /// How far one tap moves the value (5 for break minutes, 15 for a full day).
+    var step = 1
+    /// The value as shown and spoken, such as "15 min" or "7.75 h". Defaults to the number.
+    var display: ((Int) -> String)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -76,19 +80,20 @@ struct CountStepper: View {
                 if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             HStack(spacing: 6) {
-                step("minus", by: -1, enabled: value > range.lowerBound)
-                Text(verbatim: "\(value)").font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+                stepButton("minus", by: -1, enabled: value > range.lowerBound)
+                Text(verbatim: shown).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
                     .contentTransition(.numericText()).frame(minWidth: 44)
-                step("plus", by: 1, enabled: value < range.upperBound)
+                stepButton("plus", by: 1, enabled: value < range.upperBound)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(Text(verbatim: "\(value)"))
+            .accessibilityValue(Text(verbatim: shown))
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: if value < range.upperBound { value += 1 }
-                case .decrement: if value > range.lowerBound { value -= 1 }
+                case .increment: value = min(range.upperBound, value + step)
+                case .decrement: value = max(range.lowerBound, value - step)
                 @unknown default: break
                 }
             }
@@ -97,9 +102,12 @@ struct CountStepper: View {
         .sensoryFeedback(.selection, trigger: value)
     }
 
-    private func step(_ icon: String, by delta: Int, enabled: Bool) -> some View {
-        Button { withMotion(Motion.swap) { value = min(range.upperBound, max(range.lowerBound, value + delta)) } } label: {
-            Icon(icon, size: 16).frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+    private var shown: String { display?(value) ?? "\(value)" }
+
+    private func stepButton(_ icon: String, by delta: Int, enabled: Bool) -> some View {
+        Button { withMotion(Motion.swap) { value = min(range.upperBound, max(range.lowerBound, value + delta * step)) } } label: {
+            // 20 pt wide inside the style's 18 pt sides: a 56 × 44 target that leaves the label its width.
+            Icon(icon, size: 16).frame(width: 20, height: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
         .disabled(!enabled)

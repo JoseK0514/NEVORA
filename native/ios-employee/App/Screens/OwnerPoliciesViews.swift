@@ -258,11 +258,11 @@ private struct BreakTypeSheet: View {
                 .accessibilityIdentifier("policies.breakSheet.hasLength")
                 if let minutes = draft.targetMinutes {
                     RowDivider()
-                    Stepper(value: Binding(get: { minutes }, set: { draft.targetMinutes = $0 }), in: 5...240, step: 5) {
-                        Text("\(minutes) min").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
-                    }
-                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
-                    .accessibilityIdentifier("policies.breakSheet.minutes")
+                    // NEVORA's own − and + buttons, as on Staffing, in place of the system stepper.
+                    CountStepper(label: Text("Length"), value: Binding(get: { minutes }, set: { draft.targetMinutes = $0 }),
+                                 range: 5...240, identifier: "policies.breakSheet.minutes", step: 5,
+                                 display: { String(localized: "\($0) min") })
+                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                 }
                 RowDivider()
                 Toggle(isOn: $draft.active) {
@@ -350,14 +350,9 @@ private struct PolicySheet: View {
                     .accessibilityIdentifier("policies.policySheet.name")
             }
             VStack(alignment: .leading, spacing: 0) {
-                Stepper(value: $draft.fullDayMinutes, in: 15...1440, step: 15) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Full day").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                        Text(verbatim: PolicyWords.hours(draft.fullDayMinutes)).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
-                    }
-                }
-                .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
-                .accessibilityIdentifier("policies.policySheet.fullDay")
+                CountStepper(label: Text("Full day"), value: $draft.fullDayMinutes, range: 15...1440,
+                             identifier: "policies.policySheet.fullDay", step: 15, display: PolicyWords.hours)
+                    .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                 RowDivider()
                 Toggle(isOn: $draft.enabled) {
                     VStack(alignment: .leading, spacing: 2) {

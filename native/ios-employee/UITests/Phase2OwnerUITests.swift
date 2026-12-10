@@ -1337,7 +1337,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(result.label.contains("No se llenó nada"), result.label)
         XCTAssertTrue(el(app, "owner.fill.figures").exists == false, "Nothing to count when nothing was planned")
         let setup = el(app, "owner.fill.setup.0")
-        XCTAssertTrue(setup.label.contains("Configura el personal mínimo y la regla de líder.") && setup.label.contains("Añade al menos un período de cobertura"), setup.label)
+        XCTAssertTrue(setup.label.contains("Configura el personal mínimo y la regla de líder.") && setup.label.contains("Añade al menos un horario de turno"), setup.label)
         XCTAssertTrue(el(app, "owner.fill.setup.1").label.contains("Escoge quién puede trabajar aquí"), el(app, "owner.fill.setup.1").label)
         snapshot("fw-es-03-invalid")
         try audit(app, "ES XXXL Fill the week, needs setup", into: found)
@@ -1794,7 +1794,7 @@ final class Phase2OwnerUITests: XCTestCase {
         tapInView(app, el(app, "checklistTemplate.stop"), "Stop this checklist")
         let stop = app.alerts.firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        XCTAssertTrue(stop.staticTexts["NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need."].exists)
+        XCTAssertTrue(stop.staticTexts["Future days that haven’t started will be removed. Today and work already started stay unchanged."].exists)
         snapshot("ck-13-stop-ask")
         stop.buttons["Stop checklist"].tap()
         XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))

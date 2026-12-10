@@ -52,7 +52,7 @@ final class OwnerPoliciesUITests: StubbedFeatureUITestCase {
         let stepper = el(app, "policies.policySheet.fullDay")
         XCTAssertTrue(stepper.waitForExistence(timeout: 10))
         XCTAssertTrue(el(app, "policies.policySheet.readOnly").exists, "Earn rate and carryover are shown, read only")
-        stepper.buttons.element(boundBy: 0).tap() // 8 h → 7.75 h
+        el(app, "policies.policySheet.fullDay.fewer").tap() // 8 h → 7.75 h
         try audit(app, "policies-policy-sheet", into: found)
         tap(app, "policies.policySheet.save")
         XCTAssertTrue(el(app, "policies.outcome").waitForExistence(timeout: 15))

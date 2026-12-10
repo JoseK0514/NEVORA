@@ -295,7 +295,7 @@ struct RequestPolicySheet: View {
                 modes(binding)
                 deadlines(binding)
                 if binding.wrappedValue.problem == "order" {
-                    Text("Finishing can’t be asked earlier than asking. Choose the same time or less.")
+                    Text("“Finish at least” can’t be more hours before than “Ask at least”. Choose the same or fewer hours.")
                         .font(NV.Font.meta).foregroundStyle(NV.Color.red).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestPolicy.order")
                 }

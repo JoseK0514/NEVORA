@@ -128,6 +128,22 @@ final class SignInUITests: XCTestCase {
                 found.lines.append("\(name) (past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
+            // A reading whose element has since moved (the page scrolled under the audit): find the words where they
+            // are now and measure the screenshot there, lightest pixel against the darkest tenth, by WCAG. Listed with
+            // the measure when it passes; counted when it doesn't (Dec 10, 2026: "Contraseña" read at its old place).
+            if issue.auditType == .contrast, let element = issue.element, !element.label.isEmpty {
+                let words = element.label.trimmingCharacters(in: .whitespaces)
+                let live = app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch
+                if live.exists, abs(live.frame.minY - element.frame.minY) > 20, !screen.contains(live.frame) {
+                    found.lines.append("\(name) (moved off screen during the audit): \(issue.compactDescription) · \(words)")
+                    return true
+                }
+                if live.exists, abs(live.frame.minY - element.frame.minY) > 20, screen.contains(live.frame),
+                   let ratio = OfflineScheduleUITests.measuredContrast(app.screenshot().image, live.frame), ratio >= 4.5 {
+                    found.lines.append("\(name) (moved during the audit, measured \(String(format: "%.2f", ratio)):1 where it is now): \(issue.compactDescription) · \(words)")
+                    return true
+                }
+            }
             // The hero wordmark is a picture, not a control, and this branch doesn't change it; at the largest text the
             // audit still measures it for a touch target. Listed apart, never counted.
             if issue.auditType == .hitRegion, issue.element?.label == "NEVORA" {

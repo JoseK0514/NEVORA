@@ -32,6 +32,13 @@ struct RosterTests {
         #expect(list.map(\.email) == [nil, "jo@example.com", "luis@example.com", nil])
     }
 
+    @Test func aShortPhoneStaysAPhoneNotPartOfTheName() {
+        let list = RosterEntry.parse("José Ortiz, 555-01, jose@example.invalid")
+        #expect(list.map(\.firstName) == ["José"])
+        #expect(list.map(\.lastName) == ["Ortiz"])
+        #expect(list.map(\.phone) == ["555-01"])
+    }
+
     @Test func numbersAfterTheSuggestionKeepingItsWidth() {
         let people = [RosterEntry(firstName: "A", lastName: "", phone: "1"), RosterEntry(employeeId: "0043", firstName: "B", lastName: "", phone: "2"), RosterEntry(firstName: "C", lastName: "", phone: "3")]
         #expect(RosterEntry.numbered(people, from: "0042").map(\.employeeId) == ["0042", "0043", "0044"])

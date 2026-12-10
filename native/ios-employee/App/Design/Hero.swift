@@ -74,13 +74,19 @@ struct ProfileAvatarButton: View {
     let avatar: ProfileAvatar
     var body: some View {
         Button(action: avatar.open) {
+            // Two letters in a fixed circle. They follow the text size until the circle is full, then shrink to fit
+            // (never capped); a long press at the largest sizes shows them big, as iOS's own bar buttons do.
             Text(verbatim: avatar.initials).font(NV.Font.inter(13, .bold, relativeTo: .footnote)).foregroundStyle(.white)
-                .dynamicTypeSize(...DynamicTypeSize.xLarge) // Two letters in a fixed circle; the label carries the meaning.
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .padding(.horizontal, 4)
                 .frame(width: 36, height: 36).heroGlass(Circle())
                 .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(Text("Your profile"))
+        .accessibilityShowsLargeContentViewer { Text(verbatim: avatar.initials) }
+        // The initials on screen and the meaning, so VoiceOver and Voice Control match what people see ("AC").
+        .accessibilityLabel(Text("Your profile, \(avatar.initials)"))
+        .accessibilityInputLabels([Text(verbatim: avatar.initials), Text("Your profile"), Text("Profile")])
         .accessibilityHint(Text("Opens your profile"))
         .accessibilityIdentifier("profile.avatar")
     }

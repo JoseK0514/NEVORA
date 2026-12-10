@@ -23476,12 +23476,12 @@
         }
       }
     },
-    "Finishing can’t be asked earlier than asking. Choose the same time or less.": {
+    "“Finish at least” can’t be more hours before than “Ask at least”. Choose the same or fewer hours.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminar no puede exigirse antes que pedir. Elige el mismo tiempo o menos."
+            "value": "“Terminar al menos” no puede ser más horas antes que “Pedir al menos”. Elige las mismas horas o menos."
           }
         }
       }
@@ -26212,6 +26212,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tipos de descanso y políticas de días libres"
+          }
+        }
+      }
+    },
+    "Length": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duración"
+          }
+        }
+      }
+    },
+    "Your profile, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu perfil, %@"
           }
         }
       }

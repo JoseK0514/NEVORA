@@ -22,7 +22,11 @@ struct HoursPaySwitch: View {
             option(.hours, Text("Hours"), id: "time.section.hours", stacked: stacked)
             option(.pay, Text("Pay"), id: "time.section.pay", stacked: stacked)
         }
-        .padding(4)
+        // Full width, two equal halves, the thumb set 4 pt inside the track: the same shape as the app's other
+        // two-way switches (Notifications, Availability), in glass because it sits on the band. Jose, Dec 10, 2026:
+        // the word-hugging version looked like a stray button at the left of the band.
+        .padding(.horizontal, 4).padding(.vertical, stacked ? 4 : 0)
+        .frame(minHeight: NV.target)
         .heroGlass(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Time section"))
@@ -37,12 +41,14 @@ struct HoursPaySwitch: View {
             title.font(NV.Font.bodySmallStrong)
                 .foregroundStyle(chosen ? NV.Color.Band.dayInk : .white)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 18).padding(.vertical, 8)
-                .frame(maxWidth: stacked ? .infinity : nil, minHeight: NV.target - 8)
+                .padding(.horizontal, 12).padding(.vertical, stacked ? 8 : 0)
+                .frame(maxWidth: .infinity, minHeight: NV.target)
                 .background {
                     if chosen {
                         RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(.white)
+                            .padding(.vertical, stacked ? 0 : 4)
                             .matchedGeometryEffect(id: "thumb", in: thumb)
+                            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
                     }
                 }
                 .contentShape(Rectangle())

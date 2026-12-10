@@ -169,8 +169,15 @@ final class OwnerSetupUITests: XCTestCase {
             if let element = issue.element { held.again.append((element.label, element.frame)) }
             return true
         }
+        let shot = app.screenshot().image
         for reading in held.readings {
-            if held.again.contains(where: { $0.0 == reading.label && abs($0.1.minY - reading.frame.minY) <= 8 }) {
+            // Confirmed by the recheck, then measured on the screenshot. The audit reads text near a sheet's bottom fade
+            // through the fade (Dec 10, 2026: "1 person needs a fix", ink on the canvas, measured 8.8:1). Listed with
+            // the measure when it passes; counted when it doesn't.
+            if held.again.contains(where: { $0.0 == reading.label && abs($0.1.minY - reading.frame.minY) <= 8 }),
+               let ratio = OfflineScheduleUITests.textContrast(shot, reading.frame), ratio >= 4.5 {
+                found.lines.append("\(name) (audit reading, measured \(String(format: "%.1f", ratio)):1 on the screenshot): \(reading.line)")
+            } else if held.again.contains(where: { $0.0 == reading.label && abs($0.1.minY - reading.frame.minY) <= 8 }) {
                 found.issues += 1
                 found.lines.append("COUNTED \(reading.line) (also on the contrast-only recheck)")
             } else {
@@ -382,7 +389,13 @@ final class OwnerSetupUITests: XCTestCase {
         hook("/__mode", ["mode": "single"])
         el(app, "team.add").tap()
         el(app, "addPerson.several").tap()
-        el(app, "roster.paste").tap()
+        let paste = el(app, "roster.paste")
+        XCTAssertTrue(paste.waitForExistence(timeout: 10), "Add several, again")
+        el(app, "roster.location").tap() // A new list starts with no location, and the check asks for one first.
+        app.buttons["Calle Loíza"].tap()
+        paste.tap()
+        // A tap while the sheet is still sliding up can be lost; tap once more if the list doesn't open.
+        if !el(app, "roster.paste.text").waitForExistence(timeout: 4) { paste.tap() }
         type(app, into: "roster.paste.text", "Ana Rivera, 7875550130")
         el(app, "roster.paste.done").tap()
         el(app, "roster.check").tap()

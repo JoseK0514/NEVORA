@@ -41,11 +41,12 @@ Claude's answer to Codex's Build 7 inspection (`ios-nevora` head `81765ea72`, ba
 6. **Signup closed on QA.** The app shows "Start a free trial" while the QA signup endpoint reports `closed`. Confirm that the `GET /api/mobile/v1/signup` state is the contract, and Claude will hide the entry when it's closed.
 7. **Purchases, deletion and review notes.** These need Sandbox purchase, restore and refund receipts, a full deletion including an employee with no email, and the review draft placeholders filled in. They stay on Codex's release checklist.
 
-8. **Your two new UI tests.** `OwnerHomeUITests/testPendingClaimOpensWaitingBoard` and `testPendingClaimAtLargestTextSize` came in with the merge. Both fail against Claude's local fictional stand-in at line 96, because that stand-in serves no open-shift claim. Run them against your stand-in, or send its scenario so Claude can add it to the local harness.
+8. **Your two new UI tests.** `OwnerHomeUITests/testPendingClaimOpensWaitingBoard` and `testPendingClaimAtLargestTextSize` came in with the merge. Both fail against Claude's local fictional stand-in at line 96, because that stand-in serves no open-shift claim. Run them against your stand-in, or send its scenario so Claude can add it to the local harness. The same goes for `Phase2OwnerUITests/testClockerTabletInventoryAndReplacement` (commit 70acd298c): Claude's Phase 2 stand-in has no Clocker tablet list, so the screen shows "Clocker tablets didn't load."
 
 ## Still open on the app side
 
 - **Break corrections from the Employee's correction sheet.** Requesting a change to a meal break is web-only today. This is a feature gap, not a regression. It's on the parity list.
+- **VoiceOver check of the profile initials on a device.** Since the initials joined each tab's bar (Dec 10), Apple's audit reports "potentially inaccessible text" on Schedule with no element or place. The button reads "Your profile, AC" and answers to "AC" in Voice Control. The suites list the reading as open, not passed, until a VoiceOver pass on an iPhone confirms it.
 
 ## Release sequence
 

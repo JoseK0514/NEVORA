@@ -14,9 +14,7 @@ struct ScheduleSetupView: View {
                 CardGroup {
                     SetupLinkRow(icon: "clock", title: Text("Shift times"), detail: Text("Each location’s shifts and how many people they need"),
                                  identifier: "setup.shiftTimes") { ShiftTimesView() }
-                    RowDivider(inset: NV.Space.inset + 52)
                     SetupLinkRow(icon: "team", title: Text("Staffing"), detail: staffingDetail, identifier: "setup.staffing") { StaffingView(store: settings) }
-                    RowDivider(inset: NV.Space.inset + 52)
                     SetupLinkRow(icon: "requests", title: Text("Shift requests"), detail: Text("How trades and cover requests are approved"),
                                  identifier: "setup.requests") {
                         if let settings { RequestPolicyView(store: settings) }

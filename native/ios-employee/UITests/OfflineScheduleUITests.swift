@@ -131,6 +131,31 @@ final class OfflineScheduleUITests: XCTestCase {
         return (lum[lum.count - 1] + 0.05) / (lum[lum.count / 10] + 0.05)
     }
 
+    /// WCAG contrast of text against its background inside `rect` (points): the background is the median pixel, the
+    /// text the 2nd percentile at whichever end lies farther from it (dark text on a light card, or light on dark).
+    /// For dark words that cover little of their box, where the darkest tenth is still background.
+    static func textContrast(_ image: UIImage, _ rect: CGRect) -> Double? {
+        guard let cg = image.cgImage else { return nil }
+        let scale = image.scale
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
+        guard let part = cg.cropping(to: box) else { return nil }
+        let w = part.width, h = part.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func channel(_ v: UInt8) -> Double { let c = Double(v) / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        var lum: [Double] = []
+        for i in stride(from: 0, to: data.count, by: 4) {
+            lum.append(0.2126 * channel(data[i]) + 0.7152 * channel(data[i + 1]) + 0.0722 * channel(data[i + 2]))
+        }
+        guard lum.count > 100 else { return nil }
+        lum.sort()
+        let background = lum[lum.count / 2], dark = lum[lum.count / 50], light = lum[lum.count - 1 - lum.count / 50]
+        let text = abs(background - dark) > abs(light - background) ? dark : light
+        return (max(background, text) + 0.05) / (min(background, text) + 0.05)
+    }
+
     final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0; var held: [(label: String, minY: CGFloat, frame: CGRect, line: String)] = [] }
 
     /// Apple's audit of what's on screen. Contrast read past the top scroll edge or off screen, or at a position the text

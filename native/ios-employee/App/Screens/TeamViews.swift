@@ -53,6 +53,8 @@ struct TeamView: View {
                 if let addedSeveral {
                     Notice(tone: .success, text: addedSeveral == 1 ? Text("Added 1 person. Open them to send their invitation.")
                            : Text("Added \(addedSeveral) people. Open each one to send their invitation."))
+                        // On a card: the top of Team's content sits on the dark band, where the bare note was unreadable.
+                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).card(padding: 0)
                         .dropIn().accessibilityIdentifier("team.addedSeveral")
                 }
                 roster(team)
@@ -178,24 +180,14 @@ struct TeamView: View {
 /// Search by name, Employee ID or location, on a white field that sits with the cards.
 struct TeamAddButton: View {
     let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: action) {
-            // A glass capsule with its words; at accessibility sizes the plus alone, in a 44 pt circle, so the wordmark keeps its room.
-            if typeSize.isAccessibilitySize {
-                Icon("plus", size: 18).foregroundStyle(.white)
-                    .frame(width: NV.target, height: NV.target).heroGlass(Circle())
-            } else {
-                HStack(spacing: 6) {
-                    Icon("plus", size: 15)
-                    Text("Add person").font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.leading, 12).padding(.trailing, 14)
-                .frame(minHeight: 36)
-                .heroGlass(NV.smallButtonShape)
-                .frame(minHeight: NV.target).contentShape(Rectangle())
-            }
+            // The plus alone at every text size, in a 36 pt glass circle on a 44 pt target like Help and the initials.
+            // With the initials on Team's bar (Dec 10, 2026) the words "Add person" no longer fit beside the wordmark
+            // and Help, and squeezed text clipped. VoiceOver and Voice Control still say "Add person".
+            Icon("plus", size: 18).foregroundStyle(.white)
+                .frame(width: 36, height: 36).heroGlass(Circle())
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(Text("Add person"))
