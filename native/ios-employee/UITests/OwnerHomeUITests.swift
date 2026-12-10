@@ -376,11 +376,16 @@ final class OwnerHomeUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(cards.waitForExistence(timeout: 10), "Back on Home")
 
-        // The time-fix row opens Requests.
+        // The one time fix opens itself: its decision sheet over Requests, not just the tab (clean-up pass, Dec 10, 2026).
         for _ in 0..<6 where !fixes.isHittable { app.swipeDown() }
         fixes.tap()
+        let close = app.buttons["sheet.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "The time fix opens to decide")
+        XCTAssertTrue(app.staticTexts["Sofía Marrero"].exists, "Sofía's time fix")
+        snapshot("home-02b-time-fix-opened")
+        close.tap()
         sleep(1)
-        XCTAssertEqual(selectedTab(app), 2, "Time fixes open Requests")
+        XCTAssertEqual(selectedTab(app), 2, "Over Requests")
         app.tabBars.firstMatch.buttons.element(boundBy: 0).tap()
         sleep(1)
 
