@@ -750,4 +750,39 @@ final class TimeUITests: XCTestCase {
         try audit(app, "ES XXXL A checklist done", into: found)
         report(found, "employee-checklists-es-xxxl-audit")
     }
+
+    /// One week / Usual week, back and forth (Jose, Dec 10, 2026: the switch felt buggy). Both selections are read once, so
+    /// each switch shows the other's hours in the same tap and the day rows stay. XCTest can't see a frame in between:
+    /// the pauses leave room for a screen recording (simctl io recordVideo) to show each switch on its own.
+    func test8AvailabilitySwitch() throws {
+        let app = launch()
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        let open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20), "Availability loaded")
+        XCTAssertTrue(el(app, "availability.previous").exists, "One week shows its week")
+        let usual = el(app, "availability.mode").buttons["Usual week"], week = el(app, "availability.mode").buttons["One week"]
+        sleep(2)
+        for round in 0..<3 {
+            usual.tap()
+            XCTAssertTrue(monday.exists, "Usual week: the days stay (round \(round))")
+            XCTAssertFalse(el(app, "availability.previous").exists, "Usual week has no week")
+            sleep(3)
+            if round == 0 { snapshot("availability-usual") }
+            week.tap()
+            XCTAssertTrue(monday.exists, "One week: the days stay (round \(round))")
+            XCTAssertTrue(el(app, "availability.previous").exists, "One week shows its week again")
+            sleep(3)
+            if round == 0 { snapshot("availability-week") }
+        }
+        // The week arrows: a week read before comes back at once too.
+        el(app, "availability.next").tap(); sleep(3)
+        el(app, "availability.previous").tap()
+        XCTAssertTrue(monday.exists, "Back to a week already read")
+        sleep(2)
+    }
+
 }

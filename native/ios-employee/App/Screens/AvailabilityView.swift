@@ -36,12 +36,14 @@ struct AvailabilityView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 // NEVORA's own switch, in Inter, that stacks at accessibility sizes (defect E-24).
-                QuietSegments(selection: $mode, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
+                QuietSegments(selection: modeChoice, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
                     .accessibilityIdentifier("availability.mode")
 
-                if mode == .week, let week { weekBar(week) }
+                // The week bar and the status line go at once and the new ones fade in (the app's in-place rule), so
+                // "Dec 14 – 20" never shows through the usual-week note while the rows move up.
+                if mode == .week, let week { weekBar(week).transition(.inPlace) }
                 if let read = shown {
-                    status(read)
+                    status(read).id(mode).transition(.inPlace)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
                     // One card for the week, a hairline between days, like a settings list: seven separate cards read
                     // as seven unrelated things.
@@ -77,7 +79,27 @@ struct AvailabilityView: View {
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
-        .onChange(of: selection) { _, _ in takeCached(); Task { await load() } }
+        // The switch and the week arrows swap the draft in the same tap (modeChoice, go(to:)); this catches any other
+        // week change, such as a reminder opening a week.
+        .onChange(of: selection) { _, _ in if draftFor != selection { takeCached() }; Task { await load() } }
+    }
+
+    /// One week / Usual week. The other selection's saved hours go into the draft in the same update as the switch, so
+    /// they move with the switch's animation. Swapped later, in onChange, the hours and status snapped into place while
+    /// the week bar was still fading, and the words overlapped (Jose, Dec 10, 2026: the switch felt buggy; seen on a
+    /// screen recording). Only a selection never read yet shows the loading rows.
+    private var modeChoice: Binding<Mode> {
+        Binding(get: { mode }, set: { new in
+            guard new != mode else { return }
+            mode = new
+            takeCached()
+        })
+    }
+
+    private func go(to start: String?) {
+        guard let start else { return }
+        week = start
+        takeCached()
     }
 
     private func binding(_ day: Int) -> Binding<[AvailabilityWindow]> {
@@ -112,13 +134,13 @@ struct AvailabilityView: View {
 
     private func weekBar(_ start: String) -> some View {
         HStack {
-            Button { week = CalendarMath.addWeeks(-1, to: start) } label: { Icon("caretLeft", size: 16).frame(width: NV.target, height: NV.target) }
+            Button { go(to: CalendarMath.addWeeks(-1, to: start)) } label: { Icon("caretLeft", size: 16).frame(width: NV.target, height: NV.target) }
                 .accessibilityLabel(Text("Previous week")).accessibilityIdentifier("availability.previous")
             Spacer()
             Text(verbatim: Format.weekRange(start)).font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink).monospacedDigit()
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button { week = CalendarMath.addWeeks(1, to: start) } label: { Icon("caretRight", size: 16).frame(width: NV.target, height: NV.target) }
+            Button { go(to: CalendarMath.addWeeks(1, to: start)) } label: { Icon("caretRight", size: 16).frame(width: NV.target, height: NV.target) }
                 .accessibilityLabel(Text("Next week")).accessibilityIdentifier("availability.next")
         }
         .foregroundStyle(NV.Color.ink2)
