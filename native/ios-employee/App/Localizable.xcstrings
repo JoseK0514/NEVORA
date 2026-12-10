@@ -22855,6 +22855,506 @@
           }
         }
       }
+    },
+    "Rest": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descanso"
+          }
+        }
+      }
+    },
+    "Meal": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comida"
+          }
+        }
+      }
+    },
+    "%lld min reference": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min de referencia"
+          }
+        }
+      }
+    },
+    "No set length": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin duración fija"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado"
+          }
+        }
+      }
+    },
+    "%@ a day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ al día"
+          }
+        }
+      }
+    },
+    "earns %@ per 100 h worked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "acumula %@ por cada 100 h trabajadas"
+          }
+        }
+      }
+    },
+    "no accrual rate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sin tasa de acumulación"
+          }
+        }
+      }
+    },
+    "Someone changed this since you opened it. The list is up to date now; open it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien cambió esto desde que lo abriste. La lista ya está al día; ábrelo otra vez."
+          }
+        }
+      }
+    },
+    "A break type already uses this name. Edit that one, or pick another name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay un tipo de descanso con ese nombre. Edita ese o escoge otro nombre."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t save this. Check it on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo guardar esto. Revísalo en la web."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t confirm the save. Saving again is safe: it never saves twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo confirmar que se guardó. Puedes guardarlo otra vez sin problema: nunca se guarda dos veces."
+          }
+        }
+      }
+    },
+    "Only the owner can change these settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño puede cambiar estos ajustes."
+          }
+        }
+      }
+    },
+    "This setting isn’t available anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ajuste ya no está disponible."
+          }
+        }
+      }
+    },
+    "Check the name and the minutes, then save again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa el nombre y los minutos, y guarda otra vez."
+          }
+        }
+      }
+    },
+    "Breaks and time off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descansos y días libres"
+          }
+        }
+      }
+    },
+    "Break types didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los tipos de descanso no se actualizaron."
+          }
+        }
+      }
+    },
+    "Breaks are turned off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los descansos están desactivados"
+          }
+        }
+      }
+    },
+    "Turn on Breaks on the web, in Settings, to set them up here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa Descansos en la web, en Ajustes, para configurarlos aquí."
+          }
+        }
+      }
+    },
+    "Breaks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descansos"
+          }
+        }
+      }
+    },
+    "What Clocker offers when someone starts a break. Minutes are a reference for the timer: they never end a break or change pay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que Clocker ofrece cuando alguien empieza un descanso. Los minutos son una referencia para el reloj: nunca terminan un descanso ni cambian el pago."
+          }
+        }
+      }
+    },
+    "Add a break type": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un tipo de descanso"
+          }
+        }
+      }
+    },
+    "Break types didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los tipos de descanso no cargaron."
+          }
+        }
+      }
+    },
+    "Time-off policies didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las políticas de días libres no se actualizaron."
+          }
+        }
+      }
+    },
+    "Set up time-off policies on the web first. Then you can change their name, full day and on or off here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura primero las políticas de días libres en la web. Luego puedes cambiar aquí su nombre, el día completo y si están activas."
+          }
+        }
+      }
+    },
+    "Time-off policies didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las políticas de días libres no cargaron."
+          }
+        }
+      }
+    },
+    "Edit break type": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar tipo de descanso"
+          }
+        }
+      }
+    },
+    "For example, Lunch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo, Almuerzo"
+          }
+        }
+      }
+    },
+    "Give the break a name, up to 80 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre al descanso, de hasta 80 caracteres."
+          }
+        }
+      }
+    },
+    "Kind of break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo de descanso"
+          }
+        }
+      }
+    },
+    "Reference length": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duración de referencia"
+          }
+        }
+      }
+    },
+    "Clocker shows the time left. The break ends only when the person ends it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clocker muestra el tiempo que queda. El descanso termina solo cuando la persona lo termina."
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        }
+      }
+    },
+    "Offer on Clocker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ofrecer en Clocker"
+          }
+        }
+      }
+    },
+    "Turned off, it leaves Clocker. Breaks already recorded keep it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo desactivas, sale de Clocker. Los descansos ya registrados lo conservan."
+          }
+        }
+      }
+    },
+    "Save again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar otra vez"
+          }
+        }
+      }
+    },
+    "Break type added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo de descanso añadido."
+          }
+        }
+      }
+    },
+    "Break type saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo de descanso guardado."
+          }
+        }
+      }
+    },
+    "Full day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día completo"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa"
+          }
+        }
+      }
+    },
+    "Turned off, it leaves the request form. Balances and history stay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la desactivas, sale del formulario de solicitudes. Los balances y el historial se quedan."
+          }
+        }
+      }
+    },
+    "Earn rate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasa de acumulación"
+          }
+        }
+      }
+    },
+    "%@ per 100 h worked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ por cada 100 h trabajadas"
+          }
+        }
+      }
+    },
+    "No company accrual rate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin tasa de acumulación de la empresa"
+          }
+        }
+      }
+    },
+    "Carryover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traslado al año siguiente"
+          }
+        }
+      }
+    },
+    "Up to %@ into the next year": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta %@ para el año siguiente"
+          }
+        }
+      }
+    },
+    "No company carryover allowance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin horas adicionales de la empresa para el año siguiente"
+          }
+        }
+      }
+    },
+    "Change these on the web, where the balance rules are.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámbialos en la web, donde están las reglas del balance."
+          }
+        }
+      }
+    },
+    "Time-off policy saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de días libres guardada."
+          }
+        }
+      }
+    },
+    "Break types and time-off policies": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipos de descanso y políticas de días libres"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

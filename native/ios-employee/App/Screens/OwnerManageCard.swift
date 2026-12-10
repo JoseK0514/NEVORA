@@ -26,6 +26,10 @@ struct OwnerManageCard: View {
             row(icon: "megaphone", title: Text("Team updates"), detail: Text("Send a message and see who read it"), id: "owner.manage.updates") {
                 OwnerUpdatesView()
             }
+            RowDivider(inset: NV.Space.inset + 52)
+            row(icon: "coffee", title: Text("Breaks and time off"), detail: Text("Break types and time-off policies"), id: "owner.manage.policies") {
+                OwnerPoliciesView()
+            }
             if let checklists {
                 RowDivider(inset: NV.Space.inset + 52)
                 row(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"), id: "owner.manage.checklists") {
