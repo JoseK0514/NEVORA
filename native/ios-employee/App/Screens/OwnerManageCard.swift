@@ -149,7 +149,7 @@ private struct OwnerClockerTablets: View {
     }
 }
 
-/// On a person in Team: help them sign in, and their time-off balance.
+/// On a person in Team: help them sign in, their time-off balance, and their no-shows.
 struct PersonHelpCard: View {
     let person: PersonDetail
 
@@ -172,6 +172,16 @@ struct PersonHelpCard: View {
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("person.balance")
+            if person.role != .owner {
+                RowDivider(inset: NV.Space.inset + 52)
+                NavigationLink { NoShowHistoryView(employeeId: person.id, name: person.firstName) } label: {
+                    CardRow(leading: { RowGlyph(name: "cantWork") }, title: Text("No-show history"), detail: Text("Shifts missed with no notice"), trailing: {
+                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                    })
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("person.noShows")
+            }
         }
         .padding(.vertical, 4)
         .card(padding: 0)

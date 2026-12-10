@@ -22166,6 +22166,16 @@
         }
       }
     },
+    "%@ has no no-shows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no tiene ausencias sin aviso."
+          }
+        }
+      }
+    },
     "%@ is closed, so its shift times can’t change.": {
       "localizations": {
         "es": {
@@ -22182,6 +22192,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "A no-show is a shift recorded in Timecards as Didn’t work, with no notice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una ausencia sin aviso es un turno que quedó en Tarjetas de tiempo como No trabajó, sin aviso."
           }
         }
       }
@@ -22336,6 +22356,16 @@
         }
       }
     },
+    "Loading older records": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando registros anteriores"
+          }
+        }
+      }
+    },
     "Mon to Fri": {
       "localizations": {
         "es": {
@@ -22376,6 +22406,36 @@
         }
       }
     },
+    "No-show history": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial de ausencias sin aviso"
+          }
+        }
+      }
+    },
+    "No-show history isn’t kept for the Owner.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se guardan ausencias sin aviso para el Dueño."
+          }
+        }
+      }
+    },
+    "Older records didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los registros anteriores no cargaron. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "Only the Owner can change shift times.": {
       "localizations": {
         "es": {
@@ -22392,6 +22452,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personas en este turno"
+          }
+        }
+      }
+    },
+    "Punch to review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponche por revisar"
           }
         }
       }
@@ -22516,6 +22586,26 @@
         }
       }
     },
+    "Shifts missed with no notice": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turnos que faltó sin avisar"
+          }
+        }
+      }
+    },
+    "Show older records": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver registros anteriores"
+          }
+        }
+      }
+    },
     "Some days differ": {
       "localizations": {
         "es": {
@@ -22542,6 +22632,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alguien cambió los horarios de turno de esta localidad después de que cargaron. No se guardó nada. Cierra esto y revisa los horarios más recientes."
+          }
+        }
+      }
+    },
+    "The no-show history didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial de ausencias sin aviso no cargó."
+          }
+        }
+      }
+    },
+    "This person isn’t on your team anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta persona ya no está en tu equipo."
+          }
+        }
+      }
+    },
+    "To change a record, open Timecards on the web.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para cambiar un registro, abre Tarjetas de tiempo en la web."
+          }
+        }
+      }
+    },
+    "You’re offline. Older records load when you’re back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sin conexión. Los registros anteriores cargan cuando vuelvas a tener conexión."
           }
         }
       }
