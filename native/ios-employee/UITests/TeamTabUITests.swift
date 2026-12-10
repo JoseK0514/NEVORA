@@ -485,7 +485,11 @@ final class TeamTabUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.staticTexts["Perfil"].exists, "Perfil")
         let width = app.windows.firstMatch.frame.width
         var shot = 2
-        for id in ["profile.name", "profile.employeeId", "more.email", "more.phone", "more.password", "more.signOut", "more.deleteAccount"] {
+        let ids = ["profile.name", "profile.employeeId", "more.email", "more.phone", "more.password", "more.signOut", "more.deleteAccount"]
+        // Seven audits in a row at this size wear the Simulator down until the audit times out (code -56). A row that was
+        // wholly on screen during an earlier audit was audited there, so it gets its bounds checks but no audit of its own.
+        var audited = Set<String>()
+        for id in ids {
             let row = el(app, id)
             app.revealAboveTabBar(row)
             XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(id) is at least 44 pt tall")
@@ -496,9 +500,17 @@ final class TeamTabUITests: XCTestCase {
                 XCTAssertTrue(row.label.contains("Cámbialo en tu página de Equipo"), "The Owner's name note, in Spanish: \(row.label)")
             }
             snapshot("profile-owner-xxxl-es-0\(shot)-\(id.replacingOccurrences(of: ".", with: "-"))")
-            try audit(app, "ES XXXL Owner Profile \(id)", into: found)
             shot += 1
+            if audited.contains(id) { continue }
+            // Which rows are wholly on screen, read before the audit: the audit's own text-size pass moves the page.
+            let bar = app.tabBars.firstMatch.frame.minY
+            for other in ids where el(app, other).exists {
+                let f = el(app, other).frame
+                if f.height > 0, f.minY >= 100, f.maxY <= bar { audited.insert(other) }
+            }
+            try audit(app, "ES XXXL Owner Profile \(id)", into: found)
         }
+        XCTAssertEqual(audited, Set(ids), "Every Profile row was on screen during an audit")
         report(found, "profile-owner-es-xxxl-audit")
     }
 }

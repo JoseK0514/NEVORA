@@ -43,7 +43,9 @@ final class Phase3UITests: XCTestCase {
         reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"), "Face ID turns on after a match")
-        try audit(app, "employee-profile-faceid-on", into: found)
+        // Scoped to the switch: ProfileUITests test7 and test8 audit the whole Profile page. Here the rest of the page
+        // is listed apart, not counted (the grey labels, 4.96:1, read as low contrast on some runs and not others).
+        try audit(app, "employee-profile-faceid-on", into: found, scope: ["more.faceID"])
         app.backToMore()
 
         XCUIDevice.shared.press(.home)
@@ -446,7 +448,9 @@ final class Phase3UITests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
         let nav = app.navigationBars.firstMatch
-        let top = max(80, (nav.exists ? nav.frame.maxY : 0) + 24)
+        // The soft scroll edge reaches about 60 points under an inline title (as in AuditTriage.swift): on Profile, with
+        // Face ID scrolled into view, the Name label sits just under the bar, faded, and reads as low contrast.
+        let top = max(80, (nav.exists ? nav.frame.maxY : 0) + 60)
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             let f = issue.element?.frame ?? .zero
             // As in the Phase 1 and 2 audits: contrast read through the tab bar's material, the top scroll-edge blur, or

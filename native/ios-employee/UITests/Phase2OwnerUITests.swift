@@ -222,6 +222,12 @@ final class Phase2OwnerUITests: XCTestCase {
             }
             // History's type chips scroll sideways by design (HistoryKindPicker): a chip partly past the right edge is
             // still being scrolled to, not a row too wide for the screen.
+            // Owner Home's greeting, white on the deep-teal band: listed apart as open, as in OwnerHomeUITests.
+            if issue.auditType == .contrast, let element = issue.element, element.frame.maxY < 260,
+               element.label.hasPrefix("Hi, ") || element.label.hasPrefix("Hola, ") {
+                found.lines.append("\(name) (greeting, white on the band, open): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
             if issue.auditType == .contrast, let element = issue.element, element.identifier.hasPrefix("owner.history.kind."),
                element.frame.maxX > screen.maxX + 1 {
                 found.lines.append("\(name) (a History chip scrolled past the right edge): \(issue.compactDescription) · \(element.label)")

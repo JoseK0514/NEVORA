@@ -16,6 +16,21 @@ final class OwnerHomeUITests: XCTestCase {
                       "Set TEST_RUNNER_NEVORA_ORIGIN and _OWNER_PASSWORD_FILE to run against the fictional stand-in.")
     }
 
+    // A test stopped by a failure skips its own defer, so the dark tests' light reset also runs here. Without it the
+    // Simulator stays dark and every later suite audits a dark screen.
+    override func tearDown() {
+        XCUIDevice.shared.appearance = .light
+        super.tearDown()
+    }
+
+    /// Thursday to Sunday in the stand-in's company time zone (Puerto Rico), when Home lists next week. The stand-in's
+    /// weeks start on Monday, and Home shows next week from the week's fourth day (OwnerHome.swift).
+    static var lateInWeek: Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Puerto_Rico")!
+        return [5, 6, 7, 1].contains(calendar.component(.weekday, from: Date()))
+    }
+
     private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session", "-nevora-reset-setup"] + extra
@@ -298,8 +313,9 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(cards.label.contains("Approve timecards"), cards.label)
         XCTAssertTrue(cards.label.contains("Last week"), cards.label)
         XCTAssertTrue(cards.label.contains("3 ready"), cards.label)
-        XCTAssertTrue(app.staticTexts["4 things"].exists, "The count of things")
-        XCTAssertFalse(el(app, "owner.needs.nextWeek").exists, "Next week waits until Thursday")
+        // From Thursday Home adds next week (Build or Publish), so the count is one more.
+        XCTAssertTrue(app.staticTexts[Self.lateInWeek ? "5 things" : "4 things"].exists, "The count of things")
+        XCTAssertEqual(el(app, "owner.needs.nextWeek").exists, Self.lateInWeek, "Next week shows from Thursday, not before")
         XCTAssertLessThan(strip.frame.minY, requests.frame.minY, "Today first")
         XCTAssertLessThan(requests.frame.minY, fixes.frame.minY, "Time off, then time fixes")
         XCTAssertLessThan(fixes.frame.minY, publish.frame.minY, "Then the week to publish")
@@ -382,7 +398,9 @@ final class OwnerHomeUITests: XCTestCase {
             tall(step, id)
         }
         XCTAssertFalse(el(app, "owner.needs.clocker").exists, "The Clocker step isn't repeated under For you today")
-        XCTAssertTrue(el(app, "owner.needs.none").exists, "All caught up")
+        // From Thursday a new company also sees Build next week, so it isn't "all caught up" (an open product question).
+        XCTAssertEqual(el(app, "owner.needs.none").exists, !Self.lateInWeek, "All caught up, Monday to Wednesday")
+        XCTAssertEqual(el(app, "owner.needs.nextWeek").exists, Self.lateInWeek, "Build next week, Thursday on")
         snapshot("home-06-new")
         try audit(app, "Home, new company", into: found)
 
