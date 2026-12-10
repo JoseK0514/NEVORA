@@ -18,9 +18,13 @@ struct FillWeekSheet: View {
     @State private var result: FillResult?
     @State private var allGaps = false
     @State private var confirmingBuild = false
-    /// Shift times opened from Needs setup, at the location that has none.
+    /// Shift times or staffing opened from Needs setup, at the location that lacks it.
     @State private var settingUp: SetupTarget?
-    struct SetupTarget: Identifiable { let locationId: String; var id: String { locationId } }
+    struct SetupTarget: Identifiable {
+        let locationId: String
+        var staffing = false
+        var id: String { (staffing ? "staffing:" : "times:") + locationId }
+    }
 
     init(week: OwnerWeek, store: OwnerScheduleStore, report: @escaping (Outcome) -> Void) {
         self.week = week; self.store = store; self.report = report
@@ -55,8 +59,10 @@ struct FillWeekSheet: View {
         .interactiveDismissDisabled(phase == .busy)
         .sheet(item: $settingUp) { target in
             NavigationStack {
-                ShiftTimesView(focus: target.locationId)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settingUp = nil }.accessibilityIdentifier("shiftTimes.done") } }
+                Group {
+                    if target.staffing { StaffingView(focus: target.locationId) } else { ShiftTimesView(focus: target.locationId) }
+                }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settingUp = nil }.accessibilityIdentifier("shiftTimes.done") } }
             }
         }
         .confirmation(Text("Rebuild the draft?"), isPresented: $confirmingBuild) {
@@ -245,7 +251,17 @@ struct FillWeekSheet: View {
             Text("NEVORA skipped these. Finish their setup, then fill the week again.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, NV.Space.inset).padding(.top, 4).padding(.bottom, 4)
-            // Shift times are set here on the phone (Dec 10, 2026); the rest of the setup stays on the web.
+            // Shift times and staffing are set here on the phone (Dec 10, 2026); the rest of the setup stays on the web.
+            if let place = result.setupExceptions.first(where: { $0.issues.contains { $0.code == "STAFFING_NOT_CONFIGURED" } }) {
+                Button { settingUp = SetupTarget(locationId: place.locationId, staffing: true) } label: {
+                    HStack(spacing: 8) { Icon("team", size: 16); Text("Set staffing").fixedSize(horizontal: false, vertical: true) }
+                        .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                        .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading)
+                        .padding(.horizontal, NV.Space.inset).contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("owner.fill.setup.staffing")
+            }
             if let place = result.setupExceptions.first(where: { $0.issues.contains { $0.code == "COVERAGE_NOT_CONFIGURED" } }) {
                 Button { settingUp = SetupTarget(locationId: place.locationId) } label: {
                     HStack(spacing: 8) { Icon("clock", size: 16); Text("Set shift times").fixedSize(horizontal: false, vertical: true) }

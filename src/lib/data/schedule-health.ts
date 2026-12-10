@@ -150,6 +150,9 @@ export async function saveScheduleHealthSettings(input: {
   staffingSettings: readonly StaffingInput[];
   hourTargets: readonly HourTargetInput[];
   proof: SessionMutationProof;
+  /** The iPhone's version check (Dec 10, 2026): each location's staffing as the phone read it (staffingVersion).
+   * Checked after the staffing rows are locked; a difference refuses the save with `staffing_changed`. */
+  expectedStaffing?: ReadonlyMap<string, string>;
 }, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
   const actorId = input.proof?.employee?.id ?? '';
   assertManagementProof(input.proof, actorId);
@@ -176,15 +179,22 @@ export async function saveScheduleHealthSettings(input: {
       THEN '1' ELSE 'settings_employee_invalid' END)::integer`, values: [targetIds, workspace.id] },
     { text: 'SELECT employee_id FROM employee_scheduling_settings WHERE employee_id=ANY($1::text[]) ORDER BY employee_id FOR UPDATE', values: [targetIds] },
     { text: 'SELECT location_id FROM location_staffing_settings WHERE location_id=ANY($1::text[]) ORDER BY location_id FOR UPDATE', values: [locationIds] },
+    ...[...(input.expectedStaffing ?? [])].sort(([a], [b]) => a.localeCompare(b)).map(([locationId, version]) => ({
+      text: `SELECT (CASE WHEN ${staffingVersionSql('$1')}=$2 THEN '1' ELSE 'staffing_changed' END)::integer`, values: [locationId, version] })),
     ...operationalScopeStatements(input.proof,workspace,{kind:'COMPANY'}),
     ...staffingWriteStatements(staffingSettings),
     ...hourTargetWriteStatements(hourTargets),
     ...operationalScopeStatements(input.proof,workspace,{kind:'COMPANY'}),
   ]);
 }
-export async function saveLocationStaffingSettings(settings: readonly StaffingInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
-  await saveScheduleHealthSettings({ staffingSettings: settings, hourTargets: [], proof }, executor);
+export async function saveLocationStaffingSettings(settings: readonly StaffingInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor(), expectedStaffing?: ReadonlyMap<string, string>): Promise<void> {
+  await saveScheduleHealthSettings({ staffingSettings: settings, hourTargets: [], proof, expectedStaffing }, executor);
 }
+
+/** A location's staffing as one text, "4|true", or "|" before it's set: the same in SQL and in staffingVersion. */
+export const staffingVersionSql = (location: string) => `(COALESCE((SELECT s.minimum_staff_per_shift::text FROM location_staffing_settings s WHERE s.location_id=${location}),'')||'|'||COALESCE((SELECT s.requires_designated_lead::text FROM location_staffing_settings s WHERE s.location_id=${location}),''))`;
+export const staffingVersion = (setting: Pick<LocationStaffingSetting, 'minimumStaffPerShift' | 'requiresDesignatedLead'>) =>
+  `${setting.minimumStaffPerShift ?? ''}|${setting.requiresDesignatedLead ?? ''}`;
 export async function saveEmployeeHourTargets(targets: readonly HourTargetInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
   await saveScheduleHealthSettings({ staffingSettings: [], hourTargets: targets, proof }, executor);
 }
