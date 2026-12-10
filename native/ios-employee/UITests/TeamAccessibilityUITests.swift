@@ -109,7 +109,7 @@ final class TeamAccessibilityUITests: XCTestCase {
                      into found: Found) throws {
         try app.performAccessibilityAudit(for: types) { @Sendable issue in
             // Rows scrolled under the tab bar's material are measured through the blur; they're listed apart.
-            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > bar || !screen.contains(frame) {
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */, frame.maxY > bar || frame.minY < screen.minY || frame.maxY > screen.maxY {
                 found.lines.append("\(name) (under the bar or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }

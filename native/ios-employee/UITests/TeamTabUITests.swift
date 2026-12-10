@@ -143,8 +143,8 @@ final class TeamTabUITests: XCTestCase {
         let held = before
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
-            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) || !element.isHittable {
+            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY || !element.isHittable {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }

@@ -171,22 +171,24 @@ struct OwnerTodayCard: View {
 }
 
 /// Up to four faces of the people on today, ringed by where they stand (green in, amber needs a look, plain later), with
-/// "+N" for the rest and one short line under them ("Sofía on break").
+/// "+N" for the rest and one short line under them ("Sofía on break"). At accessibility sizes a face is about 100 pt, so
+/// two show: four would push the card, and the page with it, past the screen's edge (independent review, Dec 9, 2026).
 struct OwnerTodayFaces: View {
     let today: OwnerToday
     var alignment: HorizontalAlignment = .trailing
     @Environment(\.surfaceInk) private var surface
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The face grows with text size, as its letters do.
     @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 36
-    private static let shown = 4
+    private var shown: Int { typeSize.isAccessibilitySize ? 2 : 4 }
 
     var body: some View {
         let list = OwnerTodayWords.ordered(today.shifts)
         VStack(alignment: alignment, spacing: 8) {
             HStack(spacing: 6) {
-                ForEach(list.prefix(Self.shown)) { shift in face(shift) }
-                if list.count > Self.shown {
-                    Text(verbatim: "+\(list.count - Self.shown)")
+                ForEach(list.prefix(shown)) { shift in face(shift) }
+                if list.count > shown {
+                    Text(verbatim: "+\(list.count - shown)")
                         .font(NV.Font.inter(12.5, .semibold, relativeTo: .footnote)).foregroundStyle(surface.ink2)
                         .padding(.leading, 2)
                 }

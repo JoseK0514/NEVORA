@@ -76,6 +76,21 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual((element.frame.height * 100).rounded() / 100, 44, "\(name) is at least 44 pt tall: \(element.frame)")
     }
 
+    /// Nothing reaches past the window's sides. At the largest text a row that can't shrink widens the whole page, and the
+    /// bell, "Now" and the card's right side are cut off; the audit doesn't flag that (independent review, Dec 9, 2026).
+    private func withinWidth(_ app: XCUIApplication, _ name: String) {
+        let window = app.windows.firstMatch.frame
+        var past: [String] = []
+        for element in app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex + app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'owner.'")).allElementsBoundByIndex where element.exists {
+            let frame = element.frame
+            guard !frame.isEmpty, frame.maxY > window.minY, frame.minY < window.maxY else { continue }
+            if frame.minX < window.minX - 1 || frame.maxX > window.maxX + 1 {
+                past.append("\(element.identifier) \(element.label) at \(NSCoder.string(for: frame))")
+            }
+        }
+        XCTAssertTrue(past.isEmpty, "\(name): past the window's side (\(NSCoder.string(for: window))): \(past.joined(separator: "; "))")
+    }
+
     private func selectedTab(_ app: XCUIApplication) -> Int? {
         let tabs = app.tabBars.firstMatch.buttons
         return (0..<tabs.count).first { tabs.element(boundBy: $0).isSelected }
@@ -106,8 +121,8 @@ final class OwnerHomeUITests: XCTestCase {
         let recheck = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
-            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame,
-               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) || !element.isHittable {
+            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY || !element.isHittable {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -422,11 +437,13 @@ final class OwnerHomeUITests: XCTestCase {
         let strip = el(app, "owner.today.strip")
         waitFor(strip, "2 de 4 en turno")
         snapshot("home-xxxl-es-01")
+        withinWidth(app, "ES XXXL Home")
         try audit(app, "ES XXXL Home", into: found)
         let rows = ["owner.today.alert", "owner.needs.requests", "owner.needs.fixes", "owner.needs.publish", "owner.needs.timecards"]
         for index in 1...7 {
             app.swipeUp(); sleep(1)
             snapshot("home-xxxl-es-0\(index + 1)-scrolled")
+            withinWidth(app, "ES XXXL Home, scrolled \(index)")
             try audit(app, "ES XXXL Home, scrolled \(index)", into: found)
             for id in rows where el(app, id).isHittable { tall(el(app, id), id) }
         }
