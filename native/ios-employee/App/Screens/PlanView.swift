@@ -25,6 +25,7 @@ struct PlanView: View {
 /// price is shown next to each plan, the terms sit above Subscribe, and nothing here points to paying on the web.
 struct PlanContent: View {
     @Environment(BillingStore.self) private var billing
+    @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @State private var picked: PlanKey?
     @State private var managing = false
@@ -110,7 +111,7 @@ struct PlanContent: View {
                             detail: currentDetail(value), trailing: { EmptyView() })
                 } else if let ends = value.trialEndsAt, ends > .now {
                     CardRow(leading: { RowGlyph(name: "hourglass") }, title: Text("Free trial"),
-                            detail: Text("Ends \(Self.day(ends)). Covers up to \(value.employeeLimit) employees."), trailing: { EmptyView() })
+                            detail: Text("Ends \(Self.day(ends, in: zone)). Covers up to \(value.employeeLimit) employees."), trailing: { EmptyView() })
                 } else {
                     CardRow(leading: { RowGlyph(name: "lock") }, title: Text("No plan"),
                             detail: Text("Nothing is charged until you subscribe."), trailing: { EmptyView() })
@@ -130,7 +131,7 @@ struct PlanContent: View {
     }
 
     private func currentDetail(_ value: OwnerBilling) -> Text {
-        let through = value.paidThrough.map(Self.day)
+        let through = value.paidThrough.map { Self.day($0, in: zone) }
         switch (value.source, through) {
         case (.apple, let day?): return Text("Through the App Store. Renews \(day) unless you cancel.")
         case (.apple, nil): return Text("Through the App Store.")
@@ -147,7 +148,7 @@ struct PlanContent: View {
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: offer == .subscribed ? Text("Change plan") : Text("Choose a plan"))
             if case .opensOn(let day) = offer {
-                Notice(icon: "calendar", text: Text("You can subscribe from \(Self.day(day)), 7 days before your trial ends. Subscribing before the trial ends starts billing that day."))
+                Notice(icon: "calendar", text: Text("You can subscribe from \(Self.day(day, in: zone)), 7 days before your trial ends. Subscribing before the trial ends starts billing that day."))
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 4)
                     .accessibilityIdentifier("plan.opens")
             }
@@ -161,7 +162,7 @@ struct PlanContent: View {
                 Group {
                     // In the trial's last 7 days Apple still charges on the day of purchase, so say so before the button.
                     if offer == .open, value.source == nil, let ends = value.trialEndsAt, ends > .now {
-                        Notice(icon: "calendar", text: Text("Your trial ends \(Self.day(ends)). If you subscribe now, billing starts today: Apple charges you today and your first month starts today. The trial days left aren’t added on."))
+                        Notice(icon: "calendar", text: Text("Your trial ends \(Self.day(ends, in: zone)). If you subscribe now, billing starts today: Apple charges you today and your first month starts today. The trial days left aren’t added on."))
                             .padding(.bottom, 10)
                             .accessibilityIdentifier("plan.early")
                     }
@@ -286,7 +287,14 @@ struct PlanContent: View {
         if let url = URL(string: "mailto:\(AccountSections.supportEmail)") { openURL(url) }
     }
 
-    static func day(_ date: Date) -> String { date.formatted(.dateTime.month(.wide).day().year()) }
+    /// A day in the company's zone, as the web shows it, whatever zone the phone is in.
+    static func day(_ date: Date, in zone: TimeZone) -> String {
+        var style = Date.FormatStyle.dateTime.month(.wide).day().year()
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
+    private var zone: TimeZone { TimeZone(identifier: app.owner?.profile.timeZone ?? "") ?? .current }
 
     /// The plan names the web uses too.
     static func name(_ key: PlanKey, employees: Int) -> Text {

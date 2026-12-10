@@ -118,6 +118,7 @@ struct OpenShiftsEntry<Destination: View>: View {
 struct OwnerOpenShiftsView: View {
     let store: OpenShiftsStore
     let schedule: OwnerScheduleStore
+    @Environment(AppModel.self) private var app
     @State private var posting = false
     @State private var reviewing: ReviewWeek?
     @State private var withdrawing: OpenShift?
@@ -191,7 +192,7 @@ struct OwnerOpenShiftsView: View {
 
     /// Today in the company's zone, from the Schedule's current week when it has one.
     private var today: String {
-        schedule.currentWeek.flatMap { schedule.week($0).value?.today } ?? Format.today(in: TimeZone.current.identifier)
+        schedule.currentWeek.flatMap { schedule.week($0).value?.today } ?? Format.today(in: app.owner?.profile.timeZone ?? TimeZone.current.identifier)
     }
 
     // MARK: Waiting for the Owner
