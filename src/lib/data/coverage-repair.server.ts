@@ -234,24 +234,26 @@ function projectCoverageSelection(source: GenerationSource, review: ReturnType<t
 async function scopedCoverageRead<T>(
   proof: SessionMutationProof,
   locationId: string | undefined,
-  load: (source: GenerationSource, locationIds: string[], workspaceId: string) => T,
+  load: (source: GenerationSource, locationIds: string[] | undefined, workspaceId: string) => T,
   executor: SqlExecutor = neonNotificationExecutor(),
+  mode: 'LOCATIONS' | 'COMPANY' = 'LOCATIONS',
 ): Promise<OperationalRead<T>> {
   try {
-    const access = await assertOperationalAccess(proof, locationId === undefined ? undefined : {kind:'LOCATIONS',locationIds:[locationId]}, executor);
-    if (access.scope.mode !== 'LOCATIONS') return {state:'unavailable',reason:'access_denied'};
-    const locationIds = locationId === undefined ? access.scope.locationIds : [locationId];
-    const footprint = {kind:'LOCATIONS' as const,locationIds};
-    const fence = operationalScopeStatements(proof, access.workspace, footprint, access.authority);
+    const requested = mode === 'COMPANY' ? {kind:'COMPANY' as const}
+      : locationId === undefined ? undefined : {kind:'LOCATIONS' as const,locationIds:[locationId]};
+    const access = await assertOperationalAccess(proof, requested, executor);
+    if (access.scope.mode !== mode) return {state:'unavailable',reason:'access_denied'};
+    const coverage = {kind:mode,locationIds:locationId === undefined ? access.scope.locationIds : [locationId]};
+    const fence = operationalScopeStatements(proof, access.workspace, coverage, access.authority);
     const guards = [...workspaceReadGuard(access.workspace),
       {text:'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE',values:[proof.employee.id]},
       ...fence];
     const rows = await executor.transaction([...guards, {text:`SELECT ${generationSourceSql} AS source`,values:[]}, ...fence]);
     const source = (rows[guards.length]?.[0] as {source?:GenerationSource}|undefined)?.source;
     if (!source) return {state:'unavailable',reason:'read_failed'};
-    const data = load(source, locationIds, access.workspace.id);
+    const data = load(source, mode === 'COMPANY' ? undefined : coverage.locationIds, access.workspace.id);
     await assertOriginalOperationalAccess(proof, access, executor);
-    return {state:'ready',data,coverage:footprint,authority:access.authority,observedAt:access.observedAt,validForMs:access.validForMs};
+    return {state:'ready',data,coverage,authority:access.authority,observedAt:access.observedAt,validForMs:access.validForMs};
   } catch (error) {
     if (isOperationalAuthorizationError(error)) return {state:'unavailable',reason:'access_denied'};
     if (error instanceof OperationalUnavailableError && error.reason === 'not_configured') return {state:'unavailable',reason:'not_configured'};
@@ -340,7 +342,7 @@ export async function readScopedCoverageRepairSelection(token: string, proof: Se
  * each with the people the shared rules allow, ranked as Find cover ranks them. One read of the scheduling source.
  * A place missing a position is offered with that position; one missing a Lead is offered as a Lead shift. */
 export async function readScopedCoverageWeek(proof: SessionMutationProof, weekStart: string, executor?: SqlExecutor) {
-  if (!isValidWeekStart(weekStart)) return {state:'unavailable' as const,reason:'access_denied' as const};
+  if (proof.employee.role !== 'OWNER' || !isValidWeekStart(weekStart)) return {state:'unavailable' as const,reason:'access_denied' as const};
   return scopedCoverageRead(proof, undefined, (source, locationIds, workspaceId) => {
     const facts = coverageFacts(source, weekStart, workspaceId);
     const today = businessDate(new Date(), facts.workspace.timeZone);
@@ -362,5 +364,5 @@ export async function readScopedCoverageWeek(proof: SessionMutationProof, weekSt
           candidates: candidates.map(c => ({employeeId: c.employeeId, employeeName: c.employeeName, scheduledHours: c.scheduledHours, targetHours: c.targetHours})) };
       });
     return { today, gaps };
-  }, executor);
+  }, executor, 'COMPANY');
 }

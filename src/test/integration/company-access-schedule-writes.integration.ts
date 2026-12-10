@@ -6,6 +6,7 @@ import {deleteGeneratedDraftShift,clearGenerationExclusion} from '../../lib/data
 import {readCoverageRepairSelection,readScopedCoverageGaps,readScopedCoverageRepair,readScopedCoverageRepairSelection,readScopedCoverageSuggestions} from '../../lib/data/coverage-repair.server';
 import {parseCoverageRepairLocator} from '../../lib/scheduling/coverage-repair';
 import {addDays,weekStartFor} from '../../lib/date-utils';
+import {readOwnerCoverage} from '../../lib/native-api/owner-coverage.server';
 import {businessDate} from '../../lib/business-time';
 import {randomUUID} from 'node:crypto';
 import {companyAccessFixture} from './company-access-fixture';
@@ -220,6 +221,11 @@ it('scoped Find cover opens only assigned locations, projects candidate identiti
    VALUES('qa-gap-a','loc-1',1,'10:00','11:00'),('qa-gap-b','loc-2',1,'10:00','11:00')`);
   await f.q("UPDATE locations SET name='Only west can see this',short_name='Secret West' WHERE id='loc-2'");
   await f.q("INSERT INTO employees(id,first_name,last_name,role,primary_location_id,phone) VALUES('west-only','Hidden','Worker','EMPLOYEE','loc-2','5550404'); INSERT INTO employee_location_eligibility VALUES('west-only','loc-2')");
+  const ownerCoverage = await readOwnerCoverage(f.owner, futureWeek, ex);
+  expect(ownerCoverage).toMatchObject({status:200,body:{state:'ready',weekStart:futureWeek}});
+  const ownerLocations = (ownerCoverage.body as {locations: {id:string}[]}).locations;
+  expect(ownerLocations.map(location => location.id).sort()).toEqual(['loc-1','loc-2']);
+  expect(await readOwnerCoverage(f.manager, futureWeek, ex)).toEqual({status:403,body:{state:'denied'}});
   const gaps=await readScopedCoverageGaps(f.manager,futureWeek,undefined,ex);
   if(gaps.state!=='ready')throw Error('No scoped gaps: '+gaps.reason);
   expect(gaps.coverage).toEqual({kind:'LOCATIONS',locationIds:['loc-1']});

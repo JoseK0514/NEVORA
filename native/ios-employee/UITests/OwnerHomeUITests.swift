@@ -92,7 +92,7 @@ final class OwnerHomeUITests: XCTestCase {
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText("fictional-local-only")
         el(app, "signIn.submit").tap()
-        let row = el(app, "owner.needs.openShifts")
+        let row = el(app, "owner.needs.claims")
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         el(app, "inbox.bell").tap()
         let notice = el(app, "inbox.row.claim-notice")
@@ -103,7 +103,8 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         scrollTo(app, row)
         tall(row, "Pending claim")
-        XCTAssertTrue(row.label.contains(large ? "1 turno reclamado por confirmar" : "1 claimed shift to confirm"))
+        XCTAssertTrue(row.label.contains(large ? "Confirma un turno tomado" : "Confirm an open shift claim"))
+        XCTAssertEqual(row.value as? String, "1")
         snapshot(large ? "open-shifts-home-pending-large" : "open-shifts-home-pending")
         row.tap()
         let claim = el(app, "openShifts.waiting.claim-fixture")
