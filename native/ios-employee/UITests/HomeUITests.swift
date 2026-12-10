@@ -723,7 +723,7 @@ final class HomeUITests: XCTestCase {
     private func darkTour(_ app: XCUIApplication, _ prefix: String, mode: String = "dark", into found: Found) throws {
         let stops: [(tab: Int, anchor: String, name: String)] = [
             (0, "home.shiftDetails", "home"), (1, "schedule.next", "schedule"), (2, "time.now", "time"),
-            (3, "requests.newTimeOff", "requests"), (4, "more.signOut", "more"),
+            (3, "requests.newTimeOff", "requests"), (4, "more.profile", "more"),
         ]
         for stop in stops {
             app.tabBars.buttons.element(boundBy: stop.tab).tap()

@@ -36,11 +36,15 @@ final class Phase3UITests: XCTestCase {
 
         tab(app, ["More"])
         reveal(app, el(app, "more.liveActivity"))
-        XCTAssertTrue(el(app, "more.faceID").exists && el(app, "more.liveActivity").exists, "Both switches in More")
+        XCTAssertTrue(el(app, "more.liveActivity").exists, "The Lock Screen switch in More")
         try audit(app, "employee-more", into: found)
+        // Face ID is on Profile, under Sign-in and security (Dec 9, 2026).
+        app.openProfileFromMore()
+        reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"), "Face ID turns on after a match")
-        try audit(app, "employee-more-faceid-on", into: found)
+        try audit(app, "employee-profile-faceid-on", into: found)
+        app.backToMore()
 
         XCUIDevice.shared.press(.home)
         sleep(3)
@@ -61,6 +65,7 @@ final class Phase3UITests: XCTestCase {
         var app = launch(faceID: "match")
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         tab(app, ["More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
@@ -81,6 +86,7 @@ final class Phase3UITests: XCTestCase {
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         XCTAssertFalse(el(app, "lock.open").exists, "A fresh sign-in isn't covered")
         tab(app, ["More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
@@ -102,18 +108,20 @@ final class Phase3UITests: XCTestCase {
         report(found, "phase3-cover-audit")
     }
 
-    /// Puerto Rico Spanish at the largest accessibility size: More's switches and the cover.
+    /// Puerto Rico Spanish at the largest accessibility size: Face ID on Profile, the Lock Screen switch on More, and the cover.
     func testSpanishLargestText() throws {
         let found = Found()
         var app = launch(faceID: "match", spanishLargest: true)
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         tab(app, ["Más", "More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
-        try audit(app, "es-xxxl-more-faceid", into: found, scope: ["more.faceID", "more.liveActivity"])
+        try audit(app, "es-xxxl-profile-faceid", into: found, scope: ["more.faceID"])
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
+        app.backToMore()
         reveal(app, el(app, "more.liveActivity"))
-        try audit(app, "es-xxxl-more-live-activity", into: found, scope: ["more.faceID", "more.liveActivity"])
+        try audit(app, "es-xxxl-more-live-activity", into: found, scope: ["more.liveActivity"])
         app.terminate()
 
         app = launch(faceID: "nomatch", reset: false, spanishLargest: true)

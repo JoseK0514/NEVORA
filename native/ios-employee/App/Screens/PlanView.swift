@@ -91,11 +91,11 @@ struct PlanContent: View {
                        message: Text("Changes to it are made there too. Your team and records stay the same in the app."))
         case .quote:
             StatePanel(tone: .info, title: Text("Your team has \(value.activeEmployees) people"),
-                       message: Text("Plans in the app cover up to 50. Email \(AccountSections.supportEmail) and we’ll set up a plan that fits."),
+                       message: Text("Plans in the app cover up to 50. Email \(SupportSections.supportEmail) and we’ll set up a plan that fits."),
                        actionTitle: "Email support") { await mail() }
         case .unavailable:
             StatePanel(tone: .warning, title: Text("You can’t subscribe in the app right now"),
-                       message: Text("Email \(AccountSections.supportEmail) and we’ll help. Your records are kept."),
+                       message: Text("Email \(SupportSections.supportEmail) and we’ll help. Your records are kept."),
                        actionTitle: "Email support") { await mail() }
         }
     }
@@ -272,7 +272,7 @@ struct PlanContent: View {
                                message: Text("Someone subscribed with another Apple Account. To avoid paying twice, cancel this one. \(settings)"))
         case .invalid:
             panel = StatePanel(tone: .warning, title: Text("We couldn’t confirm this purchase"),
-                               message: Text("Tap Restore purchases to try again. If it keeps happening, email \(AccountSections.supportEmail)."))
+                               message: Text("Tap Restore purchases to try again. If it keeps happening, email \(SupportSections.supportEmail)."))
         case .unconfirmed:
             panel = StatePanel(tone: .warning, title: Text("We couldn’t confirm your purchase yet"),
                                message: Text("Apple has it, and NEVORA checks again the next time you open the app. You don’t need to buy again."))
@@ -284,7 +284,7 @@ struct PlanContent: View {
     }
 
     private func mail() async {
-        if let url = URL(string: "mailto:\(AccountSections.supportEmail)") { openURL(url) }
+        if let url = URL(string: "mailto:\(SupportSections.supportEmail)") { openURL(url) }
     }
 
     /// A day in the company's zone, as the web shows it, whatever zone the phone is in.

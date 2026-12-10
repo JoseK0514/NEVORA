@@ -181,11 +181,14 @@ public struct PersonEdit: Equatable, Sendable {
     public var positionIds: Set<String>
     /// The phone as stored, sent back unchanged when the Owner didn't touch it (an older record may not be 10 digits).
     let originalPhone: String
+    /// The email as stored. Left unchanged it isn't checked again: the server accepts addresses this app's check would
+    /// not, and the Owner's own record hides the field, so a failing check there would block saving with nothing to fix.
+    let originalEmail: String
 
     public init(_ person: PersonDetail) {
         firstName = person.firstName; lastName = person.lastName
         phone = person.phone ?? ""; originalPhone = person.phone ?? ""
-        email = person.email ?? ""; locationId = person.locationId ?? ""
+        email = person.email ?? ""; originalEmail = person.email ?? ""; locationId = person.locationId ?? ""
         positionIds = Set(person.positionIds)
     }
 
@@ -193,7 +196,7 @@ public struct PersonEdit: Equatable, Sendable {
 
     public func problems() -> Set<Field> {
         let draft = NewPerson(id: "x", firstName: firstName, lastName: lastName, phone: phone == originalPhone && !phone.isEmpty ? "7875550100" : phone,
-                              email: email, locationId: locationId)
+                              email: email == originalEmail && !email.isEmpty ? "unchanged@example.com" : email, locationId: locationId)
         var out = Set<Field>()
         for problem in draft.problems() {
             switch problem {

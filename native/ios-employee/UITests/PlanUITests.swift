@@ -99,6 +99,7 @@ final class PlanUITests: XCTestCase {
     private func signOut(_ app: XCUIApplication) {
         if !el(app, "more.signOut").exists, app.tabBars.buttons.count > 0 {
             app.tabBars.firstMatch.buttons.element(boundBy: app.tabBars.firstMatch.buttons.count - 1).tap()
+            app.openProfileFromMore() // Sign out is on Profile; the paused screen keeps its own.
         }
         tap(app, "more.signOut")
         let confirm = app.buttons.matching(NSPredicate(format: "label IN {'Sign out', 'Cerrar sesión'} AND NOT (identifier == 'more.signOut')")).firstMatch
@@ -242,6 +243,7 @@ final class PlanUITests: XCTestCase {
         let app = launch(), found = Found()
         try signIn(app, landing: "owner.today.strip")
         app.tabBars.firstMatch.buttons.element(boundBy: app.tabBars.firstMatch.buttons.count - 1).tap()
+        app.openProfileFromMore()
         tap(app, "more.deleteAccount")
         tap(app, "exit.close")
         XCTAssertTrue(el(app, "close.manageSubscription").waitForExistence(timeout: 15), "Manage subscription while closing")

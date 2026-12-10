@@ -182,7 +182,7 @@ final class FirstFlowUITests: XCTestCase {
             (0..<closes.count).map { closes.element(boundBy: $0) }.last(where: { $0.isHittable })?.tap()
             sleep(1)
         }
-        XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["more.terms"].waitForExistence(timeout: 10))
         for (button, heading, shot) in [("more.privacy", "Who we are", "07d-legal-privacy"),
                                         ("more.terms", "Using NEVORA", "07e-legal-terms")] {
             app.buttons[button].tap()
@@ -191,9 +191,12 @@ final class FirstFlowUITests: XCTestCase {
             XCTAssertFalse(app.staticTexts["This page didn’t load."].exists, "\(button) loaded its document")
             snapshot(shot)
             app.buttons["sheet.close"].tap()
-            XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["more.terms"].waitForExistence(timeout: 10))
         }
 
+        // Sign out is on Profile, which the name at the top of More opens (Dec 9, 2026).
+        app.openProfileFromMore()
+        snapshot("07f-profile")
         let signOutButton = app.buttons["more.signOut"]
         for _ in 0..<4 where !signOutButton.isHittable { app.swipeDown() }
         signOutButton.tap()
@@ -216,6 +219,7 @@ final class FirstFlowUITests: XCTestCase {
 
     private func signOut(_ app: XCUIApplication) {
         app.tabBars.buttons["More"].tap()
+        app.openProfileFromMore()
         XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
         app.buttons["more.signOut"].tap()
         let confirm = app.sheets.buttons["Sign out"].exists ? app.sheets.buttons["Sign out"] : app.buttons.matching(identifier: "Sign out").element(boundBy: 1)
@@ -379,6 +383,7 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 30), "Signed in with the new password")
         app.tabBars.buttons["More"].tap()
+        app.openProfileFromMore()
         let delete = app.buttons["more.deleteAccount"]
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
         delete.tap()
@@ -440,7 +445,11 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(terms.isHittable && relaunched.buttons["more.privacy"].isHittable && relaunched.buttons["more.help"].exists)
         XCTAssertTrue(relaunched.buttons["more.emailSupport"].label.contains("support@thevelani.com"))
         snapshot("14d-owner-more-legal")
-        relaunched.buttons["more.deleteAccount"].tap()
+        relaunched.openProfileFromMore()
+        snapshot("14d2-owner-profile")
+        let delete = relaunched.buttons["more.deleteAccount"]
+        for _ in 0..<4 where !delete.isHittable { relaunched.swipeUp() }
+        delete.tap()
         XCTAssertTrue(relaunched.secureTextFields["delete.password"].waitForExistence(timeout: 15), "Owner can start Delete my account")
         snapshot("14e-owner-delete")
         relaunched.buttons["sheet.close"].tap()

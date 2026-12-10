@@ -348,10 +348,13 @@ extension EnvironmentValues {
 /// hairline behind.
 struct CardGroup<Content: View>: View {
     var dividerInset: CGFloat = NV.Space.inset + 48
+    /// A card title above the rows, with no hairline under it (Profile's "Sign-in and security").
+    var title: Text? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let title { CardHeader(title: title) }
             Group(subviews: content) { rows in
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 { RowDivider(inset: dividerInset) }

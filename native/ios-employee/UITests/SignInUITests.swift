@@ -96,8 +96,9 @@ final class SignInUITests: XCTestCase {
     private func signOut(_ app: XCUIApplication) {
         let tabs = app.tabBars.firstMatch.buttons
         tabs.element(boundBy: tabs.count - 1).tap()
+        app.openProfileFromMore()
         let button = app.buttons["more.signOut"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "More")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Sign out on Profile")
         for _ in 0..<8 where !button.isHittable { app.swipeUp() }
         button.tap()
         // The confirmation is an action sheet on some iPhones and an alert on others (iPhone 17, iOS 27).

@@ -492,6 +492,7 @@ struct PersonView: View {
     /// Invite by QR code (docs/native/phase-4-plan.md, decision 11).
     @State private var showingCode = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppModel.self) private var app
 
     /// The edit sheet, opened from the toolbar or from "Add their email".
     struct EditTarget: Identifiable { let id = UUID(); let focusEmail: Bool }
@@ -505,7 +506,10 @@ struct PersonView: View {
                     if let error = read.error {
                         StaleNote(error: error, stale: Text("This didn’t refresh.")) { await store.loadPerson(id) }
                     }
-                    if savedNote { Notice(tone: .success, text: Text("Their details are saved.")).dropIn() }
+                    if savedNote {
+                        // Your own page (opened from Profile) speaks to you.
+                        Notice(tone: .success, text: detail.person.isSelf ? Text("Your details are saved.") : Text("Their details are saved.")).dropIn()
+                    }
                     invitation(detail).arrive(1)
                     details(detail.person).arrive(2)
                     if !detail.person.isSelf && detail.person.role != .owner { PersonHelpCard(person: detail.person).arrive(3) }
@@ -541,7 +545,11 @@ struct PersonView: View {
             if let person = store.person(id).value?.person, let team = store.team.value {
                 EditPersonSheet(store: store, person: person, team: team, focusEmail: target.focusEmail) {
                     withMotion(Motion.arrive) { savedNote = true }
-                    UIAccessibility.post(notification: .announcement, argument: String(localized: "Their details are saved."))
+                    UIAccessibility.post(notification: .announcement,
+                                         argument: person.isSelf ? String(localized: "Your details are saved.") : String(localized: "Their details are saved."))
+                    // Your own name shows on More, Home and Profile, which read it from the account: read it again,
+                    // however you got here (Profile's Name row or the Team tab).
+                    if person.isSelf { Task { await app.confirm() } }
                 }
             }
         }
@@ -608,7 +616,7 @@ struct PersonView: View {
                                   detail: Text("They sign in with Employee ID \(detail.person.id)."))
                     case .noEmail?:
                         InsetNote(icon: "mail", title: Text("No email on file"), detail: Text("An invitation goes to their email, so they need one first."))
-                        if detail.person.canEdit && store.team.value != nil {
+                        if detail.person.canEdit && !detail.person.isSelf && store.team.value != nil {
                             Button { editing = EditTarget(focusEmail: true) } label: { Text("Add their email") }
                                 .buttonStyle(SecondaryButtonStyle())
                                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)

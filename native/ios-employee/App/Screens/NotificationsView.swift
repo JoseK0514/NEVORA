@@ -147,7 +147,7 @@ struct NotificationsView: View {
             StatePanel(tone: .info, icon: "notifications", title: Text("Notifications are off for this iPhone"))
         case .noToken:
             StatePanel(tone: .warning, title: Text("This iPhone couldn’t set up notifications"),
-                       message: Text("Try again later. If it keeps happening, email \(AccountSections.supportEmail)."))
+                       message: Text("Try again later. If it keeps happening, email \(SupportSections.supportEmail)."))
         case .throttled:
             StatePanel(tone: .warning, icon: "wait", title: Text("Too many tries"), message: Text("Wait a minute, then try again."))
         case .offline:

@@ -295,7 +295,7 @@ struct ClockerSetupSheet: View {
                        title: ended == .expired ? Text("The setup code expired.") : Text("This setup code was already used or has expired."),
                        message: ended == .expired
                            ? Text("The tablet stays on your list. Get a new code from its row on the web, under Clocker tablets.")
-                           : Text("If the tablet connected, you’re all set. If not, get a new code from its row on the web, under Clocker tablets."))
+                           : Text("If the tablet connected, it’s ready to use. If not, get a new code from its row on the web, under Clocker tablets."))
             VStack(spacing: 10) {
                 Button { openURL(app.client.webOrigin.endpoint("/app/settings/clocker")) } label: {
                     HStack(spacing: 8) { Text("Open Clocker tablets"); Icon("external", size: 16) }

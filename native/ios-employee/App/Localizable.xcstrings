@@ -19266,12 +19266,12 @@
         }
       }
     },
-    "If the tablet connected, you’re all set. If not, get a new code from its row on the web, under Clocker tablets.": {
+    "If the tablet connected, it’s ready to use. If not, get a new code from its row on the web, under Clocker tablets.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si la tableta se conectó, ya está todo listo. Si no, obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
+            "value": "Si la tableta se conectó, ya puedes usarla. Si no, obtén un código nuevo desde su fila en la web, en Tabletas de Clocker."
           }
         }
       }
@@ -20316,12 +20316,12 @@
         }
       }
     },
-    "Unlock and turn on the lights": {
+    "Open the doors and turn on the lights": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir y encender las luces"
+            "value": "Abrir las puertas y encender las luces"
           }
         }
       }
@@ -21642,6 +21642,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este formulario no cargó."
+          }
+        }
+      }
+    },
+    "Ask your manager or Owner to change your name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídele a tu gerente o al dueño que cambie tu nombre."
+          }
+        }
+      }
+    },
+    "Change it on your page in Team.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámbialo en tu página de Equipo."
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiado"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar"
+          }
+        }
+      }
+    },
+    "Copy Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ID de empleado"
+          }
+        }
+      }
+    },
+    "Employee ID copied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de empleado copiado"
+          }
+        }
+      }
+    },
+    "Opens your page in Team": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre tu página de Equipo"
+          }
+        }
+      }
+    },
+    "Opens your profile": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre tu perfil"
+          }
+        }
+      }
+    },
+    "Profile": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfil"
+          }
+        }
+      }
+    },
+    "Sign-in and security": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio de sesión y seguridad"
+          }
+        }
+      }
+    },
+    "You sign in with it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo usas para iniciar sesión."
+          }
+        }
+      }
+    },
+    "Your details are saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus datos se guardaron."
+          }
+        }
+      }
+    },
+    "No email yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay correo"
+          }
+        }
+      }
+    },
+    "Change your sign-in email on Profile.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia en Perfil tu correo para iniciar sesión."
           }
         }
       }

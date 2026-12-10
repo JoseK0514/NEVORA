@@ -86,8 +86,9 @@ final class CloseCompanyUITests: XCTestCase {
         // Owner Home's strip shows as the tabs swap in; let the tab bar settle before counting its buttons.
         sleep(1)
         app.tabBars.firstMatch.buttons.element(boundBy: app.tabBars.firstMatch.buttons.count - 1).tap()
+        app.openProfileFromMore()
         let delete = el(app, "more.deleteAccount")
-        XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete my account in More")
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete my account on Profile")
         reveal(app, delete)
         delete.tap()
     }
