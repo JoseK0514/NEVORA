@@ -114,7 +114,7 @@ struct TimecardsView: View {
                 .confirmation(Text(confirmed.count == 1 ? "Approve 1 timecard?" : "Approve \(confirmed.count) timecards?"), isPresented: $confirmingAll) {
                     Button("Approve") {
                         let people = confirmed
-                        Task { await runBatch(store, confirmed: people, names: Dictionary(uniqueKeysWithValues: week.people.map { ($0.employeeId, $0.name) })) }
+                        Task { await runBatch(store, confirmed: people, names: Dictionary(week.people.map { ($0.employeeId, $0.name) }, uniquingKeysWith: { first, _ in first })) }
                     }
                     Button("Not now", role: .cancel) {}
                 } message: {
@@ -305,12 +305,13 @@ enum TimecardText {
         }
     }
 
+    /// A Clocker punch's kind, in the server's codes (migrations 0014 and 0040): one list for the receipts and the checks.
     static func action(_ raw: String) -> LocalizedStringKey {
         switch raw {
-        case "CLOCK_IN": "Clock in"
-        case "CLOCK_OUT": "Clock out"
-        case "BREAK_START": "Break start"
-        case "BREAK_END": "Break end"
+        case "CLOCK_IN": "Clock-in"
+        case "CLOCK_OUT": "Clock-out"
+        case "START_BREAK": "Break start"
+        case "END_BREAK": "Break end"
         default: "Punch"
         }
     }
@@ -830,7 +831,7 @@ struct OfflinePunchList: View {
                 NavigationLink {
                     TimecardPersonView(store: store, employeeId: item.employeeId, timeZone: timeZone, week: monday(item))
                 } label: {
-                    CardRow(leading: { RowGlyph(name: "offline") }, title: Text(verbatim: "\(item.employeeName) · ") + Text(Self.action(item.action)),
+                    CardRow(leading: { RowGlyph(name: "offline") }, title: Text(verbatim: "\(item.employeeName) · ") + Text(TimecardText.action(item.action)),
                             detail: detail(item), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
                 }
                 .buttonStyle(RowPressStyle())
@@ -867,16 +868,6 @@ struct OfflinePunchList: View {
         return Text(Self.reason(item.why)).foregroundStyle(NV.Color.ink2)
             + Text(verbatim: "\n") + line
             + Text(verbatim: "\n" + Dotted.join([item.locationName, item.deviceName]))
-    }
-
-    static func action(_ raw: String) -> LocalizedStringKey {
-        switch raw {
-        case "CLOCK_IN": "Clock-in"
-        case "CLOCK_OUT": "Clock-out"
-        case "START_BREAK": "Break start"
-        case "END_BREAK": "Break end"
-        default: "Punch"
-        }
     }
 
     static func reason(_ why: OfflinePunchReview.Item.Reason) -> LocalizedStringKey {
