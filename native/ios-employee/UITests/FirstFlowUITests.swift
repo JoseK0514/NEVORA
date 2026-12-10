@@ -572,8 +572,8 @@ final class FirstFlowUITests: XCTestCase {
         signOut(app)
     }
 
-    /// Time and Availability: the week pager turns both ways, a finished punch gets a change request sent for review from
-    /// its punch sheet and listed under Your change requests, and next week's availability saves. Needs recorded time for the employee (seed-extra).
+    /// Time and Availability: the week pager turns both ways, a finished punch gets a time fix sent for review from
+    /// its punch sheet and listed under Your time fixes, and next week's availability saves. Needs recorded time for the employee (seed-extra).
     func test8TimeAndAvailability() {
         let app = launch(reset: false)
         ensureSignedIn(app)
@@ -588,7 +588,7 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["time.thisWeek"].tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "Back on this week")
 
-        // The first punch whose sheet offers Ask to change these times (one with a change waiting doesn't).
+        // The first punch whose sheet offers Fix these times (one with a time fix waiting doesn't).
         let ask = app.buttons["punch.ask"]
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time.entry.'"))
         for index in 0..<rows.count {
@@ -601,7 +601,7 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("14b2-punch-sheet")
         ask.tap()
         let reason = app.textFields["fix.reason"]
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Ask to change these times opened")
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Fix these times opened")
         snapshot("14c-ask-to-change")
         reason.tap(); reason.typeText("I left at 4:45, the tablet was busy")
         app.buttons["fix.send"].tap()
@@ -621,7 +621,7 @@ final class FirstFlowUITests: XCTestCase {
         waitForSheetToClose(app, "The request sheet and the punch sheet close")
         let fixes = app.buttons["time.fix.0"]
         app.swipeUp()
-        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your change requests lists it")
+        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your time fixes lists it")
         snapshot("14e-time-fixes")
 
         app.tabBars.buttons["More"].tap()

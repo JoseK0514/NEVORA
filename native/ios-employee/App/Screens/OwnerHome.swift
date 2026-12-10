@@ -21,6 +21,8 @@ struct OwnerHomeView: View {
     let openWeek: (String) -> Void
     /// Opens the Schedule tab on one day, in the day view.
     let openDay: (String) -> Void
+    /// Opens Requests; with an `OwnerItem` id, that request's decision sheet too.
+    var openRequest: (String?) -> Void = { _ in }
     @Environment(AppModel.self) private var app
     /// Companies (by host and Owner) whose setup checklist the Owner put away.
     @AppStorage("nevora.firstStep.hidden") private var firstStepHidden = ""
@@ -36,7 +38,7 @@ struct OwnerHomeView: View {
         let _ = Self.resetsSetup
         #endif
         HeroScreen(refresh: refresh) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox), help: "")
+            HeroTopBar(profile: true, bell: (inbox.unread, openInbox), help: "")
             HeroTitle(eyebrow: Text(verbatim: Dotted.join([Format.longDay(Format.today(in: owner.profile.timeZone)), owner.profile.workspace])),
                       title: Text("Hi, \(owner.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
@@ -98,7 +100,6 @@ struct OwnerHomeView: View {
         if store.today.value?.pendingOpenShiftClaims == nil { await openShifts.load() }
     }
 
-    private var initials: String { "\(owner.employee.firstName.prefix(1))\(owner.employee.lastName.prefix(1))".uppercased() }
     private var access: WorkspaceAccess? { app.access ?? owner.access }
     private var week: OwnerWeek? { thisWeek.flatMap { schedule.week($0).value } }
     private var nextMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(1, to: $0) } }
@@ -220,7 +221,7 @@ struct OwnerHomeView: View {
             list.append(OwnerTodo(id: "requests", kind: .waiting,
                                   title: timeOff.count == 1 ? Text("Answer a time off request") : Text("Answer time off"),
                                   detail: Self.names(timeOff.map(\.employeeName)), count: timeOff.count,
-                                  destination: .action { tab = .requests }))
+                                  destination: .action { openRequest(Self.only(timeOff.map(OwnerItem.timeOff))) }))
         }
         if !changes.isEmpty {
             let cantWork = changes.allSatisfy(\.isCantWork), swaps = changes.allSatisfy { !$0.isCantWork }
@@ -229,13 +230,13 @@ struct OwnerHomeView: View {
                 : Text("Answer swaps and can’t work")
             list.append(OwnerTodo(id: "changes", kind: .waiting, title: title,
                                   detail: Self.names(changes.map(\.employeeName)), count: changes.count,
-                                  destination: .action { tab = .requests }))
+                                  destination: .action { openRequest(Self.only(changes.map(OwnerItem.change))) }))
         }
         if !fixes.isEmpty {
             list.append(OwnerTodo(id: "fixes", kind: .waiting,
                                   title: fixes.count == 1 ? Text("Review a time fix") : Text("Review time fixes"),
                                   detail: Self.names(fixes.map(\.employeeName)), count: fixes.count,
-                                  destination: .action { tab = .requests }))
+                                  destination: .action { openRequest(Self.only(fixes.map(OwnerItem.fix))) }))
         }
         // Today counts claims waiting for the Owner. Earlier backends give us the count through the Open shifts board.
         let waiting = openShifts.off ? [] : (openShifts.board.value?.waiting ?? [])
@@ -284,6 +285,10 @@ struct OwnerHomeView: View {
         }
         return list
     }
+
+    /// The one request a row stands for opens itself (clean-up pass, Dec 10, 2026); several open the list on Requests,
+    /// where they sit side by side.
+    static func only(_ items: [OwnerItem]) -> String? { items.count == 1 ? items[0].id : nil }
 
     /// "Luis Ortiz, Pedro Santiago" or "Luis Ortiz, Pedro Santiago and 2 more": each name once, in order.
     static func names(_ all: [String]) -> String? {

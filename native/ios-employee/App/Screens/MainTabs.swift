@@ -20,6 +20,12 @@ struct MainTabs: View {
     @State private var showingInbox = false
     @State private var showingAvailability = false
     @State private var askingTimeOff = false
+    /// A request Home's Needs you asked Requests to open ("t-" time off, "c-" shift change, as RequestsView.Item ids).
+    @State private var openingRequest: String?
+    /// A time fix Home's Needs you asked Time to open.
+    @State private var openingFix: String?
+    /// Home's Fix my time: the missed-time form, on Home.
+    @State private var fixingTime = false
     @State private var helping: HelpRequest?
     @State private var turn = PageTurn()
 
@@ -31,18 +37,31 @@ struct MainTabs: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            NavigationStack { if let home, let schedule, let inbox, let checklists { HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true },
-                                                                                                             askTimeOff: { askingTimeOff = true; tab = .requests }) } }
+            NavigationStack {
+                if let home, let schedule, let inbox, let checklists {
+                    HomeView(me: me, store: home, schedule: schedule, tab: $tab, inbox: inbox, checklists: checklists, openInbox: { showingInbox = true },
+                             askTimeOff: { askingTimeOff = true; tab = .requests }, fixMyTime: fixMyTime,
+                             openRequest: { openingRequest = $0; tab = .requests }, openFix: { openingFix = $0; tab = .time })
+                        .modifier(profile)
+                }
+            }
                 .tabItem { tabLabel("Home", icon: "house", selected: tab == .home) }
                 .tag(AppTab.home)
-            NavigationStack { if let schedule { ScheduleView(store: schedule) } }
+            NavigationStack { if let schedule { ScheduleView(store: schedule).modifier(profile) } }
                 .tabItem { tabLabel("Schedule", icon: "calendar", selected: tab == .schedule) }
                 .tag(AppTab.schedule)
-            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule) } }
+            NavigationStack { if let hours, let schedule { TimeView(store: hours, schedule: schedule, openFix: $openingFix).modifier(profile) } }
                 .tabItem { tabLabel("Time", icon: "clock", selected: tab == .time) }
                 .tag(AppTab.time)
-            NavigationStack { if let timeOff, let schedule { RequestsView(store: timeOff, schedule: schedule, askTimeOff: $askingTimeOff) } }
+            NavigationStack {
+                if let timeOff, let schedule {
+                    RequestsView(store: timeOff, schedule: schedule, askTimeOff: $askingTimeOff, openItem: $openingRequest).modifier(profile)
+                }
+            }
                 .tabItem { tabLabel("Requests", icon: "requests", selected: tab == .requests) }
+                // A teammate waiting on your answer to a swap: the one thing on this tab that needs you (HIG: badges
+                // for critical information only).
+                .badge(shiftChanges?.list.value?.incoming.count ?? 0)
                 .tag(AppTab.requests)
             NavigationStack { if let availability { MoreView(me: me, availability: availability, showAvailability: $showingAvailability) } }
                 .tabItem { tabLabel("More", icon: "more", selected: tab == .more) }
@@ -57,6 +76,13 @@ struct MainTabs: View {
             if availability == nil { availability = AvailabilityStore(app: app) }
             if inbox == nil { inbox = InboxStore(app: app, owner: false) }
             if checklists == nil { checklists = ChecklistsStore(app: app) }
+        }
+        // The badge on Requests needs the swaps before Requests is first opened.
+        .task(id: shiftChanges == nil) {
+            if let shiftChanges, shiftChanges.list == .idle { await shiftChanges.load() }
+        }
+        .sheet(isPresented: $fixingTime) {
+            if let hours { CorrectionSheet(target: .missing(day: Format.today(in: me.profile.timeZone)), store: hours) }
         }
         .sheet(isPresented: $showingInbox) {
             if let inbox { InboxSheet(store: inbox, owner: false, go: go) }
@@ -77,6 +103,21 @@ struct MainTabs: View {
             guard let hours, hours.currentWeekStart == nil else { return }
             try? await Task.sleep(for: .milliseconds(800))
             if hours.currentWeekStart == nil { await hours.start() }
+        }
+    }
+
+    /// The initials on each tab's top bar push Profile onto that tab (clean-up pass, Dec 10, 2026).
+    private var profile: ProfileEntry<ProfileView> {
+        ProfileEntry(initials: ProfileView.initials(me.employee.firstName, me.employee.lastName)) { ProfileView.employee(me) }
+    }
+
+    /// Home's Fix my time opens the missed-time form, as Time off opens its form. A week already final can't take one,
+    /// so that case goes to Time, which says what can be done.
+    private func fixMyTime() {
+        if let hours, let week = hours.currentWeekStart.flatMap({ hours.week($0).value }), week.status == .finalized {
+            tab = .time
+        } else {
+            fixingTime = true
         }
     }
 

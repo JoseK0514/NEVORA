@@ -81,7 +81,12 @@ enum NV {
     /// 36 pt and smaller. Choices, filters, badges and handles stay capsules.
     static let buttonShape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
     static let smallButtonShape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-    enum Space { static let gutter: CGFloat = 14; static let inset: CGFloat = 18; static let cardGap: CGFloat = 12 }
+    enum Space {
+        static let gutter: CGFloat = 14; static let inset: CGFloat = 18; static let cardGap: CGFloat = 12
+        /// The one hairline indent between rows that lead with a mark (a glyph, date key or face): the row's text edge,
+        /// the 36 pt mark and its 12 pt gap past the card inset (clean-up pass, Dec 10, 2026).
+        static let rowText: CGFloat = inset + 48
+    }
     /// HIG touch target; Direction B uses 48 for primary touch controls.
     static let target: CGFloat = 44
     static let touch: CGFloat = 48

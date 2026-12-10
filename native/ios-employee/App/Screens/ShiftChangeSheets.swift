@@ -51,14 +51,15 @@ struct ShiftFlow: View {
         VStack(spacing: 0) {
             actionRow("callout", icon: "cantWork", title: "Can’t work", detail: "Tell your manager you can’t make it")
             RowDivider(inset: NV.Space.inset + 48)
-            actionRow("swap", icon: "swap", title: "Swap shift", detail: "Trade this shift with a teammate")
+            actionRow("swap", icon: "swap", title: "Swap a shift", detail: "Trade this shift with a teammate")
         }
         .card(padding: 0)
     }
 
     private func actionRow(_ mode: String, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         Button { Task { await open(mode) } } label: {
-            CardRow(leading: { RowGlyph(name: icon, tone: .info) }, title: Text(title), detail: Text(detail), trailing: {
+            // A bare glyph: a tinted circle only where the tone means something (RowGlyph).
+            CardRow(leading: { RowGlyph(name: icon) }, title: Text(title), detail: Text(detail), trailing: {
                 if loading == mode { ProgressView().controlSize(.small).tint(NV.Color.teal) }
                 else { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
             })
@@ -251,7 +252,7 @@ struct SwapForm: View {
                     .padding(.horizontal, NV.Space.inset).padding(.bottom, 20)
             }
             ForEach(Array(start.targets.enumerated()), id: \.element.id) { index, target in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 Button { chosen = target; operationId = UUID() } label: {
                     CardRow(leading: { DateKey(iso: target.date) }, title: Text(verbatim: target.person ?? ""),
                             detail: Text(verbatim: Dotted.join([Format.shiftRange(target.startTime, target.endTime), target.location])), trailing: {
@@ -516,7 +517,7 @@ struct ShiftPicker: View {
                 if !shifts.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(shifts.enumerated()), id: \.element.id) { index, shift in
-                            if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                            if index > 0 { RowDivider(inset: NV.Space.rowText) }
                             let asked = waiting.contains(shift.date)
                             Button { chosen = shift } label: {
                                 CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),

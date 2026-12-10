@@ -206,7 +206,7 @@ final class HomeUITests: XCTestCase {
             }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
-               ["Time off", "Can’t work", "Swap shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
+               ["Time off", "Can’t work", "Swap a shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
                 found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -514,9 +514,9 @@ final class HomeUITests: XCTestCase {
         let app = launch(Self.spanish)
         try signIn(app)
         waitFor(el(app, "home.shiftDetails"), "Inicio")
-        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar turno")
-        XCTAssertEqual(swap.label, "Intercambiar turno", "Swap in Spanish: \(swap.label)")
-        checkTarget(swap, "Intercambiar turno")
+        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar un turno")
+        XCTAssertEqual(swap.label, "Intercambiar un turno", "Swap in Spanish, the same words as on Requests: \(swap.label)")
+        checkTarget(swap, "Intercambiar un turno")
     }
 
     // MARK: Approved usability changes (Dec 8, 2026)

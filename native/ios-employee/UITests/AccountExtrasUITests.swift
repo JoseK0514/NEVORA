@@ -582,7 +582,7 @@ final class AccountExtrasUITests: XCTestCase {
         el(app, "help.fixTime").tap()
         waitFor(el(app, "help.fixTime.steps"), "Fix my time steps")
         XCTAssertTrue(el(app, "help.fixTime").label.hasPrefix("Fix my time"), "The topic matches the Home action: \(el(app, "help.fixTime").label)")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Choose Ask to change these times'")).firstMatch.exists,
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'then Fix these times'")).firstMatch.exists,
                       "The steps name the punch sheet's button")
         XCTAssertFalse(el(app, "help.swap.steps").exists, "One topic open at a time")
         snapshot("extras-en-21-help-open")

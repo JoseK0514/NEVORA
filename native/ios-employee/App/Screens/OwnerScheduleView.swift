@@ -46,7 +46,7 @@ struct OwnerScheduleView: View {
         let monday = week ?? store.currentWeek
         let state: Loadable<OwnerWeek> = monday.map { store.week($0) } ?? .idle
         HeroScreen(refresh: refresh) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, help: "publish")
+            HeroTopBar(profile: true, help: "publish")
             HeroTitle(title: Text("Schedule"), sub: state.value.map(summary), reserveSub: true).padding(.top, 10)
             if let monday { weekCard(monday, state.value).padding(.top, 16) }
         } content: {
@@ -163,8 +163,6 @@ struct OwnerScheduleView: View {
         if let day, CalendarMath.weekDates(value.weekStart).contains(day) { return day }
         return CalendarMath.weekDates(value.weekStart).contains(value.today) ? value.today : value.weekStart
     }
-
-    private var initials: String { "\(owner.employee.firstName.prefix(1))\(owner.employee.lastName.prefix(1))".uppercased() }
 
     private func visibleShifts(_ value: OwnerWeek) -> [OwnerShift] {
         value.shifts(at: locationId).sorted { ($0.date, $0.startTime, $0.employeeName) < ($1.date, $1.startTime, $1.employeeName) }
@@ -441,7 +439,8 @@ struct OwnerScheduleView: View {
             CardHeader(title: Text(verbatim: Format.longDay(day))) { CountPill(count: shifts.count) }
             VStack(alignment: .leading, spacing: 8) {
                 if shifts.isEmpty && gone.isEmpty {
-                    Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey).padding(.vertical, 6)
+                    // One empty-state rule: a note inside a card, not bare grey words (clean-up pass, Dec 10, 2026).
+                    InsetNote(icon: "calendar", title: Text("No shifts on this day."))
                         .transition(.inPlace)
                 }
                 ForEach(shifts) { shift in shiftButton(shift, value: value, who: true) }
@@ -463,8 +462,7 @@ struct OwnerScheduleView: View {
             CardHeader(title: Text(verbatim: Format.longDay(day))) { CountPill(count: shifts.count) }
             if shifts.isEmpty {
                 if gone.isEmpty {
-                    Text("No shifts on this day.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
-                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 6)
+                    InsetNote(icon: "calendar", title: Text("No shifts on this day.")).padding(.horizontal, 12).padding(.bottom, 12)
                         .transition(.inPlace)
                 }
             } else {
@@ -511,8 +509,7 @@ struct OwnerScheduleView: View {
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("People")) { CountPill(count: people.count) }
             if people.isEmpty {
-                Text("No one works at this location yet.").font(NV.Font.body).foregroundStyle(NV.Color.grey)
-                    .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                InsetNote(icon: "team", title: Text("No one works at this location yet.")).padding(.horizontal, 12).padding(.bottom, 12)
                     .transition(.inPlace)
             }
             ForEach(Array(people.enumerated()), id: \.element.id) { index, person in

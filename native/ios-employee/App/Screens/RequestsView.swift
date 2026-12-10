@@ -8,6 +8,8 @@ struct RequestsView: View {
     let schedule: ScheduleStore
     /// Set by Home's Time off action: Requests opens the time-off form as it appears.
     var askTimeOff: Binding<Bool> = .constant(false)
+    /// Set by Home's Needs you: the request to open as Requests appears, by its `Item` id.
+    var openItem: Binding<String?> = .constant(nil)
     @Environment(ShiftChangeStore.self) private var shifts
     @Environment(AppModel.self) private var app
     /// For the way into Shifts to pick up, the same list Schedule opens.
@@ -38,7 +40,7 @@ struct RequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: reload) {
-            HeroTopBar(help: "timeOff")
+            HeroTopBar(profile: true, help: "timeOff")
             HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
             filterSwitch.padding(.top, 16)
         } content: {
@@ -91,6 +93,19 @@ struct RequestsView: View {
             }
             if store.list.value?.enabled ?? false { composing = true }
             askTimeOff.wrappedValue = false
+        }
+        // Home's Needs you opens the request itself, once the lists it lives in are here.
+        .task(id: openItem.wrappedValue) {
+            guard let id = openItem.wrappedValue else { return }
+            if store.list == .idle || shifts.list == .idle { await reload() }
+            if id.hasPrefix("t-"), let request = store.list.value.flatMap({ find(String(id.dropFirst(2)), in: $0) }) {
+                filter = request.status == .pending ? .waiting : .decided
+                opened = request
+            } else if id.hasPrefix("c-"), let changes = shifts.list.value,
+                      let change = (changes.incoming + changes.activity).first(where: { $0.id == String(id.dropFirst(2)) }) {
+                openedChange = change
+            }
+            openItem.wrappedValue = nil
         }
         .sheet(item: $opened) { request in
             TimeOffDetail(request: store.list.value.flatMap { find(request.id, in: $0) } ?? request, timeZone: store.list.value?.timeZone ?? "UTC", store: store)
@@ -226,7 +241,7 @@ struct RequestsView: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Needs your answer"))
             ForEach(Array(changes.incoming.enumerated()), id: \.element.id) { index, change in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 Button { openedChange = change } label: { ShiftChangeRow(change: change, answer: true) }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("requests.incoming.\(index)")
@@ -271,7 +286,7 @@ struct RequestsView: View {
                 .transition(.inPlace)
             } else {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: NV.Space.rowText) }
                     Group {
                         switch item {
                         case .timeOff(let request): Button { opened = request } label: { TimeOffRow(request: request) }
@@ -313,13 +328,15 @@ struct AskCard: View {
     let pick: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The same words as Home's quick actions, so each action has one name (clean-up pass, Dec 10, 2026). Bare
+            // glyphs: the tinted circle is kept for tones that mean something.
             if timeOff {
-                row(icon: "timeOff", title: "Request time off", detail: "A day, several days or part of a day", id: "requests.newTimeOff", action: newTimeOff)
+                row(icon: "timeOff", title: "Time off", detail: "A day, several days or part of a day", id: "requests.newTimeOff", action: newTimeOff)
             }
             if shiftChanges {
-                if timeOff { RowDivider(inset: NV.Space.inset + 48) }
-                row(icon: "cantWork", title: "Can’t work a shift", detail: "Tell your manager you can’t make it", id: "requests.cantWork") { pick("callout") }
-                RowDivider(inset: NV.Space.inset + 48)
+                if timeOff { RowDivider(inset: NV.Space.rowText) }
+                row(icon: "cantWork", title: "Can’t work", detail: "Tell your manager you can’t make it", id: "requests.cantWork") { pick("callout") }
+                RowDivider(inset: NV.Space.rowText)
                 row(icon: "swap", title: "Swap a shift", detail: "Trade a shift with a teammate", id: "requests.swap") { pick("swap") }
             }
         }
@@ -327,16 +344,8 @@ struct AskCard: View {
     }
 
     private func row(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            // One circle per row: the glyph. The way on is the chevron every row that opens something carries, as on
-            // Home's Quick actions, not a second circle.
-            CardRow(leading: { RowGlyph(name: icon, tone: .info) }, title: Text(title), detail: Text(detail), trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
+        NavRow(icon: icon, title: Text(title), detail: Text(detail), id: id, action: action)
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -420,7 +429,7 @@ struct RequestsSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(0..<4, id: \.self) { index in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 HStack(spacing: 14) {
                     RoundedRectangle(cornerRadius: 11, style: .continuous).fill(NV.Color.quiet).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 8) {

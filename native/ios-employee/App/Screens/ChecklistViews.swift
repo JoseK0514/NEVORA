@@ -139,7 +139,7 @@ struct ChecklistsCard: View {
                     if open > 0 { CountPill(count: open) }
                 }
                 ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: NV.Space.rowText) }
                     NavigationLink { ChecklistView(store: store, taskId: task.id) } label: { row(task) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("home.checklist.\(index)")

@@ -21,6 +21,7 @@ struct TeamView: View {
     @State private var newPerson: String?
     @State private var query = ""
     @State private var filter: TeamFilter = .all
+    @Environment(\.profileAvatar) private var avatar
 
     var body: some View {
         HeroScreen(refresh: { await store.load() }) {
@@ -29,6 +30,7 @@ struct TeamView: View {
                 Spacer(minLength: 12)
                 HelpButton(topic: "team")
                 if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
+                if let avatar { ProfileAvatarButton(avatar: avatar) }
             }
             .frame(minHeight: 48)
             HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary", reserveSub: true).padding(.top, 10)

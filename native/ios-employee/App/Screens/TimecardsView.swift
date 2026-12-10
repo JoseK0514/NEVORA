@@ -68,7 +68,8 @@ struct TimecardsView: View {
                 }
             }
             if week.people.isEmpty {
-                StatePanel(tone: .info, icon: "clock", title: Text("No time recorded this week"))
+                // A whole list with nothing in it: the illustrated empty state (one empty-state rule, Dec 10, 2026).
+                Moment(art: .nothingYet, title: Text("No time recorded this week"), message: Text("Hours show up here after people clock in on the Clocker."))
                     .accessibilityIdentifier("owner.timecards.empty")
             } else {
                 approveAll(week, store: store).arrive(1).transition(.inPlace)
@@ -417,7 +418,7 @@ struct TimecardPersonView: View {
                 InsetNote(icon: "clock", title: Text("No time recorded this week."))
             }
             ForEach(Array(person.entries.enumerated()), id: \.element.id) { index, entry in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 // An open punch gets its clock-out added directly; Fix time is for times already recorded.
                 TimecardEntryRow(entry: entry, timeZone: timeZone, canFix: entry.canFix && !entry.isOpen && person.blockedBy != .yours && person.state.isOpen,
                                  canClose: entry.isOpen && person.state.isOpen, fix: { fixSent = nil; fixing = entry }, close: { fixSent = nil; closingEntry = entry })
@@ -792,7 +793,7 @@ struct ClockerRecoveryView: View {
     private func list(_ page: ClockerRecoveryPage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(page.requests.enumerated()), id: \.element.id) { index, request in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 let detail = Text(verbatim: Dotted.join([request.deviceName, request.locationName,
                                                          // One unbroken date and time, so a narrow row never splits "Dec 6".
                                                          "\(Format.instantDay(request.requestedAt, timeZone: timeZone)), \(Format.clock(request.requestedAt, timeZone: timeZone))"
