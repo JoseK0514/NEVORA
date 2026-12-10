@@ -4,6 +4,8 @@ import {copy as pageWords} from './clocker-paused-copy';
 import type { ClockerLocale } from './clocker-copy';
 import { ClockerLanguageToggle, ClockerPresentation, useClockerCopy, useClockerPresentation } from './clocker-language';
 import { RecoveryFrame } from './commerce-recovery/frame';
+import { Drawing } from './illustrations';
+import { paused } from './illustrations/art/paused';
 import styles from './commerce-recovery/recovery.module.css';
 import kiosk from './clocker.module.css';
 
@@ -20,6 +22,8 @@ import kiosk from './clocker.module.css';
 function PausedBody({ from, unavailable }: { from: string | null; unavailable: boolean }) {
   const t = useClockerCopy(), { locale } = useClockerPresentation();
   return <RecoveryFrame lang={locale} brandLine={false} legal={<p className={kiosk.pausedLegal}>© 2026 VELANI LLC</p>} language={<ClockerLanguageToggle className={kiosk.langSolid} />}>
+    {/* Web catch-up, gap 3: a confirmed pause shows the paused drawing; a status that couldn't be read never does. */}
+    {unavailable ? null : <Drawing art={paused} className={styles.art} />}
     <h1>{unavailable ? pageWords[locale].accessCouldNotBeChecked : pageWords[locale].thisTimeClockIsPaused}</h1>
     <p>{t('Clocking is unavailable right now. Ask your workplace Owner to review access and billing.')} {t('Until then, ask a manager to record your time.')}</p>
     {/* "When billing is settled" is only true for a pause, not for a status that could not be read. */}

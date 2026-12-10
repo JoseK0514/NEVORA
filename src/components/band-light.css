@@ -1,0 +1,28 @@
+/* The band follows the time of day on Employee and Lead pages (band-light.tsx; the iPhone's Depth.swift, Jose's "B + C",
+ * Dec 8, 2026). Day is the approved band and has no rule here. The colours are the iPhone's:
+ *   morning: #0D6A65 to #0B6E69 to #07524E, a warm light at the top right (#FFBE96 at 25%, #FF8C6E at 9%), as soft as the
+ *            iPhone's Dec 9 fix, so white text keeps 4.5:1 or more at its core (4.6:1).
+ *   night:   #0A4A47 to #073B39 to #04292A, a cool mint glow at the top right (#7FE0D6 at 26%).
+ * The phone hero paints var(--b-band) and the desktop band var(--nvd-band); both are re-pointed on the Employee shell only
+ * (`data-employee-mobile` is set for Employees and Leads). The solid colour follows the ramp's top, so the back-link row and
+ * the band's flat parts match. Increased contrast and reduced transparency keep the ramp and drop the glow. */
+html[data-nv-light="morning"] .app-shell[data-employee-mobile] {
+  --b-band-ramp: linear-gradient(160deg, #0D6A65 0%, #0B6E69 45%, #07524E 100%);
+  --b-band-glow: radial-gradient(85% 62% at 94% -5%, rgb(255 190 150 / 0.25) 0%, rgb(255 140 110 / 0.09) 40%, transparent 75%);
+  --b-band: var(--b-band-glow), var(--b-band-ramp);
+  --b-band-solid: #0D6A65;
+}
+html[data-nv-light="night"] .app-shell[data-employee-mobile] {
+  --b-band-ramp: linear-gradient(160deg, #0A4A47 0%, #073B39 50%, #04292A 100%);
+  --b-band-glow: radial-gradient(320px circle at 100% 0%, rgb(127 224 214 / 0.26) 0%, transparent 100%);
+  --b-band: var(--b-band-glow), var(--b-band-ramp);
+  --b-band-solid: #0A4A47;
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  html[data-nv-light] .app-shell[data-employee-mobile] { --b-band: var(--b-band-ramp); }
+}
+/* Desktop and tablet: the band is a border-image, which takes one image, so it carries the ramp's colours without the glow. */
+@media (min-width: 768px) {
+  html[data-nv-light="morning"] .app-shell[data-employee-mobile] { --nvd-teal: #0D6A65; --nvd-band: linear-gradient(180deg, #0D6A65 0, #0D6A65 236px, #07524E 100%); }
+  html[data-nv-light="night"] .app-shell[data-employee-mobile] { --nvd-teal: #0A4A47; --nvd-band: linear-gradient(180deg, #0A4A47 0, #0A4A47 236px, #04292A 100%); }
+}

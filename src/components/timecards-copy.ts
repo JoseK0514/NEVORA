@@ -1506,6 +1506,11 @@ const en = {
   headingManager: 'Review hours and close each pay period.', headingEmployee: 'Your hours, breaks and approvals.',
   anotherApprovesRow: 'Another authorized reviewer approves this one', anotherApprovesCard: 'Another authorized reviewer approves your timecard.',
   ownerApprovesRow: 'An Owner approves this one', ownerApprovesCard: 'An Owner approves your timecard.',
+  // Owner's own time changes (Codex contract, Dec 8, 2026): an Owner approves their own timecard; finalizing it stays with
+  // another authorized reviewer.
+  approveYourTimecard: 'Approve your timecard', fixYourTime: 'Fix your time', ownChange: 'Own change', yourCardApproved: 'Your timecard is approved',
+  ownFinalizesRow: 'Another authorized reviewer finalizes this one',
+  ownFinalizesCard: 'You approved your timecard. Another authorized reviewer finalizes it.',
   namesApproveRow: (names: string[]) => `${names.join(' or ')} approves this one`,
   namesApproveCard: (names: string[]) => `${names.join(' or ')} approves your timecard.`,
 };
@@ -1728,6 +1733,9 @@ const es: typeof en = {
   headingManager: 'Revisa las horas y cierra cada período de pago.', headingEmployee: 'Tus horas, descansos y aprobaciones.',
   anotherApprovesRow: approvedTimecardsOwn.es.anotherManagerApprovesThisOne, anotherApprovesCard: copy.es.anotherManagerApprovesYourOwnTimecard,
   ownerApprovesRow: approvedTimecardsOwn.es.anOwnerApprovesThisOne, ownerApprovesCard: approvedTimecardsOwn.es.anOwnerApprovesYourTimecard,
+  approveYourTimecard: 'Aprobar tu tarjeta de tiempo', fixYourTime: 'Corregir tu tiempo', ownChange: 'Cambio propio', yourCardApproved: 'Tu tarjeta de tiempo está aprobada',
+  ownFinalizesRow: 'Otra persona autorizada finaliza esta',
+  ownFinalizesCard: 'Aprobaste tu tarjeta de tiempo. Otra persona autorizada la finaliza.',
   namesApproveRow: (names: string[]) => formatPortalCopy(approvedTimecardsOwn.es.firstApprovesThisOne, { first: names.join(' o ') }),
   namesApproveCard: (names: string[]) => formatPortalCopy(approvedTimecardsOwn.es.namesApprovesYourTimecard, { names: names.join(' o ') }),
 };

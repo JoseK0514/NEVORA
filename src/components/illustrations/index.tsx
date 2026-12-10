@@ -1,54 +1,34 @@
-import type { ReactElement } from "react";
+import type {ReactNode} from "react";
+import "./moment.css";
 
-/** NEVORA spot illustrations: one-weight line drawings on a soft wash disc.
- * Strokes use currentColor (the accent, set by CSS) and fills use the accent
- * wash, so a company brand colour carries through without new artwork.
- * Decorative only: the surrounding title and copy carry the meaning. */
-export type IllustrationName = "empty-schedule" | "all-caught-up" | "payday" | "open-shift" | "offline" | "setup-checklist";
+/* NEVORA's spot drawings (Jose adopted the set Dec 7, 2026; docs/design/illustrations/brief.md). They replace the six thin
+ * line drawings the web had. One ink line, a soft wash and a speckle, the accent as currentColor so a company's colour
+ * carries through. Each drawing is its own module in ./art, so a page ships only the one it shows.
+ *
+ * The rules are the iPhone's: one drawing per screen at most; never on Home or on a screen where people do their work
+ * (a list with items in it); never a success drawing before the server confirms; never on loading or errors. Decorative:
+ * the title beside it says what's true, so the drawing is hidden from screen readers. Under prefers-contrast: more the
+ * wash and speckle go (the hc version); at 200% text it shrinks to 96px; it fades and rises 8px once, never under
+ * reduced motion (moment.css). */
 
-const line = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-const wash = "var(--g-accent-wash, #E7F3F2)";
+export type DrawingArt = {readonly name: string; readonly markup: string};
 
-const art: Record<IllustrationName, ReactElement> = {
-  "empty-schedule": <>
-    <rect x="34" y="30" width="52" height="46" rx="8" {...line} fill="#FFFFFF" />
-    <path d="M34 44h52M46 24v12M74 24v12" {...line} />
-    <path d="M46 56h8M66 56h8M46 66h8" {...line} opacity=".45" />
-    <circle cx="70" cy="66" r="4" fill="currentColor" />
-  </>,
-  "all-caught-up": <>
-    <path d="M38 34h44v40a6 6 0 0 1-6 6H44a6 6 0 0 1-6-6z" {...line} fill="#FFFFFF" />
-    <path d="M38 34l8-10h28l8 10" {...line} />
-    <path d="M49 56l8 8 15-16" {...line} />
-  </>,
-  payday: <>
-    <rect x="28" y="36" width="64" height="40" rx="8" {...line} fill="#FFFFFF" />
-    <circle cx="60" cy="56" r="9" {...line} />
-    <path d="M36 46h6M78 66h6" {...line} opacity=".45" />
-    <path d="M84 22l2.5 5.5L92 30l-5.5 2.5L84 38l-2.5-5.5L76 30l5.5-2.5z" fill="currentColor" />
-  </>,
-  "open-shift": <>
-    <rect x="30" y="34" width="50" height="40" rx="8" {...line} fill="#FFFFFF" strokeDasharray="6 6" />
-    <circle cx="80" cy="34" r="12" {...line} fill="#FFFFFF" />
-    <path d="M80 28v12M74 34h12" {...line} />
-    <path d="M40 50h20M40 60h12" {...line} opacity=".45" />
-  </>,
-  offline: <>
-    <path d="M34 50a36 36 0 0 1 52 0M42 59a24 24 0 0 1 36 0M50 68a12 12 0 0 1 20 0" {...line} />
-    <circle cx="60" cy="78" r="3.5" fill="currentColor" />
-    <path d="M38 30l44 52" {...line} />
-  </>,
-  "setup-checklist": <>
-    <rect x="38" y="24" width="44" height="58" rx="8" {...line} fill="#FFFFFF" />
-    <path d="M46 40l4 4 7-8M46 56l4 4 7-8" {...line} />
-    <path d="M62 40h12M62 56h12M62 70h12" {...line} opacity=".45" />
-    <rect x="46" y="66" width="8" height="8" rx="2" {...line} />
-  </>,
-};
+/** The drawing alone. Its markup is the repository's own SVG (./art), never user content. */
+export function Drawing({art, className}: {art: DrawingArt; className?: string}) {
+  return <svg className={className ? `nv-drawing ${className}` : "nv-drawing"} data-drawing={art.name} viewBox="0 0 240 200"
+    aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{__html: art.markup}} />;
+}
 
-export function Illustration({ name, size = 120, className = "" }: { name: IllustrationName; size?: number; className?: string }) {
-  return <svg className={`nevora-illustration ${className}`.trim()} data-illustration={name} width={size} height={size * 0.85} viewBox="0 0 120 102" aria-hidden="true" focusable="false">
-    <circle cx="60" cy="53" r="46" fill={wash} />
-    {art[name]}
-  </svg>;
+/** A calm, full-panel moment: the drawing, a title, one sentence and at most one action. `as` picks the title's element
+ * so it fits the page's heading order; `status` announces it when it replaces content that was there. */
+export function Moment({art, title, children, action, as: Title = "h2", status, id, className}: {
+  art: DrawingArt; title: ReactNode; children?: ReactNode; action?: ReactNode;
+  as?: "h2" | "h3" | "p"; status?: boolean; id?: string; className?: string;
+}) {
+  return <div className={className ? `nv-moment ${className}` : "nv-moment"} id={id} role={status ? "status" : undefined} data-moment={art.name}>
+    <Drawing art={art} />
+    <Title className="nv-moment__t">{title}</Title>
+    {children ? <p className="nv-moment__l">{children}</p> : null}
+    {action ? <div className="nv-moment__a">{action}</div> : null}
+  </div>;
 }

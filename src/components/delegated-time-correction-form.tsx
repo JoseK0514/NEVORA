@@ -13,7 +13,7 @@ import {CorrectionComparison} from './time-correction-context';
 import styles from './management-close-form.module.css';
 import selectedStyles from './delegated-selected-shift.module.css';
 import {timeZoneLabel} from '@/lib/time-zone-label';
-import {BBusyLabel} from './owner-b/b-kit';
+import {BBusyLabel,BDoneMark} from './owner-b/b-kit';
 import {momentsCopy} from './owner-b/moments-copy';
 import {WarningCircleIcon} from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
@@ -21,8 +21,11 @@ import {DELEGATED_TIME_CORRECTION_COPY} from './delegated-time-correction-copy';
 const foreground=()=>document.visibilityState!=='hidden'&&navigator.onLine;
 export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recoveryScope,period,assignmentId,viewerIsOwner=false,returnHref='/app/timecards',fromTimeExports=false}:{viewerIsOwner?:boolean;returnHref?:string;fromTimeExports?:boolean;employeeId:string;actorId:string;authority:string;recoveryScope:string;period?:Period;assignmentId?:string}){
  const lang=usePortalLang(),M=momentsCopy(lang),t=DELEGATED_TIME_CORRECTION_COPY[lang],failures=t.failures;
+ // Owner's own time changes (Dec 8, 2026): an Owner fixing their own hours decides it, so it needs no other reviewer and
+ // is approved as it's saved.
+ const own=viewerIsOwner&&employeeId===actorId;
  const id=useId(),journal=delegatedJournalKey(typeof window==='undefined'?'':window.location.origin,recoveryScope,actorId,employeeId);
- const [attempt,setAttempt]=useState(()=>pendingDelegated(journal)),[view,setView]=useState<DelegatedTimeCorrections|null>(null),[choice,setChoice]=useState(''),[location,setLocation]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[phase,setPhase]=useState<'idle'|'saving'|'unknown'|'saved'>(attempt?'unknown':'idle'),[message,setMessage]=useState(''),[receipt,setReceipt]=useState<string|null>(null);
+ const [attempt,setAttempt]=useState(()=>pendingDelegated(journal)),[view,setView]=useState<DelegatedTimeCorrections|null>(null),[choice,setChoice]=useState(''),[location,setLocation]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[phase,setPhase]=useState<'idle'|'saving'|'unknown'|'saved'|'applied'>(attempt?'unknown':'idle'),[message,setMessage]=useState(''),[receipt,setReceipt]=useState<string|null>(null);
  // Review B #17: the field at fault says what is wrong, under it (client-side only: nothing is sent while it shows).
  const [endError,setEndError]=useState(false);
  const pending=useRef(attempt),current=useRef(view),epoch=useRef(0),sending=useRef(false),post=useRef<AbortController|null>(null),controller=useRef<ReturnType<typeof createPrivateSnapshotController<DelegatedTimeCorrections>>|null>(null);
@@ -58,7 +61,7 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
  const hasNoReviewer = choice === 'missing' && !!missingSite && review?.status === 'ready'
   && review.scope === 'new_missing_entry' && !review.independentlyReviewableLocationIds.includes(missingSite);
  const noWorkspaceReviewer = review?.status === 'ready' && review.hasOtherReviewerInWorkspace === false;
- const needsReviewer = (hasNoReviewer || noWorkspaceReviewer) && !shift?.blocked;
+ const needsReviewer = !own && (hasNoReviewer || noWorkspaceReviewer) && !shift?.blocked;
  const hasPendingRequest = ready?.requests.some(request =>
   request.status === 'PENDING' && (!missingSite || request.locationId === missingSite)
  );
@@ -72,9 +75,10 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
    catch{if(start&&end&&end<=start){setEndError(true);setMessage('');}else setMessage(t.chooseValid);return;}
    rememberDelegated(journal,command);pending.current=command;setAttempt(command);
   }
-  const own=++epoch.current,original=command,abort=new AbortController();post.current=abort;sending.current=true;setPhase('saving');setMessage(t.sending);const timeout=setTimeout(()=>abort.abort(),20000);
+  const own=++epoch.current,original=command,abort=new AbortController();post.current=abort;sending.current=true;setPhase('saving');setMessage(own?t.savingFix:t.sending);const timeout=setTimeout(()=>abort.abort(),20000);
   try{
    const result=await submitDelegatedTimeCorrection(employeeId,original,actorId,authority,abort.signal);if(own!==epoch.current||!foreground())return;
+   if(result.state==='approved'&&own){forgetDelegated(journal,original.operationId);pending.current=null;setAttempt(null);setPhase('applied');setReceipt(result.requestId);setReason('');setConfirmed(false);setMessage('');window.dispatchEvent(new Event('nevora:time-correction-changed'));return;}
    if(result.state==='pending'){forgetDelegated(journal,original.operationId);pending.current=null;setAttempt(null);setPhase('saved');setReceipt(result.requestId);setReason('');setConfirmed(false);setMessage('');window.dispatchEvent(new Event('nevora:time-correction-changed'));return;}
    if(result.state==='blocked'||result.state==='conflict'||result.state==='invalid'){forgetDelegated(journal,original.operationId);pending.current=null;setAttempt(null);setPhase('idle');setConfirmed(false);setMessage(result.state==='blocked'?(failures[result.reason]??t.reviewTimecard):result.state==='conflict'?t.conflict:t.checkTimes);controller.current?.refresh();return;}
    if(result.state==='unavailable'&&result.httpStatus){current.current=null;setView(null);setReason('');setStart('');setEnd('');setConfirmed(false);controller.current?.pause();}
@@ -85,6 +89,11 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
  const first=ready?.employeeName.trim().split(/\s+/)[0]??'';
  // Review B #18: a sent request replaces the form. It is not approved, so it carries no done mark: the title, who reviews
  // it, and the one step on.
+ // The Owner's own fix is already on their timecard: the done mark, what changed, and the way back to it.
+ if(phase==='applied'&&ready)return <section className={styles.form+' c-dcorr'} aria-label={t.sectionLabel}>
+  <div className="c-dcorr__sent" role="status"><BDoneMark/><h2 className="c-dcorr__t">{t.ownSaved}</h2><p className="c-dcorr__s">{t.ownSavedLine}</p>
+   <Link className="c-btn c-btn--md" href={returnHref}>{t.backToTimecard}</Link></div>
+ </section>;
  if(phase==='saved'&&ready)return <section className={styles.form+' c-dcorr'} aria-label={t.sectionLabel}>
   <div className="c-dcorr__sent" role="status"><h2 className="c-dcorr__t">{M.delegatedSent}</h2><p className="c-dcorr__s">{M.delegatedSentLine(first)}</p>
    {viewerIsOwner
@@ -95,8 +104,8 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
   {!ready?view?.state==='unavailable'?<p role="status">{t.unavailable}</p>
    // Review B #19: while the current information is read, the card holds the form's shape (the kit's placeholder bars).
    :<div className="c-dcorr__load" data-b-load="" role="status"><span className="b-sr">{M.loading}</span>{[0,1,2].map(row=><span key={row} className="c-dcorr__loadrow" aria-hidden="true"><span className="b-skel b-skel--short"/><span className="b-skel c-dcorr__loadfield"/></span>)}</div>:<>
-   <p className="c-dcorr__intro">{t.correctingFor} <strong>{ready.employeeName}</strong>{t.inZone(lang === 'es' ? timeZoneLabel(ready.timeZone).replace(/ time$/, '') : timeZoneLabel(ready.timeZone))}</p>
-   {!shift?.blocked && !needsReviewer && !attempt ? <p id={id+'-reviewer'} className="c-dcorr__s">{t.reviewer}</p> : null}
+   <p className="c-dcorr__intro">{own?t.fixingYours:<>{t.correctingFor} <strong>{ready.employeeName}</strong></>}{t.inZone(lang === 'es' ? timeZoneLabel(ready.timeZone).replace(/ time$/, '') : timeZoneLabel(ready.timeZone))}</p>
+   {!shift?.blocked && !needsReviewer && !attempt ? <p id={id+'-reviewer'} className="c-dcorr__s">{own?t.ownSaves:t.reviewer}</p> : null}
    {shift?<div className={selectedStyles.context}><p><strong>{t.shiftDate(shift.date)}</strong><span>{ready.locations.find(l=>l.id===shift.locationId)?.name}</span></p><p>{t.actualHours}</p></div>:null}
    {shift?.blocked&&!attempt?<p role="status">{shift.blocked==='finalized'?failures.finalized_period:t.pendingShift} {shift.requestId&&viewerIsOwner?<Link href={'/app/timecards/corrections#correction-'+shift.requestId}>{M.seeCorrections}</Link>:null}</p>:null}
    {phase==='saved'?null:attempt?<><p>{t.originalUnconfirmed}</p><p>{attempt.reason}</p></>:<form className={styles.form} onSubmit={send}>
@@ -133,7 +142,7 @@ export function DelegatedTimeCorrectionForm({employeeId,actorId,authority,recove
      </>}
     </fieldset>
     {message&&phase!=='saving'?<p className="c-field__error" role="status"><WarningCircleIcon weight="fill" aria-hidden="true"/>{message}</p>:null}
-    {!needsReviewer && <button className="c-btn c-btn--full" type="submit" aria-busy={phase==='saving'||undefined} disabled={phase==='saving'||!!shift?.blocked||!confirmed||!choice||!start.split('T')[1]||!end.split('T')[1]||!reason.trim()}><BBusyLabel busy={phase==='saving'}>{t.send}</BBusyLabel></button>}
+    {!needsReviewer && <button className="c-btn c-btn--full" type="submit" aria-busy={phase==='saving'||undefined} disabled={phase==='saving'||!!shift?.blocked||!confirmed||!choice||!start.split('T')[1]||!end.split('T')[1]||!reason.trim()}><BBusyLabel busy={phase==='saving'}>{own?t.saveFix:t.send}</BBusyLabel></button>}
    </form>}
   </>}
   {message&&(phase==='saving'||!ready||!!attempt)?<p role="status" className={phase==='saving'?'c-sr':undefined}>{message}</p>:null}

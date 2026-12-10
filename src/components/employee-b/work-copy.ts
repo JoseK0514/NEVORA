@@ -113,6 +113,8 @@ const words = {
     openToPickUp: (count: number) => `${count} ${count === 1 ? 'shift offered by a coworker' : 'shifts offered by coworkers'}`,
     done: 'Done', scheduleUnavailable: 'Schedule unavailable', scheduleUnavailableSr: 'Schedule unavailable. ',
     couldntLoadSchedule: 'We couldn’t load your schedule.', toLoadSchedule: ' to load your schedule', wholeWeek: 'Whole week',
+    // Web catch-up, gap 3 (Dec 9, 2026): a published week with no shifts, with its spot drawing.
+    emptyWeekTitle: 'No shifts this week', emptyWeekLine: 'New shifts show up here when they’re published.',
     couldntCheckOpen: 'We couldn’t check open shifts right now.', openShiftRequests: 'Open shift requests',
     youCanPickUp: 'Coworker offers', waiting: 'Waiting', nextWeekTag: 'Next week', view: 'View', pickUp: 'Pick up',
     whyNotAvailable: 'Why other shifts aren’t available',
@@ -203,6 +205,7 @@ const words = {
     openToPickUp: (count: number) => `${count} ${count === 1 ? 'turno ofrecido por un compañero' : 'turnos ofrecidos por compañeros'}`,
     done: 'Listo', scheduleUnavailable: 'Horario no disponible', scheduleUnavailableSr: 'Horario no disponible. ',
     couldntLoadSchedule: 'No pudimos cargar tu horario.', toLoadSchedule: ' para cargar tu horario', wholeWeek: 'Toda la semana',
+    emptyWeekTitle: 'No tienes turnos esta semana', emptyWeekLine: 'Los turnos nuevos aparecen aquí cuando se publican.',
     couldntCheckOpen: 'No pudimos verificar los turnos disponibles ahora.', openShiftRequests: 'Abrir cambios de turno',
     youCanPickUp: 'Turnos que ofrecen tus compañeros', waiting: 'En espera', nextWeekTag: 'Próxima semana', view: 'Ver', pickUp: 'Tomar',
     whyNotAvailable: 'Por qué no hay otros turnos disponibles',

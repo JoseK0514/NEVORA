@@ -12,7 +12,8 @@ import {BButtonLink, BCard, BChip, BHero, BIcon, BList, BRow, BScreen, BStack} f
 import {BDoneArrival} from '../owner-b/b-arrival';
 import {BCardNote, BDay, Dotted, Range} from './parts';
 import {accountToolFromSchedule} from '@/lib/employee-account-tool-navigation';
-import {ExchangeHeroB, OpenShiftsEmptyB} from './requests-b';
+import {BEmpty, ExchangeHeroB, OpenShiftsEmptyB} from './requests-b';
+import {emptyWeek as emptyWeekArt} from '../illustrations/art/empty-week';
 import {PostedShiftsLink} from './posted-shifts-link';
 import {workCopy} from './work-copy';
 import type {FormatLang} from './es-format';
@@ -46,6 +47,8 @@ export type ScheduleBProps = {
   open: {postedHref?: string; requestsHref?: string; coworker: {title: string; detail: string; href: string} | null} | null;
   unavailable: {retryHref: string} | null;
   list: {label: string; wholeWeekHref: string | null; rows: ReactNode; empty: string | null;
+    /** Web catch-up, gap 3: the published week has no shift at all (the empty-week moment, not a one-line status). */
+    emptyWeek?: boolean;
     /** Phase 4 (EM-013): on desktop the card beside "This week" shows one day (today, else the week's first shift day)
      * instead of repeating the days of the week card above it. Its rows are the ones whose day lead carries `pick`. */
     wide?: {title: string; meta?: string | null; empty: string | null} | null};
@@ -174,7 +177,8 @@ export function ScheduleB(props: ScheduleBProps) {
         <div className="b-card__h"><h2 id="b-my-agenda-h">{list.wide ? <><span className="es-narrow">{list.label}</span><span className="es-wide">{list.wide.title}</span></> : list.label}</h2>
           {list.wholeWeekHref ? <Link className="b-card__a" href={list.wholeWeekHref}>{t.wholeWeek}</Link>
             : <>{leadNote ? <span className={list.wide ? 'b-card__meta es-narrow' : 'b-card__meta'}>{leadNote}</span> : null}{list.wide?.meta ? <span className="b-card__meta es-wide">{list.wide.meta}</span> : null}</>}</div>
-        {list.empty ? <p className="b-state es-empty">{list.empty}</p> : <BList>{list.rows}</BList>}
+        {list.empty && list.emptyWeek ? <BEmpty art={emptyWeekArt} icon={null} title={t.emptyWeekTitle} sub={t.emptyWeekLine}/>
+          : list.empty ? <p className="b-state es-empty">{list.empty}</p> : <BList>{list.rows}</BList>}
         {list.wide?.empty && !list.empty ? <p className="b-state es-empty es-wide">{list.wide.empty}</p> : null}
         {/* Phase 4 (EM-018): on a phone the publication note is this card's footer (from tablets up the week card carries it). */}
         {unpublished ? <p className={weekCard ? 'eb-cardnote eb-phone' : 'eb-cardnote'}>{unpublished}</p> : null}

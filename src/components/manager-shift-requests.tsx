@@ -1,3 +1,4 @@
+import { allCaughtUp } from "@/components/illustrations/art/all-caught-up";
 import {shiftAvailabilityNotice} from './shift-availability-copy';
 import {ScopedReadFrame} from '@/components/company-access/scoped-read-frame';
 import {withOperationalCompany} from '@/lib/company-access/operational-scope.server';
@@ -278,7 +279,7 @@ export async function ManagerShiftRequests({ tab, error, requestId, timeZone, la
             outcome={{ completed: { tone: "done", title: t.calloutApproved, line: t.calloutApprovedLine }, closed: { tone: "closed", icon: <UserMinusIcon weight="bold" />, title: t.calloutDeclined, line: t.keepsShift(callout.employeeName) } }} />
         </li>;
       })}
-    </ul></CorpCard> : <CorpCard ariaLabel={c.waitingCard}><BState kind="empty" title={c.caughtUp} line={c.caughtUpLine} /></CorpCard>) : null}
+    </ul></CorpCard> : <CorpCard ariaLabel={c.waitingCard}><BState kind="empty" art={allCaughtUp} title={c.caughtUp} line={c.caughtUpLine} /></CorpCard>) : null}
 
     {selected.id === "coverage" ? (liveCoverage.length ? <CorpCard ariaLabel={c.coverageCard}><ul className="c-shreq__list">
       {liveCoverage.map(exchange => <li className="c-shreq__item" key={exchange.id} data-selected={requestId === exchange.id ? "true" : undefined}>

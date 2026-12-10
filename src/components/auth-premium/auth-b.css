@@ -1023,3 +1023,12 @@
     transition: background-color var(--b-dur-hover) var(--b-ease-out), transform var(--b-dur-press) var(--b-ease-out);
   }
 }
+/* Web catch-up, gap 4 (Dec 9, 2026): Remember me under the password, the iPhone's switch row. The label and its line
+ * on the left, the 51x31 switch on the right (its hit area is 49px tall, quiet.css); the row is at least 48px. */
+:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember { min-height: 48px; padding: 0; gap: var(--b-space-12); margin: var(--b-space-16) 0 0; cursor: pointer; }
+/* The row keeps the fields' rhythm: 16px on phones, 20px from 1024px as the field rule above (`.q-fl + .q-fl`). */
+@media (min-width: 1024px) { :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember { margin-top: var(--b-space-20); } }
+:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember .q-rt b { font-size: var(--b-fs-body); line-height: var(--b-lh-body); font-weight: 500; color: var(--b-ink); }
+:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember .q-rt i { margin-top: 2px; font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); letter-spacing: 0; color: var(--b-grey); }
+:is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember .q-tog:focus-visible { outline: var(--b-focus-width, 2px) solid var(--b-focus, #0B6E69); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember .q-tog, :is(#q-root, html) :is(#q-root, body) main.q-page.q-auth.q-auth .q-auth__remember .q-tog::after { transition: none; } }

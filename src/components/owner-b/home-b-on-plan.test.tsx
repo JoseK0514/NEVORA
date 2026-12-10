@@ -39,45 +39,66 @@ describe("the band's Clocked in figure (finding 2)", () => {
     expect(onShiftNow(matched, NOW)).toEqual({ onShift: 3, clockedIn: 3 });
     expect(onShiftNow(day, "2026-10-31T05:00:00Z")).toEqual({ onShift: 0, clockedIn: 0 });
   });
-  it("reads “2 of 3 on shift now”, never out of everyone scheduled today", () => {
-    const out = html();
-    expect(out).toContain('<span class="b-live__v">2<small> <span class="b-home-of">of 3 on shift now</span></small></span>');
-    expect(out).not.toContain("<small>/5</small>");
-    expect(html({ lang: "es" })).toContain('<span class="b-home-of">de 3 con turno ahora</span>');
-  });
-  it.each([
-    { locationId: "west", clockInAt: "2026-10-30T17:02:00Z" },
-    { locationId: "main", clockInAt: "2026-10-29T17:02:00Z" },
-  ])("does not count a monitor punch on the shift when Today has not matched it (%p)", (punch) => {
-    const raw = monitor(["a", "b", "c"]) as Extract<ClockMonitor, { state: "ready" }>;
-    const open = { ...raw, employees: raw.employees.map(person => person.employeeId === "c" ? { ...person, ...punch } : person) };
-    expect(html({ monitor: open })).toContain('<span class="b-live__v">2<small> <span class="b-home-of">of 3 on shift now</span></small></span>');
-  });
-  it("says only who is on the clock when nobody's shift is running", () => {
-    const out = html({ today: today([shift("a", "clocked_in", "2026-10-30T11:00:00Z", "2026-10-30T15:00:00Z")]), monitor: monitor(["a"]) });
-    expect(out).toContain('<span class="b-live__v">1</span>');
-    expect(out).not.toContain("b-home-of");
+  it("leaves Clocked in to the Today card, so the band doesn't say it twice (web catch-up, plan D3)", () => {
+    const band = html().split('<div class="b-stack')[0];
+    expect(band).not.toContain("b-home-of");
+    expect(band).not.toMatch(/>Clocked in</);
+    expect(band).toContain("Not clocked in");
+    expect(band).toContain("Open shifts");
   });
 });
 
 describe("the Today card (finding 2)", () => {
   const card = (out: string) => out.slice(out.indexOf('id="b-home-on"'), out.indexOf("</section>", out.indexOf('id="b-home-on"')));
-  it("leads with the people, late and not clocked in first, then the plan without Peak", () => {
-    const today = card(html({ value: null, connection: "unavailable" }));
-    expect(today.indexOf('aria-label="On now"')).toBeGreaterThan(-1);
-    expect(today.indexOf('aria-label="On now"')).toBeLessThan(today.indexOf('class="b-tdy"'));
-    const names = [...today.matchAll(/<span class="b-row__tt">([^<]+)<\/span>/g)].map(match => match[1]);
-    expect(names).toEqual(["Elena Santos", "Person c", "Person a"]);
-    expect(today).not.toMatch(/Peak|Máximo/);
-    expect(today).toContain("People scheduled, two hours per bar");
+  // Review (Dec 9, 2026): never a row of zeros, and no fact twice.
+  it("says people on the clock with no shifts today in words, not as 0 / 0", () => {
+    const quiet = card(html({ today: today([]), monitor: monitor(["x"]) }));
+    expect(quiet).toContain('<p class="ow-today__qt">No shifts today</p><p class="ow-today__ql">1 person is clocked in without a shift today.</p>');
+    expect(quiet).not.toContain("ow-today__n");
+    expect(quiet).toContain(">Open the schedule<");
   });
-  it("draws two-hour bars, each named by its two hours", () => {
+  it("leaves out of its alert whoever Things to do already lists as not clocked in", () => {
+    const listed = needsYou([], "2026-10-30", [day[3]]);
+    expect(listed.noClockIn.map(shift => shift.id)).toEqual(["c"]);
+    const out = card(html({ value: listed }));
+    expect(out).not.toContain("Person c isn’t in yet");
+    expect(out).toContain("ow-today__alert");
+  });
+  // Web catch-up, gap 2 (Dec 9, 2026; Jose's Owner Home v2): the green card, the iPhone's words and order.
+  it("says the verdict, the faces in the iPhone's order and the one person worth a look", () => {
     const today = card(html());
-    const bars = today.match(/<button type="button" class="staff-hour"[^>]*>/g) ?? [];
-    // 7 AM to 11 PM is sixteen hours, eight bars.
-    expect(bars).toHaveLength(8);
-    expect(today).toContain('aria-label="3:00 PM – 5:00 PM · Now · 3 People"');
-    expect(today).toContain('aria-label="7:00 AM – 9:00 AM · 1 Person"');
+    expect(html()).toContain('<section class="b-card b-feature" id="b-home-on" aria-labelledby="b-home-on-h">');
+    expect(today).toContain('<span class="ow-today__n"><b>2</b><span>\u2009/\u20095</span></span>');
+    expect(today).toContain('<span class="ow-today__next">Next starts at 5:00\u202fPM</span>');
+    const faces = [...today.matchAll(/<span class="ow-face" data-state="(\w+)">(\w+)<\/span>/g)].map(match => `${match[2]}:${match[1]}`);
+    expect(faces).toEqual(["PC:attention", "ES:attention", "PA:on", "PN:ahead"]);
+    expect(today).toContain('aria-label="2 of 5 clocked in. Next starts at 5:00\u202fPM. Person c, Not in yet. Elena Santos, Late. Person a, Working. Person n, starts at 5:00\u202fPM. Opens today on Schedule."');
+    expect(today).toContain('<span class="ow-today__pt">Person c isn’t in yet</span><span class="ow-today__pl">Shift started 1:00\u202fPM · Condado · 1 more needs a look</span>');
+    expect(today).toContain('href="/app/schedule?week=2026-10-26&amp;day=2026-10-30"');
+    expect(today).toContain(">See today on Schedule<");
+    expect(today).not.toMatch(/staff-hour|Peak|Máximo/);
+  });
+  it("says it in Spanish, and counts people on the clock with no shift in words", () => {
+    const es = card(html({ lang: "es", today: today(day, { counts: { scheduled: 5, clockedIn: 3, late: 1, notClockedIn: 1 } }) }));
+    expect(es).toContain(">Hoy</h2>");
+    expect(es).toContain('<span class="ow-today__l">en turno</span>');
+    expect(es).toContain("Person c no ha llegado");
+    expect(es).toContain("1 más necesita atención");
+    expect(es).toContain('<p class="ow-today__extra">1 persona más ponchó entrada hoy sin tener turno.</p>');
+    expect(es).toContain(">Ver hoy en Horario<");
+    expect(es).toContain('<span class="b-feature__live"><span class="b-feature__dot" aria-hidden="true"></span>Ahora</span>');
+  });
+  it("says a quiet day plainly, keeps its place when Today fails, and shows its shape while loading", () => {
+    const quiet = card(html({ today: today([]), monitor: monitor([]), week: { role: "MANAGER", firstName: "Alex", days: [{ date: "2026-10-31", weekday: "Sat", shiftCount: 2 }], people: 0, scheduledHours: 0 } }));
+    expect(quiet).toContain('<p class="ow-today__qt">No shifts today</p><p class="ow-today__ql">Next shifts: Saturday, October 31</p>');
+    expect(quiet).toContain(">Open the schedule<");
+    expect(card(html({ today: today([]), monitor: monitor([]) }))).toContain("Shifts you publish show up here, with who’s in and who’s late.");
+    const failed = card(html({ today: { state: "unavailable", reason: "read_failed" } }));
+    expect(failed).toContain('<p class="ow-today__qt">Today didn’t load.</p>');
+    expect(failed).toContain(">Try again</button>");
+    expect(card(html({ today: { state: "unavailable", reason: "read_failed" }, offline: true }))).toContain("You’re offline. Today didn’t load.");
+    const loading = html({ value: null, connection: "loading" });
+    expect(loading).toContain('<section class="b-card b-feature" id="b-home-on" aria-label="Loading Today" aria-busy="true">');
   });
   it("groups the day in stretches of two hours from the first start", () => {
     const blocks = dayHours(day, NOW, 2)!;
@@ -115,9 +136,9 @@ describe("Things to do and the phone order (finding 3)", () => {
     expect(needs(html({ value: needsYou(["1", "2", "3"].map(request), "2026-10-30") }))).not.toContain("b-needs-more");
     expect(needs(html({ lang: "es", value: needsYou(["1", "2", "3", "4"].map(request), "2026-10-30") }))).toContain('aria-label="Ver 1 más en Pendientes">Ver 1 más</a>');
   });
-  it("puts Today straight under Things to do, then the shortcuts", () => {
+  it("leads with Today, then Things to do, then the shortcuts (web catch-up: the feature card leads)", () => {
     const out = html();
-    expect(out.indexOf('id="b-home-needs"')).toBeLessThan(out.indexOf('id="b-home-on"'));
+    expect(out.indexOf('id="b-home-on"')).toBeLessThan(out.indexOf('id="b-home-needs"'));
     expect(out.indexOf('id="b-home-on"')).toBeLessThan(out.indexOf("b-qa--stack"));
   });
   it("keeps setup first until the first schedule is published, then after Today and the shortcuts", () => {
@@ -127,9 +148,9 @@ describe("Things to do and the phone order (finding 3)", () => {
     const before = html({ week: owner, value: work, setupCard: true, setup: <section>Setup card</section>, today: today(day, { setupProgress: setupProgress(false) }) });
     expect(before.indexOf("Setup card")).toBeLessThan(before.indexOf('id="b-home-needs"'));
     const after = html({ week: owner, value: work, setupCard: true, setup: <section>Setup card</section>, today: today(day, { setupProgress: setupProgress(true) }) });
-    // The daily Owner's Today is the right column on desktop; on a phone the third wrapper follows it.
-    expect(after).toMatch(/id="b-home-needs"[\s\S]*class="b-home-col b-home-col--b"><section class="b-card" id="b-home-on"[\s\S]*<div class="b-home-col b-home-col--c"><nav class="b-qa b-qa--stack"[\s\S]*Setup card/);
-    // A Manager's Home has no third wrapper.
+    // Review (Dec 9): a daily Owner's Today leads one column in reading order (no right column, nothing reordered).
+    expect(after).toMatch(/class="b-home-col b-home-col--a">[\s\S]*id="b-home-on"[\s\S]*id="b-home-needs"[\s\S]*<nav class="b-qa b-qa--stack"[\s\S]*Setup card/);
+    expect(after).not.toContain("b-home-col--b");
     expect(html()).not.toContain("b-home-col--c");
   });
 });

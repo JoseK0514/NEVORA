@@ -1,0 +1,19 @@
+/* The spot drawings and the full-panel moment (index.tsx). Light only. 160px wide; 96px at 200% text so the title and
+ * the action stay on the first screen; 128px on phones under 360px. */
+.nv-drawing { display: block; width: 160px; max-width: 100%; height: auto; aspect-ratio: 240 / 200; flex: none;
+  color: var(--g-accent, var(--b-teal, #0B6E69)); }
+@media (max-width: 359px) { .nv-drawing { width: 128px; } }
+html[data-text-step="200"] .nv-drawing { width: 96px; }
+/* Increased contrast: no wash, no speckle (the svg/hc/ version). */
+@media (prefers-contrast: more) { .nv-drawing :is(.wash, .speckle) { display: none; } }
+/* Fade and rise 8px over 400ms, once, as the iPhone's Moment. */
+@media (prefers-reduced-motion: no-preference) {
+  .nv-drawing { animation: nv-drawing-in 400ms var(--b-ease-out, ease-out) both; }
+}
+@keyframes nv-drawing-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.nv-moment { display: flex; flex-direction: column; align-items: center; gap: var(--b-space-8, 8px); padding: var(--b-space-24, 24px) var(--b-inset, 18px) var(--b-space-32, 32px); text-align: center; }
+.nv-moment > .nv-drawing { margin-bottom: var(--b-space-8, 8px); }
+.nv-moment__t { margin: 0; color: var(--b-ink, #111517); font: 700 var(--b-type-title-sm, 1.0625rem/1.375rem) Inter, system-ui, sans-serif; letter-spacing: -0.01em; text-wrap: balance; }
+.nv-moment__l { margin: 0; max-width: 36ch; color: var(--b-grey, #6A7176); font: 400 var(--b-type-body-sm, 0.90625rem/1.25rem) Inter, system-ui, sans-serif; text-wrap: pretty; }
+.nv-moment__a { display: flex; justify-content: center; margin-top: var(--b-space-8, 8px); }

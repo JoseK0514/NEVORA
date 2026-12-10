@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Illustration, type IllustrationName } from "./illustrations";
+import { Drawing, type DrawingArt } from "./illustrations";
 
 /** One empty-state pattern for the portal: a quiet icon tile, a plain-language
  * title, one line of context and at most one next step. Anatomy adapted from the
@@ -9,7 +9,8 @@ import { Illustration, type IllustrationName } from "./illustrations";
  * spot drawing helps; small inline empties keep the icon tile. */
 export function EmptyState({ icon, illustration, title, children, action, status = false, className = "" }: {
   icon?: ReactNode;
-  illustration?: IllustrationName;
+  /** A drawing from ./illustrations/art (Dec 9, 2026: the adopted set). Pages use Moment; this stays for older callers. */
+  illustration?: DrawingArt;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
@@ -17,7 +18,7 @@ export function EmptyState({ icon, illustration, title, children, action, status
   className?: string;
 }) {
   return <div className={`nevora-empty ${className}`.trim()} role={status ? "status" : undefined} data-illustrated={illustration ? "true" : undefined}>
-    {illustration ? <Illustration name={illustration} className="nevora-empty-illustration" />
+    {illustration ? <Drawing art={illustration} className="nevora-empty-illustration" />
       : icon ? <span className="nevora-empty-media" aria-hidden="true">{icon}</span> : null}
     <strong className="nevora-empty-title">{title}</strong>
     {children ? <p className="nevora-empty-description">{children}</p> : null}
