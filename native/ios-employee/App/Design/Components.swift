@@ -247,16 +247,19 @@ struct Note: View {
     let title: Text
     var detail: Text? = nil
     @Environment(\.surfaceInk) private var surface
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HStack(alignment: detail == nil ? .center : .top, spacing: 12) {
+        // At accessibility sizes the mark sits above the words, so long words ("configuración") stay whole, as rows do.
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                      : AnyLayout(HStackLayout(alignment: detail == nil ? .center : .top, spacing: 12))) {
             NoteMark(tone: tone, glyph: glyph)
             VStack(alignment: .leading, spacing: 3) {
                 title.font(NV.Font.bodyStrong).foregroundStyle(surface.ink)
                 if let detail { detail.font(NV.Font.bodySmall).foregroundStyle(surface.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, detail == nil ? 0 : 7)
-            Spacer(minLength: 0)
+            .padding(.top, detail == nil || typeSize.isAccessibilitySize ? 0 : 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .transition(.inPlace)
@@ -273,6 +276,7 @@ struct StatePanel: View {
     var actionTitle: LocalizedStringKey? = nil
     var action: (() async -> Void)? = nil
     @State private var working = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -289,7 +293,7 @@ struct StatePanel: View {
                 }
                 .buttonStyle(SurfaceButtonStyle(compact: true))
                 .disabled(working)
-                .padding(.leading, 48)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 48) // Under the words; the mark sits above them at accessibility sizes.
                 .accessibilityLabel(Text(actionTitle))
             }
         }
@@ -460,5 +464,66 @@ struct FieldHeader: View {
             .foregroundStyle(count > limit ? NV.Color.red : NV.Color.grey)
             .contentTransition(.numericText(value: Double(count))).animation(.snappy(duration: 0.2), value: count)
             .accessibilityLabel(Text("\(count) of \(limit) characters"))
+    }
+}
+
+extension View {
+    /// A multi-line field's hint that wraps. iOS cuts a field's own placeholder to one line ending in "…" at the largest
+    /// text sizes (independent review, Dec 9, 2026). Give the field an empty prompt and keep the hint as its label, which
+    /// VoiceOver reads. The hint keeps its height while text is typed, so the field never shrinks under the person's thumb.
+    func wrappingHint(_ hint: Text, showing: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            hint.foregroundStyle(Color(uiColor: .placeholderText))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .opacity(showing ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            self
+        }
+    }
+}
+
+/// A short choice of two or three: segments at the standard sizes, radio rows at accessibility sizes, where segment
+/// labels stay small and cut off (independent review, Dec 9, 2026). Each row is a button with the selected trait.
+struct SegmentedChoice<Value: Hashable>: View {
+    struct Option { let value: Value; let title: Text }
+    let label: Text
+    @Binding var selection: Value
+    let options: [Option]
+    let id: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                    let selected = option.value == selection
+                    Button { withMotion(Motion.arrive) { selection = option.value } } label: {
+                        HStack(spacing: 14) {
+                            RadioMark(selected: selected)
+                            option.title.font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(minHeight: NV.target).contentShape(Rectangle())
+                    }
+                    .buttonStyle(BareButtonStyle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(selected ? [.isSelected] : [])
+                    .accessibilityIdentifier("\(id).\(index)")
+                    .feedback(.selection, trigger: selected) { _, now in now }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(id)
+        } else {
+            Picker(selection: $selection) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, option in option.title.tag(option.value) }
+            } label: { label }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier(id)
+        }
     }
 }

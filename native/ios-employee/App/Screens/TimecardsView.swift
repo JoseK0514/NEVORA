@@ -569,13 +569,20 @@ struct OwnerFixTimeSheet: View {
     @State private var problem: Problem?
     @State private var lastDraft: OwnerTimeFixDraft?
     @State private var finished = false
+    /// The times the form opened with, to tell an edit from a look.
+    @State private var opened: [Date] = []
+    @State private var discarding = false
     @FocusState private var reasonFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var zone: TimeZone { TimeZone(identifier: timeZone) ?? .current }
+    /// A typed reason or moved times: Close and swipe-down ask first (independent review, Dec 9, 2026).
+    private var dirty: Bool {
+        !finished && !store.fixing && (!reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || opened != [start, end])
+    }
 
     var body: some View {
-        SheetScaffold(title: Text("Fix time"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Fix time"), close: { if dirty { discarding = true } else { dismiss() } }) {
             if finished, store.lastFixApplied {
                 SentPanel(title: "Fix saved", detail: "Your timecard shows the new times.") { dismiss() }
             } else if finished {
@@ -602,6 +609,7 @@ struct OwnerFixTimeSheet: View {
         .motion(Motion.arrive, value: finished)
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
+        .discardGuard(dirty: dirty, busy: store.fixing, asking: $discarding) { dismiss() }
         .onAppear { reset() }
         .onChange(of: target) { _, _ in reset() }
     }
@@ -619,12 +627,10 @@ struct OwnerFixTimeSheet: View {
     private var targetPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What to fix").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            Picker(selection: $target) {
-                Text("Shift times").tag(String?.none)
-                ForEach(entry.breaks) { Text(verbatim: $0.name).tag(Optional($0.id)) }
-            } label: { Text("What to fix") }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("ownerFix.target")
+            SegmentedChoice(label: Text("What to fix"), selection: $target,
+                            options: [SegmentedChoice<String?>.Option(value: nil, title: Text("Shift times"))]
+                                + entry.breaks.map { SegmentedChoice<String?>.Option(value: $0.id, title: Text(verbatim: $0.name)) },
+                            id: "ownerFix.target")
         }
         .card(padding: 18)
     }
@@ -639,8 +645,9 @@ struct OwnerFixTimeSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
-                TextField(text: $reason, axis: .vertical) { Text("For example, forgot to clock out") }
+                TextField(text: $reason, prompt: Text(verbatim: ""), axis: .vertical) { Text("For example, forgot to clock out") }
                     .lineLimit(3...6)
+                    .wrappingHint(Text("For example, forgot to clock out"), showing: reason.isEmpty)
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                     .padding(14)
                     .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
@@ -675,6 +682,7 @@ struct OwnerFixTimeSheet: View {
         } else {
             start = entry.startAt; end = entry.endAt ?? max(entry.startAt, min(entry.startAt.addingTimeInterval(8 * 3600), now))
         }
+        opened = [start, end]
         problem = nil
     }
 

@@ -152,9 +152,10 @@ struct ShiftEditorSheet: View {
             RowDivider()
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Note"), tag: Text("Optional"), count: (draft.notes ?? "").count, limit: 1000)
-                TextField(text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0.isEmpty ? nil : $0 }), axis: .vertical) {
+                TextField(text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0.isEmpty ? nil : $0 }), prompt: Text(verbatim: ""), axis: .vertical) {
                     Text("Anything the person should know")
                 }
+                .wrappingHint(Text("Anything the person should know"), showing: (draft.notes ?? "").isEmpty)
                 .font(NV.Font.body).lineLimit(2...5)
                 .accessibilityIdentifier("owner.schedule.editor.note")
             }

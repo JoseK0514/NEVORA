@@ -362,6 +362,7 @@ struct SheetScaffold<Content: View, Action: View>: View {
     private var pinned: Bool { Action.self != EmptyView.self }
     @State private var position = ScrollPosition(edge: .top)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sheetCloseHeld) private var closeHeld
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -377,6 +378,7 @@ struct SheetScaffold<Content: View, Action: View>: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
+                    .disabled(closeHeld)
                     .padding(.trailing, -10)
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("sheet.close")

@@ -248,7 +248,11 @@ struct OwnerDecisionSheet: View {
     @State private var sending: Bool?
     @State private var operation = UUID()
     @State private var conflicts: Conflicts = .checking
+    @State private var discarding = false
     @FocusState private var noteFocused: Bool
+    /// A typed decline note: Close and swipe-down ask first. While a decision sends, neither ends the sheet
+    /// (independent review, Dec 9, 2026).
+    private var dirty: Bool { finished == nil && sending == nil && declining && !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// The person's shifts during a time-off request, read from the schedule before the Owner approves.
     enum Conflicts: Equatable {
@@ -256,7 +260,7 @@ struct OwnerDecisionSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: Text(verbatim: item.employeeName), close: { dismiss() }) {
+        SheetScaffold(title: Text(verbatim: item.employeeName), close: { if dirty { discarding = true } else { dismiss() } }) {
             HStack { StatusChip(text: chip, tone: .wait); Spacer() }
             details
             if case .timeOff = item { conflictNote }
@@ -273,6 +277,7 @@ struct OwnerDecisionSheet: View {
         .motion(Motion.arrive, value: finished)
         .feedback(.done, trigger: finished) { _, now in now != nil }
         .problemFeedback(problem)
+        .discardGuard(dirty: dirty, busy: sending != nil, asking: $discarding) { dismiss() }
         .task {
             // Time off: read the person's shifts first, so a swipe to Approve asks only once the warning is known.
             async let settle: Void = { try? await Task.sleep(for: .milliseconds(650)) }()
@@ -453,8 +458,9 @@ struct OwnerDecisionSheet: View {
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 10) {
             FieldHeader(title: Text("Note for \(item.employeeName)"), tag: Text("Optional"), count: note.count, limit: OwnerDecision.noteLimit)
-            TextField(text: $note, axis: .vertical) { Text("Why it can’t be approved") }
+            TextField(text: $note, prompt: Text(verbatim: ""), axis: .vertical) { Text("Why it can’t be approved") }
                 .lineLimit(3...5).focused($noteFocused)
+                .wrappingHint(Text("Why it can’t be approved"), showing: note.isEmpty)
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                 .padding(14)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))

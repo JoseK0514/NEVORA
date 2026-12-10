@@ -83,8 +83,9 @@ struct PunchCloseSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
-                TextField(text: $reason, axis: .vertical) { Text("For example, forgot to clock out") }
+                TextField(text: $reason, prompt: Text(verbatim: ""), axis: .vertical) { Text("For example, forgot to clock out") }
                     .lineLimit(2...4)
+                    .wrappingHint(Text("For example, forgot to clock out"), showing: reason.isEmpty)
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                     .padding(14)
                     .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
