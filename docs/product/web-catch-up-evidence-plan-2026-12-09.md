@@ -97,8 +97,19 @@ words are the same in both languages.
 - **Checked:** `src/app/app/time-off-toggle-44.test.ts` checks the values. It also checks that the new rule outranks
   every layered rule that sets the options' margins and insets. The typecheck and lint are clean, and 670 related unit
   tests pass.
-- **Not yet checked in the browser:** both heavy test slots were in use, so the measured heights at 320, 390, 768 and
-  1440 px in EN and ES wait until the main session frees a slot.
+- **Browser check (December 9, 2026):** run on `/ui-preview/catch-up?view=timeoff` with fictional data. The 320 and
+  390 px runs used a touch-screen emulation and the 768 and 1440 px runs a mouse, so both the touch and the desktop
+  rules were exercised.
+
+| Check | Result |
+| --- | --- |
+| Height at 320, 390, 768 and 1440 px, EN and ES | Pass in all eight. Each option measures 44 px, the track is 44 px and the white thumb is 36 px, drawn 4 px inside the option. There's no sideways scroll. |
+| Keyboard | Pass. Tab from Cancel reaches All day, then Part of day. Each shows a 2 px teal ring around its 44 px box. Space chooses Part of day: `aria-pressed` flips, and the form shows Date, Start and End. |
+| Reduced motion | The toggle has no animation, before or after this change: it doesn't use the sliding thumb (`data-slide`), and its computed transition is none. Reduced motion can't be emulated in the pane. |
+| 200% text | Pass, including Spanish at 320 px. The options grow to 48 px and both labels stay on one line, with nothing cut off. |
+| Console | Only the expected 401s from the paid-time read, because the preview has no session. |
+
+  The screenshots are in the shared session notes folder, not in the repository.
 - **Not changed:** the Owner's own time off form (`own-time-off.tsx`, `.c-own-off__seg`) has the same toggle and was
   not part of this request.
 
