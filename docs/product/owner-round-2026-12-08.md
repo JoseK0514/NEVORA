@@ -111,6 +111,13 @@ test audited, no watchdog, no password leaks. Tests 7 and 18 passed.
   `.cancelled(previous:)` fix on `claude/ios-phase1` would keep the previous state, so the test would still not see
   "Checklists aren't ready yet": why the refresh is cancelled on that screen needs a look on the merged code.
 
+**Run on the shared sheet's keyboard fix (1f8ebfbe5), Dec 9:** the main session's `KeepFocusedFieldVisible` in
+`SheetScaffold` scrolls the field being typed in above the keyboard and the pinned bar, on every sheet. 63 of 64 in one
+run, every test audited, no watchdog, no password leaks. Phase3UITests/testOwnerBannerApproveAndReview didn't see the
+Springboard notification banner within 20 s (no sheet involved) and passed alone. On the sheets with typing (Decline
+note in English and Spanish at the largest size, Add clock-out, Fix time, the Checklist editor), the field stays in
+view above the keyboard, and sheets that don't need to scroll stay put: no jumping or unexpected scrolling.
+
 **Run on the main session's recheck fixes (ef9c8f118), Dec 9:** 62 of 64 in one run. OwnerScheduleUITests/test2 hit
 the 900 s watchdog while a third Simulator (Codex's first-flow QA) loaded the Mac to 230; Phase2OwnerUITests/test9's
 audit counted the system keyboard's three empty suggestion slots on Add clock-out, now that its pinned Save stays on
