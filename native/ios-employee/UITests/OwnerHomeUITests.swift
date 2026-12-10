@@ -525,7 +525,12 @@ final class OwnerHomeUITests: XCTestCase {
         let strip = el(app, "owner.today.strip")
         waitFor(strip, "No shifts today")
         XCTAssertNil(strip.label.range(of: #"(^|\D)0 "#, options: .regularExpression), "No zero counts: \(strip.label)")
-        XCTAssertTrue(el(app, "owner.needs.none").waitForExistence(timeout: 10), "You’re all caught up")
+        // From Thursday Home adds Build next week, so a quiet day is not "all caught up" then.
+        if Self.lateInWeek {
+            XCTAssertTrue(el(app, "owner.needs.nextWeek").waitForExistence(timeout: 10), "Build next week, late in the week")
+        } else {
+            XCTAssertTrue(el(app, "owner.needs.none").waitForExistence(timeout: 10), "You’re all caught up")
+        }
         XCTAssertFalse(el(app, "owner.today.working").exists, "No faces on a day with no shifts")
         XCTAssertFalse(el(app, "owner.today.alert").exists)
         XCTAssertFalse(el(app, "owner.setup").exists)
