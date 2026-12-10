@@ -22256,6 +22256,16 @@
         }
       }
     },
+    "%lld didn’t fit. A list holds up to 50 people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld no cupieron. Una lista admite hasta 50 personas."
+          }
+        }
+      }
+    },
     "%lld h before": {
       "localizations": {
         "es": {
@@ -22306,6 +22316,16 @@
         }
       }
     },
+    "%lld people need a fix. Tap each to change it, or remove them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas necesitan un arreglo. Toca cada una para cambiarla o quítala."
+          }
+        }
+      }
+    },
     "%lld people per shift": {
       "localizations": {
         "es": {
@@ -22352,6 +22372,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 sin cubrir"
+          }
+        }
+      }
+    },
+    "1 person needs a fix. Tap them to change it, or remove them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona necesita un arreglo. Tócala para cambiarla o quítala."
           }
         }
       }
@@ -22426,6 +22456,46 @@
         }
       }
     },
+    "Add %lld people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir %lld personas"
+          }
+        }
+      }
+    },
+    "Add 1 person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir 1 persona"
+          }
+        }
+      }
+    },
+    "Add a first name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un nombre"
+          }
+        }
+      }
+    },
+    "Add a last name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un apellido"
+          }
+        }
+      }
+    },
     "Add a location": {
       "localizations": {
         "es": {
@@ -22496,6 +22566,16 @@
         }
       }
     },
+    "Add an Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un ID de empleado"
+          }
+        }
+      }
+    },
     "Add at least one shift time.": {
       "localizations": {
         "es": {
@@ -22516,12 +22596,52 @@
         }
       }
     },
+    "Add people one at a time here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí se añaden las personas una a una."
+          }
+        }
+      }
+    },
+    "Add several at once, from Contacts or a list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir varias a la vez, desde Contactos o una lista"
+          }
+        }
+      }
+    },
+    "Add several people": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir varias personas"
+          }
+        }
+      }
+    },
     "Add shift time": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Añadir horario de turno"
+          }
+        }
+      }
+    },
+    "Add to the list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a la lista"
           }
         }
       }
@@ -22576,12 +22696,62 @@
         }
       }
     },
+    "Added %lld people. Open each one to send their invitation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadieron %lld personas. Abre cada una para enviarle su invitación."
+          }
+        }
+      }
+    },
+    "Added 1 person. Open them to send their invitation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió 1 persona. Ábrela para enviarle su invitación."
+          }
+        }
+      }
+    },
     "Address (optional)": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Dirección (opcional)"
+          }
+        }
+      }
+    },
+    "An Employee ID or email in the list already belongs to someone. No one was added. Check the list again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un ID de empleado o correo de la lista ya pertenece a alguien. No se añadió a nadie. Revisa la lista otra vez."
+          }
+        }
+      }
+    },
+    "Another person in this list has this Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona de esta lista tiene este ID de empleado"
+          }
+        }
+      }
+    },
+    "Another person in this list has this email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona de esta lista tiene este correo"
           }
         }
       }
@@ -22716,6 +22886,26 @@
         }
       }
     },
+    "Check the list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar la lista"
+          }
+        }
+      }
+    },
+    "Check the name and ID for unusual characters": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa si el nombre o el ID tienen caracteres raros"
+          }
+        }
+      }
+    },
     "Check the name, short name and address, then try again.": {
       "localizations": {
         "es": {
@@ -22726,12 +22916,42 @@
         }
       }
     },
+    "Check these details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa estos datos"
+          }
+        }
+      }
+    },
     "Check who can work this location, their availability and time off.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Revisa quién puede trabajar en esta localidad, su disponibilidad y sus días libres."
+          }
+        }
+      }
+    },
+    "Choose a location first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una localidad primero."
+          }
+        }
+      }
+    },
+    "Choose from Contacts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir de Contactos"
           }
         }
       }
@@ -22826,6 +23046,16 @@
         }
       }
     },
+    "Edit person": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar persona"
+          }
+        }
+      }
+    },
     "Ends before it starts. A shift time can’t run past midnight.": {
       "localizations": {
         "es": {
@@ -22862,6 +23092,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todos los espacios están cubiertos."
+          }
+        }
+      }
+    },
+    "Everyone checks out. Nothing is added until you choose Add.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo está en orden. No se añade nada hasta que elijas Añadir."
           }
         }
       }
@@ -22976,6 +23216,16 @@
         }
       }
     },
+    "For example: Ana Rivera, 787-555-0101, ana@example.com": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo: Ana Rivera, 787-555-0101, ana@example.com"
+          }
+        }
+      }
+    },
     "Future unassigned shifts and their requests. Close them in Schedule.": {
       "localizations": {
         "es": {
@@ -23076,6 +23326,16 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista"
+          }
+        }
+      }
+    },
     "Loading older records": {
       "localizations": {
         "es": {
@@ -23112,6 +23372,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lun a vie"
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t accept %@’s details. No one was added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo aceptar los datos de %@. No se añadió a nadie."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t accept these details. No one was added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo aceptar estos datos. No se añadió a nadie."
+          }
+        }
+      }
+    },
+    "NEVORA couldn’t read this list. Check each person, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NEVORA no pudo leer esta lista. Revisa cada persona y vuelve a intentarlo."
           }
         }
       }
@@ -23156,6 +23446,16 @@
         }
       }
     },
+    "No Employee ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin ID de empleado"
+          }
+        }
+      }
+    },
     "No Lead needed": {
       "localizations": {
         "es": {
@@ -23176,12 +23476,42 @@
         }
       }
     },
+    "No name": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin nombre"
+          }
+        }
+      }
+    },
     "No one the rules allow is free.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Nadie que las reglas permitan está libre."
+          }
+        }
+      }
+    },
+    "No one was found to add.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró a nadie para añadir."
+          }
+        }
+      }
+    },
+    "No phone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin teléfono"
           }
         }
       }
@@ -23262,6 +23592,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los registros anteriores no cargaron. Vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "One person per line: name, phone and email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una persona por línea: nombre, teléfono y correo"
+          }
+        }
+      }
+    },
+    "One person per line: their name, mobile phone and, if you have it, email. Commas or tabs between them are fine.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una persona por línea: su nombre, su celular y, si lo tienes, su correo. Puedes separarlos con comas o tabulaciones."
           }
         }
       }
@@ -23366,6 +23716,16 @@
         }
       }
     },
+    "Paste a list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar una lista"
+          }
+        }
+      }
+    },
     "People on this shift": {
       "localizations": {
         "es": {
@@ -23396,6 +23756,16 @@
         }
       }
     },
+    "Pick everyone at once": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige a todos a la vez"
+          }
+        }
+      }
+    },
     "Pull down to try again, or check them on the web.": {
       "localizations": {
         "es": {
@@ -23422,6 +23792,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lista para programar"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar a %@"
+          }
+        }
+      }
+    },
+    "Remove from the list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de la lista"
           }
         }
       }
@@ -23896,6 +24286,26 @@
         }
       }
     },
+    "The list wasn’t checked. Try again in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se revisó la lista. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "The location changed. No one was added. Check the list again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La localidad cambió. No se añadió a nadie. Revisa la lista otra vez."
+          }
+        }
+      }
+    },
     "The no-show history didn’t load.": {
       "localizations": {
         "es": {
@@ -23926,12 +24336,62 @@
         }
       }
     },
+    "This Employee ID already belongs to someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ID de empleado ya pertenece a alguien"
+          }
+        }
+      }
+    },
+    "This company’s setup adds one person at a time. Close this and choose Add person.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de esta empresa añade una persona a la vez. Cierra esto y elige Añadir persona."
+          }
+        }
+      }
+    },
+    "This company’s setup adds one person at a time. No one was added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de esta empresa añade una persona a la vez. No se añadió a nadie."
+          }
+        }
+      }
+    },
+    "This email already belongs to someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este correo ya pertenece a alguien"
+          }
+        }
+      }
+    },
     "This location can’t change right now. Check it on the web.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Esta localidad no puede cambiar ahora. Revísala en la web."
+          }
+        }
+      }
+    },
+    "This location can’t take people now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta localidad no puede recibir personas ahora"
           }
         }
       }
@@ -23986,6 +24446,16 @@
         }
       }
     },
+    "To add": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por añadir"
+          }
+        }
+      }
+    },
     "To change a record, open Timecards on the web.": {
       "localizations": {
         "es": {
@@ -24026,12 +24496,32 @@
         }
       }
     },
+    "Up to 50 people at once. They join as Employees at one location, each with the next Employee ID. NEVORA checks the list before anyone is added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta 50 personas a la vez. Entran como empleados en una localidad, cada una con el siguiente ID de empleado. NEVORA revisa la lista antes de añadir a nadie."
+          }
+        }
+      }
+    },
     "We couldn’t confirm the shift was added. Check the schedule before trying again.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No pudimos confirmar que se añadió el turno. Revisa el horario antes de volver a intentarlo."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm they were added. Check Team before trying again; no one is added twice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos confirmar que se añadieron. Revisa Equipo antes de volver a intentarlo; nadie se añade dos veces."
           }
         }
       }
@@ -24086,6 +24576,26 @@
         }
       }
     },
+    "Your company changed after the check. No one was added. Check the list again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu empresa cambió después de la revisión. No se añadió a nadie. Revisa la lista otra vez."
+          }
+        }
+      }
+    },
+    "Your company changed while checking. Check the list again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu empresa cambió durante la revisión. Revisa la lista otra vez."
+          }
+        }
+      }
+    },
     "Your company has no open location, so no one can be added yet.": {
       "localizations": {
         "es": {
@@ -24096,12 +24606,52 @@
         }
       }
     },
+    "Your plan doesn’t have room for everyone. No one was added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan no tiene espacio para todos. No se añadió a nadie."
+          }
+        }
+      }
+    },
+    "Your plan has no room for more people. Remove some, or change your plan in More, under Plan.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan no tiene espacio para más personas. Quita algunas o cambia tu plan en Más, en Plan."
+          }
+        }
+      }
+    },
+    "Your plan has room for %lld more. Remove some, or change your plan in More, under Plan.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu plan tiene espacio para %lld más. Quita algunas o cambia tu plan en Más, en Plan."
+          }
+        }
+      }
+    },
     "Your team sees it on their shifts.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Tu equipo la ve en sus turnos."
+          }
+        }
+      }
+    },
+    "You’re offline. No one was added.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sin conexión. No se añadió a nadie."
           }
         }
       }
@@ -24122,6 +24672,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estás sin conexión. Los registros anteriores cargan cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "You’re offline. The list wasn’t checked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás sin conexión. No se revisó la lista."
           }
         }
       }
