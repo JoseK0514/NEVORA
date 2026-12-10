@@ -129,26 +129,14 @@ final class PlanUITests: XCTestCase {
         for _ in 0..<6 { app.swipeDown(velocity: .fast) }
     }
 
-    final class Found: @unchecked Sendable { var lines: [String] = [] }
+    typealias Found = AuditTally
 
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
-        sleep(2)
-        try app.performAccessibilityAudit { @Sendable issue in
-            let f = issue.element?.frame ?? .zero
-            found.lines.append("\(name): \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "") · y \(Int(f.minY))–\(Int(f.maxY))")
-            return true
-        }
-        found.lines.append("\(name): audited")
+        try triagedAudit(app, name, into: found)
         snapshot(name)
     }
 
-    private func report(_ found: Found, _ name: String) {
-        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
-    }
+    private func report(_ found: Found, _ name: String) { assertAudited(found, name) }
 
     private func launch(spanishLargest: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()

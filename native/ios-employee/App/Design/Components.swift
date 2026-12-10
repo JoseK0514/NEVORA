@@ -469,8 +469,9 @@ struct FieldHeader: View {
 
 extension View {
     /// A multi-line field's hint that wraps. iOS cuts a field's own placeholder to one line ending in "…" at the largest
-    /// text sizes (independent review, Dec 9, 2026). Give the field an empty prompt and keep the hint as its label, which
-    /// VoiceOver reads. The hint keeps its height while text is typed, so the field never shrinks under the person's thumb.
+    /// text sizes (independent review, Dec 9, 2026). Give the field an empty prompt; the hint becomes the field's
+    /// VoiceOver name, as the placeholder was. The hint keeps its height while text is typed, so the field never shrinks
+    /// under the person's thumb.
     func wrappingHint(_ hint: Text, showing: Bool) -> some View {
         ZStack(alignment: .topLeading) {
             hint.foregroundStyle(Color(uiColor: .placeholderText))
@@ -479,7 +480,7 @@ extension View {
                 .opacity(showing ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            self
+            self.accessibilityLabel(hint)
         }
     }
 }

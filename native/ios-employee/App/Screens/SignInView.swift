@@ -472,6 +472,11 @@ struct FieldBox<Content: View>: View {
                 .foregroundStyle(NV.Color.ink)
                 .padding(.leading, 14).padding(.trailing, 4)
                 .frame(minHeight: NV.touch)
+                // The field's own frame is one line of text (about 20 pt); a tap anywhere in the 48 pt box focuses it
+                // (independent review audit, Dec 9, 2026). A button inside, such as Show password, keeps its own tap.
+                // Once focused, the box's tap is off, so the field keeps its own press for the Paste menu and the cursor.
+                .contentShape(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                .gesture(TapGesture().onEnded { focused = true }, including: focused ? .subviews : .all)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                 // Red for a problem, teal while typing (defect E-34), else the quiet edge.
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)

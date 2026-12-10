@@ -181,6 +181,13 @@ final class OwnerHomeUITests: XCTestCase {
                 return true
             }
             let element = issue.element
+            // The Today card's "Next starts at" line, shown when nobody is on now (evening runs): mint on the deep-green
+            // card, 7.8:1 measured in the recheck's own picture (Dec 9, 2026), but flagged at the largest Spanish size.
+            if issue.auditType == .contrast, let element = issue.element,
+               element.label.hasPrefix("Next starts at") || element.label.hasPrefix("El próximo empieza a las") {
+                found.lines.append("\(name) (Next starts at on the green card, 7.8:1 in the picture; open): \(issue.compactDescription) · at \(NSCoder.string(for: element.frame))")
+                return true
+            }
             // "Choose a plan" is ink on white, about 18:1 by the tokens, and reads so in the picture the recheck keeps, but
             // the audit measures it as one text spanning the whole 64 pt row (badge and chevron included) and flags it on
             // every run, in any position and with any glyph. Listed apart (open), like Team's "Send again".

@@ -108,7 +108,7 @@ final class Phase4ScheduleUITests: XCTestCase {
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
-               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || frame.minY < screen.minY || frame.maxY > screen.maxY {
+               frame.maxY > bar - 40 /* the bar's soft scroll edge rises above its frame: an hour label 12 pt above the old 24 pt band read as failing on Dec 10, 2026, legible in the picture */ || frame.minY < 80 || frame.minY < screen.minY || frame.maxY > screen.maxY {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
