@@ -263,7 +263,8 @@ struct IconBadge: View {
 
 /// Status label (DESIGN.MD premium pass): one 6pt dot in the tone's colour, then the words in ink2 600. No pill.
 struct StatusChip: View {
-    enum Tone { case info, wait, done, stop }
+    /// `off`: something turned off on purpose (a break type, a policy), a grey dot: not a problem, not waiting.
+    enum Tone { case info, wait, done, stop, off }
     let text: LocalizedStringKey
     let tone: Tone
     @Environment(\.surfaceInk) private var surface
@@ -273,6 +274,7 @@ struct StatusChip: View {
         case .wait: surface.warning
         case .done: surface.success
         case .stop: NV.Color.red
+        case .off: surface.grey
         }
         HStack(spacing: 6) {
             Circle().fill(ink).frame(width: 6, height: 6).accessibilityHidden(true)

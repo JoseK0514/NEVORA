@@ -82,6 +82,39 @@ final class TeamUpdatesUITests: StubbedFeatureUITestCase {
         report(found, "updates-off-audit")
     }
 
+    /// Who confirmed, at the largest text in Spanish: both groups' names readable (Codex audit, Dec 10, 2026).
+    func test5OwnerDetailSpanishLargest() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app, as: "ANA")
+        openManage(app, "updates")
+        tap(app, "updates.sent.u-sent")
+        XCTAssertTrue(el(app, "updates.detail.people").waitForExistence(timeout: 15))
+        let waiting = el(app, "updates.detail.waiting.7"), confirmed = el(app, "updates.detail.confirmed.6")
+        for _ in 0..<6 where !waiting.isHittable { app.swipeUp() }
+        XCTAssertTrue(waiting.isHittable, "Sofía, not yet")
+        try audit(app, "updates-owner-detail-es-waiting", into: found)
+        for _ in 0..<6 where !confirmed.isHittable { app.swipeUp() }
+        XCTAssertTrue(confirmed.isHittable, "Luis, confirmed")
+        try audit(app, "updates-owner-detail-es-confirmed", into: found)
+        report(found, "updates-owner-largest-audit")
+    }
+
+    /// Who confirmed, in dark mode (Codex audit, Dec 10, 2026).
+    func test6OwnerDetailDark() throws {
+        let found = Found()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launch()
+        try signIn(app, as: "ANA")
+        openManage(app, "updates")
+        tap(app, "updates.sent.u-sent")
+        XCTAssertTrue(el(app, "updates.detail.people").waitForExistence(timeout: 15))
+        XCTAssertTrue(el(app, "updates.detail.waiting.7").exists)
+        try audit(app, "updates-owner-detail-dark", into: found)
+        report(found, "updates-dark-audit")
+    }
+
     func test4EmployeeRowHiddenWhileOff() throws {
         post("/__p2", ["off": true])
         let app = launch()

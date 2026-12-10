@@ -131,12 +131,10 @@ struct TimeOffForm: View {
                 DayKindToggle(partOfDay: $partOfDay)
                 if partOfDay {
                     FormDate(label: "Day", date: $start, minimum: today).transition(.inPlace)
-                    // Side by side; one above the other at accessibility sizes (defect E-22).
-                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 12))) {
-                        FormTime(label: "From", time: $from)
-                        FormTime(label: "To", time: $to)
-                    }
-                    .transition(.inPlace)
+                    // From and To on rows of their own, label on the left and the time on the right like Day above
+                    // them, so the three line up (Jose, Dec 10, 2026); each stacks when it can't fit (defect E-22).
+                    FormTime(label: "From", time: $from).transition(.inPlace)
+                    FormTime(label: "To", time: $to).transition(.inPlace)
                 } else {
                     FormDate(label: "First day", date: $start, minimum: today).transition(.inPlace)
                     FormDate(label: "Last day", date: $end, minimum: start).transition(.inPlace)
@@ -283,7 +281,7 @@ struct DayKindToggle: View {
 
     private func option(_ value: Bool, _ title: LocalizedStringKey) -> some View {
         let selected = partOfDay == value
-        return Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { partOfDay = value } } label: {
+        return Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { partOfDay = value } } label: {
             Text(title).font(NV.Font.bodySmallStrong).lineLimit(1)
                 .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
                 .padding(.vertical, stacked ? 8 : 0)
@@ -319,14 +317,15 @@ struct FormTime: View {
     let label: LocalizedStringKey
     @Binding var time: Date
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // The same row as FormDate: label on the left, time on the right; the time under its label when they don't fit.
+        InlineOrStacked(spacing: 12, lineGap: 6) {
             Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
             DatePicker(selection: $time, displayedComponents: .hourAndMinute) { Text(label) }
                 .labelsHidden()
                 .tint(NV.Color.teal)
                 .environment(\.timeZone, TimeZone(identifier: "UTC")!)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: NV.touch)
     }
 }
 

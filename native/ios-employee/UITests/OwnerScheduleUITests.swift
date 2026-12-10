@@ -252,6 +252,10 @@ final class OwnerScheduleUITests: XCTestCase {
         el(app, "owner.schedule.editor.location").tap(); pick(app, "Calle Lo")
         el(app, "owner.schedule.editor.date").tap(); pick(app, "Tuesday")
         XCTAssertTrue(el(app, "owner.schedule.editor.clear").waitForExistence(timeout: 10), "No conflicts")
+        // Starts and Ends on rows of their own, both times at the same right edge (Jose, Dec 10, 2026).
+        let starts = el(app, "owner.schedule.editor.start"), ends = el(app, "owner.schedule.editor.end")
+        XCTAssertGreaterThan(ends.frame.minY, starts.frame.maxY - 1, "Ends sits under Starts")
+        XCTAssertEqual(ends.frame.maxX, starts.frame.maxX, accuracy: 1, "Both times end at the same edge")
         snapshot("schedule-05-editor-clear")
         try audit(app, "Editor, checks clear", into: found)
         saveEditor(app)

@@ -188,11 +188,17 @@ struct OwnerTodayFaces: View {
             HStack(spacing: 6) {
                 ForEach(list.prefix(shown)) { shift in face(shift) }
                 if list.count > shown {
+                    // "+5" on a disc the size of a face, so it reads as one more face and never wraps to "+" over "5"
+                    // (Jose, Dec 10, 2026: hard to see beside the card's edge).
                     Text(verbatim: "+\(list.count - shown)")
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .footnote)).foregroundStyle(surface.ink2)
-                        .padding(.leading, 2)
+                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .footnote)).foregroundStyle(surface.ink)
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 3)
+                        .frame(width: side, height: side)
+                        .background(Circle().fill(Color.white.opacity(0.16)))
                 }
             }
+            .fixedSize()
             if let note = OwnerTodayWords.facesNote(today) {
                 Text(verbatim: note).font(NV.Font.meta).foregroundStyle(surface.grey)
                     .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)

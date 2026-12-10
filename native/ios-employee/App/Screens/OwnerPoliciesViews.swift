@@ -17,16 +17,26 @@ enum PolicyWords {
 
     static func hours(_ minutes: Int) -> String { "\(Format.hours(minutes: minutes))\u{00A0}h" }
 
-    static func breakDetail(_ type: BreakType) -> Text {
+    /// `offInline`: at accessibility sizes "Off" ends the detail line instead of sitting beside it, so the detail keeps
+    /// whole words (a beside-label left "Descans-o" in Spanish at the largest text).
+    static func breakDetail(_ type: BreakType, offInline: Bool = false) -> Text {
         let length = type.targetMinutes.map { Text("\($0) min reference") } ?? Text("No set length")
-        let parts = [category(type.category), length] + (type.active ? [] : [Text("Off")])
+        let parts = [category(type.category), length] + (offInline && !type.active ? [Text("Off").foregroundStyle(NV.Color.ink2)] : [])
         return parts.dropFirst().reduce(parts[0]) { $0 + Text(verbatim: " · ") + $1 }
     }
 
-    static func policyDetail(_ policy: TimeOffPolicy) -> Text {
+    /// The row's end: "Off" with a grey dot when it's turned off, then the chevron. The words stay at full contrast.
+    @ViewBuilder static func trailing(on: Bool, offInline: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            if !on && !offInline { StatusChip(text: "Off", tone: .off) }
+            Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+        }
+    }
+
+    static func policyDetail(_ policy: TimeOffPolicy, offInline: Bool = false) -> Text {
         var parts = [Text("\(hours(policy.fullDayMinutes)) a day")]
         parts.append(policy.earnedMinutesPer100Hours > 0 ? Text("earns \(hours(policy.earnedMinutesPer100Hours)) per 100 h worked") : Text("no accrual rate"))
-        if !policy.enabled { parts.append(Text("Off")) }
+        if offInline && !policy.enabled { parts.append(Text("Off").foregroundStyle(NV.Color.ink2)) }
         return parts.dropFirst().reduce(parts[0]) { $0 + Text(verbatim: " · ") + $1 }
     }
 
@@ -57,6 +67,7 @@ struct OwnerPoliciesView: View {
     @State private var editingBreak: BreakEdit?
     @State private var editingPolicy: TimeOffPolicy?
     @State private var outcome: Outcome?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     struct BreakEdit: Identifiable { let type: BreakType?; var id: String { type?.id ?? "new" } }
 
@@ -127,10 +138,10 @@ struct OwnerPoliciesView: View {
                     ForEach(types) { type in
                         RowDivider(inset: NV.Space.inset + 52)
                         Button { outcome = nil; editingBreak = BreakEdit(type: type) } label: {
-                            CardRow(leading: { RowGlyph(name: "coffee") }, title: Text(verbatim: type.name), detail: PolicyWords.breakDetail(type)) {
-                                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                            // An Off chip, not a dimmed row: at 70% the grey detail fell to 2.8:1 (Codex audit, Dec 10, 2026).
+                            CardRow(leading: { RowGlyph(name: "coffee") }, title: Text(verbatim: type.name), detail: PolicyWords.breakDetail(type, offInline: typeSize.isAccessibilitySize)) {
+                                PolicyWords.trailing(on: type.active, offInline: typeSize.isAccessibilitySize)
                             }
-                            .opacity(type.active ? 1 : 0.7)
                         }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("policies.break.\(type.id)")
@@ -174,10 +185,9 @@ struct OwnerPoliciesView: View {
                     ForEach(Array(list.enumerated()), id: \.element.id) { index, policy in
                         if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                         Button { outcome = nil; editingPolicy = policy } label: {
-                            CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text(verbatim: policy.label), detail: PolicyWords.policyDetail(policy)) {
-                                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                            CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text(verbatim: policy.label), detail: PolicyWords.policyDetail(policy, offInline: typeSize.isAccessibilitySize)) {
+                                PolicyWords.trailing(on: policy.enabled, offInline: typeSize.isAccessibilitySize)
                             }
-                            .opacity(policy.enabled ? 1 : 0.7)
                         }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("policies.policy.\(policy.code)")
@@ -269,7 +279,7 @@ private struct BreakTypeSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Offer on Clocker").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)
                         Text("Turned off, it leaves Clocker. Breaks already recorded keep it.")
-                            .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
+                            .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .tint(NV.Color.teal)

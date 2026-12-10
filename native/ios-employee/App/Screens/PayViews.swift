@@ -36,7 +36,7 @@ struct HoursPaySwitch: View {
     private func option(_ value: TimeSection, _ title: Text, id: String, stacked: Bool) -> some View {
         let chosen = section == value
         return Button {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { section = value }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { section = value } // Under Reduce Motion the thumb moves at once.
         } label: {
             title.font(NV.Font.bodySmallStrong)
                 .foregroundStyle(chosen ? NV.Color.Band.dayInk : .white)
@@ -68,6 +68,9 @@ struct MyPayView: View {
     @State private var problem: Problem?
     @State private var olderProblem: APIError?
     @State private var opened: OpenedStub?
+    /// The stub VoiceOver lands on again when the viewer closes.
+    @AccessibilityFocusState private var focusedStub: String?
+    @State private var lastOpened: String?
 
     struct OpenedStub: Identifiable { let stub: PayStub; let file: URL; var id: String { stub.id } }
 
@@ -108,7 +111,12 @@ struct MyPayView: View {
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
         .task { if store.list.value == nil { await store.load() } }
-        .fullScreenCover(item: $opened, onDismiss: { store.close() }) { opened in
+        .fullScreenCover(item: $opened, onDismiss: {
+            let last = store.opening ?? lastOpened
+            store.close()
+            // Back on the list, VoiceOver starts from the stub that was open, not the top of the screen.
+            Task { try? await Task.sleep(for: .milliseconds(450)); focusedStub = last }
+        }) { opened in
             PayStubViewer(stub: opened.stub, file: opened.file)
         }
         .accessibilityIdentifier("pay")
@@ -131,6 +139,7 @@ struct MyPayView: View {
                 .disabled(store.opening != nil)
                 .privacySensitive()
                 .accessibilityHint(Text("Opens the PDF"))
+                .accessibilityFocused($focusedStub, equals: stub.id)
                 .accessibilityIdentifier("pay.stub.\(stub.id)")
             }
             if store.olderCursor != nil {
@@ -163,7 +172,7 @@ struct MyPayView: View {
     private func open(_ stub: PayStub) async {
         problem = nil
         switch await store.open(stub) {
-        case .success(let file): opened = OpenedStub(stub: stub, file: file)
+        case .success(let file): lastOpened = stub.id; opened = OpenedStub(stub: stub, file: file)
         case .failure(.notFound): problem = .refused(String(localized: "This pay stub isn’t available anymore. Pull down to refresh."))
         case .failure(.offline): problem = .offline(String(localized: "You’re offline. Connect, then open the pay stub again."))
         case .failure: problem = .unavailable(String(localized: "NEVORA couldn’t open this pay stub. Try again in a moment."))
@@ -173,7 +182,7 @@ struct MyPayView: View {
 
 enum PayWords {
     /// "Payday Friday, Dec 5".
-    static func title(_ stub: PayStub) -> Text { Text("Payday \(Format.unbroken(Format.longDay(stub.payday)))") }
+    static func title(_ stub: PayStub) -> Text { Text("Payday \(Format.unbroken(Format.longDay(stub.payday, midSentence: true)))") }
 
     /// "Nov 1 – Nov 15 · Fictional Payroll Co".
     static func detail(_ stub: PayStub) -> Text {
@@ -193,29 +202,44 @@ struct PayStubViewer: View {
     @State private var captured = UIScreen.main.isCaptured
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if captured {
-                    StatePanel(tone: .info, icon: "eyeSlash", title: Text("Hidden while your screen is shared"),
-                               message: Text("Your pay stub shows again when recording or mirroring stops."))
-                        .padding(NV.Space.gutter)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .accessibilityIdentifier("pay.viewer.hidden")
-                } else {
-                    PDFPages(url: file)
-                        .privacySensitive()
-                        .accessibilityIdentifier("pay.viewer.pdf")
-                }
+        Group {
+            if captured {
+                StatePanel(tone: .info, icon: "eyeSlash", title: Text("Hidden while your screen is shared"),
+                           message: Text("Your pay stub shows again when recording or mirroring stops."))
+                    .padding(NV.Space.gutter)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .accessibilityIdentifier("pay.viewer.hidden")
+            } else {
+                PDFPages(url: file)
+                    .privacySensitive()
+                    .accessibilityIdentifier("pay.viewer.pdf")
             }
-            .overlay { if phase != .active { NV.Color.canvas.ignoresSafeArea().accessibilityHidden(true) } }
-            .background(NV.Color.canvas.ignoresSafeArea())
-            .navigationTitle(PayWords.title(stub))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Text("Close") }.accessibilityIdentifier("pay.viewer.close")
+        }
+        .overlay { if phase != .active { NV.Color.canvas.ignoresSafeArea().accessibilityHidden(true) } }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        // NEVORA's own header in place of the system bar, whose words don't grow with the text size (Codex audit,
+        // Dec 10, 2026): the payday wraps at any size and the close mark is the app's 44 pt one, in ink.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                // The title size, not the sheets' display size: at the largest text the page keeps most of the screen.
+                PayWords.title(stub).font(NV.Font.title).foregroundStyle(NV.Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 9)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { dismiss() } label: {
+                    Icon("close", size: 18).foregroundStyle(NV.Color.ink)
+                        .frame(width: NV.target, height: NV.target)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(PressableStyle())
+                .padding(.trailing, -10)
+                .accessibilityLabel(Text("Close"))
+                .accessibilityShowsLargeContentViewer { Icon("close", size: 18); Text("Close") }
+                .accessibilityIdentifier("pay.viewer.close")
             }
+            .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 8).padding(.bottom, 10)
+            .background(NV.Color.canvas.ignoresSafeArea(edges: .top))
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
             captured = UIScreen.main.isCaptured

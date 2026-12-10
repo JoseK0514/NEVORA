@@ -129,13 +129,42 @@ class StubbedFeatureUITestCase: XCTestCase {
         add(attachment)
     }
 
-    final class Found: @unchecked Sendable { var lines: [String] = [] }
+    final class Found: @unchecked Sendable { var lines: [String] = []; var counted = 0 }
 
+    /// Apple's audit of the screen. A contrast reading is measured on the screenshot (text against its background) and
+    /// counts when it measures under 4.5:1 or can't be measured; Apple's audit misreads text drawn on glass or near a
+    /// fade, so a reading that measures at 4.5:1 or more is listed with its measure. A Dynamic Type finding always
+    /// counts. Other findings are listed. `report` fails the test on any counted finding (Codex audit, Dec 10, 2026).
     func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(2)
         snapshot(name)
+        let shot = app.screenshot().image
+        let screen = app.frame
+        let tabBar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame : .null
         try app.performAccessibilityAudit { @Sendable issue in
-            found.lines.append("\(name): \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
+            let what = "\(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")"
+            let frame = issue.element?.frame ?? .null
+            if issue.auditType == .contrast, let element = issue.element, element.elementType == .button, !element.isEnabled {
+                // An inactive control (Save before anything changed) is exempt from the contrast minimum (WCAG 1.4.3).
+                found.lines.append("\(name): \(what) (inactive control, exempt)")
+            } else if issue.auditType == .contrast, !frame.isNull, !screen.contains(frame) || frame.intersects(tabBar) {
+                // Text cut by the screen edge or under the tab bar is read against what covers it; it's audited where
+                // it's fully on screen.
+                found.lines.append("\(name): \(what) (partly off screen or under the tab bar, listed apart)")
+            } else if issue.auditType == .contrast {
+                let ratio = issue.element.flatMap { OfflineScheduleUITests.textContrast(shot, $0.frame) }
+                if let ratio, ratio >= 4.5 {
+                    found.lines.append("\(name): \(what) (measured \(String(format: "%.1f", ratio)):1 on the screenshot)")
+                } else {
+                    found.counted += 1
+                    found.lines.append("COUNTED \(name): \(what)" + (ratio.map { " (measured \(String(format: "%.1f", $0)):1)" } ?? " (no element to measure)"))
+                }
+            } else if issue.auditType == .dynamicType {
+                found.counted += 1
+                found.lines.append("COUNTED \(name): \(what)")
+            } else {
+                found.lines.append("\(name): \(what)")
+            }
             return true
         }
         found.lines.append("\(name): audited")
@@ -147,5 +176,6 @@ class StubbedFeatureUITestCase: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
+        XCTAssertEqual(found.counted, 0, "Accessibility findings that count; see \(name)")
     }
 }

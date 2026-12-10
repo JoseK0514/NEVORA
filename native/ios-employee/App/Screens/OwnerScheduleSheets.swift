@@ -193,12 +193,23 @@ struct ShiftEditorSheet: View {
         .accessibilityIdentifier(id)
     }
 
+    /// Starts and Ends on rows of their own, label on the left and the time on the right, like Day above them and the
+    /// Shift time sheet (Jose, Dec 10, 2026: side by side, the two pickers sat at uneven gaps and didn't line up).
     private var timeRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            (typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-                timePicker("Starts", \.startTime, id: "owner.schedule.editor.start")
+        VStack(alignment: .leading, spacing: 0) {
+            timePicker("Starts", \.startTime, id: "owner.schedule.editor.start")
+                .padding(.horizontal, NV.Space.inset).padding(.vertical, 8).frame(minHeight: 60)
+            RowDivider(inset: NV.Space.inset)
+            VStack(alignment: .leading, spacing: 4) {
                 timePicker("Ends", \.endTime, id: "owner.schedule.editor.end")
+                duration
             }
+            .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
+        }
+    }
+
+    private var duration: some View {
+        Group {
             let hours = Format.hours(minutes: draft.minutes)
             Group {
                 if ShiftDraft.minutes(draft.startTime, draft.endTime) > 0 && draft.endTime < draft.startTime {
@@ -209,7 +220,6 @@ struct ShiftEditorSheet: View {
             }
             .font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
         }
-        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
     }
 
     @ViewBuilder

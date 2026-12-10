@@ -615,6 +615,25 @@ final class OwnerHomeUITests: XCTestCase {
         report(found, "dark-tabs-audit")
     }
 
+    /// Nine at work today (the stand-in's "crowd"): four faces, then "+5" in a disc the size of a face, one line, in
+    /// light and dark, audited (Jose, Dec 10, 2026: the "+" sat over the "5" and was hard to see in dark).
+    func test10CrowdFaces() throws {
+        let found = Found()
+        for dark in [false, true] {
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            let app = launch()
+            try signIn(app)
+            waitFor(el(app, "owner.today.strip"), "clocked in")
+            // The card is one VoiceOver element, so "+5" is checked on the screenshot, not in the tree.
+            sleep(1)
+            snapshot(dark ? "home-13-crowd-dark" : "home-13-crowd")
+            try audit(app, dark ? "Crowd, dark" : "Crowd", into: found)
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        report(found, "crowd-audit")
+    }
+
     /// Dark mode, busy day: Home reads in dark, audited, then light again.
     func test7DarkMode() throws {
         let found = Found()

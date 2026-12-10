@@ -75,4 +75,44 @@ final class OwnerPoliciesUITests: StubbedFeatureUITestCase {
         try audit(app, "policies-breaks-off-es", into: found)
         report(found, "policies-off-audit")
     }
+
+    /// A turned-off break type in dark mode: the row reads "Off" at full contrast (no dimming), and the editor's note
+    /// under "Offer on Clocker" is readable (Codex audit, Dec 10, 2026).
+    func test5TurnedOffTypeDark() throws {
+        let found = Found()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launch()
+        try signIn(app, as: "ANA")
+        openManage(app, "policies")
+        let rest = el(app, "policies.break.bt-rest")
+        XCTAssertTrue(rest.waitForExistence(timeout: 15))
+        XCTAssertTrue(rest.label.contains("Off"), "VoiceOver hears Off with the row: \(rest.label)")
+        try audit(app, "policies-list-dark", into: found)
+        rest.tap()
+        XCTAssertTrue(el(app, "policies.breakSheet.active").waitForExistence(timeout: 10))
+        try audit(app, "policies-break-sheet-dark", into: found)
+        report(found, "policies-dark-audit")
+    }
+
+    /// The same in Spanish at the largest text, light: "Desactivado" on the row and the note in the editor.
+    func test6TurnedOffTypeSpanishLargest() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app, as: "ANA")
+        openManage(app, "policies")
+        let rest = el(app, "policies.break.bt-rest")
+        XCTAssertTrue(rest.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !rest.isHittable { app.swipeUp() }
+        XCTAssertTrue(rest.label.contains("Desactivado"), rest.label)
+        snapshot("policies-rest-es-largest")
+        try audit(app, "policies-list-es-largest", into: found)
+        rest.tap()
+        let active = el(app, "policies.breakSheet.active")
+        XCTAssertTrue(active.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !active.isHittable { app.swipeUp() }
+        app.swipeUp() // The note under the switch, clear of the pinned Save.
+        try audit(app, "policies-break-sheet-es-largest", into: found)
+        report(found, "policies-largest-audit")
+    }
 }

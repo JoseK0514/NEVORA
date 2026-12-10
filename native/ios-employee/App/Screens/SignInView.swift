@@ -412,7 +412,7 @@ struct MessageBanner: View {
     let message: SignInView.Message
     var open: (String) -> Void
     var body: some View {
-        let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info: .info }
+        let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info, .off: .info }
         VStack(alignment: .leading, spacing: 4) {
             Note(tone: tone, glyph: message.tone == .wait && message.webPath == nil && message.detail == nil ? "lock" : nil,
                  title: Text(message.text), detail: message.detail.map { Text($0) })

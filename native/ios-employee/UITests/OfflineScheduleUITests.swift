@@ -14,8 +14,13 @@ final class OfflineScheduleUITests: XCTestCase {
     private static let english = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     private static let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-    /// Nothing listens here, so every request fails as it does with no signal.
-    private static let nowhere = "http://127.0.0.1:9"
+    /// No signal: the same server, which now drops every app request without a reply (the stand-in's `nosignal` mode).
+    /// Pointing the app at another address no longer works, since a session only goes back to the server that issued it
+    /// (Codex, Dec 9, 2026).
+    private func noSignal(_ extra: [String]) -> XCUIApplication {
+        stub("/__mode", ["mode": "nosignal"])
+        return launch(origin: env["NEVORA_ORIGIN"]!, reset: false, extra)
+    }
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -274,7 +279,7 @@ final class OfflineScheduleUITests: XCTestCase {
     func test1NoSignalShowsTheSavedSchedule() throws {
         try saveTheSchedule(Self.english)
 
-        let app = launch(origin: Self.nowhere, reset: false, Self.english)
+        let app = noSignal(Self.english)
         waitFor(el(app, "offline.saved"), "Saved schedule", timeout: 40)
         XCTAssertTrue(text(app, containing: "Your schedule").exists)
         XCTAssertTrue(text(app, containing: "Offline, Saved").exists)
@@ -303,6 +308,7 @@ final class OfflineScheduleUITests: XCTestCase {
         app.terminate()
 
         // NEVORA answers again: the app, still signed in, replaces the saved copy.
+        stub("/__mode", ["mode": "none"])
         let back = launch(origin: env["NEVORA_ORIGIN"]!, reset: false, Self.english)
         XCTAssertTrue(back.tabBars.firstMatch.waitForExistence(timeout: 30), "Signed in, the app is back")
         XCTAssertFalse(el(back, "offline.saved").exists)
@@ -311,7 +317,7 @@ final class OfflineScheduleUITests: XCTestCase {
     func test2SpanishLargestText() throws {
         try saveTheSchedule(Self.spanish)
 
-        let app = launch(origin: Self.nowhere, reset: false, Self.spanish)
+        let app = noSignal(Self.spanish)
         waitFor(el(app, "offline.saved"), "Saved schedule", timeout: 40)
         XCTAssertTrue(text(app, containing: "Tu horario").exists)
         XCTAssertTrue(text(app, containing: "Sin conexión, Guardado el").exists)

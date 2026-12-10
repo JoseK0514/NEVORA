@@ -501,6 +501,14 @@ final class HomeUITests: XCTestCase {
         waitFor(app.buttons["timeOff.send"], "The time-off form, without a second tap")
         snapshot("home-en-9-time-off-form")
         try audit(app, "en-time-off-form", into: found)
+        // Part of day: Day, From and To on rows of their own, each time at the right edge (Jose, Dec 10, 2026).
+        app.buttons["Part of day"].tap()
+        let from = app.datePickers["From"], to = app.datePickers["To"]
+        waitFor(to, "Part of day shows From and To")
+        XCTAssertGreaterThan(to.frame.minY, from.frame.maxY - 1, "To sits under From, not beside it")
+        XCTAssertEqual(to.frame.maxX, from.frame.maxX, accuracy: 1, "Both times end at the same edge")
+        snapshot("home-en-9b-time-off-part-of-day")
+        app.buttons["All day"].tap()
         let close = app.buttons["sheet.close"]
         waitFor(close, "Close")
         close.tap()

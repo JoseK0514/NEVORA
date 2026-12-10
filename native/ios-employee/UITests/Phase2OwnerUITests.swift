@@ -1121,6 +1121,11 @@ final class Phase2OwnerUITests: XCTestCase {
         let post = el(app, "openShifts.sheet.post")
         XCTAssertTrue(post.waitForExistence(timeout: 10), "The post sheet")
         XCTAssertFalse(post.isEnabled, "Post waits for a location and a position")
+        // Day, Starts and Ends: each time at the same right edge as Day's date (Jose, Dec 10, 2026).
+        let day = el(app, "openShifts.sheet.day"), starts = el(app, "openShifts.sheet.start"), ends = el(app, "openShifts.sheet.end")
+        XCTAssertGreaterThan(ends.frame.minY, starts.frame.maxY - 1, "Ends sits under Starts")
+        XCTAssertEqual(ends.frame.maxX, starts.frame.maxX, accuracy: 1, "Both times end at the same edge")
+        XCTAssertEqual(starts.frame.maxX, day.frame.maxX, accuracy: 1, "The times line up with the day")
         snapshot("os-05-post-sheet")
         try audit(app, "Post an open shift", into: found)
         el(app, "openShifts.sheet.location").tap()
