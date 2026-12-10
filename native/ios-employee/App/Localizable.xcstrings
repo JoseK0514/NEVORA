@@ -21635,6 +21635,16 @@
           }
         }
       }
+    },
+    "This form didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este formulario no cargó."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

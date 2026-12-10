@@ -64,7 +64,9 @@ struct ClockerSetupSheet: View {
         .onChange(of: scenePhase) { _, now in
             if now == .background, ticket != nil { ticket = nil; showsCode = false; dropped = true }
         }
-        .onDisappear { ticket = nil }
+        // However the sheet ends (Done, Close or a swipe down), Home refreshes once a tablet was added
+        // (independent review, Dec 9, 2026).
+        .onDisappear { ticket = nil; if madeOne { added() } }
         .task(id: ticket?.expiresAt) { await expire() }
         .task {
             if store == nil { store = ClockerSetupStore(app: app) }
@@ -84,7 +86,6 @@ struct ClockerSetupSheet: View {
     private func close() {
         ticket = nil
         dismiss()
-        if madeOne { added() }
     }
 
     // MARK: Name and place

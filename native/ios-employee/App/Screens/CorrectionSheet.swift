@@ -32,7 +32,15 @@ struct CorrectionSheet: View {
                 SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
             } else {
                 if case .entry(let entry) = target { recorded(entry).transition(.inPlace) }
-                form.transition(.inPlace)
+                // The form needs the company's places and the week's rules: while they load it says so, and if they
+                // don't load it says that and offers Try again (independent review, Dec 9, 2026).
+                if store.corrections.value != nil {
+                    form.transition(.inPlace)
+                } else if let error = store.corrections.error {
+                    LoadProblem(error: error, failed: Text("This form didn’t load.")) { await store.refresh() }.transition(.inPlace)
+                } else {
+                    RowsSkeleton(rows: 3).transition(.inPlace)
+                }
                 if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
                 // On the canvas, not a card: grey there is 4.5:1 at best, so the reassurance uses ink2 (8.7:1).
                 Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
@@ -55,6 +63,10 @@ struct CorrectionSheet: View {
         // goes on to pull the sheet down, so once a reason is typed only Close (or Send) ends the sheet.
         .interactiveDismissDisabled(!sent && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .motion(Motion.arrive, value: sent)
+        // Places that arrive after a Try again fill in the place for missed time.
+        .onChange(of: store.corrections.value?.locations.first?.id) { _, first in
+            if locationId == nil, case .missing = target { locationId = first }
+        }
         .feedback(.refused, trigger: problem != nil) { _, now in now }
         .task {
             if store.corrections.value == nil { await store.refresh() }

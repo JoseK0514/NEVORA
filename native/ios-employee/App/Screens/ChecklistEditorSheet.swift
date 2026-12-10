@@ -469,6 +469,18 @@ struct ChecklistEditorSheet: View {
 
     private func clean(_ text: String, multiline: Bool = false) -> String { ChecklistDraft.clean(text, multiline: multiline) }
 
+    /// The words of a field's note, as it shows under the field.
+    private static func spoken(_ problem: ChecklistDraft.Problem) -> String? {
+        switch problem {
+        case .title: String(localized: "Give the checklist a name.")
+        case .place: String(localized: "Choose where it’s done.")
+        case .person: String(localized: "Choose who does it.")
+        case .items: String(localized: "Add at least one item.")
+        case .weekdays: String(localized: "Pick at least one day.")
+        case .itemTooLong, .note: nil
+        }
+    }
+
     // MARK: Save
 
     private var draft: ChecklistDraft {
@@ -484,6 +496,10 @@ struct ChecklistEditorSheet: View {
         let draft = draft
         guard draft.problems.isEmpty else {
             withMotion(Motion.arrive) { showErrors = true }
+            // The notes under the fields show for sight; VoiceOver hears the first one (independent review, Dec 9, 2026).
+            if let first = draft.problems.lazy.compactMap(Self.spoken).first {
+                UIAccessibility.post(notification: .announcement, argument: first)
+            }
             return
         }
         phase = .busy
