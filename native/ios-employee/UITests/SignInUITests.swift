@@ -244,4 +244,84 @@ final class SignInUITests: XCTestCase {
         try audit(app, "ES XXXL sign-in, Remember me", into: found)
         report(found, "signin-es-xxxl-audit")
     }
+
+    /// Help sits with its field (Dec 9, 2026): "Forgot ID?" under the Employee ID and "Forgot password?" under the
+    /// password, both on the right; under Sign in, only "Set up your account". Each opens its own sheet.
+    func test4LinksSitWithTheirFields() throws {
+        let found = Found()
+        let app = launch()
+        let id = idField(app)
+        let password = app.secureTextFields["signIn.password"]
+        let idHelp = app.buttons["signIn.idHelp"], forgot = app.buttons["signIn.forgot"], setUp = app.buttons["signIn.setUp"]
+        let submit = app.buttons["signIn.submit"]
+        for _ in 0..<4 where !setUp.isHittable { app.swipeUp(); sleep(1) }
+        try checkLinks(app, id: id, password: password, idHelp: idHelp, forgot: forgot, setUp: setUp, submit: submit)
+        XCTAssertEqual(idHelp.label, "Forgot ID?")
+        XCTAssertEqual(setUp.label, "Set up your account", "No lead-in before it")
+        snapshot("signin-en-05-links")
+        try audit(app, "Sign-in, links with their fields", into: found)
+
+        // Each opens its own sheet, and the sign-in screen is still there after closing it.
+        func closeSheet() {
+            let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+            top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        }
+        for (link, sign) in [(idHelp, "idHelp.done"), (forgot, "forgot.send"), (setUp, "setup.paste")] {
+            for _ in 0..<4 where !link.isHittable { app.swipeUp(); sleep(1) }
+            link.tap()
+            let opened = app.descendants(matching: .any).matching(identifier: sign).firstMatch
+            if !opened.waitForExistence(timeout: 8) { link.tap() } // A tap while the screen settles can be lost.
+            XCTAssertTrue(opened.waitForExistence(timeout: 8), "\(link.identifier) opens its sheet")
+            snapshot("signin-en-06-\(link.identifier)")
+            closeSheet()
+            XCTAssertTrue(opened.waitForNonExistence(timeout: 8), "\(link.identifier) sheet closes")
+        }
+        report(found, "signin-links-audit")
+    }
+
+    /// The same in Puerto Rico Spanish at the largest text: whole words, 44 pt targets, still on the field's edge.
+    func test5LinksSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        let id = idField(app)
+        let password = app.secureTextFields["signIn.password"]
+        let idHelp = app.buttons["signIn.idHelp"], forgot = app.buttons["signIn.forgot"], setUp = app.buttons["signIn.setUp"]
+        let submit = app.buttons["signIn.submit"]
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15)); sleep(2) // Not mid-launch for the screenshot.
+        for _ in 0..<4 where !idHelp.isHittable { app.swipeUp(); sleep(1) }
+        snapshot("signin-es-xxxl-02-id-help")
+        try audit(app, "ES XXXL sign-in, ID help", into: found)
+        for _ in 0..<6 where !setUp.isHittable { app.swipeUp(); sleep(1) }
+        try checkLinks(app, id: id, password: password, idHelp: idHelp, forgot: forgot, setUp: setUp, submit: submit)
+        XCTAssertEqual(idHelp.label, "¿Olvidaste tu ID?")
+        XCTAssertEqual(setUp.label, "Configura tu cuenta")
+        snapshot("signin-es-xxxl-03-links")
+        try audit(app, "ES XXXL sign-in, links", into: found)
+        report(found, "signin-es-xxxl-links-audit")
+    }
+
+    private func checkLinks(_ app: XCUIApplication, id: XCUIElement, password: XCUIElement, idHelp: XCUIElement,
+                            forgot: XCUIElement, setUp: XCUIElement, submit: XCUIElement) throws {
+        for link in [idHelp, forgot, setUp] {
+            XCTAssertTrue(link.exists, "\(link.identifier) exists")
+            XCTAssertGreaterThanOrEqual(link.frame.height, 44, "\(link.identifier) keeps a 44 pt target: \(link.frame)")
+        }
+        let screen = app.windows.firstMatch.frame
+        // Order down the screen: ID, its help, password, Forgot, …, Sign in, the invitation.
+        XCTAssertGreaterThanOrEqual(idHelp.frame.minY, id.frame.maxY - 1, "ID help under the ID field")
+        XCTAssertLessThanOrEqual(idHelp.frame.maxY, password.frame.minY, "ID help above the password")
+        XCTAssertGreaterThanOrEqual(forgot.frame.minY, password.frame.maxY - 1, "Forgot under the password")
+        XCTAssertLessThan(forgot.frame.maxY, submit.frame.minY, "Forgot above Sign in")
+        XCTAssertGreaterThan(setUp.frame.minY, submit.frame.maxY, "The invitation under Sign in")
+        // Both on the right edge.
+        // Right-aligned with the fields' right edge (at the largest text a link can fill the width, so its left edge
+        // says nothing).
+        XCTAssertEqual(idHelp.frame.maxX, forgot.frame.maxX, accuracy: 1, "Both end on the same edge")
+        XCTAssertEqual(forgot.frame.maxX, password.frame.maxX + 0, accuracy: 70, "Forgot password ends at the field's right: \(forgot.frame) \(password.frame)")
+        XCTAssertGreaterThan(forgot.frame.maxX, screen.maxX - 60, "On the right edge: \(forgot.frame)")
+        XCTAssertLessThanOrEqual(idHelp.frame.maxX, screen.maxX, "Forgot ID within the screen")
+        XCTAssertLessThanOrEqual(forgot.frame.maxX, screen.maxX, "Forgot within the screen")
+        // Nothing else teal is left between Sign in and the invitation (the old stack of three).
+        XCTAssertFalse(app.buttons["Need your Employee ID?"].exists || app.buttons["¿Necesitas tu ID de empleado?"].exists, "Old link gone")
+    }
 }

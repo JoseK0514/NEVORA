@@ -5982,6 +5982,26 @@
         }
       }
     },
+    "Forgot ID?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Olvidaste tu ID?"
+          }
+        }
+      }
+    },
+    "Start a free trial": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza una prueba gratis"
+          }
+        }
+      }
+    },
     "Four digits. We suggested one; you can change it.": {
       "localizations": {
         "es": {
@@ -6068,16 +6088,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasa de su meta semanal"
-          }
-        }
-      }
-    },
-    "Got an invitation? Set up your account": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Recibiste una invitación? Configura tu cuenta"
           }
         }
       }
@@ -7612,16 +7622,6 @@
         }
       }
     },
-    "Need your Employee ID?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Necesitas tu ID de empleado?"
-          }
-        }
-      }
-    },
     "Needs a qualified lead": {
       "localizations": {
         "es": {
@@ -7718,16 +7718,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los turnos nuevos aparecen aquí cuando se publican."
-          }
-        }
-      }
-    },
-    "New to NEVORA? Start a free trial": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Nuevo en NEVORA? Empieza una prueba gratis"
           }
         }
       }

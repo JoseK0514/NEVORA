@@ -219,6 +219,8 @@ struct SignInView: View {
                     .accessibilityHint(fieldError == .id ? Text("Enter your Employee ID") : Text(verbatim: ""))
                     .accessibilityIdentifier("signIn.employeeId")
             }
+            // Help sits with the field it's about, on the right like Forgot password (Jose, Dec 9, 2026).
+            fieldLink("Forgot ID?", id: "signIn.idHelp") { idHelp = true }
             FieldBox(label: "Password", error: fieldError == .password ? "Enter your password" : nil) {
                 HStack(spacing: 8) {
                     Group {
@@ -240,6 +242,7 @@ struct SignInView: View {
                     .accessibilityLabel(showPassword ? Text("Hide password") : Text("Show password"))
                 }
             }
+            fieldLink("Forgot password?", id: "signIn.forgot") { forgot = true }
             RememberSwitch(isOn: $remember)
                 .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
@@ -255,15 +258,14 @@ struct SignInView: View {
 
     /// Ways in for people who can't sign in yet, then the Owner's separate trial, then Help and the policies, all
     /// readable before signing in.
+    /// Forgot ID and Forgot password sit with their fields; under the button, setting up an invited account, then the
+    /// Owner's separate trial, then Help and the policies, all readable before signing in.
     private var links: some View {
         VStack(spacing: 4) {
-            wayIn("Forgot password?", id: "signIn.forgot") { forgot = true }
-            wayIn("Need your Employee ID?", id: "signIn.idHelp") { idHelp = true }
-            wayIn("Got an invitation? Set up your account", id: "signIn.setUp") { settingUp = true }
+            wayIn("Set up your account", id: "signIn.setUp") { settingUp = true }
             if app.client.usesWorkplaces {
-                wayIn(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial",
+                wayIn(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "Start a free trial",
                       id: "signIn.trial") { trial = true }
-                    .padding(.top, 8)
             }
             footer.padding(.top, 12)
         }
@@ -275,8 +277,22 @@ struct SignInView: View {
         Button(action: action) {
             Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    /// A small link under a field, on its right edge. Its touch area is a full 44 pt high and starts right at the
+    /// field's bottom edge (never over it), so the words sit close to the field they help with.
+    private func fieldLink(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: NV.target).contentShape(Rectangle())
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.top, -16).padding(.bottom, -6)
         .accessibilityIdentifier(id)
     }
 
