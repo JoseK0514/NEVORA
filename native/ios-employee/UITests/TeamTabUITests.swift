@@ -140,6 +140,11 @@ final class TeamTabUITests: XCTestCase {
             let label = text.label
             if !label.isEmpty, before[label] == nil { before[label] = text.frame }
         }
+        // A field by its identifier (its label is its hint): the audit can scroll the page back to the top and read
+        // Team's search there in a capture taken while a row still sat in its place.
+        for field in app.textFields.allElementsBoundByIndex where field.exists && !field.identifier.isEmpty {
+            before["#" + field.identifier] = field.frame
+        }
         let held = before
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
@@ -150,13 +155,17 @@ final class TeamTabUITests: XCTestCase {
             }
             // The audit can measure text at a place it no longer holds: a row recycled by the scroll, or a note read while
             // the layout moved. Ask for the same text afresh; if it now sits elsewhere or off screen, list it apart (open).
-            if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
+            if issue.auditType == .contrast, let element = issue.element,
+               let was = held[element.elementType == .textField && !element.identifier.isEmpty ? "#" + element.identifier : element.label],
                abs(was.minY - element.frame.minY) > 8 {
                 found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
                 return true
             }
             if issue.auditType == .contrast, let element = issue.element, !element.label.isEmpty {
-                let fresh = app.staticTexts.matching(NSPredicate(format: "label == %@", element.label)).firstMatch
+                // A text by its words; a field (Team's search) by its identifier, as its label is its hint.
+                let fresh = element.elementType == .textField && !element.identifier.isEmpty
+                    ? app.textFields[element.identifier]
+                    : app.staticTexts.matching(NSPredicate(format: "label == %@", element.label)).firstMatch
                 if fresh.exists, !fresh.isHittable || abs(fresh.frame.minY - element.frame.minY) > 8 {
                     found.lines.append("\(name) (read where the text no longer is, open): \(issue.compactDescription) · \(element.label) · read at y \(Int(element.frame.minY)), now at y \(Int(fresh.frame.minY))")
                     return true

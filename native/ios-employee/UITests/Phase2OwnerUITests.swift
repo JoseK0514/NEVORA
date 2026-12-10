@@ -203,8 +203,10 @@ final class Phase2OwnerUITests: XCTestCase {
         // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
         // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
         let lower = screen.minY + (bar - screen.minY) * 0.65
-        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's.
-        let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
+        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's. The keyboard's frame leaves out
+        // the suggestion bar (about 56 pt above it), which a multi-line field shows.
+        let keys = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
+        let keyboard = keys.isNull ? keys : CGRect(x: keys.minX, y: keys.minY - 56, width: keys.width, height: keys.height + 56)
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             if let frame = issue.element?.frame, !keyboard.isNull, keyboard.intersects(frame) {
@@ -216,6 +218,13 @@ final class Phase2OwnerUITests: XCTestCase {
             if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
                frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            // History's type chips scroll sideways by design (HistoryKindPicker): a chip partly past the right edge is
+            // still being scrolled to, not a row too wide for the screen.
+            if issue.auditType == .contrast, let element = issue.element, element.identifier.hasPrefix("owner.history.kind."),
+               element.frame.maxX > screen.maxX + 1 {
+                found.lines.append("\(name) (a History chip scrolled past the right edge): \(issue.compactDescription) · \(element.label)")
                 return true
             }
             if issue.auditType == .dynamicType, let frame = issue.element?.frame, frame.minY > lower {
@@ -848,6 +857,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-19-balance")
         try audit(app, "ES XXXL Time off balance", into: found)
         app.swipeUp(); snapshot("xxxl-es-20-balance-scrolled")
+        elementShot(el(app, "balance.history"), "xxxl-es-20-balance-history")
         app.swipeDown(); app.swipeDown()
         tapInView(app, el(app, "balance.adjust.VAC"), "Ajustar")
         XCTAssertTrue(el(app, "adjust.save").waitForExistence(timeout: 10))
@@ -1547,6 +1557,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "clocker.ended").waitForExistence(timeout: 15))
         XCTAssertTrue(text(app, "Este código de configuración ya se usó o venció.").exists)
         snapshot("cs-es-04-used")
+        elementShot(el(app, "clocker.ended"), "cs-es-04-used-panel")
         try audit(app, "ES XXXL Clocker code used", into: found)
         for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("cs-es-04-used-\(step)") }
         try audit(app, "ES XXXL Clocker code used, scrolled", into: found)
