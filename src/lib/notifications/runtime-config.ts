@@ -46,9 +46,15 @@ export function parseNotificationRuntimeConfig(env: Record<string, string | unde
         validSubject = subject.protocol === 'mailto:' ? /^[^@\s]+@[^@\s]+$/.test(subject.pathname) : subject.protocol === 'https:' && !subject.username && !subject.password;
     }
     catch { /* Unavailable. */ }
-    const featureEnabled = !firstReleaseEnabled() && env.PUSH_FEATURE_ENABLED === 'true' && validEnvironment && !!portalOrigin && !!encryptionKey && validPublic;
+    const first = firstReleaseEnabled();
+    const webFeatureEnabled = !first && env.PUSH_FEATURE_ENABLED === 'true' && validEnvironment && !!portalOrigin && !!encryptionKey && validPublic;
+    const nativeFirstReleaseEnabled = first && env.PUSH_FEATURE_ENABLED === 'true'
+      && env.NATIVE_PUSH_FIRST_RELEASE_ENABLED === 'true' && env.NATIVE_PUSH_REGISTRATION_ENABLED === 'true'
+      && validEnvironment && environment === env.NATIVE_PUSH_ENVIRONMENT
+      && portalOrigin.startsWith('https:') && portalOrigin === env.NATIVE_PUSH_ORIGIN;
+    const featureEnabled = webFeatureEnabled || nativeFirstReleaseEnabled;
     const safeProduction = environment !== 'production' || (env.VERCEL_ENV !== 'preview' && env.VERCEL_ENV !== 'development' && env.NODE_ENV !== 'test');
-    const ready = featureEnabled && portalOrigin.startsWith('https:') && safeProduction && validPair && validSubject && (env.NOTIFICATION_WORKER_SECRET?.length ?? 0) >= 32;
+    const ready = webFeatureEnabled && portalOrigin.startsWith('https:') && safeProduction && validPair && validSubject && (env.NOTIFICATION_WORKER_SECRET?.length ?? 0) >= 32;
     const testAccountIds = [...new Set((env.PUSH_TEST_ACCOUNT_IDS ?? '').split(',').map(s => s.trim()).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s)))];
     const config:PushRuntimeConfig={
         environment, portalOrigin, featureEnabled,

@@ -8,6 +8,7 @@ struct NevoraEmployeeApp: App {
     @State private var billing: BillingStore?
     @State private var push: PushStore?
     @State private var shifts: LiveActivityCenter?
+    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.automatic.rawValue
     @State private var lock = AppLock(gate: NevoraEmployeeApp.biometrics(), memory: DefaultsLockMemory())
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var configurationProblem = false
@@ -16,26 +17,29 @@ struct NevoraEmployeeApp: App {
     init() {
         // An hours file left from an earlier run (the app closed while the share sheet was open) goes now.
         HoursExportStore.sweep()
+        NavigationTitles.apply()
         if let origin = Self.backendOrigin() {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
             let service = Bundle.main.bundleIdentifier ?? "nevora"
             let tokens = KeychainTokenStore(service: service + ".session"), vault = KeychainSignupVault(service: service + ".signup")
             let workplaces = DefaultsWorkplaceMemory()
             let remembered = KeychainSignInMemory(service: service + ".signin")
+            let offlineSchedule = FileOfflineScheduleStore()
+            let pendingRequests = FilePendingRequestStore()
             #if DEBUG
             let development = true
             if ProcessInfo.processInfo.arguments.contains("-nevora-reset-session") {
-                tokens.clear(); vault.clear(); workplaces.save(nil); remembered.clear()
+                tokens.clear(); vault.clear(); workplaces.save(nil); remembered.clear(); offlineSchedule.clear(); pendingRequests.clear()
                 for key in UserDefaults.standard.dictionaryRepresentation().keys
                 where key.hasPrefix("nevora.push.") || key.hasPrefix("nevora.schedule.seen.") || key.hasPrefix("nevora.lock.")
-                    || key.hasPrefix("nevora.liveActivity.") || key == "nevora.intent.link" { UserDefaults.standard.removeObject(forKey: key) }
+                    || key.hasPrefix("nevora.liveActivity.") || key == "nevora.intent.link" || key == AppearanceChoice.key { UserDefaults.standard.removeObject(forKey: key) }
             }
             #else
             let development = false
             #endif
             let client = APIClient(origin: origin, hosting: Self.hosting(), tokens: tokens, workplaces: workplaces,
                                    allowsDevelopmentHTTP: development, appVersion: version)
-            let model = AppModel(client: client, signInMemory: remembered)
+            let model = AppModel(client: client, signInMemory: remembered, offlineSchedule: offlineSchedule, pendingRequests: pendingRequests)
             _app = State(initialValue: model)
             _billing = State(initialValue: BillingStore(app: model, store: Self.appStore()))
             _push = State(initialValue: PushStore(app: model, system: Self.pushSystem(), keys: KeychainPushKeyStore(service: service + ".push"),
@@ -113,9 +117,23 @@ struct NevoraEmployeeApp: App {
                         .environment(shifts)
                         .environment(lock)
                         .environment(LinkInbox.shared)
+                        .preferredColorScheme(AppearanceChoice(rawValue: appearance)?.scheme)
                         .task { await app.launch() }
                         .onChange(of: scenePhase) { _, phase in
                             if phase == .active { Task { await app.resume() } }
+                        }
+                        // Requests made with no signal go out as soon as the phone is back online.
+                        .task { for await _ in NetworkReturns.events() { await app.sendPending() } }
+                        // While something waits and the app is open, try again now and then (15 s, doubling to 5 min):
+                        // a connection can come back without the phone noticing a change (Wi-Fi sign-in pages, a
+                        // server outage, a weak signal that never quite dropped), and one failed try isn't the last.
+                        .task(id: scenePhase == .active && app.pending.contains(where: \.isWaiting)) {
+                            guard scenePhase == .active, app.pending.contains(where: \.isWaiting) else { return }
+                            var wait: Double = 15
+                            while (try? await Task.sleep(for: .seconds(wait))) != nil {
+                                await app.sendPending()
+                                wait = min(wait * 2, 300)
+                            }
                         }
                 } else {
                     UnconfiguredView()

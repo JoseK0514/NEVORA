@@ -45,11 +45,13 @@ struct ContactSheet: View {
                         .card(padding: 0).dropIn()
                         .accessibilityIdentifier("contact.saved")
                 }
-                if let pending = read.contact.pending { pendingCard(pending, timeZone: read.timeZone) }
+                if let pending = read.contact.pending { pendingCard(pending, timeZone: read.timeZone).transition(.inPlace) }
                 fields(read.contact)
             } placeholder: {
                 RowsSkeleton(rows: 2)
             }
+        } action: {
+            saveButton
         }
         .interactiveDismissDisabled(working || resending || cancelling)
         .motion(Motion.arrive, value: problem)
@@ -171,6 +173,16 @@ struct ContactSheet: View {
             } else if let problem {
                 ProblemNote(problem: problem).dropIn()
             }
+        }
+        .card(padding: 18)
+    }
+
+    /// Save, pinned at the sheet's bottom edge once the details have loaded.
+    @ViewBuilder private var saveButton: some View {
+        if let contact = store.contact {
+            let emailChanged = email.trimmingCharacters(in: .whitespaces).lowercased() != contact.email.lowercased()
+            let changed = Self.digits(phone) != Self.digits(contact.phone) || emailChanged
+            let ready = changed && (!(store.owner && emailChanged) || !password.isEmpty)
             Button { Task { await save() } } label: {
                 CommandLabel(phase: working ? .busy : .idle) { Text("Save") }
             }
@@ -179,7 +191,6 @@ struct ContactSheet: View {
             .accessibilityIdentifier("contact.save")
             StillWorking(busy: working)
         }
-        .card(padding: 18)
     }
 
     static func digits(_ text: String) -> String { text.filter(\.isNumber) }
@@ -340,23 +351,24 @@ struct ChangePasswordSheet: View {
                 }
                 Button { showPasswords.toggle() } label: {
                     HStack(spacing: 8) { Icon(showPasswords ? "eyeSlash" : "eye", size: 18); Text(showPasswords ? "Hide passwords" : "Show passwords") }
-                        .frame(minHeight: NV.target).contentShape(Rectangle())
+                    .frame(minHeight: NV.target).contentShape(Rectangle()) // The whole row is the target, not just the words.
                 }
                 .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .accessibilityIdentifier("password.show")
+                // In the form, not under the button, so the bar holds only the button (independent check M8).
+                Text("Setting a new password signs you out on every device.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
                 if let problem { ProblemNote(problem: problem).dropIn() }
-                Button { Task { await change() } } label: {
-                    CommandLabel(phase: working ? .busy : .idle) { Text("Change password") }
-                }
-                .buttonStyle(PrimaryButtonStyle(busy: working))
-                .disabled(working || current.isEmpty || !long || !same)
-                .accessibilityIdentifier("password.submit")
-                StillWorking(busy: working)
             }
             .card(padding: 18)
-            Text("Setting a new password signs you out on every device.")
-                .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+        } action: {
+            Button { Task { await change() } } label: {
+                CommandLabel(phase: working ? .busy : .idle) { Text("Change password") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: working))
+            .disabled(working || current.isEmpty || !long || !same)
+            .accessibilityIdentifier("password.submit")
+            StillWorking(busy: working)
         }
         .interactiveDismissDisabled(working)
         .motion(Motion.arrive, value: problem)

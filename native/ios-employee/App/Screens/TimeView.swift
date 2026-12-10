@@ -14,16 +14,17 @@ struct TimeView: View {
     @State private var openedFix: Correction?
     @State private var openedPunch: OpenedPunch?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar()
-                    HeroTitle(title: Text("Time"), sub: Text(verbatim: " ")).padding(.top, 10)
+                    HeroTopBar(help: "clock")
+                    HeroTitle(title: Text("Time"), reserveSub: true).padding(.top, 10)
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
-                    if let error = store.now.error { ScheduleProblem(error: error) { await store.start() } } else { WeekSkeleton() }
+                    if let error = store.now.error { ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.start() } } else { WeekSkeleton() }
                 }
             } else {
                 ScrollView(.horizontal) {
@@ -48,7 +49,7 @@ struct TimeView: View {
                 .scrollIndicators(.hidden)
                 .scrollPosition(id: $visible)
                 .scrollClipDisabled()
-                .background(Color(hex: 0x06403C).ignoresSafeArea())
+                .background(NV.Color.Band.deep.ignoresSafeArea())
             }
         }
         .feedback(.selection, trigger: pageTurns)
@@ -61,6 +62,9 @@ struct TimeView: View {
             if visible == nil { visible = store.selectedWeek ?? store.currentWeekStart }
         }
         .onChange(of: store.currentWeekStart) { _, current in if visible == nil { visible = current } }
+        // A time fix that waited on the phone went out: show NEVORA's record of it.
+        .onChange(of: app.pendingDelivered) { _, _ in Task { await store.refresh() } }
+        .motion(Motion.arrive, value: app.pending)
         .onChange(of: visible) { _, week in
             guard let week, week != store.selectedWeek else { return }
             Task { await store.show(week) }
@@ -119,35 +123,45 @@ struct TimeWeekPage: View {
     let fix: (CorrectionTarget) -> Void
     let open: (Correction) -> Void
     let openPunch: (HoursEntry, String) -> Void
+    @Environment(AppModel.self) private var app
 
     private var isThisWeek: Bool { weekStart == store.currentWeekStart }
 
     var body: some View {
         let state = store.week(weekStart)
         HeroScreen(refresh: {
+            // A pull is also a nudge to send a time fix still waiting on the phone.
+            await app.sendPending()
             async let hours: Void = store.refresh()
             async let shifts: Void = isThisWeek ? schedule.reload(weekStart) : ()
             _ = await (hours, shifts)
         }) {
-            HeroTopBar()
-            HeroTitle(title: Text("Time"), sub: state.value.map(summary) ?? Text(verbatim: " "), subID: visible ? "time.summary" : "")
+            HeroTopBar(help: "clock")
+            HeroTitle(title: Text("Time"), sub: state.value.map(summary), subID: visible ? "time.summary" : "", reserveSub: true)
                 .padding(.top, 10)
             weekCard.padding(.top, 16)
         } content: {
-            if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0).accessibilityIdentifier(visible ? "time.now" : "") }
+            if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0)
+                // A container, so its identifier doesn't replace its rows' own (time.now.where).
+                .accessibilityElement(children: .contain).accessibilityIdentifier(visible ? "time.now" : "") }
             if let week = state.value {
-                if let error = state.error, error != .offline {
+                // A real drop says so, with what loaded earlier still showing. (A cancelled read is no error at all.)
+                if let error = state.error {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible,
                           open: { openPunch($0, week.timeZone) }, ask: { fix(.entry($0)) }).arrive(1)
                 fixCard(week).arrive(2)
             } else if let error = state.error {
-                ScheduleProblem(error: error) { await store.show(weekStart) }
+                ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.show(weekStart) }
             } else {
                 WeekSkeleton()
             }
-            if isThisWeek && visible { FixesCard(store: store, open: open).arrive(3) }
+            if isThisWeek && visible {
+                PendingCard(kinds: [.timeFix], timeZone: store.now.value?.timeZone ?? TimeZone.current.identifier, prefix: "time")
+                    .arrive(3).transition(.inPlace)
+                FixesCard(store: store, open: open).arrive(3).transition(.inPlace)
+            }
         }
         .task {
             await store.ensure(weekStart)
@@ -172,44 +186,20 @@ struct TimeWeekPage: View {
     }
 
     private var weekCard: some View {
-        let pages = store.pages, index = pages.firstIndex(of: weekStart), current = store.currentWeekStart
-        return HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: Format.weekRange(weekStart)).font(NV.Font.inter(15.5, .bold, relativeTo: .headline))
-                    .foregroundStyle(.white).monospacedDigit()
-                if isThisWeek {
-                    Text("This week").font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                } else if let current {
-                    Button { turn(current) } label: { HStack(spacing: 3) { Text("Back to this week"); Icon("caretRight", size: 11) } }
-                        .font(NV.Font.inter(12.5, .semibold, relativeTo: .caption)).foregroundStyle(.white)
-                        .accessibilityIdentifier(visible ? "time.thisWeek" : "")
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            pageButton("caretLeft", label: "Previous week", to: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil })
-            pageButton("caretRight", label: "Next week", to: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil })
-        }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func pageButton(_ icon: String, label: LocalizedStringKey, to target: String?) -> some View {
-        Button { if let target { turn(target) } } label: {
-            Icon(icon, size: 16).foregroundStyle(.white.opacity(target == nil ? 0.35 : 1))
-                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-        }
-        .disabled(target == nil)
-        .accessibilityLabel(Text(label))
-        .accessibilityIdentifier(visible ? (icon == "caretLeft" ? "time.previous" : "time.next") : "")
+        let pages = store.pages, index = pages.firstIndex(of: weekStart)
+        return WeekPager(weekStart: weekStart, current: store.currentWeekStart,
+                         previous: index.flatMap { $0 > 0 ? pages[$0 - 1] : nil },
+                         next: index.flatMap { $0 + 1 < pages.count ? pages[$0 + 1] : nil },
+                         ids: visible ? "time" : nil, turn: turn)
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
+            .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     @ViewBuilder private func fixCard(_ week: HoursWeek) -> some View {
         if week.status != .finalized {
             Button { fix(.missing(day: min(Format.today(in: week.timeZone), week.end))) } label: {
                 CardRow(leading: { RowGlyph(name: "plus") }, title: Text("Add missed time"),
-                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.grey) })
+                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
             }
             .buttonStyle(RowPressStyle())
             .card(padding: 0)
@@ -221,6 +211,8 @@ struct TimeWeekPage: View {
 /// The shift running now with a live clock, or today's recorded total.
 struct NowCard: View {
     let now: HoursNow
+    /// Time's feature card; `featureCard()` sets the colours for its children, not for this view.
+    private let surface = SurfaceInk.feature
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Right now")) {
@@ -230,28 +222,39 @@ struct NowCard: View {
                 }
             }
             if let current = now.current {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
+                // Ticks on the minute counted from the clock-in, so the figure turns over when a minute passes, and rolls
+                // to the new value (defect E-09).
+                TimelineView(.periodic(from: current.startAt, by: 60)) { context in
                     let elapsed = Int(context.date.timeIntervalSince(current.startAt))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: Format.duration(seconds: max(elapsed, current.seconds)))
-                            .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
+                            .font(NV.Font.figure).foregroundStyle(surface.ink).monospacedDigit()
                             .contentTransition(.numericText())
+                            .motion(Motion.settle, value: max(elapsed, current.seconds) / 60)
                         Text("Since \(Format.clock(current.startAt, timeZone: now.timeZone)) · \(current.locationName)")
-                            .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                            .font(NV.Font.meta).foregroundStyle(surface.grey)
                     }
                 }
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
                 .accessibilityElement(children: .combine)
             } else {
-                Group {
-                    if now.todaySeconds > 0 { Text("Not clocked in. \(Format.duration(seconds: now.todaySeconds)) recorded today.") }
-                    else { Text("Not clocked in. No time recorded today.") }
+                // Punches happen on the Clocker, not on the phone; say where, so nobody hunts for a clock-in button here.
+                VStack(alignment: .leading, spacing: 4) {
+                    Group {
+                        if now.todaySeconds > 0 { Text("Not clocked in. \(Format.duration(seconds: now.todaySeconds)) recorded today.") }
+                        else { Text("Not clocked in. No time recorded today.") }
+                    }
+                    .font(NV.Font.bodySmall).foregroundStyle(surface.ink2)
+                    Text("Clock in and out on the Clocker at work.").font(NV.Font.meta).foregroundStyle(surface.grey)
                 }
-                .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(NV.Font.bodySmall).foregroundStyle(surface.ink)
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("time.now.where")
             }
         }
-        .card(padding: 0)
+        .featureCard(padding: 0)
     }
 }
 
@@ -335,11 +338,8 @@ struct EntryRow: View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         HStack(alignment: .center, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(spacing: 0) {
-                    Text(verbatim: Format.weekday(day, style: .abbreviated)).font(NV.Font.inter(11.5, .semibold, relativeTo: .caption)).foregroundStyle(NV.Color.grey)
-                    Text(verbatim: Format.dayNumber(day)).font(NV.Font.inter(18, .bold, relativeTo: .title3)).foregroundStyle(NV.Color.ink).monospacedDigit()
-                }
-                .frame(minWidth: 36)
+                // Schedule's day key, so the two week lists read the same ("MON 7", not "Mon 7" in a smaller size).
+                DayKey(day: day, today: false)
                 details.frame(maxWidth: .infinity, alignment: .leading)
             }
             Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
@@ -351,14 +351,20 @@ struct EntryRow: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: range).font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
+            RangeTitle(start: Format.clock(entry.startAt, timeZone: timeZone),
+                       end: entry.endAt.map { Format.clock($0, timeZone: timeZone) } ?? String(localized: "now"))
+                .font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink).monospacedDigit()
             (Text(verbatim: Format.duration(seconds: entry.seconds)).foregroundStyle(NV.Color.ink).fontWeight(.semibold)
                 + Text(verbatim: showsLocation ? " · \(entry.locationName)" : "").foregroundStyle(NV.Color.grey))
                 .font(NV.Font.meta).monospacedDigit().fixedSize(horizontal: false, vertical: true)
             ForEach(entry.breaks) { b in
                 Text(verbatim: breakLine(b)).font(NV.Font.meta).foregroundStyle(NV.Color.ink2).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if entry.savedOffline {
+                Text("Recorded offline").font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("hours.offline.\(entry.id)")
             }
             if entry.corrected { StatusChip(text: "Corrected", tone: .info).padding(.top, 2) }
             if waitingChange { StatusChip(text: "Change requested", tone: .wait).padding(.top, 2) }
@@ -380,6 +386,7 @@ struct EntryRow: View {
         let day = Format.instantISODay(entry.startAt, timeZone: timeZone)
         var parts = [Format.longDay(day), range, entry.locationName]
         parts += entry.breaks.map(breakLine)
+        if entry.savedOffline { parts.append(String(localized: "Recorded offline")) }
         if entry.corrected { parts.append(String(localized: "Corrected")) }
         if waitingChange { parts.append(String(localized: "Change requested")) }
         parts.append(Format.duration(seconds: entry.seconds))
@@ -397,7 +404,7 @@ struct FixesCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: Text("Your change requests")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, fix in
-                    if index > 0 { RowDivider() }
+                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { open(fix) } label: {
                         CardRow(leading: { RowGlyph(name: "fixTime") }, title: Text(verbatim: Format.instantDayLong(fix.proposedStartAt, timeZone: list.timeZone)),
                                 detail: Text(verbatim: "\(Format.clock(fix.proposedStartAt, timeZone: list.timeZone))\(Format.rangeDash)\(Format.clock(fix.proposedEndAt, timeZone: list.timeZone)) · \(fix.locationName)"),
@@ -451,7 +458,7 @@ struct CorrectionDetailSheet: View {
             }
             .card(padding: 0)
         }
-        .presentationDetents([.medium, .large])
+        .mediumOrLarge()
     }
 
     private func span(_ a: Date, _ b: Date) -> String {

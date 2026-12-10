@@ -17,6 +17,7 @@ public final class HistoryStore {
         history = .loading(previous: history.value)
         do { history = .loaded(try await app.client.ownerHistory()) }
         catch let error as APIError { app.handle(error); history = .failed(error, previous: history.value) }
+        catch is CancellationError { history = .cancelled(previous: history.value) }
         catch { history = .failed(.unavailable, previous: history.value) }
     }
 

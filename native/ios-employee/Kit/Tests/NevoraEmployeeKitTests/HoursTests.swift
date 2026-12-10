@@ -35,6 +35,10 @@ import Testing
         let json = #"{"apiVersion":1,"state":"ready","timeZone":"America/Puerto_Rico","start":"2026-11-30","end":"2026-12-06","status":"DRAFT","seconds":32400,"breakSeconds":1800,"pendingCorrections":0,"entries":[{"id":"e1","locationId":"loc-1","locationName":"Condado","startAt":"2026-12-02T12:00:00.000Z","endAt":null,"seconds":3600,"breakSeconds":0,"breaks":[],"corrected":false,"canFix":false}]}"#
         let week = try JSONDecoder.nevora.decode(HoursWeek.self, from: Data(json.utf8))
         #expect(week.status == .draft && week.entries.first?.endAt == nil)
+        // No marker reads as recorded normally; the server sends `true` only for a punch a Clocker saved offline.
+        #expect(week.entries.first?.savedOffline == false)
+        let offline = try JSONDecoder.nevora.decode(HoursWeek.self, from: Data(json.replacingOccurrences(of: #""canFix":false}"#, with: #""canFix":false,"recordedOffline":true}"#).utf8))
+        #expect(offline.entries.first?.savedOffline == true)
     }
     @Test func weekEstimateCountsWhatIsStillAhead() {
         let tz = "America/Puerto_Rico" // UTC-4, no daylight saving

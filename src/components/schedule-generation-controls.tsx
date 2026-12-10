@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { GenerationSetupException } from '../lib/scheduling/generation/setup';
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { generateWeekAction,clearGenerationExclusionAction,type GenerationActionState } from '@/app/app/schedule/generation-actions';
+import { generateWeekAction,undoGenerationAction,clearGenerationExclusionAction,type GenerationActionState } from '@/app/app/schedule/generation-actions';
 import type { ScheduleGenerationReview } from '../lib/data/schedule-generation-review';
 import { usePortalLang } from '@/lib/i18n/portal-lang';
 import { scheduleCopy } from './schedule-copy';
@@ -39,13 +39,26 @@ function ExclusionControl({event,weekStart,onCleared}:{event:ScheduleGenerationR
     if(next.status === 'success') onCleared(event.id,next);
     return next;
   },idle);
-  const words=scheduleCopy(usePortalLang()),t=words.generate;
+  const lang=usePortalLang(),words=scheduleCopy(lang),t=words.generate;
   if(state.status === 'success') return <li><GenerationFeedback state={state}/></li>;
-  return <li><div><strong>{t.excluded}</strong><span>{event.locationName} · {words.shortDate(event.date)} · {words.time(event.startTime)} – {words.time(event.endTime)}{event.positionName?` · ${event.positionName}`:''}{event.needsLead?` · ${t.designatedLead}`:''}</span></div><form action={action}><input type="hidden" name="weekStart" value={weekStart}/><input type="hidden" name="locationId" value={event.locationId}/><input type="hidden" name="exclusionId" value={event.id}/><ClearButton/></form><GenerationFeedback state={state}/></li>;
+  return <li><div><strong>{t.excluded}</strong><span>{event.locationName} · {words.shortDate(event.date)} · {words.time(event.startTime)} – {words.time(event.endTime)}{event.positionName?` · ${event.positionName}`:''}{event.needsLead?` · ${t.designatedLead}`:''}</span></div><form action={action}><input type="hidden" name="language" value={lang}/><input type="hidden" name="weekStart" value={weekStart}/><input type="hidden" name="locationId" value={event.locationId}/><input type="hidden" name="exclusionId" value={event.id}/><ClearButton/></form><GenerationFeedback state={state}/></li>;
+}
+function UndoGeneration({weekStart,token,onUndone}:{weekStart:string;token:string;onUndone:(state:GenerationActionState)=>void}) {
+ const [state,action,pending]=useActionState(async(previous:GenerationActionState,form:FormData)=>{
+  const next=await undoGenerationAction(previous,form);
+  if(next.status==='success')onUndone(next);
+  return next;
+ },idle);
+ const lang=usePortalLang(),copy=scheduleCopy(lang).generate;
+ return <div><span role="status" className="sr-only">{pending?copy.undoingFill:''}</span>{state.status!=='success'?<form action={action}>
+ <input type="hidden" name="weekStart" value={weekStart}/><input type="hidden" name="undoToken" value={token}/><input type="hidden" name="language" value={lang}/>
+ <button className="schedule-generation-action secondary" type="submit" disabled={pending}>{pending?copy.undoingFill:copy.undoFill}</button>
+ </form>:null}<GenerationFeedback state={state}/></div>;
 }
 export function ScheduleGenerationControls({weekStart,selectedLocation,review}:{weekStart:string;selectedLocation:string;review:ScheduleGenerationReview}) {
   const [state,action]=useActionState(generateWeekAction,idle);
-  const t=scheduleCopy(usePortalLang()).generate;
+  const lang=usePortalLang(),t=scheduleCopy(lang).generate;
+  const [undoneToken,setUndoneToken]=useState<string|null>(null);
   const [clearedEvents,setClearedEvents]=useState<string[]>([]);
   const [clearedFeedback,setClearedFeedback]=useState<{generation:GenerationActionState;feedback:GenerationActionState}|null>(null);
   const activeExclusions=review.exclusions.filter(event=>!clearedEvents.includes(event.id));
@@ -53,5 +66,5 @@ export function ScheduleGenerationControls({weekStart,selectedLocation,review}:{
     setClearedEvents(current=>current.includes(id)?current:[...current,id]);
     setClearedFeedback({generation:state,feedback});
   };
-  return <div className="schedule-generation-controls" aria-label={t.controlsLabel}><div className="schedule-generation-bar"><form action={action}><input type="hidden" name="weekStart" value={weekStart}/><input type="hidden" name="scope" value={selectedLocation==='all'?'ALL':'SELECTED'}/>{selectedLocation!=='all'?<input type="hidden" name="locationId" value={selectedLocation}/>:null}<PendingActions disabled={!review.editable}/></form><div className="schedule-generation-summary"><Coverage coverage={review.coverage}/>{review.needsSetup?t.locationsNeedSetup(review.needsSetup):''}{!review.editable?<span> · {review.unavailable?t.unavailable:review.blockedLocations?.length?t.draftOnlyNot(review.blockedLocations.join(', ')):review.needsSetup?t.selectedNeedSetup:t.draftOnly}</span>:null}</div></div>{state.status!=='success'?<SetupExceptions exceptions={review.setupExceptions??[]}/>:null}<GenerationFeedback state={clearedFeedback?.generation===state?clearedFeedback.feedback:state}/>{review.exclusions.length?<details className="schedule-generation-exclusions"><summary>{activeExclusions.length?t.excludedCount(activeExclusions.length):t.fillAllowed}</summary><ul>{review.exclusions.map(event=><ExclusionControl key={event.id} event={event} weekStart={weekStart} onCleared={markCleared}/>)}</ul></details>:null}</div>;
+  return <div className="schedule-generation-controls" aria-label={t.controlsLabel}><div className="schedule-generation-bar"><form action={action}><input type="hidden" name="language" value={lang}/><input type="hidden" name="weekStart" value={weekStart}/><input type="hidden" name="scope" value={selectedLocation==='all'?'ALL':'SELECTED'}/>{selectedLocation!=='all'?<input type="hidden" name="locationId" value={selectedLocation}/>:null}<PendingActions disabled={!review.editable}/></form><div className="schedule-generation-summary"><Coverage coverage={review.coverage}/>{review.needsSetup?t.locationsNeedSetup(review.needsSetup):''}{!review.editable?<span> · {review.unavailable?t.unavailable:review.blockedLocations?.length?t.draftOnlyNot(review.blockedLocations.join(', ')):review.needsSetup?t.selectedNeedSetup:t.draftOnly}</span>:null}</div></div>{state.status!=='success'?<SetupExceptions exceptions={review.setupExceptions??[]}/>:null}<GenerationFeedback state={clearedFeedback?.generation===state?clearedFeedback.feedback:state}/>{state.undoToken&&undoneToken!==state.undoToken?<UndoGeneration key={state.undoToken} weekStart={weekStart} token={state.undoToken} onUndone={feedback=>{setUndoneToken(state.undoToken!);setClearedFeedback({generation:state,feedback});}}/>:null}{review.exclusions.length?<details className="schedule-generation-exclusions"><summary>{activeExclusions.length?t.excludedCount(activeExclusions.length):t.fillAllowed}</summary><ul>{review.exclusions.map(event=><ExclusionControl key={event.id} event={event} weekStart={weekStart} onCleared={markCleared}/>)}</ul></details>:null}</div>;
 }

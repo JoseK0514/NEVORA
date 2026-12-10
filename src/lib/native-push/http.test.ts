@@ -32,7 +32,7 @@ async function setup() {
   const make = (value: typeof config | null = config) => (api()).then(m => m.createNativeRegistrationHandlers({config: value, session, repository: factory as unknown as Parameters<typeof m.createNativeRegistrationHandlers>[0]['repository']}));
   return {repository, session, factory, make, handlers: await make()};
 }
-afterEach(() => { rs.useRealTimers(); });
+afterEach(() => { rs.useRealTimers(); rs.unstubAllEnvs(); });
 it('requires current browser authority for explicit receipt reconciliation without redefining ordinary enrollment',async()=>{
  const f=await setup(),body={...enrollment(),operation:'reconcile'};
  expect((await f.handlers.challenge(request('challenge',body))).status).toBe(200);
@@ -151,4 +151,42 @@ it('refuses the app session on the other role path, the browser path, with cooki
   }
   expect((await (await f.make(null)).deviceStatus(device('owner', 'status', {keyFingerprint}), proof)).status).toBe(503);
   expect(f.factory).not.toHaveBeenCalled(); expect(f.session).not.toHaveBeenCalled();
+});
+
+const renderOrigin='https://fictional-native.onrender.com';
+function renderEnv(){rs.stubEnv('RENDER','true');rs.stubEnv('RENDER_EXTERNAL_HOSTNAME','fictional-native.onrender.com');rs.stubEnv('PORT','10000');}
+function renderRequest(path:string,body:unknown,headers:Record<string,string>={},urlOrigin='https://0.0.0.0:10000'){
+ return new Request(urlOrigin+path,{method:'POST',headers:{host:'fictional-native.onrender.com','x-forwarded-proto':'https','content-type':'application/json',...headers},body:JSON.stringify(body)});
+}
+it('accepts only the exact Render external host behind the deployed Next bind URL for enrollment status and completion',async()=>{
+ renderEnv();const f=await setup(),h=await f.make({...config,origin:renderOrigin});
+ for(const [role,actor] of [['owner',proof],['employee',employeeProof]] as const){
+  expect((await h.deviceStatus(renderRequest(`/api/mobile/v1/${role}/notifications/device/status`,{keyFingerprint}),actor)).status).toBe(200);
+  expect((await h.deviceChallenge(renderRequest(`/api/mobile/v1/${role}/notifications/device/challenge`,enrollment(),{'x-forwarded-host':'fictional-native.onrender.com'}),actor)).status).toBe(200);
+ }
+ expect((await h.challenge(renderRequest('/api/mobile/v1/notifications/challenge',enrollment(),{origin:renderOrigin,'sec-fetch-site':'same-origin'}))).status).toBe(200);
+ expect((await h.complete(renderRequest('/api/mobile/v1/notifications/complete',completion()))).status).toBe(200);
+ expect(f.repository.issueEnrollment).toHaveBeenCalledWith(expect.objectContaining({binding:expect.objectContaining({origin:renderOrigin})}));
+});
+it.each(['platform','external-host','configured-origin','port','wrong-port','foreign-url','loopback-url','http-url','missing-host','foreign-host','host-list','missing-proto','http-proto','proto-list','forwarded-host'])('Render fallback rejects %s before authority or repository access',async gate=>{
+ renderEnv();const f=await setup();let urlOrigin='https://0.0.0.0:10000',configuredOrigin=renderOrigin;
+ const headers:Record<string,string>={};
+ if(gate==='platform')rs.stubEnv('RENDER','');if(gate==='external-host')rs.stubEnv('RENDER_EXTERNAL_HOSTNAME','foreign.onrender.com');
+ if(gate==='configured-origin')configuredOrigin='https://custom.example';if(gate==='port')rs.stubEnv('PORT','');
+ if(gate==='wrong-port')urlOrigin='https://0.0.0.0:3000';if(gate==='foreign-url')urlOrigin='https://foreign.example:10000';
+ if(gate==='loopback-url')urlOrigin='https://localhost:10000';if(gate==='http-url')urlOrigin='http://0.0.0.0:10000';
+ if(gate==='missing-host')headers.host='';if(gate==='foreign-host')headers.host='foreign.onrender.com';if(gate==='host-list')headers.host='fictional-native.onrender.com,foreign.example';
+ if(gate==='missing-proto')headers['x-forwarded-proto']='';if(gate==='http-proto')headers['x-forwarded-proto']='http';if(gate==='proto-list')headers['x-forwarded-proto']='https,http';
+ if(gate==='forwarded-host')headers['x-forwarded-host']='foreign.example';
+ const h=await f.make({...config,origin:configuredOrigin});
+ expect((await h.complete(renderRequest('/api/mobile/v1/notifications/complete',completion(),headers,urlOrigin))).status).toBe(403);
+ expect(f.factory).not.toHaveBeenCalled();expect(f.session).not.toHaveBeenCalled();
+});
+it('Render fallback keeps path query cookie browser-origin and site checks intact',async()=>{
+ renderEnv();const f=await setup(),h=await f.make({...config,origin:renderOrigin});
+ for(const path of ['/wrong','/api/mobile/v1/notifications/complete?foreign=1'])expect((await h.complete(renderRequest(path,completion()))).status).toBe(400);
+ for(const headers of [{cookie:'fictional=opaque'},{origin:'https://foreign.example'},{'sec-fetch-site':'cross-site'}] as Record<string,string>[])expect((await h.complete(renderRequest('/api/mobile/v1/notifications/complete',completion(),headers))).status).toBe(403);
+ expect((await h.deviceStatus(renderRequest('/api/mobile/v1/employee/notifications/device/status',{keyFingerprint}),proof)).status).toBe(400);
+ expect((await h.deviceStatus(renderRequest('/api/mobile/v1/owner/notifications/device/status',{keyFingerprint},{origin:renderOrigin}),proof)).status).toBe(403);
+ expect(f.factory).not.toHaveBeenCalled();expect(f.session).not.toHaveBeenCalled();
 });

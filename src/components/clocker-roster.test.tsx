@@ -93,12 +93,13 @@ it('waits for the roster in a reserved area, with no form to tap, then shows the
  const names=renderToStaticMarkup(<ClockerPinGate locationKey="main" initialRoster={{kind:'picker',people:twelve}}/>);expect(names).toContain('data-clocker-names');expect(names).toContain('Choose your name');
 });
 it('wires the roster lifecycle: read on sign-in and start over, cleared on leaving, hidden or a location switch',()=>{
- // Sign-in means no verified person, no blocked or offline card (a lost tablet setup is a blocked card), and in view.
- expect(gate).toContain('const signIn=!identity&&!blocked&&!offline&&visible;');
- expect(gate).toContain('const rosterKey=signIn?locationKey:null');
+ // The sign-in roster switches between the live list and the eligible encrypted names, and clears when hidden.
+ expect(gate).toContain('const signIn=!identity&&(!blocked||capturing)&&(!offline||capturing)&&visible&&!offlinePerson&&!offlineStop;');
+ expect(gate).toContain("const rosterKey=signIn?(capturing?'offline':'online'):null");
  expect(gate).toContain("if(rosterFor!==rosterKey){setRosterFor(rosterKey);setRoster({kind:'loading'});setPicked(null);}");
- expect(gate).toContain('if(rosterKey===null){selection.current=null;return;}');
- expect(gate).toContain('},[rosterKey,rosterTick]);');
+ expect(gate).toMatch(/selection\.current=null;\s*if\(rosterKey===null\)return;/);
+ expect(gate).toContain('const people=await (await openJournal()).pickerEntries();');
+ expect(gate).toContain('},[rosterKey,rosterTick,locationKey,openJournal,offlineEnabled]);');
  expect(gate).toContain('setVisible(!document.hidden)');
  // Every start over (clearEntry) drops the chosen name and reads the roster again.
  expect(gate).toMatch(/selection\.current=null;lastPick\.current=null;setPicked\(null\);setUseId\(false\);setNotice\(null\);setSearching\(false\);setRosterTick\(n=>n\+1\);/);
@@ -143,8 +144,8 @@ it('draws the setup check of a tablet in use in the sign-in waiting shape, and r
  expect(page).toContain('parseRosterHint((await cookies()).get(ROSTER_HINT_COOKIE)?.value)');
 });
 it('writes the hint on a roster reply, clears it when the tablet loses its setup, and sizes the wait by it',async()=>{
- expect(gate).toContain('writeRosterHint(rosterKey,next)');
- expect(gate).toContain('if(reason instanceof RosterReadError&&reason.status===401)clearRosterHint(rosterKey)');
+ expect(gate).toContain('writeRosterHint(locationKey,next)');
+ expect(gate).toContain('if(reason instanceof RosterReadError&&reason.status===401)clearRosterHint(locationKey)');
  expect(gate).toContain("useEffect(()=>{if(blocked&&tone==='device')clearRosterHint(locationKey);},[blocked,tone,locationKey]);");
  expect(gate).toContain('data-hint={hint??undefined}');
  rs.stubGlobal('fetch',rs.fn(async()=>new Response(JSON.stringify({state:'device_required'}),{status:401})));

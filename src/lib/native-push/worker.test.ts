@@ -146,3 +146,15 @@ it('bounds a hung transport and aborts every attempted request', async () => {
   const work = runNativeWorker({deps: f.deps, mode: 'retry'}); await rs.advanceTimersByTimeAsync(20000);
   expect((await work).retried).toBe(3); expect(signals).toHaveLength(3); expect(signals.every(s => s.aborted)).toBe(true);
 });
+
+it.each(['CHECKLIST_DUE','CHECKLIST_LATE'])('delivers %s through a fake provider and rechecks resolution at handoff',async type=>{
+ const {runNativeWorker}=await api(),f=fixture();
+ Object.assign(f.intent,{type,purpose:'REMINDER',source:{kind:'STAFF_TASK',id:randomUUID(),version:'1'},effectiveVersion:'1'});
+ for(const claim of f.claims)claim.intent={...f.intent,source:{...f.intent.source}};
+ expect(await runNativeWorker({deps:f.deps,mode:'all'})).toMatchObject({accepted:1});
+ expect(f.sent[0].payload).toEqual({notificationId:f.intent.id,generation:f.claims[0].generation});
+ const revoked=fixture();Object.assign(revoked.intent,{type,purpose:'REMINDER',source:{kind:'STAFF_TASK',id:randomUUID(),version:'1'},effectiveVersion:'1'});
+ for(const claim of revoked.claims)claim.intent={...revoked.intent,source:{...revoked.intent.source}};
+ revoked.waitCredentials(async()=>{revoked.resolve();});
+ expect(await runNativeWorker({deps:revoked.deps,mode:'all'})).toMatchObject({accepted:0,cancelled:1});expect(revoked.sent).toHaveLength(0);
+});

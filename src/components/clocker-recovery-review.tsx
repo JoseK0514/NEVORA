@@ -1,6 +1,7 @@
 'use client';
 
 import {ClockerOwnerRequests} from './clocker-owner-requests';
+import {ClockerOfflineReview} from './clocker-offline-review';
 import {useCallback, useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
 import Link from 'next/link';
 
@@ -22,7 +23,9 @@ const subscribe = () => () => {};
  * not confirmed, never "failed"), more than one record (amber: look before you change anything), offline, session ended
  * and failed. The private snapshot controller, its pause-on-blur and the request are unchanged; checking a code never
  * changes recorded time. */
-export function ClockerRecoveryReview({actorId, timeZone, from, observation, lang = 'en'}: {actorId: string; timeZone: string; from?: 'settings'; observation?:ScopedObservation; lang?: ClockerOwnerLang}) {
+export function ClockerRecoveryReview({actorId, timeZone, from, observation, lang = 'en', offlineReview = false}: {actorId: string; timeZone: string; from?: 'settings'; observation?:ScopedObservation; lang?: ClockerOwnerLang;
+  /** Clocker during outages (Dec 8, 2026): the Owner's list of offline punches NEVORA held, when the flag is on. */
+  offlineReview?: boolean}) {
   const t = clockerOwnerCopy[lang];
   const actionNames: Record<string, string> = {CLOCK_IN: t.actionClockIn, CLOCK_OUT: t.actionClockOut, START_BREAK: t.actionStartBreak, END_BREAK: t.actionEndBreak};
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
@@ -136,6 +139,7 @@ export function ClockerRecoveryReview({actorId, timeZone, from, observation, lan
   const content = <SettingsFrame back={back} settingsCrumb={false} className="wc-recovery ck-owner ck-recovery" title={t.recoveryTitle} summary={t.recoverySub}>
     <div className="ck-stack">
     <ClockerOwnerRequests actorId={actorId} timeZone={timeZone} lang={lang} onSelect={value=>{setReference(value);setHasSelection(true);setInvalid('');selected.current=value;ask();controller.current?.refresh();}}/>
+    {offlineReview ? <ClockerOfflineReview timeZone={timeZone} lang={lang}/> : null}
     <BCard label={t.lookupTitle}>
     <form noValidate className="ck-form" aria-labelledby="recovery-lookup-heading" data-guard={hydrated ? undefined : ''}
       onInvalidCapture={event => { event.preventDefault(); setInvalid((event.target as HTMLInputElement).validity.valueMissing ? t.lookupMissing : t.lookupPattern); (event.target as HTMLInputElement).focus(); }}

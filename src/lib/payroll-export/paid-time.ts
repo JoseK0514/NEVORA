@@ -15,7 +15,7 @@ export type PaidDurations={
  paidNanoseconds:string;unpaidBreakNanoseconds:string;paidRestNanoseconds:string;
  workedDuringBreakNanoseconds?:string;
 };
-export type DailyPaidTime=PaidDurations&{businessDate:string;recordedNanoseconds:string;breakNanoseconds:string};
+export type DailyPaidTime=PaidDurations&{businessDate:string;recordedNanoseconds:string;breakNanoseconds:string;recordedOffline?:true};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const id=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=300&&v===v.trim()&&!/[\u0000-\u001f\u007f]/.test(v);
 const identity=(b:Pick<BreakTreatment,'employeeId'|'entryId'|'breakId'>)=>JSON.stringify([b.employeeId,b.entryId,b.breakId]);
@@ -59,8 +59,11 @@ export function projectPaidPayrollExport(model:CanonicalPayrollExport,input:unkn
   let totalPaid=BigInt(0),totalUnpaid=BigInt(0),totalRest=BigInt(0),totalWorkedDuringBreak=BigInt(0);
   for(const date of dates){
    let recorded=BigInt(0),breakTime=BigInt(0),unpaid=BigInt(0),rest=BigInt(0),workedDuringBreak=BigInt(0);
+   let recordedOffline=false;
    for(const e of entries){
-    recorded+=overlap(e.start,e.end,date.start,date.end);
+    const duration=overlap(e.start,e.end,date.start,date.end);
+    recorded+=duration;
+    if(duration>0&&e.entry.recordedOffline)recordedOffline=true;
     for(const b of e.breaks){
      const duration=overlap(b.start,b.end,date.start,date.end);
      breakTime+=duration;
@@ -73,6 +76,7 @@ export function projectPaidPayrollExport(model:CanonicalPayrollExport,input:unkn
    const paid=recorded-unpaid;if(paid<BigInt(0))throw new Error('Invalid recorded-break duration');
    totalPaid+=paid;totalUnpaid+=unpaid;totalRest+=rest;totalWorkedDuringBreak+=workedDuringBreak;
    days.push({businessDate:date.businessDate,recordedNanoseconds:recorded.toString(),breakNanoseconds:breakTime.toString(),paidNanoseconds:paid.toString(),unpaidBreakNanoseconds:unpaid.toString(),paidRestNanoseconds:rest.toString(),
+    ...(recordedOffline?{recordedOffline:true as const}:{}),
     ...(workedDuringBreak>BigInt(0)?{workedDuringBreakNanoseconds:workedDuringBreak.toString()}:{})});
   }
   if(totalPaid+totalUnpaid!==BigInt(row.recordedNanoseconds))throw new Error('Daily totals do not cover the finalized period');

@@ -38,6 +38,13 @@ const migrationsAfter0084 = [
  '0103_plan_limits_30_50.sql',
  '0104_owner_sign_in_email_change.sql',
  '0105_invitation_qr.sql',
+ '0106_owner_own_time_changes.sql',
+ '0107_clocker_offline_receipts.sql',
+ '0108_company_team_updates.sql',
+ '0109_offline_clocker_review_and_owner_finalization.sql',
+ '0111_schedule_generation_undo.sql',
+ '0112_staff_task_continuation.sql',
+ '0113_open_shift_claim_notifications.sql',
 ] as const satisfies readonly (typeof BASE_MIGRATIONS)[number][];
 
 it('adds employee contact email and revision while preserving the previous registered identity',async()=>{
@@ -220,6 +227,17 @@ it('upgrades the recorded Development schema and restores both its rollback back
      .toEqual([{idx:'schedule_revision_shifts_employee_date_idx'}]);
    expect((await final.query("SELECT to_regprocedure('nevora_current_published_assignments(text,date,date)')::text AS publication")).rows)
      .toEqual([{publication:'nevora_current_published_assignments(text,date,date)'}]);
+   expect((await final.query(`SELECT
+     to_regclass('schedule_generation_runs') IS NOT NULL AS undo_runs,
+     to_regclass('schedule_generation_undos') IS NOT NULL AS undo_receipts,
+     to_regprocedure('staff_task_continue(text,uuid,integer,jsonb)') IS NOT NULL AS checklist_continuation,
+     pg_get_constraintdef(oid) LIKE '%STAFF_TASK%' AS checklist_notifications,
+     pg_get_constraintdef(oid) LIKE '%OPEN_SHIFT_CLAIM%' AS open_shift_notifications,
+     management_alert_topic('OPEN_SHIFT_CLAIM','OPEN_SHIFT_CLAIM') AS open_shift_preference
+     FROM pg_constraint WHERE conname='notifications_source_kind_check'`)).rows).toEqual([{
+     undo_runs:true,undo_receipts:true,checklist_continuation:true,checklist_notifications:true,
+     open_shift_notifications:true,open_shift_preference:'shift-changes',
+   }]);
    expect((await final.query("SELECT language FROM user_language_preferences WHERE employee_id='R1-RESTORE'")).rows).toEqual([{language:'es'}]);
    expect((await final.query("SELECT permission,revision,granted FROM workforce_permission_revisions WHERE workspace_id='workspace-fuel' AND employee_id='R1-RESTORE' AND location_id='loc-1'")).rows).toEqual([{permission:'PUBLISH_SCHEDULE',revision:1,granted:true}]);
    expect((await final.query("SELECT hire_date::text,birth_date::text FROM employees WHERE id='R1-RESTORE'")).rows).toEqual([{hire_date:'2016-01-01',birth_date:'1990-01-01'}]);

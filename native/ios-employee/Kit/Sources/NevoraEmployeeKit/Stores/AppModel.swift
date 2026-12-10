@@ -28,7 +28,24 @@ public enum AppPhase: Equatable, Sendable {
 /// return to the foreground, and any 401 from any screen signs the person out locally.
 @MainActor @Observable
 public final class AppModel {
-    public private(set) var phase: AppPhase = .launching
+    public private(set) var phase: AppPhase = .launching {
+        didSet {
+            // Every way out (signed out here or elsewhere, password changed, account or company closed) deletes the
+            // saved schedule, so the next person on this phone never sees it.
+            if case .signedOut(let reason) = phase {
+                offlineSchedule.clear(); savedSchedule = nil; pending = []
+                // Requests still waiting stay only when the server ended the session or the person changed their
+                // password: they go out when the same person signs in again. Any other way out deletes them.
+                if reason != .sessionEnded && reason != .passwordChanged { pendingStore.clear() }
+            }
+            if phase != .unreachable { savedSchedule = nil }
+            // Requests left waiting on this phone come back for the same person only.
+            if case .signedIn(let me) = phase {
+                if case .signedIn(let before) = oldValue, before.employee.id == me.employee.id {} else { readPending() }
+            }
+            if case .signedInOwner = phase { pending = [] }
+        }
+    }
     public let client: APIClient
     private var lastConfirmed: Date?
     /// The company's access, from the me endpoint or a paused reply from any screen. The root shows the paused screen.
@@ -39,18 +56,47 @@ public final class AppModel {
     /// Remember me on sign-in: the ID this device keeps, if the person lets it.
     public let signInMemory: SignInMemory
 
-    public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory()) {
+    /// The Employee's own schedule kept on this phone, and what the can't-reach screen shows from it.
+    public let offlineSchedule: OfflineScheduleStore
+    public private(set) var savedSchedule: OfflineSchedule?
+
+    /// Requests made with no signal, waiting to go out (time off, can't work, time fixes), oldest first.
+    public internal(set) var pending: [PendingRequest] = []
+    /// Counts requests that went out from the phone, so the lists they belong to reload.
+    public internal(set) var pendingDelivered = 0
+    let pendingStore: PendingRequestStore
+    var sendingPending = false
+
+    public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory(),
+                offlineSchedule: OfflineScheduleStore = MemoryOfflineScheduleStore(),
+                pendingRequests: PendingRequestStore = MemoryPendingRequestStore()) {
         self.client = client
         self.signInMemory = signInMemory
+        self.offlineSchedule = offlineSchedule
+        self.pendingStore = pendingRequests
+    }
+
+    /// The workplace key the saved schedule is filed under: the company address when NEVORA hosts several, else nil.
+    public var offlineWorkplace: String? { client.workplace?.url.absoluteString }
+
+    /// Keeps a week the Employee just read, for the can't-reach screen.
+    public func keepOffline(_ week: ScheduleWeek) {
+        guard let person = me?.employee.id else { return }
+        offlineSchedule.keep(week, employeeId: person, workplace: offlineWorkplace)
     }
 
     public var me: Me? { if case .signedIn(let me) = phase { return me } else { return nil } }
     public var owner: OwnerMe? { if case .signedInOwner(let owner) = phase { return owner } else { return nil } }
     /// The signed-in person's ID, whichever role.
     public var signedInId: String? { me?.employee.id ?? owner?.employee.id }
+    /// Whose things are on screen: the signed-in person, or the Employee whose saved schedule shows while NEVORA can't
+    /// be reached. The Face ID cover and the app-switcher cover follow it.
+    public var shownId: String? { signedInId ?? savedSchedule?.employeeId }
 
     public func launch() async {
-        guard await client.hasSession else { phase = .signedOut(nil); return }
+        // No session saved. Requests waiting on this phone mean the last one ended (signing out deletes them), so the
+        // app opens as it would have when it ended: sign-in says they're waiting and keeps them for the same person.
+        guard await client.hasSession else { phase = .signedOut(unsentOnPhone > 0 ? .sessionEnded : nil); return }
         await confirm()
     }
 
@@ -74,6 +120,16 @@ public final class AppModel {
         } catch {
             phase = .unreachable
         }
+        if phase == .unreachable { await readSavedSchedule() }
+        // NEVORA answered: anything left waiting on the phone goes out now.
+        if me != nil, pending.contains(where: \.isWaiting) { Task { await sendPending() } }
+    }
+
+    /// NEVORA can't be reached with an Employee's session saved: their kept schedule, if it is theirs and still current.
+    private func readSavedSchedule() async {
+        guard await client.savedRole != .owner, let person = await client.savedEmployeeId,
+              let saved = offlineSchedule.read(for: person, workplace: offlineWorkplace) else { savedSchedule = nil; return }
+        savedSchedule = saved
     }
 
     private func load(owner: Bool) async throws {

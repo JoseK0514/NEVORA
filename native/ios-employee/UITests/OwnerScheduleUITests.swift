@@ -63,15 +63,23 @@ final class OwnerScheduleUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || home.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("ANA")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("ANA")
         // Pasted, not typed: XCTest writes typed text into the log.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -105,7 +113,7 @@ final class OwnerScheduleUITests: XCTestCase {
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < 80 || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -262,7 +270,7 @@ final class OwnerScheduleUITests: XCTestCase {
         XCTAssertFalse(el(app, "owner.schedule.editor.save").isEnabled, "Save stays off while a conflict blocks it")
         snapshot("schedule-07-editor-conflict")
         try audit(app, "Editor, blocking conflict", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
 
         // Edit the draft: make it the lead shift.
         shifts(app, containing: "Draft").firstMatch.tap()
@@ -424,7 +432,7 @@ final class OwnerScheduleUITests: XCTestCase {
         try audit(app, "ES XXXL editor", into: found)
         app.swipeUp(); snapshot("xxxl-es-07-editor-scrolled")
         app.swipeUp(); snapshot("xxxl-es-08-editor-bottom")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         app.swipeDown(); app.swipeDown()
         el(app, "owner.schedule.review").tap()
         XCTAssertTrue(el(app, "owner.schedule.publish.who").waitForExistence(timeout: 15))

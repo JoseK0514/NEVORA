@@ -159,4 +159,5 @@ cheer = f"""
 """
 svg("hours-approved", cheer, "hours approved celebration")
 exec(open(Path(__file__).with_name("more.py")).read())
+exec(open(Path(__file__).with_name("extra.py")).read())
 print("wrote", sorted(p.name for p in OUT.glob("*.svg")))

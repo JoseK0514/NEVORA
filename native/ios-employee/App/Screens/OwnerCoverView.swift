@@ -35,7 +35,7 @@ struct OwnerCoverView: View {
         .navigationTitle(Text("Find cover"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.cover.value)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: sent)
@@ -67,9 +67,9 @@ struct OwnerCoverView: View {
             status(cover).arrive(1)
             if cover.status == .open {
                 if let result { Notice(tone: result.tone, text: Text(verbatim: result.text)).dropIn() }
-                people(cover, store: store, now: now).arrive(2)
+                people(cover, store: store, now: now).arrive(2).transition(.inPlace)
                 if let problem { ProblemNote(problem: problem).dropIn() }
-                if !cover.people.isEmpty { offerButton(cover, store: store, now: now).arrive(3) }
+                if !cover.people.isEmpty { offerButton(cover, store: store, now: now).arrive(3).transition(.inPlace) }
                 StillWorking(busy: store.offering)
             }
         } else if let error = store.cover.error {
@@ -120,7 +120,7 @@ struct OwnerCoverView: View {
             } else {
                 if let wait = Cooldown.allWaiting(cover.people, now: now) {
                     InsetNote(icon: "wait", title: Text("Everyone here was sent it in the last 15 minutes."),
-                              detail: Text("You can ask again at \(wait.formatted(.dateTime.hour().minute()))."))
+                              detail: Text("You can ask again at \(Format.sentenceEnd(wait.formatted(.dateTime.hour().minute())))."))
                         .padding(.horizontal, 4)
                         .accessibilityIdentifier("owner.cover.allWaiting")
                 }
@@ -131,6 +131,7 @@ struct OwnerCoverView: View {
                         if picked.contains(person.employeeId) { picked.remove(person.employeeId) } else { picked.insert(person.employeeId) }
                     }
                     .disabled(store.offering)
+                    .transition(.inPlace)
                 }
                 Spacer().frame(height: 6)
             }
@@ -277,7 +278,7 @@ struct CoverPersonRow: View {
     private func sentLine(_ sentAt: Date, wait: Date?) -> Text {
         let ago = max(0, Int(now.timeIntervalSince(sentAt) / 60))
         let sent = ago == 0 ? Text("Sent less than 1 min ago.") : ago < 60 ? Text("Sent \(ago) min ago.")
-            : Text("Sent at \(sentAt.formatted(.dateTime.hour().minute())).")
+            : Text("Sent at \(Format.sentenceEnd(sentAt.formatted(.dateTime.hour().minute()))).")
         guard let wait, !noteSaysWhen else { return sent }
         let left = max(1, Int((wait.timeIntervalSince(now) / 60).rounded(.up)))
         return ago == 0 ? Text("Sent less than 1 min ago. You can ask again in \(left) min.")
@@ -303,9 +304,9 @@ struct CheckMark: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(checked ? NV.Color.teal : enabled ? NV.Color.card : NV.Color.disabledFill)
+                .fill(checked ? NV.Color.tealFill : enabled ? NV.Color.card : NV.Color.disabledFill)
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(checked ? NV.Color.teal : enabled ? NV.Color.fieldEdge : NV.Color.line, lineWidth: 1.5)
+                .strokeBorder(checked ? NV.Color.tealFill : enabled ? NV.Color.fieldEdge : NV.Color.line, lineWidth: 1.5)
             Icon("check", size: 14).foregroundStyle(.white)
                 .scaleEffect(checked || reduceMotion ? 1 : 0.4).opacity(checked ? 1 : 0)
         }

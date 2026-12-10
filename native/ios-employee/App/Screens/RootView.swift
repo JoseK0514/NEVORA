@@ -49,7 +49,7 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             // App-switcher privacy: schedule and request details are covered while the app is not active.
-            if scenePhase != .active, app.signedInId != nil {
+            if scenePhase != .active, app.shownId != nil {
                 LaunchView().transition(.opacity)
             }
         }
@@ -70,7 +70,11 @@ struct RootView: View {
             default: break
             }
         }
-        .onOpenURL { url in if let link = GlanceLink(url: url) { links.pending = link } }
+        .onOpenURL { url in
+            if let link = GlanceLink(url: url) { links.pending = link } else { invited(url) }
+        }
+        // The setup email's link, as a universal link once the company's site vouches for the app (Codex: hosting).
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in invited(activity.webpageURL) }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
@@ -79,7 +83,7 @@ struct RootView: View {
         .feedback(.done, trigger: phaseKey) { old, new in old.hasSuffix("-paused") && new.hasPrefix("in-") && !new.hasSuffix("-paused") }
     }
 
-    private var covered: Bool { lock.locked && app.signedInId != nil }
+    private var covered: Bool { lock.locked && app.shownId != nil }
 
     private var sessionKey: String {
         switch app.phase {
@@ -87,8 +91,14 @@ struct RootView: View {
         case .signedOut: "signedOut"
         case .signedIn(let me): "employee-\(me.employee.id)"
         case .signedInOwner(let owner): "owner-\(owner.employee.id)"
-        case .unreachable: "unreachable"
+        case .unreachable: "unreachable-\(app.savedSchedule?.employeeId ?? "")"
         }
+    }
+
+    /// An invitation is for someone setting up a new account: on a phone where someone is signed in, it does nothing.
+    private func invited(_ url: URL?) {
+        guard app.signedInId == nil, let invitation = LinkInbox.invitation(url) else { return }
+        links.invitation = invitation
     }
 
     private func sessionChanged() {
@@ -102,7 +112,10 @@ struct RootView: View {
             #if DEBUG
             Task { await TestBanner.schedule(app.client) }
             #endif
-        case .launching, .unreachable:
+        case .unreachable:
+            // The saved schedule is behind the same Face ID cover as the app. Face ID works without a signal.
+            if let id = app.savedSchedule?.employeeId { lock.signedIn(id) }
+        case .launching:
             break
         }
     }
@@ -136,19 +149,109 @@ struct LaunchView: View {
     }
 }
 
-/// A saved session exists but NEVORA didn't answer. The person stays signed in; nothing is shown until the server
-/// confirms the session again.
+/// A saved session exists but NEVORA didn't answer. The person stays signed in. An Employee whose schedule this phone
+/// kept sees it, read-only and dated; nothing else is shown until the server confirms the session again.
 struct UnreachableView: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppLock.self) private var lock
     var body: some View {
-        HeroScreen(refresh: { await app.confirm() }) {
-            HeroTopBar()
-            HeroTitle(title: Text("Can’t reach NEVORA")).padding(.top, 10)
-        } content: {
-            // The one full-screen offline moment (brief: offline): a saved session, and NEVORA can't be reached.
-            Moment(art: .offline, title: Text("NEVORA didn’t respond"),
-                   message: Text("Check your connection, then try again. You’re still signed in."),
-                   actionTitle: "Try again") { await app.confirm() }
+        // Only once the Face ID cover knows whose schedule this is and is open.
+        if let saved = app.savedSchedule, lock.person == saved.employeeId, !lock.locked, let weeks = current(saved), !weeks.isEmpty {
+            HeroScreen(refresh: { await app.confirm() }) {
+                HeroTopBar()
+                HeroTitle(title: Text("Your schedule"), sub: Text("Changes made after it was saved don’t show here."))
+                    .padding(.top, 10)
+                SavedStatus(savedAt: saved.savedAt) { await app.confirm() }.padding(.top, 16).arrive(1)
+            } content: {
+                ForEach(Array(weeks.enumerated()), id: \.element.weekStart) { index, week in
+                    DayList(week: week, title: title(week))
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("offline.week.\(week.weekStart)")
+                        .arrive(index + 2)
+                }
+            }
+        } else {
+            HeroScreen(refresh: { await app.confirm() }) {
+                HeroTopBar()
+                HeroTitle(title: Text("Can’t reach NEVORA")).padding(.top, 10)
+            } content: {
+                // The one full-screen offline moment (brief: offline): a saved session, and NEVORA can't be reached.
+                Moment(art: .offline, title: Text("NEVORA didn’t respond"),
+                       message: Text("Check your connection, then try again. You’re still signed in."),
+                       actionTitle: "Try again") { await app.confirm() }
+            }
         }
+    }
+
+    /// The kept weeks whose last day hasn't passed, by the company's date.
+    private func current(_ saved: OfflineSchedule) -> [ScheduleWeek]? {
+        guard let zone = saved.weeks.first?.timeZone else { return nil }
+        return saved.weeks(from: Format.today(in: zone))
+    }
+
+    private func title(_ week: ScheduleWeek) -> Text {
+        let thisWeek = CalendarMath.weekStart(of: Format.today(in: week.timeZone))
+        if week.weekStart == thisWeek { return Text("This week") }
+        if let thisWeek, week.weekStart == CalendarMath.addWeeks(1, to: thisWeek) { return Text("Next week") }
+        return Text("Week of \(Format.weekRange(week.weekStart))")
+    }
+}
+
+/// The saved schedule's status on the band, on the same glass strip as Home's live figures: a hollow ring (not
+/// connected, nothing alarming), "Offline" over when it was saved, a hairline, then Try again. Side by side; one under
+/// the other at accessibility sizes so nothing is cut.
+private struct SavedStatus: View {
+    let savedAt: Date
+    let retry: () async -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .subheadline) private var ringTop: CGFloat = 6.5
+    @ScaledMetric(relativeTo: .subheadline) private var ring: CGFloat = 8
+    @State private var working = false
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            HStack(alignment: .top, spacing: 10) {
+                Circle().strokeBorder(.white, lineWidth: ring * 0.19).frame(width: ring, height: ring).padding(.top, ringTop)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Offline").font(NV.Font.inter(15, .semibold, relativeTo: .subheadline))
+                    Text("Saved \(savedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))")
+                        .font(NV.Font.inter(13, .regular, relativeTo: .footnote)).monospacedDigit()
+                }
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("offline.saved")
+            Rectangle().fill(Color.white.opacity(0.14)).frame(width: stacked ? nil : 1, height: stacked ? 1 : nil)
+                .accessibilityHidden(true)
+            Button {
+                working = true
+                Task { await retry(); working = false }
+            } label: {
+                ZStack {
+                    HStack(spacing: 6) {
+                        Icon("refresh", size: 16)
+                        Text("Try again")
+                    }
+                    .opacity(working ? 0 : 1)
+                    if working { ProgressView().controlSize(.small).tint(.white) }
+                }
+                .font(NV.Font.inter(15, .semibold, relativeTo: .subheadline)).foregroundStyle(.white)
+                .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: NV.touch)
+                .frame(maxWidth: stacked ? .infinity : nil, maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(working)
+            .accessibilityLabel(Text("Try again"))
+            .accessibilityIdentifier("offline.retry")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

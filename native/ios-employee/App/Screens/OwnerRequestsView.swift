@@ -32,8 +32,8 @@ struct OwnerRequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
-            HeroTopBar()
-            HeroTitle(title: Text("Requests"), sub: subtitle).padding(.top, 10)
+            HeroTopBar(help: "requests")
+            HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
         } content: {
             if let decided {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text(decided), trailing: { EmptyView() })
@@ -58,10 +58,11 @@ struct OwnerRequestsView: View {
                 if requests.waitingCount == 0 && !hasUnavailable(requests) {
                     Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("New requests show up here."))
                         .arrive(0).accessibilityIdentifier("owner.requests.empty")
+                        .transition(.inPlace)
                 } else {
-                    section(Text("Time off"), requests.timeOff.items.map(OwnerItem.timeOff), unavailable: requests.timeOff == .unavailable, id: "timeOff").arrive(0)
-                    section(Text("Shift changes"), requests.shiftChanges.items.map(OwnerItem.change), unavailable: requests.shiftChanges == .unavailable, id: "shiftChanges").arrive(1)
-                    section(Text("Time fixes"), requests.timeFixes.items.map(OwnerItem.fix), unavailable: requests.timeFixes == .unavailable, id: "timeFixes").arrive(2)
+                    section(Text("Time off"), requests.timeOff.items.map(OwnerItem.timeOff), unavailable: requests.timeOff == .unavailable, id: "timeOff").arrive(0).transition(.inPlace)
+                    section(Text("Shift changes"), requests.shiftChanges.items.map(OwnerItem.change), unavailable: requests.shiftChanges == .unavailable, id: "shiftChanges").arrive(1).transition(.inPlace)
+                    section(Text("Time fixes"), requests.timeFixes.items.map(OwnerItem.fix), unavailable: requests.timeFixes == .unavailable, id: "timeFixes").arrive(2).transition(.inPlace)
                 }
                 history.arrive(3)
                 FreshnessLine(updated: requests.observedAt, offline: store.requests.error == .offline).frame(maxWidth: .infinity)
@@ -79,6 +80,7 @@ struct OwnerRequestsView: View {
             OwnerCoverView(calloutId: route.calloutId, timeZone: route.timeZone).onAppear { needsCover = nil }
         }
         .navigationDestination(for: HistoryRoute.self) { _ in OwnerHistoryView() }
+        .navigationDestination(for: OwnTimeOffRoute.self) { _ in OwnTimeOffView() }
         .sheet(item: $opened) { open in
             OwnerDecisionSheet(item: open.item, timeZone: store.requests.value?.timeZone ?? "UTC", store: store, schedule: schedule,
                                initialDecision: open.intent, approvedCantWork: { change in
@@ -98,8 +100,8 @@ struct OwnerRequestsView: View {
         var id: String { item.id }
     }
 
-    private var subtitle: Text {
-        guard let count = store.requests.value?.waitingCount else { return Text(verbatim: " ") }
+    private var subtitle: Text? {
+        guard let count = store.requests.value?.waitingCount else { return nil }
         return count == 0 ? Text("Nothing waiting") : Text("\(count) waiting")
     }
 
@@ -126,6 +128,7 @@ struct OwnerRequestsView: View {
             .card(padding: 0)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.requests.\(id)")
+            .transition(.inPlace)
         }
     }
 
@@ -140,23 +143,24 @@ struct OwnerRequestsView: View {
                 Button { opened = Opened(item: item) } label: { label }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("owner.request.\(item.id)")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
-                    VStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
-                }
+                // Accessibility sizes only: the two answers stack, each full width.
+                VStack(spacing: 10) { decide(item, approve: true); decide(item, approve: false) }
                 .padding(.horizontal, NV.Space.inset).padding(.bottom, 16)
             }
+            .transition(.inPlace)
         } else if item.blocked {
             Button { opened = Opened(item: item) } label: { label }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("owner.request.\(item.id)")
+                .transition(.inPlace)
         } else {
             SwipeRow(
-                leading: .init(title: "Approve", icon: "check", tint: NV.Color.teal) { opened = Opened(item: item, intent: true) },
-                trailing: .init(title: "Decline", icon: "close", tint: NV.Color.red) { opened = Opened(item: item, intent: false) },
+                leading: .init(title: "Approve", icon: "check", tint: NV.Color.tealFill) { opened = Opened(item: item, intent: true) },
+                trailing: .init(title: "Decline", icon: "close", tint: NV.Color.redFill) { opened = Opened(item: item, intent: false) },
                 tap: { opened = Opened(item: item) },
                 identifier: "owner.request.\(item.id)"
             ) { label }
+            .transition(.inPlace)
         }
     }
 
@@ -169,15 +173,27 @@ struct OwnerRequestsView: View {
             .accessibilityIdentifier("owner.request.\(item.id).\(approve ? "approve" : "decline")")
     }
 
+    /// The Owner's own time off, then History: one card, two ways on.
     private var history: some View {
-        NavigationLink(value: HistoryRoute.history) {
-            CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
+        VStack(spacing: 0) {
+            NavigationLink(value: OwnTimeOffRoute.list) {
+                CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text("Your time off"), detail: Text("Add your own. It’s approved when you save it."), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("owner.requests.ownTimeOff")
+            RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 52)
+            NavigationLink(value: HistoryRoute.history) {
+                CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
+                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+                })
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier("owner.requests.history")
         }
-        .buttonStyle(RowPressStyle())
         .card(padding: 0)
-        .accessibilityIdentifier("owner.requests.history")
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -203,8 +219,8 @@ struct OwnerItemRow: View {
     private var detail: String {
         switch item {
         case .timeOff(let t): Dotted.join([String(localized: "Time off"), Format.dateRange(t.startDate, t.endDate), OwnerText.span(t)])
-        case .change(let c): Dotted.join([OwnerText.kind(c), Format.timeRange(c.shift.startTime, c.shift.endTime)])
-        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), "\(Format.clock(f.proposedStartAt, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(f.proposedEndAt, timeZone: timeZone))"])
+        case .change(let c): Dotted.join([OwnerText.kind(c), Format.shiftRange(c.shift.startTime, c.shift.endTime)])
+        case .fix(let f): Dotted.join([OwnerText.fixKind(f.kind), Format.clockRange(f.proposedStartAt, f.proposedEndAt, timeZone: timeZone)])
         }
     }
 }
@@ -320,12 +336,13 @@ struct OwnerDecisionSheet: View {
             .card(padding: 0)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("owner.decision.conflicts.checking")
+            .transition(.inPlace)
         case .none:
             InsetNote(icon: "checkCircle", tone: .success, title: Text("No shifts during this time off."))
                 .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.none")
         case .shifts(let list, let places):
             InsetNote(icon: "warning", tone: .warning, title: conflictTitle(list.count),
-                      detail: Text(verbatim: list.map { Dotted.join([Format.longDay($0.date), Format.timeRange($0.startTime, $0.endTime), places[$0.locationId]]) }
+                      detail: Text(verbatim: list.map { Dotted.join([Format.longDay($0.date), Format.shiftRange($0.startTime, $0.endTime), places[$0.locationId]]) }
                                                     .joined(separator: "\n")))
                 .card(padding: 0)
                 .accessibilityElement(children: .combine)
@@ -397,7 +414,7 @@ struct OwnerDecisionSheet: View {
         }
     }
 
-    private func range(_ a: Date, _ b: Date) -> String { "\(Format.clock(a, timeZone: timeZone))\(Format.rangeDash)\(Format.clock(b, timeZone: timeZone))" }
+    private func range(_ a: Date, _ b: Date) -> String { Format.clockRange(a, b, timeZone: timeZone) }
     private func recorded(_ f: OwnerTimeFix) -> String {
         guard let start = f.originalStartAt, let end = f.originalEndAt else { return String(localized: "Nothing recorded") }
         return range(start, end)
@@ -456,8 +473,10 @@ struct OwnerDecisionSheet: View {
             .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.35)))
             .disabled(busy || finished != nil || note.count > OwnerDecision.noteLimit)
             .accessibilityIdentifier("owner.decision.confirmDecline")
+            .transition(.inPlace)
             Button("Back") { declining = false; noteFocused = false }
                 .buttonStyle(QuietButtonStyle()).disabled(busy || finished != nil)
+                .transition(.inPlace)
         } else {
             if canApprove {
                 Button { confirming = true } label: {
@@ -466,6 +485,7 @@ struct OwnerDecisionSheet: View {
                 .buttonStyle(PrimaryButtonStyle(busy: sending == true || finished == true))
                 .disabled(busy || finished != nil || conflicts == .checking)
                 .accessibilityIdentifier("owner.decision.approve")
+                .transition(.inPlace)
             }
             if canDecline {
                 Button { startDecline() } label: {
@@ -474,6 +494,7 @@ struct OwnerDecisionSheet: View {
                 .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
                 .disabled(busy || finished != nil)
                 .accessibilityIdentifier("owner.decision.decline")
+                .transition(.inPlace)
             }
         }
     }
@@ -523,7 +544,7 @@ struct OwnerDecisionSheet: View {
 
 enum OwnerText {
     static func span(_ t: OwnerTimeOff) -> String {
-        if let s = t.startTime, let e = t.endTime { return Format.timeRange(s, e) }
+        if let s = t.startTime, let e = t.endTime { return Format.shiftRange(s, e) }
         let days = Calendar.utc.dateComponents([.day], from: day(t.startDate), to: day(t.endDate)).day.map { $0 + 1 } ?? 1
         return days == 1 ? String(localized: "All day") : String(localized: "\(days) days")
     }

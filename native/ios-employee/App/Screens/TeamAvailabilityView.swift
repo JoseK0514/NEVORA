@@ -22,7 +22,7 @@ struct TeamAvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.week.value)
         .motion(Motion.arrive, value: problem)
         .feedback(.done, trigger: saved) { _, now in now != nil }
@@ -51,10 +51,10 @@ struct TeamAvailabilityView: View {
                 StaleNote(error: error, stale: Text("Availability didn’t refresh.")) { await store.load() }
             }
             if let saved { Notice(tone: .success, text: Text(saved)).dropIn().accessibilityIdentifier("availability.saved") }
-            deadline(week, store: store).arrive(1)
+            deadline(week, store: store).arrive(1).transition(.inPlace)
             if let problem { ProblemNote(problem: problem).dropIn() }
-            if !week.missing.isEmpty { missing(week).arrive(2) }
-            sent(week).arrive(3)
+            if !week.missing.isEmpty { missing(week).arrive(2).transition(.inPlace) }
+            sent(week).arrive(3).transition(.inPlace)
         } else if let error = store.week.error {
             LoadProblem(error: error, failed: Text("Availability didn’t load.")) { await store.load() }
         } else {
@@ -71,9 +71,9 @@ struct TeamAvailabilityView: View {
             }
             Group {
                 if let date = week.deadline {
-                    Text(verbatim: AvailabilityText.deadline(date, timeZone: week.timeZone))
+                    Text(verbatim: AvailabilityText.deadline(date, timeZone: week.timeZone)).transition(.inPlace)
                 } else {
-                    Text("No deadline for this week")
+                    Text("No deadline for this week").transition(.inPlace)
                 }
             }
             .font(NV.Font.body).foregroundStyle(NV.Color.ink)
@@ -82,11 +82,10 @@ struct TeamAvailabilityView: View {
             if week.locked || week.deadline != nil {
                 Text(week.locked ? "People can’t change this week any more." : "After the deadline, people can’t change this week.")
                     .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    .transition(.inPlace)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { deadlineButtons(week, store: store) }
-                VStack(spacing: 10) { deadlineButtons(week, store: store) }
-            }
+            // One above the other at every size: side by side, "Change deadline" doesn't fit its half on a phone.
+            VStack(spacing: 10) { deadlineButtons(week, store: store) }
             StillWorking(busy: store.savingDeadline)
         }
         .card(padding: 18)
@@ -109,6 +108,7 @@ struct TeamAvailabilityView: View {
                 .buttonStyle(SecondaryButtonStyle(tint: NV.Color.red, edge: NV.Color.red.opacity(0.22)))
                 .disabled(store.savingDeadline)
                 .accessibilityIdentifier("availability.remove")
+                .transition(.inPlace)
         }
     }
 
@@ -184,7 +184,7 @@ enum AvailabilityText {
         if person.state == .unavailableAllWeek || (person.submitted && person.windows.isEmpty) { return String(localized: "Not available all week") }
         let order = [1, 2, 3, 4, 5, 6, 0]
         return person.windows.sorted { (order.firstIndex(of: $0.dayOfWeek) ?? 0, $0.startTime) < (order.firstIndex(of: $1.dayOfWeek) ?? 0, $1.startTime) }
-            .map { "\(short($0.dayOfWeek)) \(Format.timeRange($0.startTime, $0.endTime))" }
+            .map { "\(short($0.dayOfWeek)) \(Format.shiftRange($0.startTime, $0.endTime))" }
             .joined(separator: "\n")
     }
 

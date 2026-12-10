@@ -94,7 +94,7 @@ function snapshot(proof:SessionMutationProof,w:CommunicationWorkspace,draft:Comm
  'actor',(SELECT jsonb_build_object('id',e.id,'role',e.role,'active',e.active,'workspaceId',l.workspace_id) FROM employees e JOIN locations l ON l.id=e.primary_location_id WHERE e.id=$2),
  'location',(SELECT jsonb_build_object('id',id,'workspaceId',workspace_id,'active',active) FROM locations WHERE id=$3),
  'members',COALESCE((SELECT jsonb_agg(row_to_json(m) ORDER BY id) FROM (SELECT e.id FROM employees e JOIN locations primary_l ON primary_l.id=e.primary_location_id WHERE e.active AND e.role IN('EMPLOYEE','LEAD') AND primary_l.workspace_id=$1
-  AND (e.primary_location_id=$3 OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=$3)) ORDER BY e.id LIMIT 1001)m),'[]'::jsonb),
+  AND ($4='COMPANY' OR e.primary_location_id=$3 OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=$3)) ORDER BY e.id LIMIT 1001)m),'[]'::jsonb),
  'assignments',COALESCE((SELECT jsonb_agg(row_to_json(a) ORDER BY "sourceShiftId") FROM (SELECT sh.employee_id AS "employeeId",sh.id AS "sourceShiftId",sh.assignment_episode_id::text AS "assignmentEpisodeId",${currentShiftFingerprintSql()} AS "termsFingerprint",
   sh.date::text AS date,left(sh.start_time::text,5) AS "startTime",left(sh.end_time::text,5) AS "endTime",
   (s.status='PUBLISHED' AND NOT ${pendingOpenShiftConfirmationSql()} AND EXISTS(SELECT 1 FROM schedule_publication_revisions r WHERE r.week_start=s.week_start)) AS published,
@@ -102,7 +102,7 @@ function snapshot(proof:SessionMutationProof,w:CommunicationWorkspace,draft:Comm
   FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id WHERE s.location_id=$3
    AND (($4='TODAYS_TEAM' AND sh.date BETWEEN $5::date-1 AND $5::date) OR ($4='SHIFT' AND sh.id=$6)) ORDER BY sh.id LIMIT 1001)a),'[]'::jsonb)) AS value)
  SELECT value AS facts,encode(sha256(convert_to(value::text,'UTF8')),'hex') AS fingerprint,to_jsonb(clock_timestamp()) AS "observedAt" FROM facts`,
- values:[w.id,proof.employee.id,s.locationId,s.kind,s.kind==='TODAYS_TEAM'?s.businessDate:null,s.kind==='SHIFT'?s.sourceShiftId:null]};
+ values:[w.id,proof.employee.id,s.kind==='COMPANY'?null:s.locationId,s.kind,s.kind==='TODAYS_TEAM'?s.businessDate:null,s.kind==='SHIFT'?s.sourceShiftId:null]};
 }
 async function observe(proof:SessionMutationProof,w:CommunicationWorkspace,draft:CommunicationDraft,executor:SqlExecutor,signal:AbortSignal,root?:string){
  const prefix=guards(proof,w,root),r=await executor.transaction([...prefix,snapshot(proof,w,draft),...currentAuthority(proof,w)],signal);
@@ -130,7 +130,7 @@ function validCommand(input:unknown):input is CommunicationCommand{
 }
 type Root={id:string;authorId:string;state:'PUBLISHED'|'WITHDRAWN'|'DRAFT';revisionId:string;version:number;contentHash:string;draft:CommunicationDraft;publishedAt:string;authorContext:string};
 function rootStatement(w:CommunicationWorkspace,id:string):SqlStatement{return {text:`SELECT c.id::text,c.author_employee_id AS "authorId",c.state,r.id::text AS "revisionId",r.version,r.content_hash AS "contentHash",r.published_at::text AS "publishedAt",(SELECT CASE WHEN role IN('OWNER','MANAGER') THEN 'Management' ELSE 'Team member' END FROM employees WHERE id=c.author_employee_id) AS "authorContext",
- jsonb_build_object('type',r.type,'scope',CASE r.scope_kind WHEN 'LOCATION' THEN jsonb_build_object('kind',r.scope_kind,'locationId',r.location_id)
+ jsonb_build_object('type',r.type,'scope',CASE r.scope_kind WHEN 'COMPANY' THEN jsonb_build_object('kind',r.scope_kind) WHEN 'LOCATION' THEN jsonb_build_object('kind',r.scope_kind,'locationId',r.location_id)
  WHEN 'TODAYS_TEAM' THEN jsonb_build_object('kind',r.scope_kind,'locationId',r.location_id,'businessDate',r.business_date::text)
  ELSE jsonb_build_object('kind',r.scope_kind,'locationId',r.location_id,'sourceShiftId',r.source_shift_id,'assignmentEpisodeId',r.assignment_episode_id,'termsFingerprint',r.terms_fingerprint) END,
  'title',r.title,'body',r.body,'acknowledgement',r.acknowledgement,'expiresAt',CASE WHEN r.expires_at IS NULL THEN NULL ELSE to_char(r.expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END) AS draft
@@ -205,7 +205,7 @@ export async function executeCommunicationCommand(proof:SessionMutationProof,c:C
    writes.push(communicationRevisionInsert({workspaceId:w.id,communicationId:id,revisionId,version,actorId:proof.employee.id,draft:d.value,audienceFingerprint:o.fingerprint,observedAt:o.observedAt,publishedAt:o.observedAt}));
    const hash=communicationContentHash(d.value);
    for(const g of o.grants){
-    writes.push(communicationGrantInsert({workspaceId:w.id,communicationId:id,revisionId,employeeId:g.employeeId,contentHash:hash,locationId:d.value.scope.locationId,observedAt:o.observedAt,provenance:{source:'canonical',audienceFingerprint:o.fingerprint},...(g.kind==='LOCATION'?{kind:'LOCATION'}:{kind:'ASSIGNMENT',sourceShiftId:g.sourceShiftId!,assignmentEpisodeId:g.assignmentEpisodeId!,termsFingerprint:g.termsFingerprint!})}));
+    writes.push(communicationGrantInsert({workspaceId:w.id,communicationId:id,revisionId,employeeId:g.employeeId,contentHash:hash,locationId:d.value.scope.kind==='COMPANY'?null:d.value.scope.locationId,observedAt:o.observedAt,provenance:{source:'canonical',audienceFingerprint:o.fingerprint},...(g.kind!=='ASSIGNMENT'?{kind:g.kind}:{kind:'ASSIGNMENT',sourceShiftId:g.sourceShiftId!,assignmentEpisodeId:g.assignmentEpisodeId!,termsFingerprint:g.termsFingerprint!})}));
 
    }
    writes.push(...notificationIntentStatements(buildNotificationIntents({after:{kind:'COMMUNICATION',source:{kind:'COMMUNICATION',id,version:revisionId},updatedAt:o.observedAt,recipientIds:o.grants.map(g=>g.employeeId),expiresAt:d.value.expiresAt},recipients:o.grants.map(g=>({employeeId:g.employeeId,role:'EMPLOYEE',active:true,allowedLocationIds:[]})),environment:'test',now:new Date(o.observedAt),policy:notificationPolicyFor(w.timeZone)})));
@@ -246,7 +246,8 @@ export async function readCommunication(proof:SessionMutationProof,id:string,exe
   const current=result[p.length+1]?.[0] as Root|undefined,grant=result[p.length+2]?.[0] as {kind:string;sourceShiftId:string;assignmentEpisodeId:string;termsFingerprint:string;acknowledgedAt:string|null;readAt:string|null}|undefined;
   const management=canManageCommunication(o.context),member=o.facts.members.some(m=>m.id===proof.employee.id);
   const assignmentValid=grant&&o.context.assignments.some(a=>a.employeeId===proof.employee.id&&a.published&&!a.released&&a.sourceShiftId===grant.sourceShiftId&&a.assignmentEpisodeId===grant.assignmentEpisodeId&&a.termsFingerprint===grant.termsFingerprint);
-  const allowed=management||(o.context.location.active&&o.context.location.workspaceId===w.id&&member&&grant&&(grant.kind==='LOCATION'||assignmentValid));
+  const allowed=management||(member&&grant&&(grant.kind==='COMPANY'||
+    o.context.location?.active&&o.context.location.workspaceId===w.id&&(grant.kind==='LOCATION'||assignmentValid)));
   if(!allowed)return {state:'unauthorized',reason:'update_unavailable'};
   if(!current||current.revisionId!==r.revisionId)return {state:'unavailable',reason:'update_changed'};
   if(current.state==='WITHDRAWN')return {state:'withdrawn',reason:'update_unavailable'};

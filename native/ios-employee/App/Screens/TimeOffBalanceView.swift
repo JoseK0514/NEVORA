@@ -22,7 +22,7 @@ struct TimeOffBalanceView: View {
         .navigationTitle(Text("Time off balance"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await store?.load() }
+        .refreshable { await Task { await store?.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: store?.balance.value)
         .motion(Motion.arrive, value: saved)
         .feedback(.done, trigger: saved) { _, now in now != nil }

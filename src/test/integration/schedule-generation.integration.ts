@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { deleteGeneratedDraftShift, saveEmployeeSchedulingProfile } from './management-api';
 import { bindFixtureCallout, fixtureProof } from './shift-change-api';
 import { managementProof } from '../fixtures/management';
@@ -11,7 +12,7 @@ import * as planner from '../../lib/scheduling/generation/planner';
 afterEach(() => { rs.restoreAllMocks(); });
 import { createDisposableGenerationDatabase } from './local-postgres';
 import { generateWeekDraft, readGenerationSnapshot } from '../../lib/data/schedule-generation';
-import { GenerationConflictError, readGenerationSource } from '../../lib/data/generation-guards';
+import { GenerationConflictError, GenerationScopeError, readGenerationSource } from '../../lib/data/generation-guards';
 import { clearGenerationExclusion } from '../../lib/data/generation-exclusions';
 import { instrumentGeneration } from './generation-instrumentation';
 
@@ -913,4 +914,98 @@ it.each(['INACTIVE','NEEDS_SETUP'].flatMap(state=>['PUBLISHED','ARCHIVED'].flatM
  expect(await generateWeekDraft({...request,locationScope:{kind:'SELECTED',locationIds:['loc-2']}},database.executor)).toMatchObject({status:'INVALID',changed:false,summary:{added:0,removed:0}});
  expect(await source()).toEqual(selectedBefore);
  await q("INSERT INTO location_staffing_settings(location_id,minimum_staff_per_shift,requires_designated_lead) VALUES('loc-2',1,false) ON CONFLICT DO NOTHING");
+});
+
+it('undo restores an empty draft with restricted planning grants and replay stays harmless',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ const result=await run();expect(result.undoToken).toBeTruthy();
+ const input={proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!};
+ const role='nv_app_'+randomUUID().replaceAll('-','').slice(0,24);
+ await q(`CREATE ROLE "${role}" NOLOGIN NOINHERIT`);
+ try {
+  // Model the bootstrap's planning-specific restrictions in the owned database.
+  await q(`GRANT USAGE ON SCHEMA public TO "${role}";
+    GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO "${role}";
+    REVOKE UPDATE,DELETE ON schedule_plan_openings,schedule_plan_requests,schedule_plan_receipts,schedule_generation_runs,schedule_generation_undos FROM "${role}";
+    GRANT UPDATE(state,remaining) ON schedule_plan_openings TO "${role}";
+    GRANT UPDATE(state,assignment_id,allocation_opening_id,updated_at) ON schedule_plan_requests TO "${role}"`);
+  const transaction:SqlExecutor['transaction']=async (statements,signal)=>(await database.executor.transaction(
+    [{text:`SET LOCAL ROLE "${role}"`,values:[]},...statements],signal)).slice(1);
+  const executor:SqlExecutor={transaction,query:async<T>(statement:SqlStatement,signal?:AbortSignal)=>(await transaction([statement],signal))[0] as T[]};
+  const grants=await executor.query({text:`SELECT current_user AS role,
+    has_table_privilege(current_user,'schedule_plan_receipts','UPDATE') AS receipt_update,
+    has_table_privilege(current_user,'schedule_plan_openings','UPDATE') AS opening_update`,values:[]});
+  expect(grants).toEqual([{role,receipt_update:false,opening_update:false}]);
+  await Promise.all([undoWeekGeneration(input,executor),undoWeekGeneration(input,executor)]);
+  expect(await rows()).toEqual([]);expect(await schedules()).toEqual([]);
+  await undoWeekGeneration(input,executor);
+  const reopened=new Client({connectionString:database.connectionString});
+  await reopened.connect();
+  try {expect((await reopened.query('SELECT count(*)::integer n FROM schedule_generation_undos')).rows).toEqual([{n:1}]);}
+  finally {await reopened.end();}
+ } finally {
+  await q(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`);
+ }
+});
+it('undo refuses an opening receipt committed while it waits for the workspace lock',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ const result=await run();
+ const original=await rows();
+ const writer=new Client({connectionString:database.connectionString});
+ await writer.connect();
+ try {
+  await writer.query('BEGIN; SELECT id FROM workspaces WHERE singleton FOR SHARE');
+  await writer.query(`INSERT INTO schedule_plan_receipts(workspace_id,id,actor_id,command_hash,result)
+    VALUES($1,$2,$3,repeat('a',64),'{"added":1}'::jsonb)`,[request.workspaceId,randomUUID(),request.actorEmployeeId]);
+  let transactionReached!:()=>void;
+  const reached=new Promise<void>(resolve=>{transactionReached=resolve;});
+  const executor:SqlExecutor={...database.executor,transaction:(statements,signal)=>{
+   transactionReached();
+   return database.executor.transaction(statements,signal);
+  }};
+  const undo=undoWeekGeneration({proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!},executor);
+  const refused=expect(undo).rejects.toBeInstanceOf(GenerationConflictError);
+  await reached;
+  await writer.query('COMMIT');
+  await refused;
+  expect(await rows()).toEqual(original);
+  expect(await q('SELECT count(*)::integer n FROM schedule_generation_undos')).toEqual([{n:0}]);
+ } finally {
+  await writer.query('ROLLBACK').catch(()=>{});
+  await writer.end();
+ }
+});
+it('undo refuses an edit, publication, and a different actor without changing rows',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ const result=await run();
+ const input={proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!};
+ await q("UPDATE shifts SET notes='new owner edit'");
+ const edited=await rows();
+ await expect(undoWeekGeneration(input,database.executor)).rejects.toBeInstanceOf(GenerationConflictError);
+ expect(await rows()).toEqual(edited);
+ await q("UPDATE schedules SET status='PUBLISHED'");
+ const published=await rows();
+ await expect(undoWeekGeneration(input,database.executor)).rejects.toBeInstanceOf(GenerationConflictError);
+ await expect(undoWeekGeneration({...input,proof:managementProof('worker')},database.executor)).rejects.toThrow();
+ expect(await rows()).toEqual(published);
+});
+it('undo BUILD restores replaced terms with fresh assignment episodes',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ await run(); const original=await rows();
+ await q("UPDATE location_coverage_windows SET end_time='11:00'");
+ const result=await run();expect(result.summary.removed).toBe(1);
+ await undoWeekGeneration({proof:request.proof,weekStart:request.weekStart,undoToken:result.undoToken!},database.executor);
+ const restored=await rows();expect(restored).toHaveLength(1);
+ expect(restored[0].row).toMatchObject({end_time:'12:00:00'});
+ expect((restored[0].row as Record<string,unknown>).assignment_episode_id).not.toBe((original[0].row as Record<string,unknown>).assignment_episode_id);
+});
+
+it('undo receipt refuses another authorized owner and a different week',async()=>{
+ const {undoWeekGeneration}=await import('../../lib/data/schedule-generation-undo');
+ await q("INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id) VALUES('other-owner','Other','Owner','NONE','OWNER','loc-1')");
+ const otherProof=await fixtureProof(database.executor,'other-owner');
+ const result=await run();const before=await rows();
+ await expect(undoWeekGeneration({proof:otherProof,weekStart:request.weekStart,undoToken:result.undoToken!},database.executor)).rejects.toBeInstanceOf(GenerationScopeError);
+ await expect(undoWeekGeneration({proof:request.proof,weekStart:'2030-10-14',undoToken:result.undoToken!},database.executor)).rejects.toBeInstanceOf(GenerationScopeError);
+ expect(await rows()).toEqual(before);
 });

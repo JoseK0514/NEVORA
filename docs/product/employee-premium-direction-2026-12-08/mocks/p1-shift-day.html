@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>P1 · Your shift, start to finish, on the Lock Screen</title>
+<link rel="stylesheet" href="kit.css"><script src="icons.js"></script><script src="dial.js"></script>
+<style>
+.lock { background: radial-gradient(130% 80% at 20% 10%, #4E6C7A 0%, #2B3D48 45%, #121A20 100%); }
+.lock .date { text-align: center; color: rgba(255,255,255,.9); font-weight: 600; font-size: 19px; margin-top: 74px; }
+.lock .clock { text-align: center; color: #fff; font-weight: 700; font-size: 92px; letter-spacing: -0.04em; line-height: 1; margin-top: 2px; }
+.la { margin: 0 12px; border-radius: 24px; overflow: hidden; color: #fff; position: absolute; left: 0; right: 0; bottom: 120px; }
+.la .in { padding: 16px 18px 16px; position: relative; z-index: 2; }
+.la .eb { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
+.la .live { width: 7px; height: 7px; border-radius: 4px; background: var(--glow); box-shadow: 0 0 0 3px rgba(127,224,214,.25); }
+.la .place { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-top: 3px; }
+.la .det { font-size: 13.5px; margin-top: 2px; }
+.la .big { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+.la .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); margin-top: 14px; position: relative; }
+.la .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #fff; }
+.la .ends { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-top: 7px; }
+.torch { position: absolute; bottom: 40px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.14); backdrop-filter: blur(10px); }
+.di { background: #000; border-radius: 40px; color: #fff; display: flex; align-items: center; justify-content: space-between; }
+.watch { width: 196px; height: 238px; border-radius: 52px; background: #000; box-shadow: 0 0 0 8px #1C2124, 0 20px 40px rgba(0,0,0,.25); padding: 26px 12px; color: #fff; }
+.watch .tile { background: #0B4F4B; border-radius: 22px; padding: 12px 12px; display: flex; gap: 10px; align-items: center; }
+.small { font-size: 12.5px; font-weight: 600; }
+</style></head>
+<body>
+<div class="sheet-title">P1 · One Live Activity for the whole shift day</div>
+<div class="sheet-sub">Today the Lock Screen shows NEVORA only after the Clocker records your punch. This proposal starts the same Activity before the
+shift (a countdown and where to go), keeps it through the shift (progress to the scheduled end, the break), and ends it with a quiet summary once the
+server confirms the clock-out. The Home dial becomes the Dynamic Island glyph, so the time language is the same everywhere. Fictional data.</div>
+<div class="row" id="frames"></div>
+<div class="row" style="margin-top:34px" id="extras"></div>
+<div class="note">Rules kept: no pay and no punch buttons on the Lock Screen (punches stay on the Clocker); timers count on the device; "Clocked out" shows only after the server confirms.
+Reduce Motion: the countdown uses the system timer text, which never animates digits; the live dot does not pulse. VoiceOver reads one sentence per phase.
+Needs Codex: a push-to-start 2 h before the shift (iOS 17.2+; on iOS 26+ the app can also schedule the start itself) and an end-of-shift push carrying the confirmed totals. A Live Activity lives at most 8 h active plus 4 h on the Lock Screen, so a long shift ends the countdown phase into the on-shift phase as one update, not a second Activity.</div>
+<script>
+const st = `<div class="status"><span>7:45</span><span class="sys">${ico('position',16,'#fff')}</span></div><div class="island"></div>`;
+const tail = `<div class="torch" style="left:46px"></div><div class="torch" style="right:46px"></div><div class="home-ind" style="background:#fff"></div>`;
+function lock(clock, la, cap) {
+  return `<div class="col"><div class="phone lock">${st.replace('7:45', clock)}
+  <div class="date">Tuesday, December 8</div><div class="clock">${clock}</div>${la}${tail}</div><div class="cap">${cap}</div></div>`;
+}
+const bandBg = `<div class="band" style="position:absolute;inset:0;z-index:1"></div>`;
+const before = `<div class="la">${bandBg}<div class="in" style="display:flex;gap:14px;align-items:center">
+  <div style="flex:1"><div class="eb"><span class="live" style="background:#fff;box-shadow:none"></span>Next shift</div>
+  <div class="place">Calle Loíza</div><div class="det">9:00 AM – 3:00 PM · Barista</div><div class="det" style="opacity:.92">With Sofía M. and Javier C.</div></div>
+  ${dial({size:78,start:9,end:15,now:7.75,track:'rgba(255,255,255,.2)',arcColor:'#fff',nowRing:'#0B6E69',width:7,label:'<div><div style="font-size:16px;font-weight:700;letter-spacing:-.02em">1 h 15</div><div style="font-size:10.5px;font-weight:600;opacity:.9">to start</div></div>'})}
+  </div></div>`;
+const during = `<div class="la">${bandBg}<div class="in">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between"><div><div class="eb"><span class="live"></span>On shift</div>
+  <div class="place">Calle Loíza</div><div class="det">Since 8:58 AM · Break done</div></div><div class="big">4:12:07</div></div>
+  <div class="bar"><i style="width:70%"></i></div><div class="ends"><span>9:00 AM</span><span>Ends 3:00 PM · 1 h 48 min left</span></div></div></div>`;
+const after = `<div class="la">${bandBg}<div class="in">
+  <div class="eb">${ico('checkCircle',15,'#fff')}Clocked out at 3:04 PM</div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:4px"><div><div class="place">6 h 06 min today</div>
+  <div class="det">Calle Loíza · Break 30 min</div></div>
+  <div style="text-align:right"><div class="small" style="opacity:.92">This week</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">24 of 32 h</div></div></div>
+  <div class="det" style="margin-top:10px;opacity:.92">Next shift Thursday, 9:00 AM</div></div></div>`;
+document.getElementById('frames').innerHTML =
+  lock('7:45', before, '<b>Before:</b> starts on its own 2 h before the shift. Where, when and with whom; the dial counts down.') +
+  lock('12:58', during, '<b>During:</b> today’s Activity plus progress to the scheduled end, so “how long left” needs no maths.') +
+  lock('3:06', after, '<b>After:</b> stays 15 min with the confirmed total and the week so far, then leaves on its own.');
+const isl = (inner, w) => `<div class="di" style="width:${w}px;height:37px;padding:0 10px">${inner}</div>`;
+document.getElementById('extras').innerHTML = `
+<div class="col" style="align-items:flex-start;gap:14px"><div class="cap" style="text-align:left"><b>Dynamic Island:</b> the dial is the compact glyph</div>
+ ${isl(`${dial({size:24,start:9,end:15,now:7.75,track:'#333',arcColor:'#7FE0D6',width:3.4,pad:0,nowRing:'#000'})}<span style="font-weight:600;font-size:14px;font-variant-numeric:tabular-nums">1:15</span>`,250)}
+ ${isl(`${dial({size:24,start:9,end:15,done:.7,track:'#333',arcColor:'#7FE0D6',arcFaint:'rgba(127,224,214,.3)',width:3.4,pad:0})}<span style="font-weight:600;font-size:14px;font-variant-numeric:tabular-nums">4:12:07</span>`,250)}
+ <div class="di" style="width:372px;height:150px;border-radius:46px;padding:18px 22px;display:block">
+   <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px">${ico('location',16,'#7FE0D6')}Calle Loíza</span>
+   <span style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums">4:12:07</span></div>
+   <div style="height:6px;border-radius:3px;background:#2A2F31;margin-top:18px;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:70%;border-radius:3px;background:#7FE0D6"></i></div>
+   <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#C9D1D3;margin-top:8px"><span>Since 8:58 AM</span><span>1 h 48 min left</span></div></div>
+</div>
+<div class="col" style="gap:14px"><div class="cap"><b>Apple Watch Smart Stack</b> (free with iOS 18 + watchOS 11)</div>
+ <div class="watch"><div style="text-align:right;font-weight:600;font-size:15px;margin:0 8px 10px">7:45</div>
+ <div class="tile">${dial({size:46,start:9,end:15,now:7.75,track:'#21605B',arcColor:'#7FE0D6',width:5,pad:0,nowRing:'#0B4F4B'})}
+ <div><div class="small" style="color:#9FE7DF">Next shift</div><div style="font-weight:700;font-size:17px">9:00 AM</div><div class="small" style="opacity:.85">Calle Loíza</div></div></div>
+ <div style="height:44px;border-radius:22px;background:#1C2124;margin-top:10px"></div></div></div>`;
+</script>
+</body></html>

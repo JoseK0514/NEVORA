@@ -20,7 +20,7 @@ export type HistoryItem = {
   type: HistoryType; id: string; employeeId: string; name: string; otherName: string | null;
   outcome: HistoryOutcome; requestedAt: string; decidedAt: string | null; decidedBy: string | null;
   startDate: string; endDate: string; startTime: string | null; endTime: string | null;
-  shift: HistoryShift | null; otherShift: HistoryShift | null;
+  shift: HistoryShift | null; otherShift: HistoryShift | null; ownChange?: true;
 };
 
 const newestFirst = (a: HistoryItem, b: HistoryItem) =>
@@ -40,7 +40,7 @@ export function projectTimeOffHistory(items: TimeOffListItem[]): { items: Histor
       // A withdrawal names nobody: the person withdrew their own request.
       decidedBy: cancelled ? (item.withdrawnByEmployee ? null : item.cancelledByName ?? null) : item.reviewerName ?? null,
       startDate: item.startDate, endDate: item.endDate, startTime: item.startTime ?? null, endTime: item.endTime ?? null,
-      shift: null, otherShift: null,
+      shift: null, otherShift: null, ...(item.ownChange ? { ownChange: true as const } : {}),
     });
   }
   const all = [...byId.values()].sort(newestFirst);

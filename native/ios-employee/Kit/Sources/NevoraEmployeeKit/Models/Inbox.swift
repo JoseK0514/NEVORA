@@ -94,6 +94,7 @@ public struct InboxItem: Codable, Equatable, Sendable, Identifiable {
         case "CALLOUT": return .calloutAnswered
         case "EXCHANGE": return action == "available" ? .requestAvailable : action == "complete" ? .requestClosed : .requestUpdated
         case "AVAILABILITY": return needsAction ? .availabilityDue : action == "complete" ? .availabilitySent : .availabilityReminder
+        case "STAFF_TASK": return type == "CHECKLIST_LATE" ? .checklistLate : .checklistDue
         case "COMMUNICATION": return needsAction ? .updateToConfirm : .updateShared
         case "PAYROLL_STATEMENT": return .payStatementShared
         case "SELF_TEST": return .selfTest
@@ -103,6 +104,9 @@ public struct InboxItem: Codable, Equatable, Sendable, Identifiable {
 
     private var ownerHeadline: InboxHeadline {
         switch type ?? "" {
+        case "CHECKLIST_DUE": return .checklistDue
+        case "CHECKLIST_LATE": return .checklistLate
+        case "OPEN_SHIFT_CLAIM": return .openShiftClaim
         case "MANAGER_REVIEW", "COVERAGE_ATTENTION": return .thingsWaiting
         case "PAYROLL_PREPARATION": return .payrollPreparation
         case "PAYROLL_STATEMENT": return .payStatementUpdate
@@ -130,6 +134,7 @@ public struct InboxItem: Codable, Equatable, Sendable, Identifiable {
     var resolvedKind: String? {
         if let kind { return kind }
         let event = type ?? ""
+        if ["CHECKLIST_DUE", "CHECKLIST_LATE"].contains(event) { return "STAFF_TASK" }
         if event.hasPrefix("SCHEDULE_") { return "SCHEDULE" }
         if event.hasPrefix("TIME_OFF_") { return "TIME_OFF" }
         if event.hasPrefix("CALLOUT_") { return "CALLOUT" }
@@ -156,9 +161,9 @@ public enum InboxHeadline: Equatable, Sendable {
     case availabilityDue, availabilitySent, availabilityReminder, updateToConfirm, updateShared, payStatementShared
     // Owner
     case thingsWaiting, payrollPreparation, payStatementUpdate, teamUpdate, scheduleUpdate, timeOffUpdate, calloutUpdate
-    case shiftRequestUpdate, availabilityUpdate, missedClockIn, clockerPhoto
+    case shiftRequestUpdate, availabilityUpdate, missedClockIn, clockerPhoto, openShiftClaim
     // Either
-    case selfTest, other
+    case selfTest, other, checklistDue, checklistLate
 }
 
 /// A request's current status, when a decision notice's request has moved on.

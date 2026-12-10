@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<!-- NEVORA illustration (dark, Increased Contrast): no open shifts. Original SVG by Claude, Dec 7 2026. -->
+
+
+<path d="M30 170 C90 166 150 171 210 167" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="78" y="44" width="84" height="120" rx="9" fill="#C08C58" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+<rect x="88" y="60" width="64" height="94" rx="3" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="102" y="36" width="36" height="15" rx="4" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M99 80 L141 80 M99 96 L141 96 M99 112 L141 112 M99 128 L128 128" fill="none" stroke="#DCE3E1" stroke-width="2" stroke-linecap="round" opacity="0.3"/>
+<g transform="rotate(20 180 110)">
+<rect x="174" y="66" width="12" height="76" rx="2" fill="#D5A143" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M174 142 L180 156 L186 142 Z" fill="#BFAE92" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M178.5 151 L180 156 L181.5 151 Z" fill="#DCE3E1"/>
+<rect x="174" y="58" width="12" height="9" rx="2" fill="#5C3D37" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M52 150 C44 140 46 128 56 124 C60 134 60 142 52 150 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M54 166 L52 150" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

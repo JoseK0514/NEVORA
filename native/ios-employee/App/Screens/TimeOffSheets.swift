@@ -26,13 +26,15 @@ struct TimeOffDetail: View {
                     DetailRow(label: "Your note", value: Text(verbatim: note))
                 }
                 RowDivider(inset: NV.Space.inset)
-                DetailRow(label: "Requested", value: Text(verbatim: Format.instantDay(request.requestedAt, timeZone: timeZone)))
+                DetailRow(label: store.own ? "Saved" : "Requested", value: Text(verbatim: Format.instantDay(request.requestedAt, timeZone: timeZone)))
             }
             .card(padding: 0)
 
             if request.status != .pending {
                 VStack(spacing: 0) {
-                    DetailRow(label: decisionLabel, value: Text(verbatim: Dotted.join([request.decidedAt.map { Format.instantDay($0, timeZone: timeZone) }, request.decidedBy])))
+                    // The Owner's own time off was approved as they saved it: by them.
+                    DetailRow(label: decisionLabel, value: Text(verbatim: Dotted.join([request.decidedAt.map { Format.instantDay($0, timeZone: timeZone) },
+                                                                                        request.isOwnChange ? String(localized: "by you") : request.decidedBy])))
                     if let note = request.declineNote, !note.isEmpty {
                         RowDivider(inset: NV.Space.inset)
                         DetailRow(label: "Manager’s note", value: Text(verbatim: note))
@@ -101,9 +103,12 @@ struct TimeOffDetail: View {
 }
 
 /// Ask for time off: all day or part of a day, the dates, an optional note. The app checks what it can; the server decides.
+/// The Owner's own (`store.own`) is saved approved, so the form says Save and nothing about a manager.
 struct TimeOffForm: View {
     let store: TimeOffStore
     let timeZone: String
+    /// The Employee's request went out with no signal and now waits on the phone; the list says so.
+    var waiting: () -> Void = {}
     let sent: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var partOfDay = false
@@ -118,23 +123,26 @@ struct TimeOffForm: View {
     @State private var sending = false
     @State private var delivered = false
     @State private var refusals = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        SheetScaffold(title: Text("Request time off"), close: { dismiss() }) {
+        SheetScaffold(title: store.own ? Text("Add time off") : Text("Request time off"), close: { dismiss() }) {
             VStack(alignment: .leading, spacing: 18) {
                 DayKindToggle(partOfDay: $partOfDay)
                 if partOfDay {
-                    FormDate(label: "Day", date: $start, minimum: today)
-                    HStack(spacing: 12) {
+                    FormDate(label: "Day", date: $start, minimum: today).transition(.inPlace)
+                    // Side by side; one above the other at accessibility sizes (defect E-22).
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 12))) {
                         FormTime(label: "From", time: $from)
                         FormTime(label: "To", time: $to)
                     }
+                    .transition(.inPlace)
                 } else {
-                    FormDate(label: "First day", date: $start, minimum: today)
-                    FormDate(label: "Last day", date: $end, minimum: start)
+                    FormDate(label: "First day", date: $start, minimum: today).transition(.inPlace)
+                    FormDate(label: "Last day", date: $end, minimum: start).transition(.inPlace)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    FieldHeader(title: Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)
+                    FieldHeader(title: store.own ? Text("Note") : Text("Note for your manager"), tag: Text("Optional"), count: note.count, limit: 250)
                     TextField(text: $note, axis: .vertical) { Text("A short reason") }
                         .lineLimit(3...5)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink)
@@ -146,22 +154,30 @@ struct TimeOffForm: View {
             }
             .card(padding: 18)
             .motion(Motion.arrive, value: partOfDay)
+            // In the form, so the pinned bar holds only the button (independent check M8).
+            if store.own {
+                Text("It’s approved when you save it.").font(NV.Font.meta).foregroundStyle(NV.Color.greyOnFill)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if let problem {
                 StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn()
             }
-
+        } action: {
             Button { Task { await send() } } label: {
-                CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { Text("Send request") }
+                CommandLabel(phase: delivered ? .done : sending ? .busy : .idle) { store.own ? Text("Save time off") : Text("Send request") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: sending || delivered))
             .disabled(sending || delivered)
-            .accessibilityLabel(Text(sending ? "Sending request" : "Send request"))
+            .accessibilityLabel(store.own ? Text(sending ? "Saving time off" : "Save time off") : Text(sending ? "Sending request" : "Send request"))
             .accessibilityIdentifier("timeOff.send")
             StillWorking(busy: sending)
         }
-        .interactiveDismissDisabled(sending)
-        .onAppear { start = today; end = today }
+        // A typed note survives a stray swipe down; Close still leaves on purpose.
+        .interactiveDismissDisabled(sending || (!delivered && !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        // An Employee's request starts tomorrow: the manager needs time to decide, and today's absence is Can't work. The
+        // Owner's own time off is saved approved, so it starts today. Today stays one tap away in the picker.
+        .onAppear { start = store.own ? today : firstDay; end = start }
         .feedback(.refused, trigger: refusals)
         .feedback(.selection, trigger: partOfDay)
         .motion(Motion.arrive, value: problem)
@@ -170,6 +186,7 @@ struct TimeOffForm: View {
     }
 
     private var today: Date { CalendarMath.date(Format.today(in: timeZone)) ?? .now }
+    private var firstDay: Date { CalendarMath.addDays(1, to: Format.today(in: timeZone)).flatMap(CalendarMath.date) ?? today }
 
     /// Any change to what is asked makes it a new request.
     private var draftKey: String { "\(partOfDay)|\(iso(start))|\(iso(end))|\(hhmm(from))|\(hhmm(to))|\(note)" }
@@ -197,16 +214,37 @@ struct TimeOffForm: View {
             sent()
             dismiss()
         case .success(.changed):
-            refuse(String(localized: "Something changed. Check the dates and send again."))
+            refuse(store.own ? String(localized: "Something changed. Check the dates and save again.") : String(localized: "Something changed. Check the dates and send again."))
             requestId = UUID()
+        case .success(.refused(let reason)) where store.own:
+            refuse(Self.ownRefusal(reason))
         case .success(.refused(let reason)):
             refuse(reason == "disabled" ? String(localized: "Time-off requests are turned off at your workplace.") : String(localized: "This request can’t be sent. Check the dates."))
+        case .failure(.denied) where store.own:
+            refuse(String(localized: "Time off is turned off for your company."))
+        case .failure(.offline) where store.isWaiting(draft.requestId):
+            delivered = true // Requests shows and announces "Saved on this phone".
+            try? await Task.sleep(for: .milliseconds(450))
+            waiting()
+            dismiss()
         case .failure(.offline):
-            refuse(String(localized: "You’re offline. Your request wasn’t sent."))
+            refuse(store.own ? String(localized: "You’re offline. Nothing was saved.") : String(localized: "You’re offline. Your request wasn’t sent."))
         case .failure(.invalid):
-            refuse(String(localized: "Check the dates and times, then send again."))
+            refuse(store.own ? String(localized: "Check the dates and times, then save again.") : String(localized: "Check the dates and times, then send again."))
         default:
-            refuse(String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
+            refuse(store.own ? String(localized: "We couldn’t confirm it was saved. Save again: it won’t be saved twice.")
+                             : String(localized: "We couldn’t confirm it was sent. Send again: it won’t be sent twice."))
+        }
+    }
+
+    /// The server's reasons for the Owner's own time off (own-time-off/route.ts).
+    static func ownRefusal(_ reason: String) -> String {
+        switch reason {
+        case "pto_overlap": String(localized: "You already have approved time off on these days.")
+        case "pto_balance": String(localized: "There isn’t enough paid time off left for this.")
+        case "pto_policy": String(localized: "The paid time-off rules changed. Check the dates and save again.")
+        case "invalid_interval": String(localized: "Check the dates and times, then save again.")
+        default: String(localized: "This time off can’t be saved. Check the dates.")
         }
     }
 
@@ -231,24 +269,28 @@ struct DayKindToggle: View {
     @Binding var partOfDay: Bool
     @Namespace private var thumb
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// At accessibility sizes the two options stack, so neither label wraps inside a pill (defect E-22).
+    private var stacked: Bool { typeSize.isAccessibilitySize }
     var body: some View {
-        HStack(spacing: 0) {
+        (stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))) {
             option(false, "All day")
             option(true, "Part of day")
         }
-        .padding(4)
-        .frame(minHeight: NV.target)
-        .background(Capsule().fill(NV.Color.quiet))
+        .padding(.horizontal, 4).padding(.vertical, stacked ? 4 : 0)
+        .background(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous).fill(NV.Color.quiet))
     }
 
     private func option(_ value: Bool, _ title: LocalizedStringKey) -> some View {
         let selected = partOfDay == value
         return Button { withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { partOfDay = value } } label: {
-            Text(title).font(NV.Font.bodySmallStrong)
-                .foregroundStyle(selected ? NV.Color.ink : NV.Color.grey)
-                .frame(maxWidth: .infinity, minHeight: 36)
-                .background { if selected { Capsule().fill(.white).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
-                .contentShape(Capsule())
+            Text(title).font(NV.Font.bodySmallStrong).lineLimit(1)
+                .foregroundStyle(selected ? NV.Color.ink : NV.Color.greyOnFill)
+                .padding(.vertical, stacked ? 8 : 0)
+                // Each option is a full 44 pt target; on one line the thumb sits 4 pt inside it, as QuietSegments (recheck N2).
+                .frame(maxWidth: .infinity, minHeight: NV.target)
+                .background { if selected { RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb).padding(.vertical, stacked ? 0 : 4).matchedGeometryEffect(id: "thumb", in: thumb).shadow(color: .black.opacity(0.1), radius: 4, y: 1) } }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -261,9 +303,9 @@ struct FormDate: View {
     @Binding var date: Date
     let minimum: Date
     var body: some View {
-        HStack {
+        // Label and date on one line when they fit; the date under its label when they don't (defect E-23).
+        InlineOrStacked(spacing: 12, lineGap: 6) {
             Text(label).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            Spacer()
             DatePicker(selection: $date, in: minimum..., displayedComponents: .date) { Text(label) }
                 .labelsHidden()
                 .tint(NV.Color.teal)
@@ -303,14 +345,23 @@ struct DetailRow: View {
     }
 }
 
-/// Phone sheet: canvas, a large title with a close button, content in cards.
-struct SheetScaffold<Content: View>: View {
+/// Phone sheet: canvas, a large title with a close button, content in cards, and an optional main action pinned to the
+/// bottom edge.
+struct SheetScaffold<Content: View, Action: View>: View {
     let title: Text
     let close: () -> Void
     /// For a one-word title ("Notificaciones", "Accesibilidad"): at the largest text it shrinks to fit one line
     /// instead of breaking the word.
     var oneLineTitle = false
     @ViewBuilder var content: Content
+    /// The sheet's main button (Send, Save). It stays at the bottom edge at every text size, in the thumb's reach and
+    /// above the keyboard, and the content scrolls under it (usability pick P4, approved by Jose, Dec 8, 2026). The bar
+    /// holds the button only, never body copy, so at accessibility sizes it stays a strip, not half the screen
+    /// (independent check M8, Dec 9, 2026): notes about the action go in the form.
+    @ViewBuilder var action: Action
+    private var pinned: Bool { Action.self != EmptyView.self }
+    @State private var position = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -318,13 +369,15 @@ struct SheetScaffold<Content: View>: View {
                     title.font(NV.Font.display).foregroundStyle(NV.Color.ink)
                         .lineLimit(oneLineTitle ? 1 : nil).minimumScaleFactor(oneLineTitle ? 0.5 : 1)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer()
+                    Spacer(minLength: 16) // A clear gap before the close mark at the largest text sizes.
+                    // A bare close mark with a 44 pt target (defect E-21: no grey circle behind it).
                     Button(action: close) {
-                        Icon("close", size: 16).foregroundStyle(NV.Color.ink2)
-                            .frame(width: 34, height: 34).background(Circle().fill(NV.Color.quiet))
+                        Icon("close", size: 18).foregroundStyle(NV.Color.ink2)
                             .frame(width: NV.target, height: NV.target)
                             .contentShape(Rectangle())
                     }
+                    .buttonStyle(PressableStyle())
+                    .padding(.trailing, -10)
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("sheet.close")
                 }
@@ -332,10 +385,43 @@ struct SheetScaffold<Content: View>: View {
                 content
             }
             .padding(.horizontal, NV.Space.gutter + 4).padding(.bottom, 28)
+            // The field being typed in stays above the keyboard and, when there is one, the pinned bar and its fade.
+            .background(KeepFocusedFieldVisible(clearance: pinned ? 36 : 12, scrollTo: { [position = $position, reduceMotion] y in
+                if reduceMotion { position.wrappedValue.scrollTo(y: y) }
+                else { withAnimation(.easeOut(duration: 0.25)) { position.wrappedValue.scrollTo(y: y) } }
+            }))
         }
+        .scrollPosition($position)
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if pinned {
+                VStack(spacing: 8) { action }
+                    .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 14).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity)
+                    // A container, so UI tests can tell what scrolls under the pinned action; its buttons keep their own IDs.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("sheet.pinned")
+                    .background {
+                        NV.Color.canvas.ignoresSafeArea(edges: .bottom)
+                    }
+                    // A 28 pt fade above the bar, so rows scrolling under it clear the button instead of touching it
+                    // (Jose's screenshot, Dec 9, 2026). Drawn over the content, not part of the bar, so it never takes
+                    // a tap meant for a field under it.
+                    .overlay(alignment: .top) {
+                        LinearGradient(colors: [NV.Color.canvas.opacity(0), NV.Color.canvas], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 28).offset(y: -28).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+            }
+        }
         .background(NV.Color.canvas.ignoresSafeArea())
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
+    }
+}
+
+extension SheetScaffold where Action == EmptyView {
+    /// A sheet without a main action (reading, a list, a choice that acts on tap).
+    init(title: Text, close: @escaping () -> Void, oneLineTitle: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, close: close, oneLineTitle: oneLineTitle, content: content, action: { EmptyView() })
     }
 }

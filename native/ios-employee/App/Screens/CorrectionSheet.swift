@@ -14,6 +14,8 @@ struct CorrectionSheet: View {
     @State private var phase: CommandPhase = .idle
     @State private var problem: LocalizedStringKey?
     @State private var sent = false
+    /// Sent with no signal: it waits on the phone and goes out on its own.
+    @State private var waiting = false
     @State private var lastDraft: CorrectionDraft?
     @State private var ready = false
     /// Which time row has its wheel open: one at a time.
@@ -24,21 +26,29 @@ struct CorrectionSheet: View {
 
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
-            if sent {
+            if sent && waiting {
+                SentPanel(title: "Saved on this phone", detail: "There’s no signal right now. It goes to your manager on its own when you’re back online.") { dismiss() }
+            } else if sent {
                 SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
             } else {
-                if case .entry(let entry) = target { recorded(entry) }
-                form
+                if case .entry(let entry) = target { recorded(entry).transition(.inPlace) }
+                form.transition(.inPlace)
                 if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
+                // On the canvas, not a card: grey there is 4.5:1 at best, so the reassurance uses ink2 (8.7:1).
+                Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                    .transition(.inPlace)
+            }
+        } action: {
+            if !sent {
                 Button { Task { await send() } } label: {
                     CommandLabel(phase: phase) { Text("Send for review") }
                 }
                 .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
                 .disabled(phase != .idle || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.corrections.value == nil)
                 .accessibilityIdentifier("fix.send")
+                .transition(.inPlace)
                 StillWorking(busy: phase == .busy)
-                Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
-                    .font(NV.Font.meta).foregroundStyle(NV.Color.grey)
             }
         }
         // Dragging the content down puts the keyboard away. Where the sheet's content fits the screen, the same drag
@@ -80,9 +90,8 @@ struct CorrectionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(isEntry ? "What it should be" : "When you worked").font(NV.Font.cardTitle).foregroundStyle(NV.Color.ink)
             if !isEntry, let locations = store.corrections.value?.locations, locations.count > 1 {
-                HStack {
+                InlineOrStacked(spacing: 12, lineGap: 6) { // A long place name goes under its label (defect E-23).
                     Text("Location").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    Spacer()
                     Picker(selection: $locationId) {
                         ForEach(locations) { Text(verbatim: $0.name).tag(Optional($0.id)) }
                     } label: { Text("Location") }
@@ -100,6 +109,7 @@ struct CorrectionSheet: View {
             if end > start {
                 Text("\(Format.duration(seconds: Int(end.timeIntervalSince(start)))) in all").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
                     .monospacedDigit().contentTransition(.numericText())
+                    .transition(.inPlace)
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
@@ -182,6 +192,12 @@ struct CorrectionSheet: View {
         case .success(.changed): problem = "Your hours changed while you were editing them. Check them and send again."; lastDraft = nil
         case .success(.refused(let reason)): problem = Self.refusal(reason)
         case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your change requests before sending again."
+        case .failure(.offline) where store.isWaiting(d):
+            withMotion(Motion.arrive) { phase = .done }
+            try? await Task.sleep(for: .milliseconds(450))
+            waiting = true
+            sent = true
+            return
         case .failure(.offline): problem = "You’re offline. Nothing was sent."
         case .failure: problem = "That didn’t go through. Try again."
         }

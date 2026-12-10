@@ -6,9 +6,13 @@
 import 'server-only';
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
+export class ClockerPinConfigurationError extends Error {
+  constructor() { super('PIN security is not configured for this environment.'); }
+}
+
 export function readPinKey(env: { NEVORA_CLOCKER_PIN_KEY?: string } = { NEVORA_CLOCKER_PIN_KEY: process.env.NEVORA_CLOCKER_PIN_KEY }): Buffer {
   const value = env.NEVORA_CLOCKER_PIN_KEY;
-  if (!value || !/^[a-f0-9]{64}$/i.test(value)) throw new Error('PIN security is not configured for this environment.');
+  if (!value || !/^[a-f0-9]{64}$/i.test(value)) throw new ClockerPinConfigurationError();
   return Buffer.from(value, 'hex');
 }
 export function validatePin(value: unknown): asserts value is string {

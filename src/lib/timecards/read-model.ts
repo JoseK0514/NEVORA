@@ -5,7 +5,7 @@ export const TIMECARD_HISTORY_PAGE_SIZE = 100;
 export type TimecardHistoryPaging = {total: number; nextBeforeRevision: number | null};
 
 export type TimecardHistory = { operationId: string; revision: number; action:'APPROVE'|'FINALIZE'|'REOPEN';
-  occurredAt:string; actorName:string; note:string|null; sourceHash:string; snapshot:TimecardSource };
+  occurredAt:string; actorName:string; note:string|null; sourceHash:string; snapshot:TimecardSource; ownChange?:true };
 export type TimecardItem = { source:TimecardSource; card:Timecard; sourceHash:string; revision:number;
   state:'DRAFT'|'APPROVED'|'FINALIZED'|'REOPENED'|'NEEDS_REVIEW'; history:TimecardHistory[]; historyPaging?: TimecardHistoryPaging };
 export type TimecardProjection = {weeklyHoursLimit?:number|null;timeClockSetupNeeded?:true;paging?:CompleteReadManifest;state:'ready';observedAt:string;period:Period;cards:TimecardItem[]};
@@ -56,7 +56,7 @@ export function parseTimecardHistory(value:unknown,employeeId:string,period:Peri
     const snapshot=projectTimecard(h.snapshot,h.occurredAt);
     if(snapshot.employeeId!==employeeId||snapshot.startDate!==period.startDate||snapshot.endDate!==period.endDate)throw Error('Incorrect history identity');
     return {operationId:h.operationId,revision:Number(h.revision),action:h.action as TimecardHistory['action'],
-      occurredAt:h.occurredAt,actorName:h.actorName,note:h.note,sourceHash:h.sourceHash,snapshot:h.snapshot as TimecardSource};
+      occurredAt:h.occurredAt,actorName:h.actorName,note:h.note,sourceHash:h.sourceHash,snapshot:h.snapshot as TimecardSource,...(h.ownChange===true?{ownChange:true as const}:{})};
   });
 }
 function parseHistoryPaging(value:unknown,revision:number,history:TimecardHistory[]):TimecardHistoryPaging {

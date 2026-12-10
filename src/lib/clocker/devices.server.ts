@@ -1,5 +1,5 @@
 import 'server-only';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { SqlExecutor, SqlStatement } from '../notifications/types';
 import { neonNotificationExecutor } from '../data/notification-transactions';
 import { getWorkspace, workspaceReadGuard } from '../data/workspaces';
@@ -9,7 +9,8 @@ export type ClockerOwnerProof = { employeeId: string; sessionTokenHash: string }
 export type ClockerSignInMode = 'EMPLOYEE_ID' | 'NAME_PICKER';
 export type ClockerDeviceRecord = {
   signInMode: ClockerSignInMode;
-  id: string; locationId: string; workspaceId: string; name: string; active: boolean;
+  id: string; locationId: string; locationName: string; workspaceId: string; name: string; active: boolean;
+  clockerKey?: string;
   version: number; credentialVersion: number; lastSeenAt: string | null;
   enrollmentExpiresAt: string | null; enrolledAt: string | null; revokedAt: string | null;
   state: 'UNREGISTERED' | 'PENDING' | 'EXPIRED' | 'ACTIVE' | 'REVOKED';
@@ -20,7 +21,7 @@ export type ClockerDeviceWriteProof = {
   credentialHash: string; credentialVersion: number;
 };
 type DeviceMutation = { deviceId: string; expectedVersion: number };
-type PendingDevice = { device: ClockerDeviceRecord; enrollmentToken: string };
+export type PendingDevice = { device: ClockerDeviceRecord; enrollmentToken: string };
 type ErrorCode = 'OWNER_REQUIRED' | 'LOCATION_INVALID' | 'STALE' | 'ENROLLMENT_INVALID' | 'DEVICE_INVALID' | 'INPUT_INVALID' | 'UNAVAILABLE';
 export class ClockerDeviceError extends Error {
   constructor(public readonly code: ErrorCode, message: string) { super(message); this.name = 'ClockerDeviceError'; }
@@ -66,6 +67,12 @@ function validateMutation(input: DeviceMutation) {
 function validLocationKey(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 }
+function validateOperationId(value: unknown) {
+  if (typeof value !== 'string' || value.length !== 36 ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)) {
+    throw new ClockerDeviceError('INPUT_INVALID', 'Use a valid enrollment operation ID.');
+  }
+}
 function token(kind: 'enrollment' | 'device') {
   return `${kind === 'enrollment' ? 'nev_enr_' : 'nev_dev_'}${randomBytes(32).toString('hex')}`;
 }
@@ -103,7 +110,8 @@ function deviceLocks(deviceId: string): SqlStatement[] {
 function activeLocation(locationId: string, workspaceId: string) {
   return assertion('EXISTS(SELECT 1 FROM locations WHERE id=$1 AND workspace_id=$2 AND active)', [locationId, workspaceId], 'clocker_location_invalid');
 }
-const projection = `SELECT d.id,d.location_id AS "locationId",l.workspace_id AS "workspaceId",d.name,d.active,
+const projection = `SELECT d.id,d.location_id AS "locationId",l.name AS "locationName",
+  l.workspace_id AS "workspaceId",l.clocker_key AS "clockerKey",d.name,d.active,
   d.version,COALESCE(to_jsonb(d)->>'sign_in_mode','EMPLOYEE_ID') AS "signInMode",d.credential_version AS "credentialVersion",d.last_seen_at::text AS "lastSeenAt",
   d.enrollment_expires_at::text AS "enrollmentExpiresAt",d.enrolled_at::text AS "enrolledAt",d.revoked_at::text AS "revokedAt",
   CASE WHEN NOT d.active OR d.revoked_at IS NOT NULL THEN 'REVOKED'
@@ -125,24 +133,44 @@ function currentDevice(workspaceId: string, input: DeviceMutation) {
   return assertion(`EXISTS(SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
     WHERE d.id=$1 AND d.version=$2 AND l.workspace_id=$3)`, [input.deviceId, input.expectedVersion, workspaceId], 'clocker_device_stale');
 }
+function rotationLocation(deviceId: string, workspaceId: string) {
+  return assertion(`EXISTS(SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
+    WHERE d.id=$1 AND l.active AND l.workspace_id=$2)`, [deviceId, workspaceId], 'clocker_location_invalid');
+}
 
 /** Owner-only creation of a pending tablet with a ten-minute one-use enrollment
  * token bound to the current Owner session. Return the token only to setup transport;
  * the database stores its hash and the audit event in the same transaction. */
 export async function registerClockerDevice(
-  proof: ClockerOwnerProof, input: { name: string; locationId: string }, executor: SqlExecutor = neonNotificationExecutor(),
+  proof: ClockerOwnerProof, input: { name: string; locationId: string; operationId?: string }, executor: SqlExecutor = neonNotificationExecutor(),
 ): Promise<PendingDevice> {
   const name = deviceName(input?.name); id(input?.locationId);
   const locks = ownerLocks(proof);
   const workspace = await getWorkspace(executor);
-  const deviceId = randomUUID(), enrollmentToken = token('enrollment');
+  const operationId = input.operationId;
+  if (operationId !== undefined) validateOperationId(operationId);
+  const deviceId = operationId ?? randomUUID();
+  // The session hash never leaves the server. It lets an identical retry
+  // reproduce the ticket while only its domain-separated digest is stored.
+  const enrollmentToken = operationId
+    ? 'nev_enr_' + createHmac('sha256', Buffer.from(proof.sessionTokenHash, 'hex'))
+      .update(JSON.stringify(['nevora-clocker-native-enrollment-v1', workspace.id, operationId])).digest('hex')
+    : token('enrollment');
+  const enrollmentHash = tokenHash(enrollmentToken,'enrollment');
+  const audit = event(deviceId,proof.employeeId,'REGISTERED');
+  const replay = operationId ? [assertion(`EXISTS(SELECT 1 FROM clocker_devices d WHERE d.id=$1 AND d.active
+    AND d.version=1 AND d.location_id=$2 AND d.name=$3 AND d.enrollment_hash=$4
+    AND d.enrollment_owner_id=$5 AND d.enrollment_session_hash=$6 AND d.enrollment_expires_at>clock_timestamp())`,
+    [deviceId,input.locationId,name,enrollmentHash,proof.employeeId,proof.sessionTokenHash], 'clocker_device_stale')] : [];
   const results = await transaction(executor, [
     ...workspaceReadGuard(workspace), ...locks, locationLock(input.locationId),
     ownerAssertion(proof), activeLocation(input.locationId, workspace.id),
     { text: `INSERT INTO clocker_devices(id,location_id,name,enrollment_hash,enrollment_expires_at,enrollment_owner_id,enrollment_session_hash)
-      VALUES($1,$2,$3,$4,clock_timestamp()+interval '10 minutes',$5,$6)`,
-      values: [deviceId,input.locationId,name,tokenHash(enrollmentToken,'enrollment'),proof.employeeId,proof.sessionTokenHash] },
-    event(deviceId,proof.employeeId,'REGISTERED'), readDevice(deviceId),
+      VALUES($1,$2,$3,$4,clock_timestamp()+interval '10 minutes',$5,$6)${operationId?' ON CONFLICT (id) DO NOTHING':''}`,
+      values: [deviceId,input.locationId,name,enrollmentHash,proof.employeeId,proof.sessionTokenHash] },
+    ...replay,
+    operationId ? {...audit,text:audit.text+' ON CONFLICT (device_id,device_version) DO NOTHING'} : audit,
+    readDevice(deviceId),
     // Audit/read statements can wait after entry authorization. Roll back the whole batch on expiry.
     ownerAssertion(proof),
   ]);
@@ -154,8 +182,9 @@ export async function listClockerDevices(proof: ClockerOwnerProof, executor: Sql
   const result = await transaction(executor, [
     ...workspaceReadGuard(workspace), ...locks, ownerAssertion(proof),
     { text: `${projection} WHERE l.workspace_id=$1 ORDER BY d.created_at,d.id`, values: [workspace.id] },
+    ownerAssertion(proof),
   ]);
-  return result.at(-1) as ClockerDeviceRecord[];
+  return result.at(-2) as ClockerDeviceRecord[];
 }
 
 async function mutate(
@@ -169,9 +198,7 @@ async function mutate(
     // Recheck session expiry AFTER every potentially blocking lock.
     ownerAssertion(proof), currentDevice(workspace.id,input),
   ];
-  if (kind === 'ROTATION_REQUESTED') statements.push(assertion(`EXISTS(SELECT 1 FROM clocker_devices d
-    JOIN locations l ON l.id=d.location_id WHERE d.id=$1 AND l.active AND l.workspace_id=$2)`,
-    [input.deviceId,workspace.id], 'clocker_location_invalid'));
+  if (kind === 'ROTATION_REQUESTED') statements.push(rotationLocation(input.deviceId, workspace.id));
   if (kind === 'SIGN_IN_MODE_CHANGED') statements.push(assertion(`EXISTS(
     SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
     JOIN employees actor ON actor.id=$3 JOIN locations home ON home.id=actor.primary_location_id
@@ -209,15 +236,56 @@ export async function revokeClockerDevice(proof: ClockerOwnerProof, input: Devic
 /** Replace current device access with a fresh ten-minute enrollment, guarded by
  * expectedVersion. Clearing the active credential immediately removes old access;
  * redemption later advances credentialVersion and records the replacement. */
-export async function rotateClockerDevice(proof: ClockerOwnerProof, input: DeviceMutation, executor: SqlExecutor = neonNotificationExecutor()): Promise<PendingDevice> {
-  const enrollmentToken = token('enrollment');
-  const device = await mutate(proof,input,'ROTATION_REQUESTED',{
-    text: `UPDATE clocker_devices SET active=true,credential_hash=NULL,enrolled_at=NULL,revoked_at=NULL,
-      enrollment_hash=$2,enrollment_expires_at=clock_timestamp()+interval '10 minutes',enrollment_owner_id=$3,enrollment_session_hash=$4,
-      version=version+1,updated_at=clock_timestamp() WHERE id=$1`,
-    values: [input.deviceId,tokenHash(enrollmentToken,'enrollment'),proof.employeeId,proof.sessionTokenHash],
-  },executor);
-  return { device,enrollmentToken };
+export async function rotateClockerDevice(proof: ClockerOwnerProof, input: DeviceMutation & { operationId?: string }, executor: SqlExecutor = neonNotificationExecutor()): Promise<PendingDevice> {
+  const rotation = `UPDATE clocker_devices SET active=true,credential_hash=NULL,enrolled_at=NULL,revoked_at=NULL,
+    enrollment_hash=$2,enrollment_expires_at=clock_timestamp()+interval '10 minutes',enrollment_owner_id=$3,enrollment_session_hash=$4,
+    version=version+1,updated_at=clock_timestamp() WHERE id=$1`;
+  if (input.operationId === undefined) {
+    const enrollmentToken = token('enrollment');
+    const device = await mutate(proof, input, 'ROTATION_REQUESTED', {
+      text: rotation, values: [input.deviceId, tokenHash(enrollmentToken, 'enrollment'), proof.employeeId, proof.sessionTokenHash],
+    }, executor);
+    return { device, enrollmentToken };
+  }
+
+  validateMutation(input);
+  validateOperationId(input.operationId);
+  const locks = ownerLocks(proof);
+  const workspace = await getWorkspace(executor);
+  const { deviceId, expectedVersion, operationId } = input;
+  // The immutable rotation event also serves as the operation receipt. Derive the live ticket
+  // from the current session so the transaction only needs to retain its hash.
+  const eventId = createHash('sha256')
+    .update(JSON.stringify(['nevora-clocker-native-rotation-v1', workspace.id, operationId])).digest('hex');
+  const enrollmentToken = 'nev_enr_' + createHmac('sha256', Buffer.from(proof.sessionTokenHash, 'hex'))
+    .update(JSON.stringify(['nevora-clocker-native-rotation-ticket-v1', eventId, deviceId, expectedVersion])).digest('hex');
+  const enrollmentHash = tokenHash(enrollmentToken, 'enrollment');
+  const results = await transaction(executor, [
+    ...workspaceReadGuard(workspace), ...locks, ...deviceLocks(deviceId), ownerAssertion(proof),
+    assertion(`EXISTS(SELECT 1 FROM clocker_devices d JOIN locations l ON l.id=d.location_id
+      WHERE d.id=$1 AND l.workspace_id=$2)`, [deviceId, workspace.id], 'clocker_device_stale'),
+    rotationLocation(deviceId, workspace.id),
+    {
+      text: `INSERT INTO clocker_device_events(id,device_id,actor_employee_id,kind,device_version)
+        SELECT $1,id,$2,'ROTATION_REQUESTED',version+1 FROM clocker_devices WHERE id=$3 AND version=$4
+        ON CONFLICT (id) DO NOTHING`,
+      values: [eventId, proof.employeeId, deviceId, expectedVersion],
+    },
+    {
+      text: `${rotation} AND version=$5 AND EXISTS(SELECT 1 FROM clocker_device_events
+        WHERE id=$6 AND device_id=$1 AND actor_employee_id=$3 AND device_version=$5::integer+1)`,
+      values: [deviceId, enrollmentHash, proof.employeeId, proof.sessionTokenHash, expectedVersion, eventId],
+    },
+    assertion(`EXISTS(SELECT 1 FROM clocker_devices d
+      JOIN clocker_device_events e ON e.device_id=d.id AND e.device_version=d.version
+      WHERE d.id=$1 AND d.active AND d.revoked_at IS NULL AND d.version=$2::integer+1
+      AND e.id=$3 AND e.kind='ROTATION_REQUESTED' AND e.actor_employee_id=$4
+      AND d.enrollment_owner_id=$4 AND d.enrollment_session_hash=$5
+      AND d.enrollment_hash=$6 AND d.enrollment_expires_at>clock_timestamp())`,
+      [deviceId, expectedVersion, eventId, proof.employeeId, proof.sessionTokenHash, enrollmentHash], 'clocker_device_stale'),
+    readDevice(deviceId), ownerAssertion(proof),
+  ]);
+  return { device: one(results.slice(0, -1)), enrollmentToken };
 }
 
 /** Trusted server transport must put credential in an HttpOnly cookie, NOT JSON. */

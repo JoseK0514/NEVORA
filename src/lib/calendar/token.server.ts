@@ -5,4 +5,10 @@ export function validCalendarToken(token:unknown):token is string {
 }
 export const calendarDigest=(value:string)=>createHash('sha256').update(value).digest('hex');
 /** Return the one-time plaintext capability separately from the digest used for database lookup. */
-export function createCalendarToken(){const token=randomBytes(32).toString('base64url');return {token,digest:calendarDigest(token)};}
+export function createCalendarToken(authenticated=false){
+ const token=(authenticated?'nvc1_':'')+randomBytes(32).toString('base64url');
+ return {token,digest:calendarDigest(token)};
+}
+export function validAuthenticatedCalendarToken(token:unknown):token is string {
+ return typeof token==='string'&&token.startsWith('nvc1_')&&validCalendarToken(token.slice(5));
+}

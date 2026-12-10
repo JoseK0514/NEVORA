@@ -75,6 +75,20 @@ function reply(value: unknown, status: number) {
   return Response.json(value, {status, headers: {'Cache-Control': 'no-store, private', 'Vary': 'Cookie, Origin',
     'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'}});
 }
+/** Render terminates HTTPS before Next's explicitly bound 0.0.0.0 listener.
+ * Next constructs request.url from that listener, not the external Host. This
+ * exception recognizes only this configured Render service and deployed bind;
+ * forwarded headers never select the installation's origin or authority.
+ */
+function matchesRegistrationOrigin(request:Request,url:URL,origin:string):boolean{
+  if(url.origin===origin)return true;
+  const host=process.env.RENDER_EXTERNAL_HOSTNAME,port=process.env.PORT;
+  if(process.env.RENDER!=='true' || !host || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.onrender\.com$/.test(host)
+    || origin!==`https://${host}` || !port || !/^[1-9][0-9]{0,4}$/.test(port) || Number(port)>65535)return false;
+  return url.origin===`https://0.0.0.0:${port}` && !url.username && !url.password
+    && request.headers.get('host')===host && request.headers.get('x-forwarded-proto')==='https'
+    && (!request.headers.has('x-forwarded-host') || request.headers.get('x-forwarded-host')===host);
+}
 const statuses = {denied: 403, conflict: 409, unavailable: 503, throttled: 429, off: 200, active: 200, complete: 200, challenge: 200} as const;
 /** Browser enrollment/status derive authority from the real HttpOnly session.
  * Native completion/maintenance accepts no cookies and never reads a session.
@@ -89,7 +103,7 @@ export function createNativeRegistrationHandlers(deps: Deps) {
       if (!config) return reply({state: 'unavailable'}, 503);
       if (request.method !== 'POST') return reject(405);
       const url = new URL(request.url);
-      if (url.origin !== config.origin) return reject(403);
+      if (!matchesRegistrationOrigin(request,url,config.origin)) return reject(403);
       if (url.search || url.pathname !== (bearer ? bearer.path : `/api/mobile/v1/notifications/${action}`)) return reject();
       const origin = request.headers.get('origin'), site = request.headers.get('sec-fetch-site');
       if (bearer && (origin !== null || request.headers.has('cookie') || (site !== null && site !== 'none'))) return reject(403);

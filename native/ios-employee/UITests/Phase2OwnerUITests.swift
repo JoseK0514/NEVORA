@@ -44,6 +44,18 @@ final class Phase2OwnerUITests: XCTestCase {
     /// Sets the stand-in's Phase 2 knobs: slow, fail, offline, refuse, deny, age.
     private func knob(_ body: [String: Any]) { post("/__p2", body) }
 
+    /// What the stand-in received for Clocker setup: each request's operation ID, name and location (never a code).
+    private func clockerSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "clocker sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__p2/clocker")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
     private func launch(_ extra: [String] = english) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session"] + extra
@@ -71,15 +83,23 @@ final class Phase2OwnerUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || home.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("ANA")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("ANA")
         // Pasted, not typed: XCTest writes typed text into the log. Trimmed: a password file can end in a newline.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -101,7 +121,20 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 15), what)
         for _ in 0..<6 where !element.isHittable { app.swipeUp() }
         clearOfBar(app, element)
+        clearOfTop(app, element)
         element.tap()
+    }
+
+    /// Scrolls down a little while the control sits just under the navigation bar: a tap there can reach Back, whose
+    /// touch area reaches below the bar (seen after Back restored a scrolled page in Spanish at the largest size).
+    private func clearOfTop(_ app: XCUIApplication, _ element: XCUIElement) {
+        let bar = app.navigationBars.firstMatch
+        guard bar.exists else { return }
+        for _ in 0..<3 where element.frame.midY < bar.frame.maxY + 30 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
     }
 
     /// Scrolls until the control sits clear of the floating tab bar, which otherwise takes a tap on its lower edge.
@@ -123,9 +156,11 @@ final class Phase2OwnerUITests: XCTestCase {
     }
 
     /// Drags down from near the top of the content, twice: the first reaches the top, the second refreshes.
-    private func pullToRefresh(_ app: XCUIApplication) {
+    /// `times: 1` when the page is already at the top: a second pull while the first refresh is still out cancels it,
+    /// and the app reports a cancelled request as offline until the Kit fix lands (main session, after the merge).
+    private func pullToRefresh(_ app: XCUIApplication, times: Int = 2) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        for _ in 0..<2 {
+        for _ in 0..<times {
             start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
                         withVelocity: .default, thenHoldForDuration: 0.4)
         }
@@ -168,12 +203,18 @@ final class Phase2OwnerUITests: XCTestCase {
         // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
         // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
         let lower = screen.minY + (bar - screen.minY) * 0.65
+        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's.
+        let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            if let frame = issue.element?.frame, !keyboard.isNull, keyboard.intersects(frame) {
+                found.lines.append("\(name) (the system keyboard): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -412,12 +453,13 @@ final class Phase2OwnerUITests: XCTestCase {
         try audit(app, "Timecard, blocked", into: found)
         back(app)
 
-        // The Owner's own card: someone else approves it, and the Owner can't fix it.
+        // The Owner's own clean card was in the batch (Dec 8, 2026: the Owner approves their own time): approved, so
+        // nothing is left to approve or fix on it.
         tapInView(app, el(app, "owner.timecard.ANA"), "Ana's own card")
         XCTAssertTrue(el(app, "timecard.entries").waitForExistence(timeout: 10))
-        XCTAssertFalse(el(app, "timecard.approve").exists, "No Approve on the Owner's own card")
+        XCTAssertFalse(el(app, "timecard.approve").exists, "Ana's own week is already approved")
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).count, 0,
-                       "No Fix time on the Owner's own card")
+                       "An approved week has nothing to fix here")
         back(app)
 
         // Fix time on last week: every entry there is in the past.
@@ -440,11 +482,13 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "Sent for review").waitForExistence(timeout: 15), "Sent for review")
         snapshot("p2-10-fix-sent")
         try audit(app, "Fix time, sent", into: found)
-        el(app, "sheet.close").exists ? el(app, "sheet.close").tap() : app.swipeDown()
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
         sleep(1)
         back(app)
 
-        // Clocker checks.
+        // Clocker checks: the row counts the offline punches waiting.
+        let shownBefore = el(app, "week.shown").label
+        XCTAssertTrue(until(el(app, "owner.timecards.recovery"), "value == '2 to check'", 15), "Two offline punches to check: \(el(app, "owner.timecards.recovery").value ?? "")")
         tapInView(app, el(app, "owner.timecards.recovery"), "Clocker checks")
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15), "Clocker checks loaded")
         snapshot("p2-11-recovery")
@@ -453,12 +497,12 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "review.recorded").waitForExistence(timeout: 10), "A receipt already on the timecard")
         try audit(app, "Clocker check, recorded", into: found)
         // The review is a sheet: close it, not the screen behind it.
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         tapInView(app, el(app, "recovery.r2"), "A check where the Clocker recorded nothing")
         XCTAssertTrue(el(app, "review.nothing").waitForExistence(timeout: 10), "Nothing recorded")
         snapshot("p2-11b-recovery-nothing")
         try audit(app, "Clocker check, nothing recorded", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         // Show older: Luis's check, where the Clocker didn't know which punch it was, has nothing to open.
         tapInView(app, el(app, "recovery.older"), "Show older")
         let r0 = el(app, "recovery.r0")
@@ -467,6 +511,26 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertFalse(el(app, "recovery.older").exists, "No more to show")
         snapshot("p2-11c-recovery-older")
         try audit(app, "Clocker checks, older", into: found)
+
+        // Offline punches to check: why each was held comes first, and a row opens that person's week.
+        let sofia = el(app, "offline.off-1")
+        XCTAssertTrue(sofia.waitForExistence(timeout: 15), "The held punches loaded")
+        XCTAssertTrue(el(app, "offline.off-2").label.contains("It doesn’t match the time NEVORA already has for this person."), "Pedro's reason: \(el(app, "offline.off-2").label)")
+        XCTAssertTrue(sofia.label.contains("It reached NEVORA more than four hours after it was saved."), "Sofía's reason: \(sofia.label)")
+        XCTAssertTrue(sofia.label.contains("Saved on the tablet") && sofia.label.contains("reached NEVORA"), "Both times: \(sofia.label)")
+        for _ in 0..<6 where !sofia.isHittable { app.swipeUp(); sleep(1) }
+        snapshot("p2-11d-offline")
+        try audit(app, "Clocker checks, offline punches", into: found)
+        sofia.tap()
+        XCTAssertTrue(el(app, "timecard.entries").waitForExistence(timeout: 15), "Her timecard opened")
+        XCTAssertTrue(app.navigationBars["Sofía Marrero"].exists, "On Sofía's card")
+        let marked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.offline.'")).firstMatch
+        XCTAssertTrue(marked.exists, "Time a Clocker sent later is marked")
+        snapshot("p2-11e-offline-week")
+        try audit(app, "Timecard opened from an offline punch", into: found)
+        back(app); back(app)
+        XCTAssertTrue(el(app, "week.shown").waitForExistence(timeout: 10))
+        XCTAssertNotEqual(el(app, "week.shown").label, shownBefore, "Timecards now shows the week the tablet saved it")
         report(found, "p2-timecards-audit")
     }
 
@@ -683,7 +747,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(text(app, "You’re offline. Nothing was saved.").waitForExistence(timeout: 25), "Offline save")
         snapshot("p2-25-deadline-offline")
         knob(["offline": NSNull()])
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
 
         // Export offline: no file.
@@ -739,12 +803,17 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-09-fix")
         try audit(app, "ES XXXL Fix time", into: found)
         app.swipeUp(); snapshot("xxxl-es-10-fix-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.timecards.recovery"), "Revisiones del Clocker")
         XCTAssertTrue(el(app, "recovery.r1").waitForExistence(timeout: 15))
         snapshot("xxxl-es-11-recovery")
         try audit(app, "ES XXXL Clocker checks", into: found)
+        let held = el(app, "offline.off-1")
+        XCTAssertTrue(held.waitForExistence(timeout: 15), "Ponches sin conexión")
+        XCTAssertTrue(held.label.contains("Llegó a NEVORA más de cuatro horas después de guardarse."), "Spanish reason: \(held.label)")
+        for step in 1...14 where !held.isHittable { app.swipeUp(); sleep(1); snapshot("xxxl-es-11b-offline-\(step)") }
+        try audit(app, "ES XXXL offline punches", into: found)
         report(found, "p2-es-xxxl-requests-timecards-audit")
     }
 
@@ -766,7 +835,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-15-deadline-sheet")
         try audit(app, "ES XXXL Deadline sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-16-deadline-sheet-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "owner.manage.export"), "Exportar horas")
         XCTAssertTrue(el(app, "export.run").waitForExistence(timeout: 10))
@@ -785,7 +854,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-21-adjust")
         try audit(app, "ES XXXL Adjust sheet", into: found)
         app.swipeUp(); snapshot("xxxl-es-22-adjust-scrolled")
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         tapInView(app, el(app, "person.signInHelp"), "Ayúdale a entrar")
         XCTAssertTrue(el(app, "signInHelp.pin.start").waitForExistence(timeout: 15))
@@ -797,6 +866,720 @@ final class Phase2OwnerUITests: XCTestCase {
 
     /// Approve all clean after the view went stale: the Owner confirms Sofía and Luis, then Luis's card changes before
     /// the tap lands. The batch reloads, approves Sofía and stops at Luis as changed; nobody else is sent.
+    /// The Owner's own changes take effect as saved (Codex contract, Dec 8, 2026): time off for themselves, saved approved
+    /// and marked in History; their own Fix time, saved; their own week, approved; and Add clock-out on someone's open
+    /// punch, with the confirmation first.
+    func test9OwnChanges() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+
+        // Your time off: empty, then saved approved.
+        tab(app, 2)
+        tapInView(app, el(app, "owner.requests.ownTimeOff"), "Your time off")
+        XCTAssertTrue(el(app, "ownTimeOff.empty").waitForExistence(timeout: 15), "Nothing saved yet")
+        snapshot("own-01-time-off-empty")
+        try audit(app, "Your time off, empty", into: found)
+        tapInView(app, el(app, "ownTimeOff.add"), "Add time off")
+        let save = el(app, "timeOff.send")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "The form")
+        XCTAssertEqual(save.label, "Save time off")
+        XCTAssertTrue(text(app, "It’s approved when you save it.").exists)
+        snapshot("own-02-add-time-off")
+        try audit(app, "Add time off", into: found)
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "ownTimeOff.saved").waitForExistence(timeout: 20), "Saved and approved")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'ownTimeOff.row.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The saved time off is listed")
+        XCTAssertTrue(row.label.contains("Approved"), "Approved, never Waiting: \(row.label)")
+        snapshot("own-03-time-off-saved")
+        try audit(app, "Your time off, saved", into: found)
+        row.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'by you'")).firstMatch.waitForExistence(timeout: 10), "Approved by you")
+        XCTAssertFalse(el(app, "timeOff.withdraw").exists, "Nothing to withdraw")
+        try audit(app, "Your time off, detail", into: found)
+        app.closeSheet(); sleep(1)
+
+        // The same days again: the server refuses the overlap and the form says why.
+        tapInView(app, el(app, "ownTimeOff.add"), "Add time off again")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(text(app, "You already have approved time off on these days.").waitForExistence(timeout: 15), "The overlap, in words")
+        snapshot("own-04-time-off-overlap")
+        try audit(app, "Add time off, overlap", into: found)
+        app.closeSheet(); sleep(1)
+
+        // History marks it as the Owner's own change.
+        back(app)
+        tapInView(app, el(app, "owner.requests.history"), "History")
+        XCTAssertTrue(el(app, "owner.history.list").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your own change'")).firstMatch.exists, "Marked as your own change")
+        snapshot("own-05-history")
+        try audit(app, "History with your own change", into: found)
+
+        // Last week's own card: Fix time saves, then Approve your week.
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        el(app, "week.previous").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.ANA"), "Ana's own card, last week")
+        XCTAssertTrue(el(app, "timecard.approve").waitForExistence(timeout: 10), "The Owner approves their own week")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Fix time on Ana's own shift")
+        let send = el(app, "ownerFix.send")
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        XCTAssertEqual(send.label, "Save fix")
+        // Audited before the keyboard opens: with it up, the save button and its line sit under the keyboard's blur.
+        try audit(app, "Fix time, your own", into: found)
+        let reason = el(app, "ownerFix.reason")
+        tapInView(app, reason, "The reason")
+        reason.typeText("Left at 2:15 for an errand")
+        for _ in 0..<3 where !send.isHittable { app.swipeUp() }
+        if !send.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(until(send, "isEnabled == true", 5))
+        snapshot("own-06-own-fix")
+        send.tap()
+        XCTAssertTrue(text(app, "Fix saved").waitForExistence(timeout: 15), "Saved, not sent for review")
+        XCTAssertFalse(text(app, "Sent for review").exists)
+        snapshot("own-07-own-fix-saved")
+        try audit(app, "Fix time, saved", into: found)
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
+        sleep(1)
+        XCTAssertTrue(el(app, "timecard.fixSent").waitForExistence(timeout: 10), "The person page says it's saved")
+        tapInView(app, el(app, "timecard.approve"), "Approve week")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts["Approve your week?"].exists, "Asks about your week")
+        confirmAlert(app, "Approve")
+        XCTAssertTrue(until(el(app, "timecard.approve"), "exists == false", 20), "Approved")
+        snapshot("own-08-own-week-approved")
+        try audit(app, "Your week, approved", into: found)
+        back(app)
+
+        // This week: Pedro's open punch gets its clock-out.
+        el(app, "week.next").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro")
+        let close = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.close.'")).firstMatch
+        tapInView(app, close, "Add clock-out")
+        let saveClose = el(app, "close.save")
+        XCTAssertTrue(saveClose.waitForExistence(timeout: 15), "The clock-out form")
+        XCTAssertFalse(saveClose.isEnabled, "Save waits for a reason")
+        let why = el(app, "close.reason")
+        tapInView(app, why, "The reason")
+        why.typeText("Forgot to clock out")
+        for _ in 0..<3 where !saveClose.isHittable { app.swipeUp() }
+        if !saveClose.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(until(saveClose, "isEnabled == true", 5))
+        snapshot("own-09-add-clock-out")
+        try audit(app, "Add clock-out", into: found)
+        saveClose.tap()
+        confirmAlert(app, "Save clock-out")
+        XCTAssertTrue(text(app, "Clock-out saved").waitForExistence(timeout: 20), "Clock-out saved")
+        snapshot("own-10-clock-out-saved")
+        try audit(app, "Add clock-out, saved", into: found)
+        el(app, "sheet.close").exists ? app.closeSheet() : app.swipeDown()
+        sleep(2)
+        XCTAssertTrue(until(el(app, "timecard.issues"), "exists == false", 15), "Nothing left to fix before approving")
+        XCTAssertTrue(el(app, "timecard.approve").exists, "Pedro's week can be approved now")
+        report(found, "own-changes-audit")
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility text size: Your time off, its form, the Owner's own Fix time and
+    /// Add clock-out.
+    func test10SpanishLargestOwnChanges() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        tab(app, 2)
+        tapInView(app, el(app, "owner.requests.ownTimeOff"), "Tus días libres")
+        XCTAssertTrue(el(app, "ownTimeOff.empty").waitForExistence(timeout: 15))
+        snapshot("own-es-01-empty")
+        try audit(app, "ES XXXL Your time off", into: found)
+        tapInView(app, el(app, "ownTimeOff.add"), "Añadir días libres")
+        let save = el(app, "timeOff.send")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertEqual(save.label, "Guardar días libres")
+        snapshot("own-es-02-form")
+        try audit(app, "ES XXXL Add time off", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("own-es-02-form-\(step)") }
+        try audit(app, "ES XXXL Add time off, scrolled", into: found)
+        for _ in 0..<3 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "ownTimeOff.saved").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "Días libres guardados y aprobados.").exists)
+        snapshot("own-es-03-saved")
+        try audit(app, "ES XXXL Your time off, saved", into: found)
+
+        openManage(app, "timecards")
+        XCTAssertTrue(el(app, "owner.timecards.people").waitForExistence(timeout: 15))
+        el(app, "week.previous").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.ANA"), "Ana")
+        let fix = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.fix.'")).firstMatch
+        tapInView(app, fix, "Corregir hora")
+        XCTAssertTrue(el(app, "ownerFix.send").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "ownerFix.send").label, "Guardar corrección")
+        snapshot("own-es-04-own-fix")
+        try audit(app, "ES XXXL Fix time, your own", into: found)
+        app.closeSheet(); sleep(1)
+        back(app)
+        el(app, "week.next").tap(); sleep(2)
+        tapInView(app, el(app, "owner.timecard.3"), "Pedro")
+        let close = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'timecard.close.'")).firstMatch
+        tapInView(app, close, "Añadir salida")
+        XCTAssertTrue(el(app, "close.save").waitForExistence(timeout: 15))
+        XCTAssertEqual(el(app, "close.save").label, "Guardar salida")
+        snapshot("own-es-05-add-clock-out")
+        try audit(app, "ES XXXL Add clock-out", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("own-es-05-add-clock-out-\(step)") }
+        try audit(app, "ES XXXL Add clock-out, scrolled", into: found)
+        report(found, "own-changes-es-xxxl-audit")
+    }
+
+    // MARK: Open shifts (Codex contract "Open shifts on iPhone", Dec 8, 2026)
+
+    private func anyId(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    private func openOpenShifts(_ app: XCUIApplication) {
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        tapInView(app, entry, "Open shifts")
+        XCTAssertTrue(el(app, "openShifts.waiting").waitForExistence(timeout: 15), "Sofía's claim waits for the Owner")
+    }
+
+    /// Schedule's row, the list (a claim waiting, two posted, two earlier), Withdraw, Post a shift, and confirming the
+    /// claim by publishing its week here in the app. Then turned off: the row leaves Schedule.
+    func test11OpenShifts() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        // Home: the claim waits for the Owner, with who took which shift; the row opens Open shifts.
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits for the Owner")
+        XCTAssertTrue(claims.label.contains("Confirm an open shift claim") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
+        snapshot("os-00-home-claim")
+        try audit(app, "Home with a claim to confirm", into: found)
+        tapInView(app, claims, "Confirm an open shift claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "The row opens Open shifts")
+        back(app)
+        XCTAssertTrue(claims.waitForExistence(timeout: 10), "Back on Home")
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        XCTAssertTrue(entry.label.contains("1 claim to confirm") && entry.label.contains("2 posted"), "The row says what waits: \(entry.label)")
+        snapshot("os-01-schedule-row")
+        try audit(app, "Schedule with open shifts", into: found)
+
+        tapInView(app, entry, "Open shifts")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").waitForExistence(timeout: 15), "Sofía's claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.os-3").label.contains("Sofía Marrero"))
+        XCTAssertTrue(el(app, "openShifts.open.os-1").exists && el(app, "openShifts.open.os-2").exists, "Two posted")
+        XCTAssertEqual(el(app, "openShifts.post").label, "Post a shift")
+        snapshot("os-02-list")
+        try audit(app, "Open shifts", into: found)
+        tapInView(app, el(app, "openShifts.settled.os-4"), "Earlier")
+        XCTAssertTrue(el(app, "openShifts.settled.os-4").label.contains("Taken by Luis Ortiz"), el(app, "openShifts.settled.os-4").label)
+        XCTAssertTrue(el(app, "openShifts.settled.os-5").label.contains("You withdrew it"))
+        snapshot("os-03-earlier")
+        try audit(app, "Open shifts, earlier", into: found)
+
+        // Withdraw Saturday's: it asks first, then moves to Earlier.
+        tapInView(app, el(app, "openShifts.withdraw.os-2"), "Withdraw")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.buttons["Keep it posted"].exists)
+        sleep(1)
+        app.alerts.firstMatch.buttons["Withdraw shift"].tap()
+        let outcome = el(app, "openShifts.outcome")
+        XCTAssertTrue(outcome.waitForExistence(timeout: 15), "The withdraw result")
+        XCTAssertTrue(text(app, "Shift withdrawn. No one can claim it now.").exists)
+        XCTAssertTrue(until(el(app, "openShifts.open.os-2"), "exists == false", 10), "No longer posted")
+        snapshot("os-04-withdrawn")
+        try audit(app, "Open shifts, withdrawn", into: found)
+
+        // Post a shift: two locations and two positions, so Post waits for both.
+        app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "openShifts.post"), "Post a shift")
+        let post = el(app, "openShifts.sheet.post")
+        XCTAssertTrue(post.waitForExistence(timeout: 10), "The post sheet")
+        XCTAssertFalse(post.isEnabled, "Post waits for a location and a position")
+        snapshot("os-05-post-sheet")
+        try audit(app, "Post an open shift", into: found)
+        el(app, "openShifts.sheet.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        el(app, "openShifts.sheet.position").tap()
+        XCTAssertTrue(app.buttons["Caja"].waitForExistence(timeout: 5)); app.buttons["Caja"].tap(); sleep(1)
+        XCTAssertEqual(el(app, "openShifts.sheet.location").value as? String, "Calle Loíza")
+        XCTAssertTrue(post.isEnabled, "Post is ready")
+        XCTAssertFalse(el(app, "openShifts.sheet.startPassed").exists, "The sheet opens on a day whose start is still ahead")
+        snapshot("os-06-post-ready")
+        try audit(app, "Post an open shift, ready", into: found)
+        for _ in 0..<3 where !post.isHittable { app.swipeUp() }
+        post.tap()
+        XCTAssertTrue(until(post, "exists == false", 20), "The sheet closes once posted")
+        XCTAssertTrue(text(app, "Open shift posted. People who can work it can claim it now.").waitForExistence(timeout: 10))
+        let posted = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'openShifts.withdraw.' AND label CONTAINS 'Caja'")).firstMatch
+        XCTAssertTrue(posted.waitForExistence(timeout: 10), "The new posting is listed")
+        snapshot("os-07-posted")
+        try audit(app, "Open shifts, posted", into: found)
+
+        // Confirm Sofía's claim by publishing the week, here.
+        app.swipeDown(); app.swipeDown()
+        tapInView(app, anyId(app, "openShifts.review."), "Review and publish")
+        let publish = el(app, "owner.schedule.publish.confirm")
+        XCTAssertTrue(publish.waitForExistence(timeout: 15), "The week's publish review")
+        XCTAssertTrue(until(publish, "isEnabled == true", 10), "Sofía's claim is a change to publish")
+        snapshot("os-08-review")
+        try audit(app, "Publish review with a claim", into: found)
+        for _ in 0..<3 where !publish.isHittable { app.swipeUp() }
+        publish.tap()
+        XCTAssertTrue(until(publish, "exists == false", 20), "Published")
+        XCTAssertTrue(until(el(app, "openShifts.waiting"), "exists == false", 15), "Nothing waits for the Owner")
+        XCTAssertTrue(text(app, "Schedule published. 1 person can see their changes.").exists)
+        tapInView(app, el(app, "openShifts.settled.os-3"), "Sofía's shift, now taken")
+        XCTAssertTrue(el(app, "openShifts.settled.os-3").label.contains("Taken by Sofía Marrero"))
+        snapshot("os-09-confirmed")
+        try audit(app, "Open shifts, confirmed", into: found)
+        // Home and Schedule share one list: the confirmed claim has left Home too.
+        tab(app, 0)
+        XCTAssertTrue(until(el(app, "owner.needs.claims"), "exists == false", 10), "Nothing waits on Home once published")
+        tab(app, 1)
+        XCTAssertTrue(el(app, "openShifts.settled.os-3").waitForExistence(timeout: 10), "Back on Open shifts")
+
+        // Turned off for the workspace: Schedule reloads when it shows again and drops the row.
+        knob(["deny": "open-shifts"])
+        back(app)
+        XCTAssertTrue(el(app, "owner.schedule.status").waitForExistence(timeout: 10) || app.navigationBars.firstMatch.exists, "Back on Schedule")
+        if !until(el(app, "openShifts.entry"), "exists == false", 10) {
+            refresh(app, until: el(app, "openShifts.entry"), exists: false, "The row leaves Schedule")
+        }
+        snapshot("os-10-off")
+        report(found, "open-shifts-audit")
+    }
+
+    func test12SpanishLargestOpenShifts() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        let claims = el(app, "owner.needs.claims")
+        XCTAssertTrue(claims.waitForExistence(timeout: 20), "Home says a claim waits")
+        XCTAssertTrue(claims.label.contains("Confirma un turno tomado") && claims.label.contains("Sofía Marrero") && (claims.value as? String) == "1", "\(claims.label) · \(String(describing: claims.value))")
+        for _ in 0..<6 where !claims.isHittable { app.swipeUp(); usleep(400_000) }
+        snapshot("os-es-00-home-claim")
+        try audit(app, "ES XXXL Home with a claim", into: found)
+        tab(app, 1)
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20))
+        XCTAssertTrue(entry.label.contains("Turnos disponibles") && entry.label.contains("1 turno tomado por confirmar"), entry.label)
+        snapshot("os-es-01-row")
+        try audit(app, "ES XXXL Schedule row", into: found)
+        tapInView(app, entry, "Turnos disponibles")
+        XCTAssertTrue(el(app, "openShifts.waiting").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Esperan por ti").exists)
+        snapshot("os-es-02-list")
+        try audit(app, "ES XXXL Open shifts", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("os-es-02-list-\(step)") }
+        try audit(app, "ES XXXL Open shifts, scrolled", into: found)
+        tapInView(app, el(app, "openShifts.withdraw.os-1"), "Retirar")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.buttons["Retirar turno"].exists && app.alerts.firstMatch.buttons["Dejarlo publicado"].exists)
+        app.alerts.firstMatch.buttons["Dejarlo publicado"].tap(); sleep(1)
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
+        tapInView(app, el(app, "openShifts.post"), "Publicar un turno")
+        XCTAssertTrue(el(app, "openShifts.sheet.post").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "openShifts.sheet.post").label, "Publicar turno")
+        snapshot("os-es-03-sheet")
+        try audit(app, "ES XXXL Post an open shift", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("os-es-03-sheet-\(step)") }
+        try audit(app, "ES XXXL Post an open shift, scrolled", into: found)
+        report(found, "open-shifts-es-xxxl-audit")
+    }
+
+    /// Fill the week (Dec 8): the planner drafts this empty week; the sheet shows what it did and what's still short, then
+    /// the Schedule shows the draft. Refusals, a change mid-run and an answer that never arrives each get their own words.
+    func test13FillTheWeek() throws {
+        let found = Found()
+        knob(["fill": "partial"])
+        let app = launch()
+        try signIn(app)
+        tab(app, 1)
+        let fill = el(app, "owner.schedule.fill")
+        XCTAssertTrue(fill.waitForExistence(timeout: 20), "Fill the week on the empty week")
+        XCTAssertTrue(el(app, "owner.schedule.copy").exists && el(app, "owner.schedule.addEmpty").exists)
+        snapshot("fw-01-empty-week")
+        try audit(app, "Empty week with Fill the week", into: found)
+
+        tapInView(app, fill, "Fill the week")
+        let run = el(app, "owner.fill.run")
+        XCTAssertTrue(run.waitForExistence(timeout: 10), "The sheet")
+        XCTAssertTrue(el(app, "owner.fill.mode.build").isSelected, "An empty week starts on Build the whole week")
+        XCTAssertEqual(run.label, "Build the draft")
+        XCTAssertEqual(el(app, "owner.fill.location").value as? String, "All locations")
+        snapshot("fw-02-sheet")
+        try audit(app, "Fill the week", into: found)
+        el(app, "owner.fill.mode.gaps").tap(); sleep(1)
+        XCTAssertTrue(el(app, "owner.fill.mode.gaps").isSelected && !el(app, "owner.fill.mode.build").isSelected)
+        XCTAssertEqual(run.label, "Fill open spots")
+        el(app, "owner.fill.mode.build").tap(); sleep(1)
+
+        // Partial: saved, with spots still open, a location that needs setup, and a warning.
+        knob(["fill": "partial", "slow": 3])
+        run.tap()
+        XCTAssertTrue(until(run, "isEnabled == false", 3), "One tap, one run")
+        let result = el(app, "owner.fill.result")
+        XCTAssertTrue(result.waitForExistence(timeout: 20), "What the planner did")
+        XCTAssertTrue(result.label.contains("Draft saved, with spots still open"), result.label)
+        let figures = el(app, "owner.fill.figures").label
+        XCTAssertTrue(figures.contains("3 added") && figures.contains("86%"), figures)
+        XCTAssertFalse(figures.contains("removed") || figures.contains("kept"), "Nothing removed or kept reads as nothing")
+        XCTAssertTrue(el(app, "owner.fill.gap.0").label.contains("Needs a lead") == false, "Day order: Tuesday's gap comes first")
+        XCTAssertTrue(el(app, "owner.fill.gap.0").label.contains("2 more people"), el(app, "owner.fill.gap.0").label)
+        XCTAssertTrue(el(app, "owner.fill.gap.4").exists && !el(app, "owner.fill.gap.5").exists, "Five gaps, then Show all")
+        snapshot("fw-03-partial")
+        try audit(app, "Fill the week, partial", into: found)
+        tapInView(app, el(app, "owner.fill.gaps.all"), "Show all 6")
+        XCTAssertTrue(el(app, "owner.fill.gap.5").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "owner.fill.gap.4").label.contains("Barista: 1 more") && el(app, "owner.fill.gap.4").label.contains("Needs a lead"),
+                      el(app, "owner.fill.gap.4").label)
+        tapInView(app, el(app, "owner.fill.setup.0"), "Needs setup")
+        XCTAssertTrue(el(app, "owner.fill.setup.0").label.contains("Plaza Las Américas") && el(app, "owner.fill.setup.0").label.contains("Choose who can work here"),
+                      el(app, "owner.fill.setup.0").label)
+        XCTAssertTrue(el(app, "owner.fill.warnings").exists)
+        snapshot("fw-04-partial-scrolled")
+        try audit(app, "Fill the week, partial, scrolled", into: found)
+        tapInView(app, el(app, "owner.fill.done"), "See the draft")
+        XCTAssertTrue(until(run, "exists == false", 10) && until(result, "exists == false", 10), "The sheet closes")
+        XCTAssertTrue(text(app, "Added 3 shifts to the draft. Review the week, then publish.").waitForExistence(timeout: 10))
+        XCTAssertTrue(el(app, "owner.schedule.review").waitForExistence(timeout: 10), "The week is a draft now")
+        XCTAssertTrue(el(app, "owner.schedule.fill").exists, "Fill the week stays on a draft")
+        snapshot("fw-05-draft")
+        try audit(app, "Schedule after Fill the week", into: found)
+
+        // One location, and the planner refuses: a published location, a change mid-run, then no answer it can confirm.
+        knob(["fill": "notDraft", "slow": false])
+        tapInView(app, el(app, "owner.schedule.fill"), "Fill the week on the draft")
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        XCTAssertTrue(el(app, "owner.fill.mode.gaps").isSelected, "A week with shifts starts on Fill open spots")
+        el(app, "owner.fill.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        XCTAssertEqual(el(app, "owner.fill.location").value as? String, "Calle Loíza")
+        run.tap()
+        let problem = el(app, "owner.fill.problem")
+        XCTAssertTrue(problem.waitForExistence(timeout: 15), "The refusal")
+        XCTAssertTrue(problem.label.contains("Plaza Las Américas is published. Fill the week works only on a draft"), problem.label)
+        snapshot("fw-06-not-draft")
+        try audit(app, "Fill the week, refused", into: found)
+        knob(["fill": "changed"])
+        sleep(1)
+        for _ in 0..<3 where !run.isHittable { app.swipeUp() }
+        run.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'nothing was saved'", 15), problem.label)
+        knob(["fill": "unknown"])
+        sleep(1) // The note above the button settles first; a tap mid-move lands beside it.
+        run.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'couldn’t confirm'", 15), problem.label)
+        snapshot("fw-07-unknown")
+        try audit(app, "Fill the week, unconfirmed", into: found)
+        knob(["fill": "complete"])
+        sleep(1)
+        run.tap()
+        XCTAssertTrue(until(result, "label CONTAINS 'The draft is ready'", 15), "A full draft")
+        XCTAssertTrue(el(app, "owner.fill.figures").label.contains("100%"))
+        XCTAssertFalse(el(app, "owner.fill.gaps").exists || el(app, "owner.fill.setup").exists, "Nothing short")
+        snapshot("fw-08-complete")
+        try audit(app, "Fill the week, complete", into: found)
+        app.closeSheet()
+        XCTAssertTrue(until(result, "exists == false", 10))
+        report(found, "fill-week-audit")
+    }
+
+    func test14SpanishLargestFillTheWeek() throws {
+        let found = Found()
+        knob(["fill": "invalid"])
+        let app = launch(Self.spanishLargest)
+        try signIn(app)
+        tab(app, 1)
+        let fill = el(app, "owner.schedule.fill")
+        XCTAssertTrue(fill.waitForExistence(timeout: 20))
+        XCTAssertEqual(fill.label, "Llenar la semana")
+        snapshot("fw-es-01-empty-week")
+        try audit(app, "ES XXXL Empty week", into: found)
+        tapInView(app, fill, "Llenar la semana")
+        let run = el(app, "owner.fill.run")
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        XCTAssertEqual(run.label, "Crear el borrador")
+        snapshot("fw-es-02-sheet")
+        try audit(app, "ES XXXL Fill the week", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("fw-es-02-sheet-\(step)") }
+        try audit(app, "ES XXXL Fill the week, scrolled", into: found)
+        for _ in 0..<3 where !run.isHittable { app.swipeUp() }
+        run.tap()
+        let result = el(app, "owner.fill.result")
+        XCTAssertTrue(result.waitForExistence(timeout: 20))
+        XCTAssertTrue(result.label.contains("No se llenó nada"), result.label)
+        XCTAssertTrue(el(app, "owner.fill.figures").exists == false, "Nothing to count when nothing was planned")
+        let setup = el(app, "owner.fill.setup.0")
+        XCTAssertTrue(setup.label.contains("Configura el personal mínimo y la regla de líder.") && setup.label.contains("Añade al menos un período de cobertura"), setup.label)
+        XCTAssertTrue(el(app, "owner.fill.setup.1").label.contains("Escoge quién puede trabajar aquí"), el(app, "owner.fill.setup.1").label)
+        snapshot("fw-es-03-invalid")
+        try audit(app, "ES XXXL Fill the week, needs setup", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("fw-es-03-invalid-\(step)") }
+        try audit(app, "ES XXXL Fill the week, needs setup, scrolled", into: found)
+        XCTAssertEqual(el(app, "owner.fill.done").label, "Volver al horario", "Nothing was drafted, so the button doesn't offer a draft")
+        tapInView(app, el(app, "owner.fill.done"), "Volver al horario")
+        XCTAssertTrue(until(result, "exists == false", 10))
+        XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 10), "Still an empty week: nothing changed, nothing reported")
+        XCTAssertFalse(el(app, "owner.schedule.outcome").exists)
+        report(found, "fill-week-es-xxxl-audit")
+    }
+
+    /// Clocker setup from Home's checklist, with a real (fictional) code: checked while it shows, then the app goes to
+    /// the background, which drops it, before any assertion, screenshot or audit. Then the code shown again, a used code,
+    /// Home's step done, and from More: problems, and a code that expires on screen.
+    func test15ClockerSetup() throws {
+        let found = Found()
+        knob(["clocker": "unknown1"])
+        let app = launch(Self.english + ["-nevora-reset-setup"])
+        try signIn(app)
+        let step = el(app, "owner.setup.clocker")
+        XCTAssertTrue(step.waitForExistence(timeout: 20), "Home's checklist offers the Clocker")
+        XCTAssertNotEqual(step.value as? String, "Done")
+        tapInView(app, step, "Set up the Clocker")
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10), "The sheet, in the app")
+        XCTAssertTrue(text(app, "Add a Clocker tablet").exists)
+        XCTAssertTrue(el(app, "clocker.location").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "clocker.location").value as? String, "Choose a location", "Two places: the Owner picks one")
+        XCTAssertEqual(get.label, "Get setup code")
+        snapshot("cs-01-form")
+        try audit(app, "Add a Clocker tablet", into: found)
+
+        // Nothing leaves the phone until there's a name and a place.
+        get.tap()
+        XCTAssertTrue(text(app, "Give the tablet a name.").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, "Choose where the tablet will be.").exists)
+        XCTAssertTrue(clockerSent().isEmpty, "Nothing sent")
+        snapshot("cs-02-errors")
+        try audit(app, "Add a Clocker tablet, errors", into: found)
+
+        let name = el(app, "clocker.name")
+        name.tap(); name.typeText("Front counter tablet\n")
+        XCTAssertFalse(text(app, "Give the tablet a name.").exists, "Typing clears the note")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        XCTAssertEqual(el(app, "clocker.location").value as? String, "Calle Loíza")
+        XCTAssertFalse(text(app, "Choose where the tablet will be.").exists)
+
+        // The first answer is unknown; the app asks again with the same ID, and the code comes back. While it shows,
+        // only read; nothing is asserted, captured or audited until the app has left the foreground.
+        knob(["clocker": "unknown1", "slow": 2])
+        get.tap()
+        let busy = until(get, "isEnabled == false", 3)
+        let image = el(app, "clocker.code.image")
+        let showed = image.waitForExistence(timeout: 20)
+        let titled = text(app, "Connect Front counter tablet").exists && text(app, "For Calle Loíza").exists
+        let expiryLine = el(app, "clocker.code.expiry")
+        let expiry = expiryLine.exists && expiryLine.label.hasSuffix("It works one time.")
+        let steps = el(app, "clocker.steps").exists && text(app, "Tap the link, then tap Connect tablet.").exists
+        let toggle = el(app, "clocker.code.toggle"), codeText = el(app, "clocker.code.text")
+        if toggle.exists { toggle.tap(); sleep(1) }
+        let toggleFound = toggle.exists, textShown = codeText.exists
+        let typed = textShown && codeText.label.range(of: #"^QA\d{6}$"#, options: .regularExpression) != nil
+        let toggleLabel = toggle.exists ? toggle.label : "(none)"
+        leaveAndReturn(app)
+        XCTAssertTrue(busy, "One tap, one request")
+        XCTAssertTrue(showed && titled && expiry && steps, "The code, its tablet, place, expiry and steps")
+        // Never the code itself in a message: only whether it showed, in the expected form, and the toggle's words.
+        XCTAssertTrue(toggleFound, "Show code is offered")
+        XCTAssertTrue(textShown, "Show code reveals the code as text")
+        XCTAssertTrue(typed, "The code reads as the stand-in's form")
+        XCTAssertEqual(toggleLabel, "Hide code")
+        XCTAssertFalse(image.exists || el(app, "clocker.code.text").exists, "Leaving NEVORA drops the code")
+        XCTAssertTrue(el(app, "clocker.dropped").waitForExistence(timeout: 5), "It says why the code left")
+        XCTAssertEqual(get.label, "Show the code again")
+        var sent = clockerSent()
+        XCTAssertEqual(sent.count, 2, "Unknown, then the same request again")
+        XCTAssertEqual(Set(sent.compactMap { $0["operationId"] as? String }).count, 1, "Same operation ID")
+        XCTAssertEqual(sent.first?["name"] as? String, "Front counter tablet")
+        XCTAssertEqual(sent.first?["locationId"] as? String, "loc-1")
+        snapshot("cs-03-dropped")
+        try audit(app, "Clocker code dropped", into: found)
+
+        // Shown again: the same request replays the same tablet and code.
+        knob(["clocker": NSNull(), "slow": false])
+        get.tap()
+        let again = image.waitForExistence(timeout: 15)
+        leaveAndReturn(app)
+        XCTAssertTrue(again, "The same code, shown again")
+        sent = clockerSent()
+        XCTAssertEqual(sent.count, 3); XCTAssertEqual(Set(sent.compactMap { $0["operationId"] as? String }).count, 1, "Still one tablet")
+
+        // The tablet used it in the meantime: the code can't come back, and the Owner can ask for a replacement.
+        knob(["clocker": "used"])
+        get.tap()
+        let ended = el(app, "clocker.ended")
+        XCTAssertTrue(ended.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "This setup code was already used or has expired.").exists)
+        XCTAssertTrue(el(app, "clocker.replace").exists)
+        snapshot("cs-04-used")
+        try audit(app, "Clocker code used", into: found)
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(ended, "exists == false", 10), "The sheet closes")
+        // Home reads Today again: a Clocker is registered now.
+        XCTAssertTrue(until(step, "value == 'Done'", 15), "The checklist's Clocker step is done")
+        snapshot("cs-05-home-done")
+        try audit(app, "Home after a tablet was added", into: found)
+
+        // More: problems first. Offline sends nothing it can confirm; denied and a code that didn't arrive each say so.
+        knob(["clocker": NSNull(), "offline": "clocker-devices"])
+        openManage(app, "clocker")
+        tapInView(app, el(app, "clocker.tablets.add"), "Add a Clocker tablet")
+        XCTAssertTrue(get.waitForExistence(timeout: 10), "The sheet, from More")
+        name.tap(); name.typeText("Back office\n")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Plaza Las Américas"].waitForExistence(timeout: 5)); app.buttons["Plaza Las Américas"].tap(); sleep(1)
+        get.tap()
+        let problem = el(app, "clocker.problem")
+        XCTAssertTrue(problem.waitForExistence(timeout: 20))
+        XCTAssertTrue(problem.label.contains("You’re offline. No tablet was added."), problem.label)
+        snapshot("cs-06-offline")
+        try audit(app, "Clocker setup offline", into: found)
+        knob(["offline": NSNull(), "deny": "clocker-devices"])
+        sleep(1)
+        get.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'You can’t add a tablet'", 15), problem.label)
+        knob(["deny": NSNull(), "clocker": "noshow"])
+        sleep(1)
+        get.tap()
+        XCTAssertTrue(until(problem, "label CONTAINS 'didn’t reach this phone'", 15), problem.label)
+        XCTAssertEqual(get.label, "Show the code again")
+        snapshot("cs-07-not-shown")
+        try audit(app, "Clocker code not shown", into: found)
+
+        // A code that expires while it shows leaves the screen and says where to get a new one.
+        knob(["clocker": "short"])
+        el(app, "clocker.name").tap(); el(app, "clocker.name").typeText(" 2\n")
+        sleep(1)
+        get.tap()
+        let shortShowed = image.waitForExistence(timeout: 15)
+        let expired = el(app, "clocker.ended").waitForExistence(timeout: 30)
+        XCTAssertTrue(shortShowed, "The short code showed")
+        XCTAssertTrue(expired && !image.exists, "Expired: the code left the screen")
+        XCTAssertTrue(text(app, "The setup code expired.").exists)
+        snapshot("cs-08-expired")
+        try audit(app, "Clocker code expired", into: found)
+        el(app, "clocker.done").tap()
+        XCTAssertTrue(until(el(app, "clocker.ended"), "exists == false", 10))
+        report(found, "clocker-setup-audit")
+    }
+
+    /// The ticket's layout, with the code kept hidden (-nevora-hide-codes) so it can be captured and audited.
+    func test16ClockerTicketLayout() throws {
+        let found = Found()
+        let app = launch(Self.english + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        tapInView(app, el(app, "clocker.tablets.add"), "Add a Clocker tablet")
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        el(app, "clocker.name").tap(); el(app, "clocker.name").typeText("Front counter tablet\n")
+        el(app, "clocker.location").tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        get.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15), "The ticket, with the code hidden")
+        XCTAssertFalse(el(app, "clocker.code.image").exists || el(app, "clocker.code.text").exists || el(app, "clocker.code.toggle").exists)
+        XCTAssertTrue(text(app, "Connect Front counter tablet").exists && text(app, "For Calle Loíza").exists)
+        snapshot("cs-10-ticket")
+        try audit(app, "Clocker ticket", into: found)
+        for step in 1...2 { app.swipeUp(); usleep(500_000); snapshot("cs-10-ticket-\(step)") }
+        try audit(app, "Clocker ticket, scrolled", into: found)
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(hidden, "exists == false", 10))
+        report(found, "clocker-ticket-audit")
+    }
+
+    func test17SpanishLargestClockerSetup() throws {
+        let found = Found()
+        let app = launch(Self.spanishLargest + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        XCTAssertTrue(app.navigationBars["Tabletas de Clocker"].waitForExistence(timeout: 10))
+        tapInView(app, el(app, "clocker.tablets.add"), "Añadir una tableta de Clocker")
+        let get = el(app, "clocker.get")
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        XCTAssertEqual(get.label, "Obtener código")
+        snapshot("cs-es-01-form")
+        try audit(app, "ES XXXL Add a Clocker tablet", into: found)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        XCTAssertTrue(text(app, "Ponle un nombre a la tableta.").waitForExistence(timeout: 5))
+        snapshot("cs-es-02-errors")
+        try audit(app, "ES XXXL Add a Clocker tablet, errors", into: found)
+        let name = el(app, "clocker.name")
+        for _ in 0..<3 where !name.isHittable { app.swipeDown() }
+        name.tap(); name.typeText("Mostrador\n")
+        let place = el(app, "clocker.location")
+        for _ in 0..<3 where !place.isHittable { app.swipeUp() }
+        place.tap()
+        XCTAssertTrue(app.buttons["Calle Loíza"].waitForExistence(timeout: 5)); app.buttons["Calle Loíza"].tap(); sleep(1)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Conectar Mostrador").exists && text(app, "Para Calle Loíza").exists)
+        XCTAssertTrue(el(app, "clocker.code.expiry").label.hasSuffix("Sirve una sola vez."), el(app, "clocker.code.expiry").label)
+        XCTAssertFalse(el(app, "clocker.code.expiry").label.contains(".."), "A Spanish time's \"p. m.\" closes the sentence: never \"p. m..\"")
+        snapshot("cs-es-03-ticket")
+        try audit(app, "ES XXXL Clocker ticket", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("cs-es-03-ticket-\(step)") }
+        try audit(app, "ES XXXL Clocker ticket, scrolled", into: found)
+        tapInView(app, el(app, "clocker.done"), "Listo")
+        XCTAssertTrue(until(hidden, "exists == false", 10))
+        // A used code, in Spanish.
+        knob(["clocker": "changed"])
+        tapInView(app, el(app, "clocker.tablets.add"), "Añadir una tableta de Clocker")
+        name.tap(); name.typeText("Caja\n")
+        for _ in 0..<3 where !place.isHittable { app.swipeUp() }
+        place.tap()
+        XCTAssertTrue(app.buttons["Plaza Las Américas"].waitForExistence(timeout: 5)); app.buttons["Plaza Las Américas"].tap(); sleep(1)
+        for _ in 0..<3 where !get.isHittable { app.swipeUp() }
+        get.tap()
+        XCTAssertTrue(el(app, "clocker.ended").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Este código de configuración ya se usó o venció.").exists)
+        snapshot("cs-es-04-used")
+        try audit(app, "ES XXXL Clocker code used", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("cs-es-04-used-\(step)") }
+        try audit(app, "ES XXXL Clocker code used, scrolled", into: found)
+        report(found, "clocker-setup-es-xxxl-audit")
+    }
+
+    func testClockerTabletInventoryAndReplacement() throws {
+        let app = launch(Self.english + ["-nevora-hide-codes"])
+        try signIn(app)
+        openManage(app, "clocker")
+        let row = el(app, "clocker.tablet.clocker-ui-tablet")
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertEqual(row.label, "Front counter")
+        XCTAssertTrue(row.value as? String == "Santurce · Code expired")
+        tapInView(app, row, "Front counter")
+        let replacement = el(app, "clocker.replace")
+        XCTAssertTrue(replacement.waitForExistence(timeout: 8))
+        replacement.tap()
+        let hidden = el(app, "clocker.code.hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Connect Front counter").exists)
+        XCTAssertFalse(el(app, "clocker.code.text").exists)
+        let sent = clockerSent()
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(sent.first?["expectedVersion"] as? Int, 3)
+        XCTAssertEqual(sent.first?["deviceId"] as? String, "clocker-ui-tablet")
+        tapInView(app, el(app, "clocker.done"), "Done")
+        XCTAssertTrue(until(row, "value CONTAINS 'Waiting for setup'", 15))
+    }
+
     func test8ApproveAllAfterStaleReload() throws {
         let found = Found()
         let app = launch()
@@ -807,7 +1590,7 @@ final class Phase2OwnerUITests: XCTestCase {
         tapInView(app, el(app, "owner.timecards.approveAll"), "Approve all clean")
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.staticTexts["Approve 2 timecards?"].exists, "The confirmation names two cards")
+        XCTAssertTrue(alert.staticTexts["Approve 3 timecards?"].exists, "The confirmation names three cards, the Owner's own included")
         // Someone edits Luis's card while the confirmation is up, and the view goes stale.
         knob(["bump": "2"])
         sleep(4)
@@ -819,5 +1602,253 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("p2-28-approve-all-stale")
         try audit(app, "Approve all after a stale reload", into: found)
         report(found, "p2-approve-all-stale-audit")
+    }
+
+    // MARK: Checklists (Dec 8, 2026)
+
+    /// What the stand-in received for checklists: each command body as sent (kinds, IDs, drafts; nothing secret).
+    private func checklistsSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "checklists sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__p2/checklists")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
+    private func pick(_ app: XCUIApplication, _ field: String, _ option: String) {
+        let menu = el(app, field)
+        for _ in 0..<4 where !menu.isHittable { app.swipeUp() }
+        menu.tap()
+        let button = app.buttons[option]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(field) offers \(option)")
+        button.tap(); sleep(1)
+    }
+
+    /// Home's late flag, the day list, a new checklist through the editor (errors, starter, some days), skip and reopen
+    /// a day, add the next days, stop a checklist, and the conflict and offline notes.
+    func test18Checklists() throws {
+        let found = Found()
+        knob(["checklists": "needs"])
+        let app = launch()
+        try signIn(app)
+
+        // Home: Needs you names the late checklist.
+        let late = el(app, "owner.needs.checklists")
+        XCTAssertTrue(late.waitForExistence(timeout: 20), "Needs you flags the late checklist")
+        XCTAssertTrue(text(app, "1 checklist is late").exists)
+        XCTAssertTrue(text(app, "Restock the cooler").exists)
+        snapshot("ck-01-home-late")
+        try audit(app, "Home, a late checklist", into: found)
+        tapInView(app, late, "1 checklist is late")
+
+        // The day: grouped by place, a late count, each person's progress; the checklists below.
+        let day = el(app, "checklists.dayCard")
+        XCTAssertTrue(day.waitForExistence(timeout: 15), "Today's checklists")
+        XCTAssertTrue(text(app, "Today’s checklists").exists)
+        XCTAssertTrue(text(app, "1 late").exists, "The late count on the card")
+        for title in ["Opening", "Restock the cooler", "Closing", "Plaza opening"] {
+            XCTAssertTrue(el(app, "checklists.task.\(title)").exists, title)
+        }
+        XCTAssertTrue(el(app, "checklists.needsDays").exists, "Closing needs its next days")
+        XCTAssertTrue(text(app, "1 checklist needs its next days").exists)
+        snapshot("ck-02-day")
+        try audit(app, "Checklists, today", into: found)
+        for step in 1...2 { app.swipeUp(); usleep(500_000); snapshot("ck-02-day-\(step)") }
+        try audit(app, "Checklists, scrolled", into: found)
+        for _ in 0..<3 { app.swipeDown() }
+
+        // Add the next days.
+        let needs = el(app, "checklists.needsDays")
+        let add = app.buttons["Add the next days"] // The panel's ID lands on its parts; the button is one of them.
+        XCTAssertTrue(add.exists, "Add the next days")
+        add.tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Next days added.").exists)
+        XCTAssertTrue(until(needs, "exists == false", 10), "Nothing more to add")
+        XCTAssertEqual(checklistsSent().last?["kind"] as? String, "SYNC_TEMPLATE")
+        snapshot("ck-03-days-added")
+
+        // A done day: who did it and when; then reopen it.
+        tapInView(app, el(app, "checklists.task.Plaza opening"), "Plaza opening")
+        XCTAssertTrue(el(app, "checklistTask.header").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done at' AND label ENDSWITH 'by Rosa'")).firstMatch.exists, "Done at … by Rosa")
+        XCTAssertTrue(text(app, "4 of 4 checked").exists, "Every item checked")
+        snapshot("ck-04-done-day")
+        try audit(app, "A done checklist", into: found)
+        tapInView(app, el(app, "checklistTask.reopen"), "Reopen")
+        let reopen = app.alerts.firstMatch
+        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+        XCTAssertTrue(reopen.staticTexts["Every item is unchecked, and Rosa checks them again."].exists)
+        snapshot("ck-05-reopen-ask")
+        reopen.buttons["Reopen"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15), "Back on the list with the result")
+        XCTAssertTrue(text(app, "Checklist reopened. Rosa can check it again.").exists)
+
+        // Skip the late one today; the first try meets a change, the second goes through.
+        knob(["checklists": "conflict"])
+        tapInView(app, el(app, "checklists.task.Restock the cooler"), "Restock the cooler")
+        XCTAssertTrue(text(app, "Late").waitForExistence(timeout: 10), "The late chip")
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today")
+        let skip = app.alerts.firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        XCTAssertTrue(skip.staticTexts["Luis won’t need to do it today. Other days don’t change."].exists)
+        snapshot("ck-06-skip-ask")
+        skip.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklistTask.problem").waitForExistence(timeout: 15), "A change since the screen read it")
+        XCTAssertTrue(text(app, "This checklist changed. It’s up to date now.").exists)
+        snapshot("ck-07-skip-changed")
+        try audit(app, "Skip met a change", into: found)
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today, again")
+        app.alerts.firstMatch.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "Checklist skipped today.").exists)
+        // Plaza opening was reopened after its due time, so it's the one late now; Restock reads Skipped.
+        XCTAssertTrue(until(el(app, "checklists.task.Restock the cooler"), "label CONTAINS 'Skipped'", 10), "Skipped isn't late")
+        XCTAssertTrue(el(app, "checklists.task.Plaza opening").label.contains("Late"), "A reopened day past its time is late")
+
+        // New checklist: nothing is sent until it's complete.
+        let before = checklistsSent().count
+        el(app, "checklists.new").tap()
+        let save = el(app, "checklistEditor.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "The editor")
+        XCTAssertTrue(el(app, "checklistEditor.place").waitForExistence(timeout: 10), "Two places to choose from")
+        snapshot("ck-08-editor")
+        try audit(app, "New checklist", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklistEditor.name.error").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "checklistEditor.items.error").exists)
+        XCTAssertEqual(checklistsSent().count, before, "Nothing sent")
+        snapshot("ck-09-editor-errors")
+        try audit(app, "New checklist, errors", into: found)
+        for _ in 0..<6 { app.swipeDown(velocity: .slow) }
+
+        let closing = el(app, "checklistEditor.starter.closing")
+        for _ in 0..<3 where !closing.isHittable { app.swipeDown(velocity: .slow) }
+        closing.tap(); sleep(1)
+        XCTAssertEqual(el(app, "checklistEditor.name").value as? String, "Closing", "The starter fills the name")
+        XCTAssertEqual(el(app, "checklistEditor.item.3").value as? String, "Lock the doors and set the alarm")
+        pick(app, "checklistEditor.place", "Plaza Las Américas")
+        pick(app, "checklistEditor.person", "Marisol Díaz")
+        let some = el(app, "checklistEditor.repeat.weekly")
+        for _ in 0..<4 where !some.isHittable { app.swipeUp() }
+        some.tap(); sleep(1)
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklistEditor.days.error").waitForExistence(timeout: 5), "Some days needs a day")
+        for d in [5, 6] {
+            let chip = el(app, "checklistEditor.day.\(d)")
+            for _ in 0..<4 where !chip.isHittable { app.swipeDown(velocity: .slow) }
+            chip.tap()
+        }
+        XCTAssertTrue(until(el(app, "checklistEditor.days.error"), "exists == false", 5))
+        snapshot("ck-10-editor-filled")
+        try audit(app, "New checklist, filled", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 30), "Created, and the sheet closes")
+        XCTAssertTrue(text(app, "Checklist created. Marisol sees it on the days it’s due.").exists)
+        let sent = checklistsSent()
+        let create = try XCTUnwrap(sent.first { $0["kind"] as? String == "CREATE_TEMPLATE" })
+        let draft = try XCTUnwrap(create["draft"] as? [String: Any])
+        XCTAssertEqual(Set(draft.keys), ["title", "description", "locationId", "assigneeId", "checklist", "schedule", "reminderMinutesBefore"])
+        XCTAssertEqual(draft["locationId"] as? String, "loc-2")
+        XCTAssertEqual(draft["assigneeId"] as? String, "4")
+        let schedule = try XCTUnwrap(draft["schedule"] as? [String: Any])
+        XCTAssertEqual(schedule["frequency"] as? String, "WEEKLY")
+        XCTAssertEqual(schedule["weekdays"] as? [Int], [5, 6], "Friday and Saturday, Sunday counted as 0")
+        XCTAssertEqual(schedule["dueTime"] as? String, "21:00")
+        XCTAssertTrue(sent.contains { $0["kind"] as? String == "SYNC_TEMPLATE" && ($0["templateId"] as? String) == (create["templateId"] as? String) },
+                      "The days are planned right after")
+        let made = el(app, "checklists.template.Closing")
+        XCTAssertTrue(made.exists)
+        snapshot("ck-11-created")
+        try audit(app, "Checklist created", into: found)
+
+        // Stop a checklist.
+        tapInView(app, el(app, "checklists.template.Plaza opening"), "Plaza opening, the checklist")
+        XCTAssertTrue(el(app, "checklistTemplate.facts").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "Rosa Vega").exists && text(app, "Every day").exists)
+        snapshot("ck-12-template")
+        try audit(app, "A checklist", into: found)
+        tapInView(app, el(app, "checklistTemplate.stop"), "Stop this checklist")
+        let stop = app.alerts.firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.staticTexts["NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need."].exists)
+        snapshot("ck-13-stop-ask")
+        stop.buttons["Stop checklist"].tap()
+        XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(until(el(app, "checklists.template.Plaza opening"), "exists == false", 10), "Stopped checklists leave the list")
+        XCTAssertEqual(checklistsSent().last?["kind"] as? String, "ARCHIVE_TEMPLATE")
+
+        // Offline: the day says so and nothing changes.
+        knob(["checklists": "offline"])
+        tapInView(app, el(app, "checklists.task.Opening"), "Opening")
+        tapInView(app, el(app, "checklistTask.skip"), "Skip today, offline")
+        app.alerts.firstMatch.buttons["Skip today"].tap()
+        XCTAssertTrue(el(app, "checklistTask.problem").waitForExistence(timeout: 30))
+        XCTAssertTrue(text(app, "You’re offline. Connect to Wi‑Fi or cellular data, then try again.").exists)
+        snapshot("ck-14-offline")
+        try audit(app, "Skip while offline", into: found)
+        report(found, "checklists-audit")
+    }
+
+    /// The empty list and an older backend, then the day and the editor in Spanish at the largest text size.
+    func test19ChecklistsStatesAndSpanishLargest() throws {
+        let found = Found()
+        knob(["checklists": "empty"])
+        var app = launch()
+        try signIn(app)
+        openManage(app, "checklists")
+        XCTAssertTrue(el(app, "checklists.empty").waitForExistence(timeout: 15), "No checklists yet")
+        snapshot("ck-20-empty")
+        try audit(app, "Checklists, none yet", into: found)
+        knob(["checklists": "unsupported"])
+        pullToRefresh(app, times: 1)
+        XCTAssertTrue(el(app, "checklists.unsupported").waitForExistence(timeout: 15), "An older backend")
+        XCTAssertFalse(el(app, "checklists.new").isEnabled, "New checklist is off")
+        snapshot("ck-21-unsupported")
+        try audit(app, "Checklists, not ready", into: found)
+        app.terminate()
+
+        post("/__p2", ["reset": true])
+        app = launch(Self.spanishLargest)
+        try signIn(app)
+        openManage(app, "checklists")
+        XCTAssertTrue(el(app, "checklists.dayCard").waitForExistence(timeout: 15))
+        XCTAssertTrue(text(app, "1 atrasada").exists, "The late count in Spanish")
+        snapshot("ck-es-01-day")
+        try audit(app, "ES XXXL Checklists, today", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("ck-es-01-day-\(step)") }
+        try audit(app, "ES XXXL Checklists, scrolled", into: found)
+        tapInView(app, el(app, "checklists.task.Restock the cooler"), "Restock the cooler")
+        XCTAssertTrue(el(app, "checklistTask.header").waitForExistence(timeout: 10))
+        snapshot("ck-es-02-task")
+        try audit(app, "ES XXXL A late checklist", into: found)
+        for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("ck-es-02-task-\(step)") }
+        back(app)
+        for _ in 0..<6 { app.swipeDown() }
+        el(app, "checklists.new").tap()
+        let save = el(app, "checklistEditor.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        snapshot("ck-es-03-editor")
+        try audit(app, "ES XXXL New checklist", into: found)
+        let opening = el(app, "checklistEditor.starter.opening")
+        opening.tap(); sleep(1)
+        XCTAssertEqual(el(app, "checklistEditor.name").value as? String, "Apertura")
+        let some = el(app, "checklistEditor.repeat.weekly")
+        for _ in 0..<6 where !some.isHittable { app.swipeUp() }
+        some.tap(); sleep(1)
+        for step in 1...8 { app.swipeUp(); usleep(500_000); snapshot("ck-es-03-editor-\(step)") }
+        try audit(app, "ES XXXL New checklist, scrolled", into: found)
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label IN {'Elige quién la hace.', 'Elige dónde se hace.', 'Elige al menos un día.'}")).firstMatch.waitForExistence(timeout: 5), "Field errors in Spanish")
+        snapshot("ck-es-04-editor-errors")
+        try audit(app, "ES XXXL New checklist, errors", into: found)
+        report(found, "checklists-states-es-xxxl-audit")
     }
 }

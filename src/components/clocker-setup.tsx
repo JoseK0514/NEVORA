@@ -7,6 +7,7 @@ import {clockerErrorText,type ClockerLocale} from './clocker-copy';
 import styles from './clocker.module.css';
 import setup from './clocker-tablet-setup.module.css';
 import { ClockerPinGate } from './clocker-pin-gate';
+import { openOfflineClockerJournal } from '@/lib/clocker/offline-journal.browser';
 import { clearRosterHint, type RosterHint } from './clocker-roster';
 import { ClockerShell } from './clocker-shell';
 import { ClockerIcon } from './clocker-icon';
@@ -78,7 +79,7 @@ async function send(locationKey: string, body: object, signal?: AbortSignal): Pr
  * logged). It leaves memory when the tablet connects, when the server refuses it, when someone chooses to type a code
  * instead, and when the page goes away. Nothing connects until someone taps Connect tablet: a link opened on the wrong
  * device (the Owner's own phone) must not enrol that device or use up the code. */
-function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, brand, workspaceName, layoutHint = null }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string;
+function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = false, punchEnabled = false, offlineEnabled = false, brand, workspaceName, layoutHint = null }: { locationKey: string; locationLabel: string; timeZone: string; pinEnabled?: boolean; punchEnabled?: boolean; offlineEnabled?: boolean; brand?: { style?: Record<string, string>; logoUrl?: string | null }; workspaceName?: string;
   /** The sign-in layout this tablet last had here (the server read its path-scoped cookie): 'picker', 'id' or none. */
   layoutHint?: RosterHint | null }) {
   const {locale}=useClockerPresentation();
@@ -91,6 +92,8 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
   const [mode, setMode] = useState<'type' | 'received'>('type');
   // True after this visit connected the tablet: the confirmation shows before the time clock.
   const [welcome, setWelcome] = useState(false);
+  const [autoOpen, setAutoOpen] = useState(true);
+  const [opensIn, setOpensIn] = useState(SETUP_WELCOME_MS / 1000);
   const linked = useRef<string | null>(null);
   const busy = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -166,7 +169,7 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
       const confirmed = await send(locationKey, { step: 'status' });
       if (confirmed.state !== 'connected') throw new SetupFailure('We couldn’t confirm the setup. Allow cookies, then tap Check setup.', true);
       if (input.current) input.current.value = '';
-      forget(); setMode('type'); setWelcome(true);
+      forget(); setMode('type'); setAutoOpen(true); setOpensIn(SETUP_WELCOME_MS / 1000); setWelcome(true);
       setState(confirmed);
     } catch (error) {
       // A definite refusal ends this code's use here: it leaves memory and the field asks for another.
@@ -177,6 +180,17 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
   }
   function typeInstead() { forget(); setFeedback(null); setMode('type'); }
 
+  const enrolled = state.state === 'connected';
+  useEffect(() => {
+    if (!enrolled || !offlineEnabled || !punchEnabled || !pinEnabled || !('serviceWorker' in navigator)) return;
+    void openOfflineClockerJournal(locationKey).then(async journal => {
+      try { await journal.rememberTabletSettings({ locationLabel, timeZone, locale }); }
+      finally { journal.close(); }
+      const registration = await navigator.serviceWorker.register('/clocker-sw.js', { scope: '/clocker/' });
+      registration.active?.postMessage('refresh-clocker-shell');
+    }).catch(() => {});
+  }, [enrolled, offlineEnabled, punchEnabled, pinEnabled, locationKey, locationLabel, timeZone, locale]);
+
   const uncertain = Boolean(feedback?.uncertain);
   const connected = state.state === 'connected';
   const checkingSignIn = Boolean(layoutHint) && pinEnabled && pending && state.state === 'unregistered' && !feedback && mode === 'type';
@@ -185,10 +199,12 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
   const view = uncertain ? 'uncertain' : greeted ? 'welcome' : connected ? 'connected' : mode;
   // The confirmation gives way to the time clock by itself, as every kiosk screen does; the button is the same step.
   useEffect(() => {
-    if (!greeted || !punchEnabled) return;
+    if (!greeted || !punchEnabled || !autoOpen) return;
+    const deadline = Date.now() + SETUP_WELCOME_MS;
     const timer = window.setTimeout(() => setWelcome(false), SETUP_WELCOME_MS);
-    return () => window.clearTimeout(timer);
-  }, [greeted, punchEnabled]);
+    const countdown = window.setInterval(() => setOpensIn(Math.max(1, Math.ceil((deadline - Date.now()) / 1000))), 1000);
+    return () => { window.clearTimeout(timer); window.clearInterval(countdown); };
+  }, [greeted, punchEnabled, autoOpen]);
   // Focus follows the step: the heading of a new state, or the field when its code was refused.
   const shown = useRef(view), error = feedback && !uncertain ? feedback.message : null;
   useEffect(() => {
@@ -209,7 +225,7 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
   return <ClockerShell locationLabel={locationLabel} timeZone={timeZone} brand={brand} workspaceName={workspaceName}
     deviceName={state.state === 'connected' ? state.deviceName : undefined}
     status={uncertain ? offline ? 'offline' : 'unconfirmed' : pending ? 'checking' : connected ? 'connected' : 'setup'}>
-    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} layoutHint={layoutHint} />
+    {linkedGate ? <ClockerPinGate locationKey={locationKey} timeZone={timeZone} punchEnabled={punchEnabled} offlineEnabled={punchEnabled && offlineEnabled} layoutHint={layoutHint} />
     /* A tablet that signed people in here before (the layout hint) checks its setup in the sign-in card's own waiting
      * shape, the same title line and reserved height the sign-in draws while its names load, so the hand-off from the
      * check to sign-in moves nothing (lead, Nov 25). A tablet never set up has no hint and keeps the setup screen. */
@@ -228,8 +244,11 @@ function ClockerSetupBody({ locationKey, locationLabel, timeZone, pinEnabled = f
         <h1 ref={heading} tabIndex={-1} className={styles.title}>{t('This tablet is connected to {location}', { location: locationLabel })}</h1>
         <p className={styles.lead}>{readyBefore}<strong>{state.state === 'connected' ? state.deviceName : ''}</strong>{readyAfter}</p>
         {punchEnabled ? null : punchNote}
-        <div className={styles.stack}><button className={styles.btn} data-kind="primary" type="button" onClick={() => setWelcome(false)}>{t('Open the time clock')}<ClockerIcon name="arrow" size={20}/></button></div>
-        <p className={styles.clears}>{t("Owner access has been signed out on this tablet.")}{punchEnabled ? <>{' '}{t('The time clock opens in a few seconds.')}</> : null}</p>
+        <div className={styles.stack}>
+          <button className={styles.btn} data-kind="primary" type="button" onClick={() => setWelcome(false)}>{t('Open the time clock')}<ClockerIcon name="arrow" size={20}/></button>
+          {punchEnabled && autoOpen ? <button className={styles.btn} data-kind="secondary" type="button" onClick={() => setAutoOpen(false)}>{t('Pause automatic opening')}</button> : null}
+        </div>
+        <p className={styles.clears}>{t("Owner access has been signed out on this tablet.")}{punchEnabled && autoOpen ? <>{' '}{t('Opens in {seconds} s', { seconds: opensIn })}</> : null}</p>
       </> : view === 'connected' ? <>
         <span className={styles.check} data-size="sm" data-still={welcome ? undefined : ''}><DoneTick size={30}/></span>
         <h1 ref={heading} tabIndex={-1} className={styles.title}>{welcome ? t('This tablet is connected to {location}', { location: locationLabel }) : t("Tablet connected")}</h1>

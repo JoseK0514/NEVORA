@@ -8,14 +8,15 @@ import { FACE_ALERT_EVENT } from '@/lib/clocker/face-verification/contracts';
  * in the person's language, as the web list does. Nothing here grants access: every item came from the guarded read.
  */
 /** The item's fixed category. Owner-only kinds come from the Owner list's fixed labels, which name the source kind. */
-export type NativeInboxKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'SELF_TEST' | 'COMMUNICATION'
-  | 'PAYROLL_STATEMENT' | 'MANAGER_SUMMARY' | 'PAYROLL_PREPARATION' | 'MISSED_CLOCK_IN' | 'CLOCKER_PHOTO';
+export type NativeInboxKind = 'STAFF_TASK' | 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'SELF_TEST' | 'COMMUNICATION'
+  | 'PAYROLL_STATEMENT' | 'MANAGER_SUMMARY' | 'PAYROLL_PREPARATION' | 'MISSED_CLOCK_IN' | 'CLOCKER_PHOTO' | 'OPEN_SHIFT_CLAIM';
 
 const OWNER_KINDS: Readonly<Record<string, NativeInboxKind>> = {
   'Operations need review': 'MANAGER_SUMMARY', 'Payroll preparation update': 'PAYROLL_PREPARATION', 'Someone hasn’t clocked in': 'MISSED_CLOCK_IN',
 };
 
 export function inboxKind(item: Pick<EmployeeNotificationItem, 'label' | 'eventType'>): NativeInboxKind | null {
+  if(item.eventType==='OPEN_SHIFT_CLAIM')return 'OPEN_SHIFT_CLAIM';
   if (item.eventType === FACE_ALERT_EVENT) return 'CLOCKER_PHOTO';
   return notificationKindFor(item) ?? (Object.hasOwn(OWNER_KINDS, item.label) ? OWNER_KINDS[item.label] : null);
 }
@@ -82,9 +83,12 @@ export function nativeDestination(path: string, role: 'OWNER' | 'EMPLOYEE'): Nat
   try { url = new URL(path, 'https://nevora.invalid'); } catch { return { screen: 'none' }; }
   const week = url.searchParams.get('week');
   switch (url.pathname) {
+    case '/app/checklists':
     case '/app':
     case '/app/inbox':
       return { screen: 'home' };
+    case '/app/exchange/open-shifts':
+      return role==='OWNER'?{screen:'home'}:{screen:'none'};
     case '/app/requests':
     case '/app/exchange':
       return { screen: 'requests' };

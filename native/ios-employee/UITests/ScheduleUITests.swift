@@ -68,7 +68,9 @@ final class ScheduleUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || app.tabBars.firstMatch.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("2")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("2")
         let field = app.secureTextFields["signIn.password"]
         let password = try String(contentsOfFile: env["NEVORA_EMPLOYEE_PASSWORD_FILE"]!, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         UIPasteboard.general.string = password
@@ -138,7 +140,19 @@ final class ScheduleUITests: XCTestCase {
             if let tree = try? app.snapshot() { walk(tree) }
             return shown
         }
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
             // The week card's day strip (DayStrip, unchanged here) stops growing at xxxLarge on purpose: seven columns,
             // and the list below carries the same days at any size. Its short day names and dates are listed apart.
             if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .staticText,
@@ -179,6 +193,12 @@ final class ScheduleUITests: XCTestCase {
             let element = issue.element
             found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }

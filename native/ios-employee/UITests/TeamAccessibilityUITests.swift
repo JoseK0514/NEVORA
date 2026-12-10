@@ -40,14 +40,22 @@ final class TeamAccessibilityUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || team.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("ANA")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("ANA")
         // Pasted, not typed: XCTest writes typed text into the log, and some keyboards change punctuation.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(team.waitForExistence(timeout: 30), "Owner Home")
@@ -125,6 +133,8 @@ final class TeamAccessibilityUITests: XCTestCase {
         let setUp = el(app, "signIn.setUp")
         XCTAssertTrue(setUp.waitForExistence(timeout: 30))
         setUp.tap()
+        // A tap while the screen arrives can be lost; tap again if the sheet hasn't opened.
+        for _ in 0..<2 where !el(app, "setup.paste").waitForExistence(timeout: 5) { setUp.tap() }
         XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10))
         snapshot("a11y-setup-paste")
         try audit(app, "Set up your account", into: found)
@@ -141,7 +151,7 @@ final class TeamAccessibilityUITests: XCTestCase {
         el(app, "person.edit").tap()
         XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
         try audit(app, "Edit details", into: found)
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
 
         openPerson(app, "4")
@@ -160,9 +170,11 @@ final class TeamAccessibilityUITests: XCTestCase {
         var app = launch(["-nevora-reset-session", "-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
                           "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let setUp = el(app, "signIn.setUp")
-        for _ in 0..<6 where !setUp.isHittable { app.swipeUp() }
+        // isHittable says yes for a button below the fold of a scroll view, so scroll until it's on screen.
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<8 where !(setUp.exists && setUp.frame.minY > screen.minY + 40 && setUp.frame.maxY < screen.maxY - 40) { app.swipeUp() }
         setUp.tap()
-        XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10))
+        XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10), "Set up your account opens")
         sleep(1)
         snapshot("xxxl-es-00-setup")
         for step in 1...4 { app.swipeUp(); sleep(1); snapshot("xxxl-es-00-setup-scrolled-\(step)") }
@@ -180,9 +192,27 @@ final class TeamAccessibilityUITests: XCTestCase {
         XCTAssertTrue(el(app, "editPerson.submit").waitForExistence(timeout: 10))
         snapshot("xxxl-es-03-edit")
         for step in 1...3 { app.swipeUp(); snapshot("xxxl-es-03-edit-scrolled-\(step)") }
-        el(app, "sheet.close").tap(); sleep(1)
+        app.closeSheet(); sleep(1)
         back(app)
         openPerson(app, "4")
         for step in 1...4 { app.swipeUp(); snapshot("xxxl-es-04-deactivated-scrolled-\(step)") }
+    }
+
+    /// Usability P1 (Dec 8, 2026): tapping the setup email's link opens setup at the password step, with no copy and
+    /// paste. A Debug launch argument stands in for the tap. The proof is fictional and never on screen.
+    func test3InvitationLinkOpensSetup() throws {
+        let found = Found()
+        let link = env["NEVORA_ORIGIN"]! + "/activate#proof=" + String(repeating: "A", count: 43)
+        for (language, locale, size) in [("en", "en_US", "UICTContentSizeCategoryL"), ("es", "es_PR", "UICTContentSizeCategoryAccessibilityXXXL")] {
+            let app = launch(["-nevora-reset-session", "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
+                              "-UIPreferredContentSizeCategoryName", size, "-nevora-open-invitation", link])
+            XCTAssertTrue(el(app, "setup.fromEmail").waitForExistence(timeout: 30), "Setup opens at the password step (\(language))")
+            XCTAssertTrue(el(app, "setup.password").exists, "The password field is there")
+            XCTAssertFalse(el(app, "setup.paste").exists, "No paste step")
+            snapshot("p1-invitation-\(language)")
+            try audit(app, "Setup from the email's link (\(language))", into: found)
+            app.terminate()
+        }
+        report(found, "invitation-link-audit")
     }
 }

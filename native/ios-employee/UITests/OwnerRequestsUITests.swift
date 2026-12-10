@@ -33,13 +33,21 @@ final class OwnerRequestsUITests: XCTestCase {
         let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists }, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("ANA")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() }
+        id.typeText("ANA")
         // Pasted, not typed, so the password never reaches the test log.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
+        // At the largest text the password field sits under the keyboard: Return moves focus there and the form
+        // scrolls it into view, then the hold opens Paste. Hold again if the menu doesn't come.
+        id.typeText("\n")
+        sleep(1)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        field.press(forDuration: 1.0)
+        if !paste.waitForExistence(timeout: 3) { field.tap(); sleep(1); field.press(forDuration: 1.0) }
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
@@ -123,7 +131,7 @@ final class OwnerRequestsUITests: XCTestCase {
             sleep(1)
             snapshot("\(tag)-04-decline-note")
             try audit(app, "\(tag) decline note", into: found)
-            el(app, "sheet.close").tap()
+            app.closeSheet()
             sleep(1)
 
             let approve = el(app, "owner.request.t-to-1.approve")
@@ -153,7 +161,7 @@ final class OwnerRequestsUITests: XCTestCase {
             sleep(1)
             snapshot("\(tag)-04-decline-note")
             try audit(app, "\(tag) decline note", into: found)
-            el(app, "sheet.close").tap()
+            app.closeSheet()
             sleep(1)
 
             // Swipe right on the full day: Approve is revealed, then the confirmation.
@@ -195,7 +203,7 @@ final class OwnerRequestsUITests: XCTestCase {
         XCTAssertFalse(conflicts.label.contains("17"), conflicts.label)
         XCTAssertTrue(conflicts.label.contains("Calle Loíza"), conflicts.label)
         try audit(app, "\(tag) decision sheet", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         sleep(1)
         XCTAssertTrue(partial.exists && full.exists, "Nothing was decided")
     }
@@ -203,7 +211,7 @@ final class OwnerRequestsUITests: XCTestCase {
     func test1English() throws {
         let found = Found()
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         try walk(app, tag: "en", found: found)
         report(found, "owner-requests-audit-en")
@@ -213,7 +221,7 @@ final class OwnerRequestsUITests: XCTestCase {
     func test3ScheduleDidNotLoad() throws {
         let found = Found()
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         try signInAsOwner(app)
         app.tabBars.buttons.element(boundBy: 2).tap()
@@ -228,14 +236,14 @@ final class OwnerRequestsUITests: XCTestCase {
         sleep(1)
         snapshot("en-08-schedule-did-not-load")
         try audit(app, "en schedule didn't load", into: found)
-        el(app, "sheet.close").tap()
+        app.closeSheet()
         report(found, "owner-requests-audit-unavailable")
     }
 
     func test2LargestTextSpanish() throws {
         let found = Found()
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session", "-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         try walk(app, tag: "es-xxxl", found: found)

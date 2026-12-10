@@ -16,7 +16,7 @@ function classification(v:unknown):v is BreakTypeSnapshot{
  typeof v.category==='string'&&['REST','MEAL','OTHER'].includes(v.category)&&
  (v.targetMinutes===null||(integer(v.targetMinutes,1)&&v.targetMinutes<=1440));
 }
-function snapshot(value:unknown):PunchSnapshot{
+export function parsePunchSnapshot(value:unknown):PunchSnapshot{
  if(!object(value)||!integer(value.revision))return invalid();
  const e=value.entry,b=value.break;
  if(e===null){if(b!==null)return invalid();return value as PunchSnapshot;}
@@ -31,7 +31,7 @@ export function parseClockView(value:unknown):ClockView{
  if(!object(value)||value.state!=='ready'||!hash(value.verificationId)||!hash(value.subject)||typeof value.firstName!=='string'||
    !stamp(value.expiresAt)||typeof value.locationId!=='string'||typeof value.atOtherLocation!=='boolean'||
    !Array.isArray(value.breakTypes)||!Array.isArray(value.allowedActions))return invalid();
- const current=snapshot(value.snapshot);
+ const current=parsePunchSnapshot(value.snapshot);
  for(const t of value.breakTypes)if(!classification(t)||!('active' in t)||t.active!==true)return invalid();
  if(new Set(value.breakTypes.map(t=>t.id)).size!==value.breakTypes.length)return invalid();
  if('breaksOff' in value&&(value.breaksOff!==true||value.breakTypes.length))return invalid();
@@ -47,7 +47,7 @@ export function parseClockView(value:unknown):ClockView{
  * enough to retire the locally retained recovery intent. */
 export function parseReceiptReply(value:unknown,command:PunchCommand):PunchReceipt{
  if(!object(value)||value.state!=='committed'||!object(value.receipt))return invalid();
- const r=value.receipt,s=snapshot(r.snapshot),e=s.entry,b=s.break,expected=command.expected;
+ const r=value.receipt,s=parsePunchSnapshot(r.snapshot),e=s.entry,b=s.break,expected=command.expected;
  if(r.commandId!==command.commandId||r.action!==command.action||s.revision!==expected.revision+1||!stamp(r.performedAt)||
   typeof r.timeEntryId!=='string'||!r.timeEntryId||!(r.breakEntryId===null||typeof r.breakEntryId==='string')||
   (expected.timeEntryId!==null&&r.timeEntryId!==expected.timeEntryId))return invalid();

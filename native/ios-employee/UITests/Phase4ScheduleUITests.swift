@@ -72,15 +72,23 @@ final class Phase4ScheduleUITests: XCTestCase {
         let id = app.textFields["signIn.employeeId"], home = el(app, "owner.today.strip")
         wait(for: [expectation(for: NSPredicate { _, _ in id.exists || home.exists }, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("ANA")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("ANA")
         // Pasted, not typed: XCTest writes typed text into the log.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
-        field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
-        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
+        // The menu can miss a press while the keyboard settles: press again, as the Employee suites do.
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Owner tabs")
@@ -100,7 +108,7 @@ final class Phase4ScheduleUITests: XCTestCase {
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar || frame.minY < 80 || !screen.contains(frame) {
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || !screen.contains(frame) {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -220,8 +228,15 @@ final class Phase4ScheduleUITests: XCTestCase {
         return byId.exists ? byId : app.buttons.matching(NSPredicate(format: "label IN {'Undo', 'Deshacer'}")).firstMatch
     }
 
+    /// Scrolls back to the top with drags that start above the Day grid: a swipe from the middle of the screen lands on
+    /// the grid, whose hold-and-drag can swallow it, and left the refusal note half under the status bar.
     private func bringToTop(_ app: XCUIApplication) {
-        for _ in 0..<4 { app.swipeDown(); usleep(300_000) }
+        let window = app.windows.firstMatch
+        for _ in 0..<4 {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+            usleep(300_000)
+        }
         sleep(1)
     }
 
@@ -236,9 +251,12 @@ final class Phase4ScheduleUITests: XCTestCase {
         openMonday(app)
         let block = el(app, luis)
         XCTAssertTrue(block.label.hasPrefix("7:00"), "Luis starts at 7:00: \(block.label)")
-        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
         snapshot("p4-schedule-01-day-grid")
         try audit(app, "Day grid", into: found)
+        // The status card and the Open shifts row sit above the grid, so 7:00 starts below the tab bar: bring it up
+        // after the audit, which reads the screen at rest from the top.
+        bring(app, { block.frame.minY })
+        XCTAssertTrue(block.isHittable && block.frame.height >= 44, "The block is at least 44 pt tall: \(block.frame)")
 
         // Move: an hour later.
         drag(app, block, at: 120, by: 60)

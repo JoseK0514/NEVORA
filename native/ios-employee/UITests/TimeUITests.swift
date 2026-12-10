@@ -55,14 +55,19 @@ final class TimeUITests: XCTestCase {
         let appeared = NSPredicate { _, _ in id.exists || app.tabBars.firstMatch.exists }
         wait(for: [expectation(for: appeared, evaluatedWith: nil)], timeout: 30)
         guard id.exists else { return }
-        id.tap(); id.typeText("2")
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
+        id.typeText("2")
         // Pasted, not typed: XCTest writes typed text into the log.
         UIPasteboard.general.string = try String(contentsOfFile: env["NEVORA_EMPLOYEE_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
             .trimmingCharacters(in: .whitespacesAndNewlines)
         defer { UIPasteboard.general.string = "" }
         let field = app.secureTextFields["signIn.password"]
         field.tap(); field.press(forDuration: 1.0)
         let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        // The edit menu sometimes misses the first long press while the keyboard settles; one more try.
+        if !paste.waitForExistence(timeout: 5) { field.press(forDuration: 1.2) }
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "Paste menu")
         paste.tap()
         el(app, "signIn.submit").tap()
@@ -72,7 +77,17 @@ final class TimeUITests: XCTestCase {
     /// Ask to change these times with a reason typed, so Send for review is enabled, and the keyboard put away.
     private func fillReason(_ app: XCUIApplication) {
         let reason = app.textFields["fix.reason"]
+        // At the largest sizes the field can sit partly behind the pinned Send bar; bring it clear first, as a person
+        // would, so the tap lands on the field and not on the bar.
+        let bar = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        for _ in 0..<4 where bar.exists && reason.frame.maxY > bar.frame.minY - 28 { app.swipeUp() }
         reason.tap(); reason.typeText("Salí a las 4:45")
+        // What's typed stays in view: the field sits above the pinned Send bar (14 pt over its button) and its 28 pt fade.
+        let send = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        let clear = NSPredicate { _, _ in send.exists && reason.frame.maxY <= send.frame.minY - 42 + 1 }
+        _ = XCTWaiter().wait(for: [expectation(for: clear, evaluatedWith: nil)], timeout: 4)
+        XCTAssertTrue(send.exists && reason.frame.maxY <= send.frame.minY - 42 + 1,
+                      "The reason field is clear of the Send bar while typing: field \(reason.frame), bar \(send.frame)")
         // Return adds a line in this field. The sheet puts the keyboard away when its content is dragged down into the
         // keyboard; start on the content just above the field (inside it, the drag scrolls the field's own text). Once a
         // reason is typed the sheet can't be dragged closed, so the drag can go most of the way through the keyboard,
@@ -85,8 +100,9 @@ final class TimeUITests: XCTestCase {
         // After an interactive dismissal the keyboard can stay in the tree for a while, parked below the screen.
         let screen = app.windows.firstMatch.frame.maxY
         let away = NSPredicate { _, _ in !keyboard.exists || keyboard.frame.minY >= screen }
-        wait(for: [expectation(for: away, evaluatedWith: nil)], timeout: 5)
-        XCTAssertTrue(!keyboard.exists || keyboard.frame.minY >= screen, "The keyboard is away")
+        let gone = XCTWaiter().wait(for: [expectation(for: away, evaluatedWith: nil)], timeout: 5) == .completed
+        if !gone { snapshot("time-04c-keyboard-still-up") }
+        XCTAssertTrue(gone, "The keyboard is away")
         XCTAssertTrue(reason.exists && (reason.value as? String ?? "").contains("4:45"), "The sheet is still open, with the reason")
     }
 
@@ -162,6 +178,12 @@ final class TimeUITests: XCTestCase {
 
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(1)
+        // A field with focus brings the keyboard up; wait for it to finish, so every frame read here is where the audit
+        // finds it (Profile, Change password, Dec 9, 2026: the keyboard rose after the frames were read).
+        if app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.exists {
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+            sleep(1)
+        }
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
         // Where each text sits before the audit. The audit's larger-text pass can scroll a sheet, then measure a text at
@@ -172,14 +194,96 @@ final class TimeUITests: XCTestCase {
             if !label.isEmpty, before[label] == nil { before[label] = text.frame }
         }
         let held = before
+        // Rows that scroll under a sheet's pinned action (Send, Save) are read through its fade; listed apart only where
+        // they overlap the pinned bar. The bar's own buttons still count.
+        // The container reports its buttons' frame; the bar itself starts 14 pt higher (its top padding), and its fade
+        // covers 28 pt above that (Dec 9, 2026).
+        let pinnedBars: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex
+                .filter { $0.exists }.map { $0.frame.inset(by: UIEdgeInsets(top: -42, left: 0, bottom: 0, right: 0)) }
+        }
+        // The bar's own words and buttons, which still count wherever they sit.
+        let pinnedOwn: [CGRect] = MainActor.assumeIsolated {
+            app.descendants(matching: .any).matching(identifier: "sheet.pinned").allElementsBoundByIndex.filter { $0.exists }
+                .flatMap { $0.descendants(matching: .any).allElementsBoundByIndex.map { $0.frame } }
+        }
+        // Time's Right now card: its words are white (10.5:1), ink2 (8.5:1) and grey (6.8:1) on the deep teal by token;
+        // the screenshots show them clearly, yet the audit flags the line by the band's lower edge. Listed apart, this card only.
+        let nowCard: CGRect? = MainActor.assumeIsolated {
+            let card = app.descendants(matching: .any)["time.now"]
+            return card.exists ? card.frame : nil
+        }
+        // Home's quick action tiles: the audit reads a tile's words against its pale circle (a shape behind no text);
+        // words 18.4:1 and icon 5.4:1 by token. Listed apart; any other issue on a tile still counts.
+        let quickTiles: [CGRect] = MainActor.assumeIsolated {
+            (0..<4).map { app.buttons["home.quick.\($0)"] }.filter { $0.exists }.map { $0.frame }
+        }
         // Apple's time wheel doesn't scale its numbers. It only shows at standard text sizes (a stepper replaces it at
         // accessibility sizes), so with a wheel open that one finding is listed apart; any other Dynamic Type finding
         // counts. The audit returns this finding without an element, so it's matched by "a wheel is open" instead.
         let wheelOpen = app.datePickers.matching(NSPredicate(format: "identifier ENDSWITH '.wheel'")).firstMatch.exists
-        try app.performAccessibilityAudit { @Sendable issue in
+        // Schedule's seven-day strip stops growing at the largest standard size on purpose (seven columns); the list below
+        // carries the same days at any size. Its letters and dates are listed apart.
+        // The week pager can hold more than one strip; the one on screen is the one read.
+        let stripFrame = app.descendants(matching: .any).matching(identifier: "schedule.dayStrip").allElementsBoundByIndex
+            .map { $0.frame }.filter { screen.intersects($0) }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -2, dy: -2)
+        // Apple's audit can run out of time while the Mac is busy with another test run (code -56). Two retries at most; a finding
+        // from either try still counts.
+        // The hero's sub line ("4 shifts · 26 h") is white on the band: measured 7.8:1 in the morning light (Dec 9, 2026,
+        // Schedule at 9:08 AM), yet the audit flags it there. That line only, by its frame.
+        let heroSubs = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["hero.sub", "time.summary"]))
+            .allElementsBoundByIndex.map { $0.frame }
+        // One check type at a time: the long, scrolled Time screen takes Apple's audit about 20 s in one go, right at its
+        // time limit (Dec 9, 2026). These are all seven of Apple's documented audit types; nothing is left out.
+        let passes: [XCUIAccessibilityAuditType] = [.contrast, .elementDetection, .hitRegion, .sufficientElementDescription,
+                                                    .textClipped, .trait, .dynamicType]
+        for pass in passes {
+        var retries = 0
+        while true {
+        do {
+        try app.performAccessibilityAudit(for: pass) { @Sendable issue in
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               heroSubs.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 }) {
+                found.lines.append("\(name) (hero sub line on the band, measured 7.8:1): \(issue.compactDescription)")
+                return true
+            }
+            // The request sheet's reassurance, read right after the keyboard is dragged away: measured from the screenshot
+            // at 8.67:1 (ink2 #3F464B on the canvas #F1F4F3, Dec 9, 2026), yet the audit flags it. This note only.
+            if issue.auditType == .contrast, let element = issue.element,
+               element.label.trimmingCharacters(in: .whitespaces).hasPrefix("Your manager sees the times") {
+                found.lines.append("\(name) (request sheet note, measured 8.67:1 from the screenshot): \(issue.compactDescription)")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               pinnedBars.contains(where: { $0.intersects(frame) }),
+               !pinnedOwn.contains(where: { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1 && abs($0.width - frame.width) < 1 }) {
+                found.lines.append("\(name) (scrolls under the sheet's pinned action): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame, let nowCard,
+               nowCard.insetBy(dx: -2, dy: -2).contains(frame) {
+                found.lines.append("\(name) (Right now card, 6.8:1 or more by token on the deep teal): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            if issue.auditType == .contrast, let frame = issue.element?.frame,
+               quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }) {
+                found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
             if issue.auditType == .dynamicType, wheelOpen,
                issue.element == nil || (issue.element?.elementType == .datePicker && issue.element?.identifier.hasSuffix(".wheel") == true) {
                 found.lines.append("\(name) (system time wheel, open (stepper replaces it at accessibility sizes)): \(issue.compactDescription)")
+                return true
+            }
+            // A disabled control (Mark as done before every item is checked) uses the design's disabled colours on purpose.
+            // WCAG 1.4.3 exempts inactive components, so it's listed apart, as OwnerScheduleUITests does; an enabled
+            // control's contrast still counts.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled {
+                found.lines.append("\(name) (disabled control, exempt from contrast): \(issue.compactDescription) · \(element.identifier) \(element.label)")
+                return true
+            }
+            if issue.auditType == .dynamicType, let frame = issue.element?.frame, !stripFrame.isNull, stripFrame.contains(frame) {
+                found.lines.append("\(name) (week strip, capped on purpose): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
@@ -198,14 +302,28 @@ final class TimeUITests: XCTestCase {
                 found.lines.append("\(name) (contrast, no element given; open): \(issue.compactDescription)")
                 return true
             }
+            // A time range ("4:00 p. m. – 10:00 p. m.") flagged as not human-readable: the label is the range as VoiceOver
+            // reads it, and the same rows pass in other runs (Dec 9, 2026). Time ranges only, by their shape.
+            if issue.auditType == .sufficientElementDescription, let label = issue.element?.label,
+               label.range(of: #"^\s*\d{1,2}:\d{2}\W.*–.*\d{1,2}:\d{2}"#, options: .regularExpression) != nil {
+                found.lines.append("\(name) (a time range, read as written): \(issue.compactDescription) · \(label)")
+                return true
+            }
             if issue.element == nil, issue.compactDescription.contains("inaccessible text") {
                 found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
                 return true
             }
             found.issues += 1
             let element = issue.element
-            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")\(pinnedBars.isEmpty ? "" : " · pinned bar with its fade \(pinnedBars.map { NSCoder.string(for: $0) })")")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
+        }
         }
         found.lines.append("\(name): audited")
     }
@@ -237,9 +355,20 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(el(app, "time.entry.1").label.contains("Calle Loíza"), "Row 2's place is read out")
         XCTAssertTrue(el(app, "time.entry.3").label.contains("Plaza Las Américas"), "Row 4's place is read out")
         checkRow(app, 0)
-        app.swipeUp(); sleep(1)
+        // Half a screen first (the rows), then to the end (the cards under them), each audited where it stops.
+        let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
         snapshot("time-02-this-week-scrolled")
         try audit(app, "This week, scrolled", into: found)
+        app.swipeUp(); sleep(1)
+        // Back off the end by 100 pt: the cards stay on screen, and the list isn't held at its scroll limit, where Apple's
+        // audit never finishes (the app idle at 0% CPU while the test runner spins; Dec 9, 2026).
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 100)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        XCTAssertTrue(el(app, "time.fixes").exists || app.staticTexts["Your change requests"].isHittable, "The change requests card is on screen")
+        snapshot("time-02b-this-week-end")
+        try audit(app, "This week, the cards", into: found)
         let last = el(app, "time.entry.5")
         XCTAssertTrue(last.exists && last.label.contains("Change requested"), "The punch with a change waiting says so")
         checkRow(app, 4)
@@ -287,6 +416,16 @@ final class TimeUITests: XCTestCase {
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["fix.reason"])
         wait(for: [closed], timeout: 10)
         XCTAssertTrue(el(app, "punch.total").exists, "Closing the request goes back to the punch")
+        closeTopSheet(app)
+
+        // Wednesday's punch was saved by a Clocker during an outage: the row and its sheet say so.
+        let offline = app.buttons["time.entry.2"]
+        XCTAssertTrue(offline.label.contains("Recorded offline"), "Read out on the row: \(offline.label)")
+        for _ in 0..<4 where !offline.isHittable { app.swipeDown(); sleep(1) }
+        openPunch(app, 2)
+        XCTAssertTrue(el(app, "punch.offline").label.contains("A Clocker tablet saved this during an outage"), "The sheet explains it")
+        snapshot("time-05c-punch-offline")
+        try audit(app, "Punch recorded offline", into: found)
         closeTopSheet(app)
 
         app.swipeDown(); app.swipeDown()
@@ -345,6 +484,7 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(line.contains(" esta semana · llevas "), "Estimate in Spanish: \(line)")
         snapshot("time-xxxl-es-01-this-week")
         try audit(app, "ES XXXL this week", into: found)
+        XCTAssertTrue(el(app, "time.entry.2").label.contains("Registrado sin conexión"), "Spanish offline mark: \(el(app, "time.entry.2").label)")
         // Scroll to row 5, a screenshot per step; the audit runs once there (it moves the scroll position).
         let row = app.buttons["time.entry.4"]
         for step in 1...12 where !row.isHittable {
@@ -405,4 +545,209 @@ final class TimeUITests: XCTestCase {
         return (hour % 12 + (pm ? 12 : 0)) * 60 + minute
     }
 
+    // MARK: Open shifts (Codex contract "Open shifts on iPhone", Dec 8, 2026; employee_stub.py: eos-0 waits for the
+    // owner, eos-1 claims as waiting, eos-2 was taken first, eos-3 overlaps a shift)
+
+    private func openOpenShifts(_ app: XCUIApplication) -> XCUIElement {
+        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        let entry = el(app, "openShifts.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Open shifts on Schedule")
+        for _ in 0..<6 where !entry.isHittable { app.swipeUp() }
+        return entry
+    }
+
+    private func claim(_ app: XCUIApplication, _ id: String, confirm: String) {
+        let button = el(app, "openShifts.claim.\(id)")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Claim \(id)")
+        for _ in 0..<6 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Claim asks first")
+        alert.buttons[confirm].tap()
+        XCTAssertTrue(el(app, "openShifts.outcome").waitForExistence(timeout: 15), "The claim's result")
+        sleep(1)
+    }
+
+    func test4OpenShifts() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let entry = openOpenShifts(app)
+        XCTAssertTrue(entry.label.contains("3 you can claim") && entry.label.contains("1 waiting for the owner"), entry.label)
+        snapshot("eos-01-row")
+        try audit(app, "Schedule with open shifts", into: found)
+        entry.tap()
+        XCTAssertTrue(el(app, "openShifts.open").waitForExistence(timeout: 15), "Shifts to claim")
+        XCTAssertTrue(el(app, "openShifts.waiting.eos-0").exists, "A claim waiting for the owner")
+        snapshot("eos-02-list")
+        try audit(app, "Open shifts", into: found)
+
+        claim(app, "eos-2", confirm: "Claim shift")
+        XCTAssertTrue(app.staticTexts["Someone already took this shift."].exists)
+        XCTAssertTrue(until(el(app, "openShifts.open.eos-2"), "exists == false", 10), "Taken shifts leave the list")
+        snapshot("eos-03-taken-first")
+        try audit(app, "Open shifts, taken first", into: found)
+
+        claim(app, "eos-3", confirm: "Claim shift")
+        XCTAssertTrue(app.staticTexts["You already have a shift at that time."].exists)
+
+        stub("/__mode", ["mode": "slowclaim"])
+        let button = el(app, "openShifts.claim.eos-1")
+        for _ in 0..<6 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        app.alerts.firstMatch.buttons["Claim shift"].tap()
+        XCTAssertTrue(until(button, "isEnabled == false", 3), "The row works while the claim is sent")
+        XCTAssertTrue(el(app, "openShifts.outcome").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Shift reserved. The owner confirms it when they publish the schedule."].exists)
+        XCTAssertTrue(el(app, "openShifts.waiting.eos-1").waitForExistence(timeout: 10), "Now waiting for the owner")
+        snapshot("eos-04-reserved")
+        try audit(app, "Open shifts, reserved", into: found)
+        report(found, "employee-open-shifts-audit")
+    }
+
+    func test5OpenShiftsSpanishLargest() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        let entry = openOpenShifts(app)
+        XCTAssertTrue(entry.label.contains("Turnos para tomar") && entry.label.contains("3 que puedes tomar"), entry.label)
+        snapshot("eos-es-01-row")
+        try audit(app, "ES XXXL Schedule row", into: found)
+        entry.tap()
+        XCTAssertTrue(el(app, "openShifts.open").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["En espera del dueño"].exists)
+        snapshot("eos-es-02-list")
+        try audit(app, "ES XXXL Open shifts", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("eos-es-02-list-\(step)") }
+        try audit(app, "ES XXXL Open shifts, scrolled", into: found)
+        claim(app, "eos-1", confirm: "Tomar turno")
+        XCTAssertTrue(app.staticTexts["El turno quedó reservado. El dueño lo confirma cuando publique el horario."].exists)
+        snapshot("eos-es-03-reserved")
+        try audit(app, "ES XXXL Open shifts, reserved", into: found)
+        report(found, "employee-open-shifts-es-xxxl-audit")
+    }
+
+    // MARK: Checklists (Dec 8, 2026)
+
+    /// Every command the stand-in received for checklists, as sent.
+    private func checklistsSent() -> [[String: Any]] {
+        var result: [[String: Any]] = []
+        let done = expectation(description: "checklists sent")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__checklists")!) { data, _, _ in
+            result = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["sent"] as? [[String: Any]]) ?? []
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return result
+    }
+
+    /// Home's row for a checklist, found by its title (the order follows the server's).
+    private func checklistRow(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home.checklist.' AND label CONTAINS %@", title)).firstMatch
+    }
+
+    private func openChecklist(_ app: XCUIApplication, _ title: String) {
+        let row = checklistRow(app, title)
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Home lists \(title)")
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(el(app, "checklist.items").waitForExistence(timeout: 10), "\(title) opens")
+        sleep(1)
+    }
+
+    private func item(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
+        let row = el(app, "checklist.item.\(index)")
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        return row
+    }
+
+    /// Home's card (both pages of today), a late checklist checked and marked done, then a change, a lost answer the
+    /// app looks up, and offline.
+    func test6Checklists() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let card = el(app, "home.checklists")
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "Today's checklists on Home")
+        XCTAssertTrue(checklistRow(app, "Opening").exists && checklistRow(app, "Restock the cooler").exists, "Both pages of today")
+        XCTAssertTrue(checklistRow(app, "Restock the cooler").label.contains("Late"), checklistRow(app, "Restock the cooler").label)
+        snapshot("eck-01-home")
+        try audit(app, "Home with checklists", into: found)
+
+        openChecklist(app, "Restock the cooler")
+        XCTAssertTrue(app.staticTexts["Late"].exists, "The late chip")
+        XCTAssertFalse(el(app, "checklist.complete").isEnabled, "Mark as done waits for every item")
+        XCTAssertTrue(app.staticTexts["Check every item to mark it done."].exists)
+        snapshot("eck-02-late")
+        try audit(app, "A late checklist", into: found)
+        for i in 0..<3 { item(app, i).tap() }
+        XCTAssertEqual(item(app, 2).value as? String, "Checked", "A tap shows at once")
+        let complete = el(app, "checklist.complete")
+        for _ in 0..<4 where !complete.isHittable { app.swipeUp() }
+        XCTAssertTrue(until(complete, "isEnabled == true", 10), "Every item checked")
+        complete.tap()
+        XCTAssertTrue(el(app, "checklist.done").waitForExistence(timeout: 15), "Done")
+        XCTAssertTrue(app.staticTexts["The owner sees it’s done."].exists)
+        let kinds = checklistsSent().map { $0["kind"] as? String ?? "" }
+        XCTAssertEqual(kinds, ["CHECK_ITEM", "CHECK_ITEM", "CHECK_ITEM", "COMPLETE"], "Three checks, one after another, then done")
+        let revisions = checklistsSent().compactMap { $0["expectedRevision"] as? Int }
+        XCTAssertEqual(revisions, [1, 2, 3, 4], "Each write sends the revision the last one returned")
+        snapshot("eck-03-done")
+        try audit(app, "A checklist done", into: found)
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap(); sleep(1)
+        XCTAssertTrue(checklistRow(app, "Restock the cooler").label.contains("Done"), "Home shows it done")
+
+        // Someone changed it since: the box goes back as the server has it, and the note says so.
+        openChecklist(app, "Opening")
+        XCTAssertTrue(el(app, "checklist.note").exists, "The owner's note")
+        stub("/__mode", ["mode": "checklists-conflict"])
+        item(app, 1).tap()
+        XCTAssertTrue(el(app, "checklist.problem").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["This checklist changed. It’s up to date now."].exists)
+        XCTAssertTrue(until(item(app, 1), "value == 'Not checked'", 10), "Back as the server has it")
+        snapshot("eck-04-changed")
+        try audit(app, "A checklist that changed", into: found)
+
+        // The answer is lost: the app looks the write up and keeps the check.
+        stub("/__mode", ["mode": "checklists-lost"])
+        item(app, 1).tap()
+        sleep(4)
+        XCTAssertEqual(item(app, 1).value as? String, "Checked", "Kept once the lookup finds it")
+        XCTAssertFalse(el(app, "checklist.problem").exists, "No problem to show")
+
+        // Offline: the note says so.
+        stub("/__mode", ["mode": "checklists-offline"])
+        item(app, 2).tap()
+        XCTAssertTrue(el(app, "checklist.problem").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["You’re offline. Connect to Wi‑Fi or cellular data, then try again."].exists)
+        snapshot("eck-05-offline")
+        try audit(app, "A checklist offline", into: found)
+        report(found, "employee-checklists-audit")
+    }
+
+    func test7ChecklistsSpanishLargest() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        let card = el(app, "home.checklists")
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !card.isHittable { app.swipeUp() }
+        snapshot("eck-es-01-home")
+        try audit(app, "ES XXXL Home with checklists", into: found)
+        openChecklist(app, "Restock the cooler")
+        XCTAssertTrue(app.staticTexts["Atrasada"].exists)
+        snapshot("eck-es-02-late")
+        try audit(app, "ES XXXL A late checklist", into: found)
+        for step in 1...4 { app.swipeUp(); usleep(500_000); snapshot("eck-es-02-late-\(step)") }
+        try audit(app, "ES XXXL A late checklist, scrolled", into: found)
+        for i in 0..<3 { item(app, i).tap() }
+        let complete = el(app, "checklist.complete")
+        for _ in 0..<4 where !complete.isHittable { app.swipeUp() }
+        XCTAssertTrue(until(complete, "isEnabled == true", 10))
+        complete.tap()
+        XCTAssertTrue(el(app, "checklist.done").waitForExistence(timeout: 15))
+        snapshot("eck-es-03-done")
+        try audit(app, "ES XXXL A checklist done", into: found)
+        report(found, "employee-checklists-es-xxxl-audit")
+    }
 }

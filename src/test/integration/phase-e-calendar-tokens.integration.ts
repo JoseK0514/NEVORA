@@ -2,7 +2,7 @@ import {afterEach,beforeEach,expect,it} from '@rstest/core';
 import {createDisposableFoundationDatabase} from './local-postgres';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {calendarAuthority,manageEmployeeCalendarSubscription as manage,getEmployeeCalendarSubscription as status,findCalendarOperation,readCalendarFeed,revokeEmployeeCalendarSubscription} from '../../lib/calendar/service.server';
+import {calendarAuthority,manageEmployeeCalendarSubscription as manage,getEmployeeCalendarSubscription as status,findCalendarOperation,readCalendarFeed,manageEmployeeCalendarCredentials,revokeEmployeeCalendarSubscription} from '../../lib/calendar/service.server';
 import type {SessionMutationProof} from '../../lib/shift-changes/types';
 import type {SqlExecutor} from '../../lib/notifications/types';
 let db:Awaited<ReturnType<typeof createDisposableFoundationDatabase>>;
@@ -40,6 +40,23 @@ it('own issue digest only and response loss lookup cannot recover URL',async()=>
  const {created,cmd,token}=await issue();expect(/^[A-Za-z0-9_-]{43}$/.test(token)).toBe(true);expect(await status(proof,db.executor)).toMatchObject({state:'active',generation:created.generation,allowedLocationIds:['loc-1','loc-2']});
  const stored=JSON.stringify(await q('SELECT * FROM calendar_subscriptions'))+JSON.stringify(await q('SELECT * FROM calendar_operations'));expect(stored.includes(token)).toBe(false);expect(stored.includes(created.url)).toBe(false);
  expect(await findCalendarOperation(proof,cmd.operationId,cmd.authority,db.executor)).toMatchObject({status:'active_url_unavailable',generation:created.generation});expect(await manage(proof,cmd,db.executor)).not.toHaveProperty('url');
+});
+it('explicit renewal moves the secret out of the URL and revokes the legacy feed',async()=>{
+ const {created,token}=await issue();
+ expect((await readCalendarFeed(token,db.executor)).state).toBe('ready');
+ expect((await readCalendarFeed(token,db.executor,true)).state).toBe('unauthorized');
+ const rotate=command('ROTATE',created.generation);
+ const result=await manageEmployeeCalendarCredentials(proof,rotate,db.executor);
+ expect(result).toMatchObject({status:'credentials_created',path:'/api/calendar/schedule.ics',username:'nevora'});
+ if(result.status!=='credentials_created')throw Error('Missing calendar credentials');
+ expect(result.path).not.toContain(result.password);
+ expect((await readCalendarFeed(result.password,db.executor,true)).state).toBe('ready');
+ expect((await readCalendarFeed(result.password,db.executor)).state).toBe('unauthorized');
+ expect((await readCalendarFeed(token,db.executor)).state).toBe('unauthorized');
+ const recovered=await manageEmployeeCalendarCredentials(proof,rotate,db.executor);
+ expect(recovered).toMatchObject({status:'active_url_unavailable',generation:result.generation});
+ expect(JSON.stringify(recovered)).not.toContain(result.password);
+ expect(JSON.stringify(await q('SELECT * FROM calendar_subscriptions'))).not.toContain(result.password);
 });
 it('manager cannot issue own feed or retrieve employee URL but can revoke in same workspace',async()=>{
  const {created,token}=await issue();expect((await manage(owner,{...command(),authority:calendarAuthority(owner)},db.executor)).status).toBe('blocked');

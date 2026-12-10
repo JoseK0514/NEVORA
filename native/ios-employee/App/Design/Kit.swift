@@ -46,6 +46,18 @@ extension View {
     }
 }
 
+// MARK: - Exits
+
+extension AnyTransition {
+    /// How anything leaves: at once. SwiftUI's default exit is a fade, and a view fading where the rows below are
+    /// already sliding up shows its words through theirs. So exits never wait on a fade, as on the web (b-motion.css).
+    /// The transition carries its own instant animation, so it holds whatever animates the rest of the screen.
+    static var leaveAtOnce: AnyTransition { .opacity.animation(.linear(duration: 0)) }
+    /// Content that appears in place or opens below a row: a fade in, gone at once on the way out. The shared rows,
+    /// notes, panels and placeholders carry it, so a screen's own `if` gets it without asking.
+    static var inPlace: AnyTransition { .asymmetric(insertion: .opacity, removal: .leaveAtOnce) }
+}
+
 // MARK: - Haptics
 
 /// One haptic per outcome, from one map. Writes play `done`, `refused` or `failed` when the server answers, never on
@@ -310,7 +322,7 @@ struct BareButtonStyle: ButtonStyle {
 /// Type-erased button style, so a view can choose its style at run time.
 struct AnyButtonStyle: ButtonStyle {
     private let make: (Configuration) -> AnyView
-    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0).transition(.inPlace)) } }
     func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
@@ -442,5 +454,64 @@ struct SwipeRow<Content: View>: View {
 
     private func close() {
         withAnimation(reduceMotion ? nil : Motion.leave) { offset = 0; settledOffset = 0 }
+    }
+}
+
+/// Half and full height, or full height only at accessibility sizes, where the half sheet shows little more than its
+/// title (defect E-28).
+private struct MediumOrLarge: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    func body(content: Content) -> some View {
+        content.presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+    }
+}
+
+extension View {
+    func mediumOrLarge() -> some View { modifier(MediumOrLarge()) }
+}
+
+/// A two- or three-way switch on a light surface: a quiet track and a white thumb that slides to the choice (a fade
+/// under Reduce Motion). Side by side, or stacked at accessibility sizes so no label shrinks or wraps inside a pill.
+struct QuietSegments<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(Value, LocalizedStringKey)]
+    let label: LocalizedStringKey
+    @Namespace private var thumb
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        (stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                let chosen = option.0 == selection
+                Button {
+                    withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { selection = option.0 }
+                } label: {
+                    Text(option.1).font(NV.Font.bodySmallStrong).lineLimit(1)
+                        .foregroundStyle(chosen ? NV.Color.ink : NV.Color.greyOnFill)
+                        .padding(.vertical, stacked ? 8 : 0)
+                        // Each segment is a full 44 pt target; on one line the thumb sits 4 pt inside it.
+                        .frame(maxWidth: .infinity, minHeight: NV.target)
+                        .background {
+                            if chosen {
+                                RoundedRectangle(cornerRadius: stacked ? 20 : 100, style: .continuous).fill(NV.Color.thumb)
+                                    .padding(.vertical, stacked ? 0 : 4)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                                    .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? [.isSelected] : [])
+            }
+        }
+        .padding(.horizontal, 4).padding(.vertical, stacked ? 4 : 0)
+        .frame(minHeight: NV.target)
+        .background(RoundedRectangle(cornerRadius: stacked ? 24 : 100, style: .continuous).fill(NV.Color.quiet))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(label))
+        .feedback(.selection, trigger: selection)
     }
 }

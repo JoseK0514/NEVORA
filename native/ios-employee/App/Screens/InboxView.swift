@@ -5,6 +5,7 @@ import NevoraEmployeeKit
 struct InboxBell: View {
     let unread: Int
     let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button(action: open) {
             Icon("notifications", size: 18).foregroundStyle(.white)
@@ -14,11 +15,12 @@ struct InboxBell: View {
                         Text(verbatim: unread > 9 ? "9+" : "\(unread)")
                             .font(NV.Font.inter(11, .bold, relativeTo: .caption2)).monospacedDigit()
                             .dynamicTypeSize(...DynamicTypeSize.xLarge) // A count on a fixed circle; the label carries it.
-                            .foregroundStyle(NV.Color.teal)
+                            .foregroundStyle(NV.Color.bandPillInk)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Capsule().fill(.white))
+                            .background(Capsule().fill(NV.Color.bandPill))
                             .offset(x: 6, y: -4)
-                            .transition(.scale.combined(with: .opacity))
+                            .contentTransition(.numericText(value: Double(unread)))
+                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
                     }
                 }
                 .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
@@ -47,16 +49,14 @@ struct InboxSheet: View {
 
     var body: some View {
         SheetScaffold(title: Text("Notifications"), close: { dismiss() }, oneLineTitle: true) {
-            Picker(selection: $filter) {
-                Text("All").tag(Filter.all)
-                Text(store.unread > 0 ? "Unread (\(store.unread))" : "Unread").tag(Filter.unread)
-            } label: { Text("Show") }
-            .pickerStyle(.segmented)
+            // The app's own switch: 44 pt segments whose words grow with text size (the system one stays 31 pt).
+            QuietSegments(selection: $filter, options: [(.all, "All"), (.unread, store.unread > 0 ? "Unread (\(store.unread))" : "Unread")],
+                          label: "Show")
             .accessibilityIdentifier("inbox.filter")
             if let note { Notice(tone: note.tone, text: Text(note.text)).dropIn().accessibilityIdentifier("inbox.note") }
             content
         }
-        .refreshable { await store.load() }
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .motion(Motion.arrive, value: note)
         .task { await store.load() }
         .presentationDetents([.large])
@@ -72,7 +72,7 @@ struct InboxSheet: View {
             }
             let shown = filter == .unread ? inbox.items.filter { !$0.read } : inbox.items
             if shown.isEmpty {
-                empty(inbox)
+                empty(inbox).transition(.inPlace)
             } else {
                 ForEach(groups(shown, zone: inbox.timeZone), id: \.name) { group in
                     VStack(spacing: 0) {
@@ -82,10 +82,12 @@ struct InboxSheet: View {
                             InboxRow(item: item, owner: owner, zone: inbox.timeZone ?? TimeZone.current.identifier, earlier: group.name == .earlier,
                                      opening: store.opening == item.id) { Task { await open(item) } }
                                 .disabled(store.opening != nil)
+                                .transition(.inPlace)
                         }
                     }
                     .card(padding: 0)
                     .padding(.bottom, 6)
+                    .transition(.inPlace)
                 }
             }
         } else if let error = store.inbox.error {
@@ -100,8 +102,8 @@ struct InboxSheet: View {
             if filter == .unread {
                 Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("Nothing unread right now."))
             } else {
-                StatePanel(tone: .info, icon: "notifications", title: Text("No notifications yet."),
-                           message: owner ? Text("Requests, missed clock-ins and team news show here.") : Text("Schedule, request and pay news shows here."))
+                Moment(art: .nothingYet, title: Text("No notifications yet"),
+                       message: owner ? Text("Requests, missed clock-ins and team news show here.") : Text("Schedule, request and pay news shows here."))
             }
         }
         .accessibilityIdentifier("inbox.empty")
@@ -199,6 +201,7 @@ struct InboxRow: View {
         .accessibilityLabel(Text(verbatim: [words.title, item.needsAction ? String(localized: "Action needed") : nil, detail,
                                             item.read ? nil : String(localized: "Unread")].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityAddTraits(.isButton)
+        .accessibilityValue(opening ? Text("Opening notification") : Text(verbatim: ""))
         .accessibilityIdentifier("inbox.row.\(item.id)")
     }
 }
@@ -266,6 +269,8 @@ struct InboxWords {
         case .availabilityReminder: String(localized: "Reminder about your availability")
         case .updateToConfirm: String(localized: "Confirm the team update")
         case .updateShared: String(localized: "A team update was shared with you")
+        case .checklistDue: String(localized: "Checklist due soon")
+        case .checklistLate: String(localized: "Checklist overdue")
         case .payStatementShared: String(localized: "A pay statement was shared with you")
         case .thingsWaiting: String(localized: "Things to do are waiting for you")
         case .payrollPreparation: String(localized: "Payroll preparation changed")
@@ -276,6 +281,7 @@ struct InboxWords {
         case .calloutUpdate: String(localized: "Can’t-work request")
         case .shiftRequestUpdate: String(localized: "Shift request")
         case .availabilityUpdate: String(localized: "Availability changed")
+        case .openShiftClaim: String(localized: "Open shift claimed")
         case .missedClockIn: String(localized: "Someone hasn’t clocked in")
         case .clockerPhoto: String(localized: "A punch photo needs review")
         case .selfTest: String(localized: "Notification test")
@@ -285,7 +291,7 @@ struct InboxWords {
 
     static func glyph(_ item: InboxItem) -> String {
         switch item.kind ?? "" {
-        case "SCHEDULE": "calendar"
+        case "SCHEDULE", "OPEN_SHIFT_CLAIM": "calendar"
         case "TIME_OFF": "timeOff"
         case "EXCHANGE": "swap"
         case "CALLOUT": "cantWork"

@@ -1,5 +1,7 @@
 import type {Metadata,MetadataRoute} from 'next';
 
+export const CLOCKER_THEME_COLOR='#f4f7f6';
+
 const validKey=(key:string)=>key.length<=64&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)&&!key.endsWith('\n');
 export function clockerLaunchMetadata(key:string):Metadata{
  if(!validKey(key))return {};
@@ -11,7 +13,7 @@ export function clockerLaunchManifest(key:string):MetadataRoute.Manifest|null{
  if(!validKey(key))return null;
  const path=`/clocker/${key}`;
  return {id:path,name:'NEVORA Clocker',short_name:'Clocker',description:'Shared employee time clock',
-  start_url:path,scope:'/clocker/',display:'standalone',orientation:'any',background_color:'#f4f7f6',theme_color:'#f4f7f6',
+  start_url:path,scope:'/clocker/',display:'standalone',orientation:'any',background_color:CLOCKER_THEME_COLOR,theme_color:CLOCKER_THEME_COLOR,
   icons:[{src:'/icons/fuel-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
    {src:'/icons/fuel-512.png',sizes:'512x512',type:'image/png',purpose:'any'},
    {src:'/icons/fuel-maskable-192.png',sizes:'192x192',type:'image/png',purpose:'maskable'},

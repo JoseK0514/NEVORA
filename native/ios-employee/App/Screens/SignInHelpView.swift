@@ -29,7 +29,7 @@ struct SignInHelpView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         // Pulling down reads their PIN status again (the status line says to when it didn't load).
-        .refreshable { await store?.loadPin() }
+        .refreshable { await Task { await store?.loadPin() }.value } // Not cancelled by a redraw (see HeroScreen).
         .background(NV.Color.canvas.ignoresSafeArea())
         .navigationTitle(Text("Help them sign in"))
         .navigationBarTitleDisplayMode(.inline)
@@ -67,13 +67,14 @@ struct ResetCodeCard: View {
             if store.resetCode != nil {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     if let code = store.currentResetCode(now: context.date) {
-                        issued(code, now: context.date)
+                        issued(code, now: context.date).transition(.inPlace)
                     } else {
-                        request
+                        request.transition(.inPlace)
                     }
                 }
+                .transition(.inPlace)
             } else {
-                request
+                request.transition(.inPlace)
             }
             if let problem { ProblemNote(problem: problem).dropIn() }
         }
@@ -115,7 +116,7 @@ struct ResetCodeCard: View {
     @ViewBuilder private func issued(_ code: ResetCode, now: Date) -> some View {
         let left = Int(code.expiresAt.timeIntervalSince(now))
         VStack(alignment: .leading, spacing: 14) {
-            Text("Give them this code in person. It works until \(code.expiresAt.formatted(.dateTime.hour().minute())).")
+            Text("Give them this code in person. It works until \(Format.sentenceEnd(code.expiresAt.formatted(.dateTime.hour().minute()))).")
                 .font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
             if let link = code.link, let qr = QRImage.make(link.absoluteString) {
                 VStack(spacing: 8) {
@@ -225,6 +226,7 @@ struct ClockerPinCard: View {
                 Button { start() } label: { Text(store.pin.value?.configured == true ? "Set a new PIN" : "Set a PIN") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("signInHelp.pin.start")
+                    .transition(.inPlace)
             }
             if let problem { ProblemNote(problem: problem).dropIn() }
             StillWorking(busy: store.working && editing)

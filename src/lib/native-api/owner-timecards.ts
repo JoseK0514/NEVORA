@@ -41,13 +41,14 @@ export type OwnerTimecardPerson = {
   revision: number; sourceHash: string;
   recordedMinutes: number; breakMinutes: number; maximumWeeklyHours: number | null;
   issues: TimecardIssue[]; flags: TimecardFlag[];
-  /** Why "Approve" isn't offered: their own card, an issue to fix first, or already decided. Null when it is. */
+  /** Why "Approve" isn't offered: an issue to fix first or already decided. Null when it is. */
   blockedBy: TimecardBlock | null;
   pendingCorrections: number;
+  ownChange?: true;
   entries: {
     id: string; startAt: string; endAt: string | null; locationId: string; locationName: string; positionName: string | null;
     /** Already changed by an approved fix: only the web changes it again. A recorded entry can get "Fix time". */
-    adjusted: boolean; breaks: { id: string; name: string; startAt: string; endAt: string | null }[];
+    adjusted: boolean; recordedOffline?: true; breaks: { id: string; name: string; startAt: string; endAt: string | null }[];
   }[];
 };
 
@@ -59,14 +60,26 @@ export function projectOwnerTimecard(item: TimecardItem, actorId: string, maximu
     revision: item.revision, sourceHash: item.sourceHash,
     recordedMinutes: minutes(card.recordedNanoseconds), breakMinutes: minutes(card.breakNanoseconds), maximumWeeklyHours,
     issues: card.issues, flags: timecardFlags(item, maximumWeeklyHours),
-    blockedBy: batchExclusion(item, actorId, 'APPROVE'),
+    blockedBy: batchExclusion(item, actorId, 'APPROVE', true),
     pendingCorrections: card.pendingCorrections,
+    ...(item.history.at(0)?.ownChange ? { ownChange: true as const } : {}),
     entries: card.entries.map(e => ({
       // ISO 8601 UTC with milliseconds, the one form the app reads (raw punches can carry microseconds).
       id: e.id, startAt: isoInstant(e.startAt), endAt: isoInstant(e.endAt), locationId: e.locationId, locationName: e.locationName,
       positionName: e.positionName, adjusted: e.sourceKind === 'ADJUSTMENT',
+      ...(e.recordedOffline ? { recordedOffline: true as const } : {}),
       breaks: e.breaks.map(b => ({ id: b.id, name: b.name, startAt: isoInstant(b.startAt), endAt: isoInstant(b.endAt) })),
     })),
+  };
+}
+
+export function projectOwnerTimecardSummary(cards: readonly TimecardItem[], actorId: string) {
+  const waiting = cards.filter(item => item.state !== 'APPROVED' && item.state !== 'FINALIZED');
+  const ready = waiting.filter(item => batchExclusion(item, actorId, 'APPROVE', true) === null);
+  return {
+    ready: ready.length,
+    held: waiting.length - ready.length,
+    recordedMinutes: ready.reduce((total, { card }) => total + minutes(card.recordedNanoseconds), 0),
   };
 }
 

@@ -16,7 +16,7 @@ struct PlanView: View {
         .navigationTitle(Text("Plan"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
         .toolbar(.visible, for: .navigationBar)
-        .refreshable { await billing.load() }
+        .refreshable { await Task { await billing.load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .accessibilityIdentifier("plan")
     }
 }
@@ -206,10 +206,7 @@ struct PlanContent: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Monthly subscription. Apple charges your Apple Account when you confirm. It renews each month at the same price until you cancel at least 24 hours before the renewal date, in iPhone Settings, under your name, then Subscriptions.")
                 .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { link("Terms of Use", .terms, "plan.terms"); Text(verbatim: "·").foregroundStyle(NV.Color.greyOnFill).accessibilityHidden(true); link("Privacy Policy", .privacy, "plan.privacy") }
-                VStack(alignment: .leading, spacing: 0) { link("Terms of Use", .terms, "plan.terms"); link("Privacy Policy", .privacy, "plan.privacy") }
-            }
+            FlowRow(spacing: 20, lineGap: 0) { link("Terms of Use", .terms, "plan.terms"); link("Privacy Policy", .privacy, "plan.privacy") }
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .contain)
@@ -319,10 +316,7 @@ private struct PlanRow: View {
                 else { RowGlyph(name: current ? "checkCircle" : "profile", tone: current ? .success : nil) }
             }, title: PlanContent.name(plan.key, employees: plan.employees), detail: detail) {
                 if recommended && fits && !current {
-                    Text("Fits your team").font(NV.Font.caption.weight(.semibold)).foregroundStyle(NV.Color.teal)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(NV.Color.teal50))
-                        .fixedSize()
+                    StatusChip(text: "Fits your team", tone: .info).fixedSize() // A status: dot and words, no pill.
                 }
             }
             .opacity(fits ? 1 : 0.6)

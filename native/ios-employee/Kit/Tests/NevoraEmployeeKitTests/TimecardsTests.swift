@@ -146,4 +146,54 @@ struct TimecardsTests {
         transport.on("GET", "/api/mobile/v1/owner/clocker-recovery/c2", 403, #"{"state":"denied"}"#)
         if case .success = await store.review(commandId: "c2") { Issue.record("a refused read must fail") }
     }
+
+    // MARK: Offline punches to check (Dec 8, 2026)
+
+    static let offlinePath = "/api/mobile/v1/owner/clocker-recovery/offline"
+    static func held(_ id: String, action: String = "CLOCK_IN", reason: String = "late_delivery", saved: String = "2026-12-06 13:36:00.123456+00") -> String {
+        #"{"commandId":"\#(id)","employeeId":"6","employeeName":"Sofía Marrero","locationId":"loc-1","locationName":"Calle Loíza","deviceName":"Front tablet","action":"\#(action)","tabletRecordedAt":"\#(saved)","receivedAt":"2026-12-06 18:10:02+00","reason":"\#(reason)"}"#
+    }
+
+    /// Seconds since 1970, to the millisecond (the formatter's own arithmetic may differ in the last bits).
+    static func at(_ text: String) -> Double? { OfflinePunchReview.instant(text).map { ($0.timeIntervalSince1970 * 1000).rounded() / 1000 } }
+
+    @Test func readsPostgresTextTimesAndIsoAlike() {
+        // 2026-12-06T13:36:00Z is 1_796_564_160.
+        #expect(Self.at("2026-12-06 13:36:00.123456+00") == 1_796_564_160.123)
+        #expect(Self.at("2026-12-06T13:36:00.123Z") == 1_796_564_160.123)
+        #expect(Self.at("2026-12-06 09:36:00.1-04") == 1_796_564_160.1)
+        #expect(Self.at("2026-12-06 13:36:00+00") == 1_796_564_160)
+        #expect(Self.at("2026-12-06 19:06:00+05:30") == 1_796_564_160)
+        #expect(Self.at("not a time") == nil)
+    }
+
+    @Test func loadsTheHeldPunchesWithTheirReasons() async {
+        let transport = StubTransport()
+        let store = store(transport)
+        transport.on("GET", Self.offlinePath, 200, #"{"apiVersion":1,"state":"ready","items":[\#(Self.held("c1")),\#(Self.held("c2", action: "START_BREAK", reason: "clock_disagreement")),\#(Self.held("c3", reason: "something_new"))],"more":true,"timeZone":"America/Puerto_Rico"}"#)
+        await store.loadOffline()
+        let review = store.offline.value
+        #expect(review?.items.map(\.id) == ["c1", "c2", "c3"] && review?.more == true && review?.timeZone == "America/Puerto_Rico")
+        #expect(review?.items.map(\.why) == [.lateDelivery, .clockDisagreement, .other])
+        #expect(review.flatMap { Self.at($0.items[0].tabletRecordedAt) } == 1_796_564_160.123)
+        #expect(review?.items[0].arrivedAt == Date(timeIntervalSince1970: 1_796_580_602))
+    }
+
+    @Test func aServerWithoutTheListHasNothingToCheckButAFailureSaysSo() async {
+        let transport = StubTransport()
+        let store = store(transport)
+        transport.on("GET", Self.offlinePath, 404, #"{"state":"not_found"}"#)
+        await store.loadOffline()
+        #expect(store.offline.value == .empty && store.offline.error == nil)
+        transport.on("GET", Self.offlinePath, 503, #"{"state":"unavailable"}"#)
+        await store.loadOffline()
+        // The empty list read earlier stays, marked as not refreshed.
+        #expect(store.offline.value == .empty && store.offline.error != nil)
+    }
+
+    @Test func anOfflineEntryOnTheOwnersTimecardIsMarked() throws {
+        let json = Self.week([Self.person("6", "Sofía Marrero")]).replacingOccurrences(of: #""adjusted":false,"#, with: #""adjusted":false,"recordedOffline":true,"#)
+        let read = try JSONDecoder.nevora.decode(OwnerTimecardWeek.self, from: Data(json.utf8))
+        #expect(read.people[0].entries[0].recordedOffline == true)
+    }
 }

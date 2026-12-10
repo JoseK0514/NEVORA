@@ -14,7 +14,9 @@ export function canAccessPublishedAssignment(recipient: RecipientAccess, shift: 
 }
 const ROUTE_PARAMS: Record<string, readonly string[]> = {
   '/app': [],
+  '/app/checklists': [],
   '/app/inbox': [],
+  '/app/exchange/open-shifts': [],
   '/app/billing': [],
   '/app/account/delete': [],
   '/app/payroll': [],
@@ -85,6 +87,8 @@ export function destinationForSource(source: SourceSnapshot, recipient: Recipien
   if (!recipient.active) return null;
   const encode = encodeURIComponent;
   switch (source.kind) {
+    case 'STAFF_TASK': return source.employeeId===recipient.employeeId && recipient.allowedLocationIds.includes(source.locationId)?'/app/checklists':null;
+    case 'OPEN_SHIFT_CLAIM': return recipient.role==='OWNER'?'/app/exchange/open-shifts':null;
     case 'SCHEDULE': {
       const personalChanges = diffPublishedShifts([...source.previousShifts],[...source.currentShifts]).filter(change => change.affectedEmployeeIds.includes(recipient.employeeId));
       const relevantAssignments = personalChanges.length

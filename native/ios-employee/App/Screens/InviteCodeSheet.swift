@@ -29,8 +29,9 @@ struct InviteCodeSheet: View {
                 Button { dismiss() } label: { Text("Done") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("invite.code.done")
+                    .transition(.inPlace)
             } else {
-                intro
+                intro.transition(.inPlace)
             }
         }
         .motion(Motion.arrive, value: problem)
@@ -97,8 +98,8 @@ struct InviteCodeSheet: View {
                         .accessibilityIdentifier("invite.code.image")
                 }
             }
-            .frame(width: 248, height: 248)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
+            .frame(width: 248).frame(minHeight: 248) // The hidden note grows at large text sizes instead of spilling out.
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(hidden ? NV.Color.card : Color.white))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NV.Color.shadow.opacity(0.14), lineWidth: 1))
             VStack(spacing: 4) {
                 Text("For \(firstName)").font(NV.Font.titleSmall).foregroundStyle(NV.Color.ink)

@@ -59,12 +59,14 @@ public struct OwnerHistory: Decodable, Equatable, Sendable {
         public let endTime: String?
         public let shift: OwnerShiftPlace?
         public let otherShift: OwnerShiftPlace?
+        /// The Owner's own change on their own time, saved approved.
+        public let ownChange: Bool
 
         /// The time the list is ordered by.
         public var sortedAt: Date { decidedAt ?? requestedAt }
 
         enum CodingKeys: String, CodingKey {
-            case type, id, employeeId, name, otherName, outcome, requestedAt, decidedAt, decidedBy, startDate, endDate, startTime, endTime, shift, otherShift
+            case type, id, employeeId, name, otherName, outcome, requestedAt, decidedAt, decidedBy, startDate, endDate, startTime, endTime, shift, otherShift, ownChange
         }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -83,6 +85,7 @@ public struct OwnerHistory: Decodable, Equatable, Sendable {
             endTime = try c.decodeIfPresent(String.self, forKey: .endTime)
             shift = try c.decodeIfPresent(OwnerShiftPlace.self, forKey: .shift)
             otherShift = try c.decodeIfPresent(OwnerShiftPlace.self, forKey: .otherShift)
+            ownChange = try c.decodeIfPresent(Bool.self, forKey: .ownChange) ?? false
         }
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
@@ -92,6 +95,7 @@ public struct OwnerHistory: Decodable, Equatable, Sendable {
             try c.encode(startDate, forKey: .startDate); try c.encode(endDate, forKey: .endDate)
             try c.encodeIfPresent(startTime, forKey: .startTime); try c.encodeIfPresent(endTime, forKey: .endTime)
             try c.encodeIfPresent(shift, forKey: .shift); try c.encodeIfPresent(otherShift, forKey: .otherShift)
+            if ownChange { try c.encode(true, forKey: .ownChange) }
         }
 
         /// Whether the person's name, or the other person's in a swap or cover, contains the search text. Case and

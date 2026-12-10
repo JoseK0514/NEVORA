@@ -1,6 +1,6 @@
 import { expect, it } from '@rstest/core';
 import type { TimecardItem } from '@/lib/timecards/read-model';
-import { parseTimeFix, parseTimecardApproval, parseWeekStart, projectOwnerTimecard, timecardFlags, weekOf } from './owner-timecards';
+import { parseTimeFix, parseTimecardApproval, parseWeekStart, projectOwnerTimecard, projectOwnerTimecardSummary, timecardFlags, weekOf } from './owner-timecards';
 
 const entry = (id: string, startAt: string, endAt: string | null) => ({
   id, locationId: 'loc-1', locationName: 'Calle Loíza', positionId: null, positionName: null, sourceKind: 'RECORDED' as const,
@@ -27,9 +27,9 @@ it('flags a missing punch, a shift over 12 hours and a week over the person\'s m
   expect(timecardFlags(item({ recordedHours: 40.5 }), 40)).toEqual(['over_hours']);
 });
 
-it('offers Approve only on someone else\'s clean card that is still to decide', () => {
+it('offers Approve on clean cards still to decide, including the Owner’s', () => {
   expect(projectOwnerTimecard(item(), 'OWNER', null)).toMatchObject({ state: 'draft', recordedMinutes: 480, blockedBy: null });
-  expect(projectOwnerTimecard(item({ employeeId: 'OWNER' }), 'OWNER', null).blockedBy).toBe('self');
+  expect(projectOwnerTimecard(item({ employeeId: 'OWNER' }), 'OWNER', null).blockedBy).toBeNull();
   expect(projectOwnerTimecard(item({ issues: ['period_open'] }), 'OWNER', null).blockedBy).toBe('issues');
   expect(projectOwnerTimecard(item({ state: 'APPROVED' }), 'OWNER', null)).toMatchObject({ state: 'approved', blockedBy: 'state' });
   expect(projectOwnerTimecard(item({ state: 'NEEDS_REVIEW' }), 'OWNER', null).blockedBy).toBe(null);
@@ -42,6 +42,13 @@ it('takes a Monday as the week and refuses any other day', () => {
   expect(parseWeekStart('2026-02-30')).toBeUndefined();
   expect(parseWeekStart('21/09/2026')).toBeUndefined();
   expect(weekOf('2026-12-28')).toEqual({ startDate: '2026-12-28', endDate: '2027-01-03' });
+});
+
+it('summarizes only cards still awaiting approval and sums minutes for the ready cards', () => {
+  const cards = [item({ employeeId: 'OWNER', recordedHours: 4 }), item({ state: 'NEEDS_REVIEW' }),
+    item({ issues: ['open_entry'] }), item({ state: 'APPROVED' }), item({ state: 'FINALIZED' })];
+  expect(projectOwnerTimecardSummary(cards, 'OWNER')).toEqual({ ready: 2, held: 1, recordedMinutes: 720 });
+  expect(projectOwnerTimecardSummary([], 'OWNER')).toEqual({ ready: 0, held: 0, recordedMinutes: 0 });
 });
 
 it('reads one approval bound to a revision and source hash, and nothing extra', () => {

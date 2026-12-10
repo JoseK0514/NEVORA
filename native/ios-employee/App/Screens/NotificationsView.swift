@@ -35,7 +35,7 @@ struct PushPrompt: View {
             .card(padding: 16)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("push.prompt")
-            .transition(.opacity)
+            .transition(.inPlace)
         }
     }
 
@@ -50,7 +50,7 @@ struct PushPrompt: View {
     }
 
     private func notNow(wide: Bool) -> some View {
-        Button { withAnimation(Motion.arrive) { push.dismissPrompt() } } label: { Text("Not now").frame(maxWidth: wide ? .infinity : nil) }
+        Button { withMotion(Motion.arrive) { push.dismissPrompt() } } label: { Text("Not now").frame(maxWidth: wide ? .infinity : nil) }
             .buttonStyle(SurfaceButtonStyle())
             .disabled(push.working)
             .accessibilityIdentifier("push.notNow")
@@ -118,6 +118,7 @@ struct NotificationsView: View {
             .buttonStyle(PrimaryButtonStyle(busy: push.working))
             .disabled(push.working)
             .accessibilityIdentifier("notifications.turnOn")
+            .transition(.inPlace)
         case .on:
             Button { Task { await push.turnOff() } } label: {
                 CommandLabel(phase: push.working ? .busy : .idle, tint: NV.Color.ink) { Text("Turn off for this iPhone") }
@@ -125,12 +126,14 @@ struct NotificationsView: View {
             .buttonStyle(SecondaryButtonStyle())
             .disabled(push.working)
             .accessibilityIdentifier("notifications.turnOff")
+            .transition(.inPlace)
         case .blocked:
             Button {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             } label: { HStack(spacing: 8) { Text("Open Settings"); Icon("external", size: 16) } }
             .buttonStyle(SecondaryButtonStyle())
             .accessibilityIdentifier("notifications.settings")
+            .transition(.inPlace)
         case .checking, .unavailable:
             EmptyView()
         }
@@ -167,7 +170,7 @@ struct NotificationsRow: View {
                         detail: detail, trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
             }
             .buttonStyle(RowPressStyle())
-            .card(padding: 0)
+            .rowCard()
             .accessibilityIdentifier("more.notifications")
         }
     }

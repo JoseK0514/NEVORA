@@ -22,7 +22,29 @@ enum Format {
     /// A time keeps its parts on one line ("5:00 p. m." never leaves "p. m." on the next line).
     static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
 
+    /// A time that ends a sentence. Spanish times end in "p. m.", whose period also closes the sentence, so the sentence's
+    /// own period would make "p. m.."; this drops the time's last period. English times are unchanged.
+    static func sentenceEnd(_ time: String) -> String { time.hasSuffix(".") ? String(time.dropLast()) : time }
+
     static func timeRange(_ start: String, _ end: String) -> String { "\(time(start))\(rangeDash)\(time(end))" }
+
+    /// A shift that ends before it starts ends the next day (an overnight shift).
+    static func endsNextDay(_ start: String, _ end: String) -> Bool {
+        func minutes(_ hhmm: String) -> Int? {
+            let parts = hhmm.split(separator: ":").compactMap { Int($0) }
+            return parts.count >= 2 ? parts[0] * 60 + parts[1] : nil
+        }
+        guard let s = minutes(start), let e = minutes(end) else { return false }
+        return e < s
+    }
+
+    /// "+1 day", kept on one line, for an end time on the next day.
+    static var nextDay: String { unbroken(String(localized: "+1 day")) }
+
+    /// A shift's times; an overnight end says it's the next day ("10:00 PM – 6:00 AM +1 day").
+    static func shiftRange(_ start: String, _ end: String) -> String {
+        endsNextDay(start, end) ? "\(timeRange(start, end))\u{00A0}\(nextDay)" : timeRange(start, end)
+    }
 
     static func weekday(_ iso: String, style: Date.FormatStyle.Symbol.Weekday = .wide) -> String {
         guard let date = CalendarMath.date(iso) else { return iso }

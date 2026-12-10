@@ -12,7 +12,7 @@ const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 export type NativeTimeOffRequest = {
   id: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null; note: string | null;
   status: 'PENDING' | 'APPROVED' | 'DENIED' | 'CANCELLED' | 'WITHDRAWN'; requestedAt: string; decidedAt: string | null;
-  decidedBy: string | null; declineNote: string | null; paidTimeOff: { label: string | null; minutes: number } | null; canWithdraw: boolean;
+  decidedBy: string | null; declineNote: string | null; paidTimeOff: { label: string | null; minutes: number } | null; canWithdraw: boolean; ownChange?: true;
 };
 
 export type NativeTimeOff =
@@ -21,7 +21,10 @@ export type NativeTimeOff =
 
 export function projectTimeOff(read: EmployeePlanningSnapshot): NativeTimeOff {
   if (read.state !== 'ready' || read.view !== 'timeoff') return { state: 'unavailable' };
-  const rows = read.data.requests;
+  return projectTimeOffRows(read.data.requests, read.timeZone, read.enabled);
+}
+
+export function projectTimeOffRows(rows: Extract<EmployeePlanningSnapshot, { view: 'timeoff' }>['data']['requests'], timeZone: string, enabled = true, allowWithdrawal = true): NativeTimeOff {
   const one = (r: (typeof rows)[number]): NativeTimeOffRequest => {
     const status = employeeLeaveStatus(r) as NativeTimeOffRequest['status'];
     return {
@@ -30,11 +33,12 @@ export function projectTimeOff(read: EmployeePlanningSnapshot): NativeTimeOff {
       decidedBy: status === 'CANCELLED' ? r.cancelledByName ?? r.reviewer : status === 'WITHDRAWN' ? null : r.reviewer,
       declineNote: r.declineNote ?? null,
       paidTimeOff: r.ptoPolicyId && typeof r.ptoMinutes === 'number' ? { label: r.ptoPolicyLabel ?? null, minutes: r.ptoMinutes } : null,
-      canWithdraw: r.status === 'PENDING' && V4.test(r.id),
+      canWithdraw: allowWithdrawal && r.status === 'PENDING' && V4.test(r.id),
+      ...(r.ownChange ? { ownChange: true as const } : {}),
     };
   };
   return {
-    state: 'ready', enabled: read.enabled, timeZone: read.timeZone,
+    state: 'ready', enabled, timeZone,
     waiting: rows.filter(r => r.status === 'PENDING').sort((a, b) => a.startDate.localeCompare(b.startDate)).map(one),
     decided: rows.filter(r => r.status !== 'PENDING').sort(newestLeaveDecisionFirst).map(one),
   };

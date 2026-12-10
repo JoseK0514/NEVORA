@@ -47,6 +47,8 @@ export type PublicCorrectionItem = {
   breakName: string | null;
   reason: string;
   requestedByName?:string|null;
+  ownChange?:true;
+  decidedBy?:string;
   baseChanged:boolean;
   context:CorrectionContext;
 };
@@ -145,6 +147,7 @@ function item(value: unknown): PublicCorrectionItem {
       !instant(value.proposedStartAt) || !instant(value.proposedEndAt) ||
       !text(value.reason, 500) || typeof value.baseChanged!=='boolean' ||
       !(value.requestedByName===undefined||value.requestedByName===null||text(value.requestedByName,300)) ||
+      !(value.ownChange===undefined||value.ownChange===false||value.ownChange===true&&value.status==='APPROVED'&&text(value.decidedBy,300)) ||
       !(value.breakName === null || text(value.breakName, 80)) ||
       !(value.originalStartAt === null || instant(value.originalStartAt)) ||
       !(value.originalEndAt === null || instant(value.originalEndAt))) {
@@ -180,6 +183,7 @@ function item(value: unknown): PublicCorrectionItem {
     breakName:value.breakName,
     reason:value.reason,
     ...(value.requestedByName!==undefined?{requestedByName:value.requestedByName as string|null}:{}),
+    ...(value.ownChange===true ? {ownChange:true as const,decidedBy:value.decidedBy as string} : {}),
     baseChanged:value.baseChanged,
     context:effective,
   };

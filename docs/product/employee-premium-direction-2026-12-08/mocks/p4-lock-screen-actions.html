@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>P4 · Answer from the Lock Screen</title>
+<link rel="stylesheet" href="kit.css"><script src="icons.js"></script><script src="dial.js"></script>
+<style>
+.lock { background: radial-gradient(130% 80% at 20% 10%, #4E6C7A 0%, #2B3D48 45%, #121A20 100%); }
+.lock .date { text-align: center; color: rgba(255,255,255,.9); font-weight: 600; font-size: 19px; margin-top: 74px; }
+.lock .clock { text-align: center; color: #fff; font-weight: 700; font-size: 92px; letter-spacing: -0.04em; line-height: 1; margin-top: 2px; }
+.blur { position: absolute; inset: 0; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); background: rgba(10,16,20,.35); z-index: 5; }
+.notif { background: rgba(245,247,247,.82); backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  border-radius: 22px; padding: 12px 14px; color: var(--ink); }
+.notif .hd { display: flex; gap: 10px; align-items: flex-start; }
+.appicon { width: 38px; height: 38px; border-radius: 9px; background: var(--band); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .12em; flex: none; }
+.notif .ti { font-size: 15px; font-weight: 600; }
+.notif .bd { font-size: 15px; line-height: 1.3; }
+.notif .when { font-size: 13px; color: #6A7176; margin-left: auto; white-space: nowrap; }
+.rich { background: #fff; border-radius: 22px; padding: 16px; margin-bottom: 8px; }
+.acts { background: rgba(245,247,247,.86); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border-radius: 16px; margin-top: 8px; overflow: hidden; }
+.acts div { padding: 13px 16px; font-size: 16.5px; display: flex; justify-content: space-between; align-items: center; }
+.acts div + div { border-top: 1px solid rgba(60,60,67,.18); }
+.stack { position: absolute; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 8; }
+</style></head>
+<body>
+<div class="sheet-title">P4 · Answer from the Lock Screen</div>
+<div class="sheet-sub">Jose picked open shifts, team Updates and push on Dec 8. This makes each of those notifications something you can answer
+without opening the app: a long press shows the shift on the same dial, and the actions do the job. NEVORA confirms in a second notification only
+after the server accepts, so the Lock Screen never claims something that didn't happen. None of the seven competitors list this. Fictional data.</div>
+<div class="row" id="frames"></div>
+<div class="note">Actions run in the background through App Intents (one code path for notifications, Siri and Shortcuts). “Ask for this shift” and
+“Got it” need Face ID or the passcode when the phone is locked (<code>.authenticationRequired</code>). If the request fails, the follow-up says so
+(“Your request didn't send. Open NEVORA to try again.”). Haptics: a single success tap on the follow-up. Waits on the APNs key and Codex's
+send path; open shifts and Updates themselves are already planned.</div>
+<script>
+const st = (t) => `<div class="status"><span>${t}</span><span class="sys">${ico('position',16,'#fff')}</span></div><div class="island"></div>`;
+const tail = `<div class="home-ind" style="background:#fff"></div>`;
+const head = (title, body, when) => `<div class="hd"><img class="appicon" src="../../../../native/ios-employee/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" alt=""><div style="flex:1;min-width:0"><div style="display:flex"><span class="ti">${title}</span><span class="when">${when}</span></div><div class="bd">${body}</div></div></div>`;
+const expanded = `<div class="phone lock">${st('6:12')}<div class="date">Wednesday, December 9</div><div class="clock">6:12</div><div class="blur"></div>
+ <div class="stack" style="top:210px">
+ <div class="rich"><div class="meta strong" style="color:#0B6E69">Open shift · Calle Loíza</div>
+  <div style="display:flex;gap:16px;align-items:center;margin-top:10px">${dial({size:96,start:7,end:13,width:9,ticks:true})}
+  <div><div style="font-size:21px;font-weight:700;letter-spacing:-.01em">Saturday, Dec 12</div><div style="font-size:17px;font-weight:600;margin-top:2px">7:00 AM – 1:00 PM</div>
+  <div class="meta" style="margin-top:4px">Barista · 6 h</div><div class="meta">Fits your availability</div></div></div>
+  <div class="hair" style="margin:12px 0 10px"></div><div class="meta">Ana T. confirms who gets it.</div></div>
+ <div class="notif">${head('Open shift', 'Saturday 7:00 AM – 1:00 PM at Calle Loíza.', 'now')}</div>
+ <div class="acts"><div>Ask for this shift ${ico('pickUp',20,'#0B6E69')}</div><div>View in NEVORA ${ico('external',18,'#3F464B')}</div></div></div>${tail}</div>`;
+const after = `<div class="phone lock">${st('6:13')}<div class="date">Wednesday, December 9</div><div class="clock">6:13</div>
+ <div class="stack" style="bottom:118px">
+ <div class="notif">${head('Request sent', 'You asked for Saturday 7:00 AM – 1:00 PM. Ana T. will confirm here.', 'now')}</div>
+ <div class="notif">${head('Update from Ana T.', 'The Plaza store opens at 10:00 AM on Dec 24 and closes at 4:00 PM.', '20 min ago')}
+  <div style="display:flex;gap:8px;margin-top:10px;padding-left:48px"><span style="font-size:13.5px;font-weight:600;color:#3F464B">Long press: Got it · View</span></div></div></div>${tail}</div>`;
+const confirmed = `<div class="phone lock">${st('9:40')}<div class="date">Wednesday, December 9</div><div class="clock">9:40</div><div class="blur"></div>
+ <div class="stack" style="top:250px">
+ <div class="rich"><div class="chip"><span class="dot" style="background:#1D6B45"></span>Confirmed by Ana T.</div>
+  <div style="display:flex;gap:16px;align-items:center;margin-top:10px">${dial({size:84,start:7,end:13,width:8,ticks:true})}
+  <div><div style="font-size:20px;font-weight:700">Saturday is yours</div><div class="meta" style="margin-top:3px">7:00 AM – 1:00 PM · Calle Loíza</div><div class="meta">Your week is now 38 h</div></div></div></div>
+ <div class="notif">${head('Shift confirmed', 'Saturday 7:00 AM – 1:00 PM at Calle Loíza is on your schedule.', 'now')}</div>
+ <div class="acts"><div>Add to Calendar ${ico('calendar',20,'#0B6E69')}</div><div>View schedule ${ico('external',18,'#3F464B')}</div></div></div>${tail}</div>`;
+document.getElementById('frames').innerHTML =
+  `<div class="col">${expanded}<div class="cap"><b>Long press:</b> the shift on the dial, whether it fits, and who decides. “Ask for this shift” works from here.</div></div>` +
+  `<div class="col">${after}<div class="cap"><b>Then:</b> a follow-up only after the server accepts. A team Update offers “Got it” the same way.</div></div>` +
+  `<div class="col">${confirmed}<div class="cap"><b>Confirmed:</b> the dueño's yes arrives with Add to Calendar, one tap, no app launch.</div></div>`;
+</script>
+</body></html>

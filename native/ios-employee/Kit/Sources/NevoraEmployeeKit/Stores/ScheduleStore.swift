@@ -109,10 +109,13 @@ public final class ScheduleStore {
             currentWeekStart = week.currentWeekStart
             weeks[week.weekStart] = .loaded(week)
             lastError = nil
+            app.keepOffline(week)
         } catch let error as APIError {
             app.handle(error)
             lastError = error
             if let key { weeks[key] = .failed(error, previous: weeks[key]?.value) }
+        } catch is CancellationError {
+            if let key { weeks[key] = .cancelled(previous: weeks[key]?.value) }
         } catch {
             lastError = .unavailable
             if let key { weeks[key] = .failed(.unavailable, previous: weeks[key]?.value) }

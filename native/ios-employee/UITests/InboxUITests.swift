@@ -49,6 +49,7 @@ final class InboxUITests: XCTestCase {
     /// Pastes the fictional password, so it never reaches the test log.
     private func pastePassword(_ app: XCUIApplication, into field: XCUIElement, file: String = "NEVORA_OWNER_PASSWORD_FILE") throws {
         UIPasteboard.general.string = try String(contentsOfFile: env[file]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines) // A file's closing line break would paste as a space.
         defer { UIPasteboard.general.string = "" }
         reveal(app, field)
         field.tap()
@@ -69,6 +70,7 @@ final class InboxUITests: XCTestCase {
         if bell.exists { signOutFirst(app) }
         XCTAssertTrue(id.waitForExistence(timeout: 20), "Sign-in")
         id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() } // A tap while the screen arrives can leave no focus.
         if let typed = id.value as? String, !typed.isEmpty, typed != id.placeholderValue {
             id.press(forDuration: 1.0)
             let all = app.menuItems.matching(NSPredicate(format: "label IN {'Select All', 'Seleccionar todo'}")).firstMatch
@@ -121,10 +123,19 @@ final class InboxUITests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
         sleep(2) // Let sheets, dialogs and the keyboard settle, so contrast is read from the settled screen.
         snapshot(name) // Before the audit: its text-size pass can move the scroll position.
+        var retries = 0
+        while true {
+        do {
         try app.performAccessibilityAudit { @Sendable issue in
             let f = issue.element?.frame ?? .zero
             found.lines.append("\(name): \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "") · y \(Int(f.minY))–\(Int(f.maxY))")
             return true
+        }
+        break
+        } catch let error as NSError where error.code == -56 && retries < 2 {
+            retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
+            found.lines.append("\(name): audit timed out; retry \(retries) of 2")
+        }
         }
         found.lines.append("\(name): audited")
     }
@@ -139,7 +150,7 @@ final class InboxUITests: XCTestCase {
 
     private func launch(spanishLargest: Bool) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (spanishLargest
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session"] + (spanishLargest
             ? ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
             : ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         app.launch()
@@ -215,7 +226,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "employee-3-list-lower", into: found)
 
         tap(app, "inbox.row.e-4")
-        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la app").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
+        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la aplicación").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
         try audit(app, "employee-4-web-only", into: found)
 
         app.swipeDown(velocity: .fast) // back to the top of the list

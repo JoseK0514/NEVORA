@@ -24,7 +24,8 @@ private struct PasteControl: UIViewRepresentable {
         host.pasted = pasted
         let configuration = UIPasteControl.Configuration()
         configuration.displayMode = .iconAndLabel
-        configuration.cornerStyle = .capsule
+        configuration.cornerStyle = .fixed // The primary button's 10 pt corners, so the two read as one family.
+        configuration.cornerRadius = NV.Radius.button
         configuration.baseBackgroundColor = UIColor(NV.Color.teal)
         configuration.baseForegroundColor = .white
         let control = UIPasteControl(configuration: configuration)

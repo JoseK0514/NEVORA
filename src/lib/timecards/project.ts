@@ -11,6 +11,7 @@ export type TimecardEntry = {
   sourceKind: 'RECORDED' | 'ADJUSTMENT'; adjustmentId: string | null; recordedVersion: number | null;
   startAt: string; endAt: string | null; rawStartAt: string | null; rawEndAt: string | null;
   breaks: TimecardBreak[];
+  recordedOffline?: true;
 };
 export type TimecardCorrection = {
   id: string; kind: string; status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -137,6 +138,7 @@ function parseEntry(v: unknown): TimecardEntry {
   const startAt = instant(v.startAt), endAt = nullableInstant(v.endAt);
   const rawStartAt = nullableInstant(v.rawStartAt), rawEndAt = nullableInstant(v.rawEndAt);
   if (endAt && ns(endAt) <= ns(startAt)) throw new Error('Invalid entry interval');
+  if (v.recordedOffline !== undefined && (v.recordedOffline !== true || v.sourceKind !== 'RECORDED')) throw new Error('Invalid offline provenance');
   if (v.sourceKind === 'RECORDED' && (rawStartAt === null || v.recordedVersion === null)) throw new Error('Missing raw provenance');
   if (v.sourceKind === 'ADJUSTMENT' && (!v.adjustmentId || rawStartAt !== null || rawEndAt !== null || v.breaks.length)) throw new Error('Invalid adjustment provenance');
   const breaks = v.breaks.map(parseBreak).sort((a,b) => Temporal.Instant.compare(a.startAt,b.startAt));
@@ -148,7 +150,7 @@ function parseEntry(v: unknown): TimecardEntry {
   }
   return { id: v.id, locationId: v.locationId, locationName: v.locationName, positionId: v.positionId, positionName: v.positionName,
     sourceKind: v.sourceKind as TimecardEntry['sourceKind'], adjustmentId: v.adjustmentId,
-    recordedVersion: v.recordedVersion as number | null, startAt, endAt, rawStartAt, rawEndAt, breaks };
+    recordedVersion: v.recordedVersion as number | null, startAt, endAt, rawStartAt, rawEndAt, breaks, ...(v.recordedOffline === true ? { recordedOffline: true as const } : {}) };
 }
 
 /**
