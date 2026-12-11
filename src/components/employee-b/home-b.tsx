@@ -12,7 +12,7 @@ import {UserMinusIcon} from '@phosphor-icons/react/dist/ssr/UserMinus';
 import Link from 'next/link';
 import {BButtonLink, BCallout, BCard, BChip, BHero, BIcon, BList, BLive, BNote, BRow, BScreen, BStack, BState, BStatusText, compactRange, type BLiveItem} from '../owner-b/b-kit';
 import {HOME_SOURCES} from '../../lib/employee-home/project';
-import type {AttentionItem, HomeSnapshot, PublishedAssignment} from '../../lib/employee-home/types';
+import type {AttentionItem, HomeSnapshot} from '../../lib/employee-home/types';
 import {homePublishedNames} from '../../lib/publication-note';
 import {keepWhole} from '../../lib/keep-whole';
 import {recordedWeek} from '../../lib/employee-recorded-week';
@@ -23,13 +23,15 @@ import {LOCALE, type FormatLang} from './es-format';
 import {usePortalLang} from '@/lib/i18n/portal-lang';
 import {useHours} from '../employee-mobile/use-hours';
 import {compactDuration} from '../employee-mobile/hours-model';
-import {businessDate, clock, dayWord, fmt, isComplete, sourceDestinations, sourceNamesFor, todoTitle, weekRange, type HomeWeek} from '../employee-home-quiet';
+import {clock, fmt, isComplete, sourceDestinations, sourceNamesFor, todoTitle, weekRange, type HomeWeek} from '../employee-home-quiet';
 import {employeeHomeCopy} from '../employee-home-copy';
 import {BCardNote, BDay, Dotted, Range, shiftEndedWhileOpen, sinceSpan, wallTime} from './parts';
 import './employee-b.css';
 import {reviewCopy} from '../review-details/copy';
 import {AssignmentAddress} from "./assignment-address";
 import {HomeWeekCard} from './home-week';
+import {CoworkerReadsContext, ShiftFeature, type CoworkerReads} from './shift-feature';
+import {BFeatureCard} from '../owner-b/b-feature';
 import type {HomeTaskTotal} from '../../lib/action-center/review-routing';
 
 /* Employee Home on the phone, Direction B (Jose approved the mock "Employee mobile, Direction B", Nov 6, 2026). The
@@ -46,6 +48,8 @@ export type HomeBExtras = {
   lead?: boolean;
   /** Final polish (Nov 20, 2026): Home's shortcuts, the requests this person may start (the caller leaves out a module that is off). */
   shortcuts?: EmployeeShortcut[];
+  /** Web catch-up, gap 1: "Working with you", the page's streamed coworkers reads by shift (see ShiftFeature). */
+  coworkers?: CoworkerReads;
 };
 
 export type EmployeeShortcut = 'timeOff' | 'callout' | 'swap' | 'fixTime';
@@ -124,7 +128,6 @@ const fmtL = (lang: FormatLang, zone: string, options: Intl.DateTimeFormatOption
 const shortDay = (date: string, lang: FormatLang = 'en') => fmtL(lang, 'UTC', {weekday: 'short', month: 'short', day: 'numeric'}).format(utcDay(date));
 const clockL = (at: string, zone: string, lang: FormatLang) => clock(at, zone, lang);
 /** "8 h" or "7.5 h": the shift's length from its own start and end. */
-const lengthOf = (shift: PublishedAssignment) => { const minutes = Math.round((Date.parse(shift.endAt) - Date.parse(shift.startAt)) / 60_000); return minutes > 0 ? `${hoursNumber(minutes)} h` : null; };
 const minutesOf = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 /** "24" or "24.5": hours with at most one decimal. */
 const hoursNumber = (minutes: number) => { const h = Math.round(minutes / 6) / 10; return Number.isInteger(h) ? String(h) : h.toFixed(1); };
@@ -186,14 +189,6 @@ function WeekCard({week, time, lang}: {week: HomeWeek; time: boolean; lang: Form
   return <HomeWeekCard week={week} hours={hours} time={time} lang={lang}/>;
 }
 
-/** "Starts in 2 h" or "Starts in 45 min" today; otherwise "Tomorrow" or the weekday. */
-function startsIn(shift: PublishedAssignment, snapshot: HomeSnapshot, lang: FormatLang = 'en') {
-  const minutes = Math.round((Date.parse(shift.startAt) - Date.parse(snapshot.observedAt)) / 60_000);
-  if (dayWord(shift, snapshot) !== 'Today' || minutes <= 0) { const word = dayWord(shift, snapshot, lang); return word.charAt(0).toUpperCase() + word.slice(1); }
-  const t = workCopy(lang);
-  return minutes < 60 ? t.startsInMin(minutes) : t.startsInHours(Math.round(minutes / 60));
-}
-
 /** A Lead's Today's team: message everyone on today's published team, through the existing Updates compose. */
 function TeamCard({place, lang}: {place?: string; lang: FormatLang}) {
   const t = workCopy(lang);
@@ -214,58 +209,25 @@ export function endedShiftStillOpen(week: HomeWeek | null, snapshot: HomeSnapsho
   return ended ? {startTime: ended.startTime, endTime: ended.endTime} : null;
 }
 
-function ShiftCard({snapshot, lead, week, lang}: {snapshot: HomeSnapshot; lead?: boolean; week?: HomeWeek | null; lang: FormatLang}) {
+function ShiftCard({snapshot, week, note, lang}: {snapshot: HomeSnapshot; week?: HomeWeek | null; note?: string | null; lang: FormatLang}) {
   const hours = useContext(HoursRead), t = workCopy(lang);
   const zone = snapshot.timeZone;
-  if (snapshot.publicationState === 'unavailable') return <BCard title={t.nextShift} id="b-home-shift"><p className="b-state" role="status">{t.scheduleUnchecked}</p></BCard>;
-  const now = snapshot.currentShift, shift = now ?? snapshot.nextShift;
-  if (!shift) return <BCard title={t.nextShift} id="b-home-shift"><p className="b-state">{t.noUpcoming}</p></BCard>;
-  const today = dayWord(shift, snapshot) === 'Today';
-  const where = [shift.positionLabel, shift.locationLabel, shift.designatedLead && !lead ? t.shiftLead : null].filter(Boolean).join(' · ');
-  const href = `/app/schedule?week=${encodeURIComponent(shift.weekStart)}&day=${encodeURIComponent(shift.date)}&shift=${encodeURIComponent(shift.shiftId)}`;
-  const ends = businessDate(shift.endAt, zone);
-  const startTime = clockL(shift.startAt, zone, lang);
-  const endTime = clockL(shift.endAt, zone, lang);
-  const facts = [today ? null : shortDay(shift.date, lang), where, !today && ends !== shift.date ? t.endsOn(shortDay(ends, lang)) : null].filter(Boolean);
+  const shift = snapshot.currentShift ?? snapshot.nextShift;
   const clockIn = hours?.current && hours.current.state !== 'CLOCKED_OUT' ? hours.current : null;
   const overrun = clockIn ? endedShiftStillOpen(week ?? null, snapshot, clockIn.clockInAt) : null;
-  // Phase 9 (spec 1.4): a time fact ("Until 5 PM", "Tomorrow", "Starts in 2 h") is not a state, so it is the header's
-  // quiet meta, not a teal chip. Core screens check (Nov 23, 2026; each fact once): a shift under way has no "Until
-  // 4:00 PM" meta, since the range under the title already ends at that time.
-  return <BCard id="b-home-shift" title={now ? t.onShiftNow : today ? t.todaysShift : t.nextShift}
-    meta={now ? undefined : startsIn(shift, snapshot, lang)}>
-    <div className="eb-shift">
-      {/* Phase 8 (review C, row 14): each time stays whole. Gaps G53 (Nov 23, 2026): where the line is too short (768px at
-        * 200% text) the range breaks after its dash, as parts.tsx Range does ("5:30 AM –" over "1:30 PM"); it broke before. */}
-      <p className="eb-shift__time"><span className="b-sr">{startTime} {t.rangeTo.trim()} {endTime}</span>
-        <span className="eb-nb" aria-hidden="true"><time dateTime={shift.startAt}>{keepWhole(startTime)}</time>{'\u00a0–'}</span>{' '}
-        <span className="eb-nb" aria-hidden="true"><time dateTime={shift.endAt}>{keepWhole(endTime)}</time></span></p>
-      <p className="eb-shift__where"><span className="b-sr">{facts.join(' · ').replaceAll(' · ', ', ')}</span>
-        <span aria-hidden="true"><Dotted lang={lang} text={facts.join(' · ')}/></span></p>
-      <AssignmentAddress address={shift.locationAddress}/>
-      {/* Phase 8 (review C, row 15): the Shift lead chip says it once; no sentence repeats it (as review B6 decided for
-        * the On shift now card). */}
-      {shift.designatedLead && lead ? <p className="eb-leadline"><BChip tone="teal">{t.shiftLead}</BChip></p> : null}
-      {/* Review B2 (NV-039): the instruction follows Time's clock state, so Home never sends someone who is clocked in back
-        to the tablet to clock in. Phase 9 (spec 1.4, 2.2): a punch left open after the shift ended is the kit's amber
-        callout (Warning glyph, a hairline, the 600 title over its line). Otherwise the line is always where to clock (the
-        plain information line, NV-295). Final review C (row 9): one treatment at every width, no panel (a tint inside the
-        card's white drew a tint inside a tint on phones). The live fact leads in ink at 600 with its dot (green Clocked in,
-        amber On break, amber "Not clocked in · 12 min", Time's words from work-copy), and the standing instruction is the
-        grey line under it, so the line reads in the order that matters. A short place name stays whole. */}
-      {/* Final polish (Nov 20, 2026): a punch left open after the shift ended has its own Right now card above this one
-        * (NowCard), so this card stays about the shift ahead and says only where to clock. */}
-      {<div className="eb-tint"><BIcon tone="teal"><ClockIcon weight="bold"/></BIcon><span className="b-notice__tx">
-        {clockIn && !overrun ? <><span className="b-notice__t eb-state">{clockIn.state === 'ON_BREAK'
-            ? <BStatusText dot="amber">{t.onBreak}</BStatusText> : <BStatusText dot="green">{t.clockedInAt(clockL(clockIn.clockInAt, zone, lang))}</BStatusText>}</span><span className="b-notice__s">{t.breaksOnTablet(placeWhole(shift.locationLabel))}</span></>
-          : now && hours && !clockIn ? <><span className="b-notice__t eb-state"><BStatusText dot="amber">{t.notClockedInFor(sinceSpan(Math.round((Date.parse(snapshot.observedAt) - Date.parse(now.startAt)) / 60_000)))}</BStatusText></span><span className="b-notice__s">{t.clockInOnTablet(placeWhole(shift.locationLabel))}</span></>
-          : <><span className="b-notice__t">{t.clockInOnTablet(placeWhole(shift.locationLabel))}</span><span className="b-notice__s">{t.takeBreaksThere}</span></>}</span></div>}
-      {/* On desktop the button sits in the card's footer beside the shift's length (eb-desk is desktop only). Phase 8 (review
-        * C, row 30): the day is already in the line under the time, so the footer doesn't say it again. */}
-      <div className="eb-shift__bar"><span className="eb-desk eb-shift__when">{lengthOf(shift) ?? ''}</span>
-        <BButtonLink href={href} kind="quiet" full label={t.shiftDetailsFor(shortDay(shift.date, lang))}>{t.shiftDetails}</BButtonLink></div>
-    </div>
-  </BCard>;
+  const now = snapshot.currentShift;
+  // Review B2 (NV-039): the instruction follows Time's clock state, so Home never sends someone who is clocked in back to
+  // the tablet to clock in. The live fact leads with its dot (green Clocked in, amber On break, amber "Not clocked in ·
+  // 12 min"), the standing instruction is the line under it. A punch left open after the shift ended has its own Right
+  // now card above this one (NowCard), so this card only says where to clock. Web catch-up (Dec 9, 2026): the same line,
+  // inside the feature card (Jose's green dashboard, Dec 8), its tokens swapped for deep teal.
+  const clockLine = shift ? <div className="eb-tint"><BIcon tone="teal"><ClockIcon weight="bold"/></BIcon><span className="b-notice__tx">
+    {clockIn && !overrun ? <><span className="b-notice__t eb-state">{clockIn.state === 'ON_BREAK'
+        ? <BStatusText dot="amber">{t.onBreak}</BStatusText> : <BStatusText dot="green">{t.clockedInAt(clockL(clockIn.clockInAt, zone, lang))}</BStatusText>}</span><span className="b-notice__s">{t.breaksOnTablet(placeWhole(shift.locationLabel))}</span></>
+      : now && hours && !clockIn ? <><span className="b-notice__t eb-state"><BStatusText dot="amber">{t.notClockedInFor(sinceSpan(Math.round((Date.parse(snapshot.observedAt) - Date.parse(now.startAt)) / 60_000)))}</BStatusText></span><span className="b-notice__s">{t.clockInOnTablet(placeWhole(shift.locationLabel))}</span></>
+      : <><span className="b-notice__t">{t.clockInOnTablet(placeWhole(shift.locationLabel))}</span><span className="b-notice__s">{t.takeBreaksThere}</span></>}</span></div> : null;
+  return <ShiftFeature snapshot={snapshot} lang={lang} clockLine={clockLine} note={note} unchecked={t.scheduleUnchecked}
+    clockText={at => clockL(at, zone, lang)} detailsLabel={t.shiftDetails} detailsFor={t.shiftDetailsFor}/>;
 }
 
 /** Right now (final polish, Nov 20, 2026): still clocked in after today's shift ended. Time's own card, first on Home,
@@ -365,7 +327,7 @@ export type HomeBProps = HomeBExtras & {
   weekTodo: (item: AttentionItem) => {title: string; detail: ReactNode};
 };
 
-export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date, place, intro, waiting, loading, paused, denied, refreshing, onRetry, weekTodo, hoursAuthority, payday, team, lead, shortcuts}: HomeBProps) {
+export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date, place, intro, waiting, loading, paused, denied, refreshing, onRetry, weekTodo, hoursAuthority, payday, team, lead, shortcuts, coworkers}: HomeBProps) {
   const lang = usePortalLang(), t = workCopy(lang);
   const weekShown = snapshot && week && week.dates.length === 7 ? week : null;
   const note = snapshot?.publicationState === 'partial' ? employeeHomeCopy(lang).unpublishedNote(snapshot.unpublishedLocations ?? [], homePublishedNames([snapshot.currentShift, snapshot.nextShift], snapshot.unpublishedLocations)) : null;
@@ -410,7 +372,7 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
     <BStack>
       {snapshot ? <>
         <NowCard snapshot={snapshot} week={weekShown} lang={lang}/>
-        <ShiftCard snapshot={snapshot} lead={lead} week={weekShown} lang={lang}/>
+        <ShiftCard snapshot={snapshot} week={weekShown} note={note} lang={lang}/>
         {intro ?? null}
         {/* Review B6 (NV-162, NV-288): Things to do (with its deadlines) comes before a Lead's optional Today's team, so on
           * a phone the to-dos are higher and on desktop the focus order follows the columns (left, then right). */}
@@ -437,17 +399,18 @@ export function EmployeeHomeB({snapshot, partial, todos, tasks, week, name, date
           {shortcuts?.length ? <Shortcuts items={shortcuts} lang={lang}/> : null}
           {team ? <TeamCard place={(snapshot.currentShift ?? snapshot.nextShift)?.locationLabel} lang={lang}/> : null}
           {weekShown ? <WeekCard week={weekShown} time={!!hoursAuthority} lang={lang}/> : null}
-          {weekShown ? <ComingUp week={weekShown} snapshot={snapshot} lead={lead} note={note} lang={lang}/> : note ? <BNote>{note}</BNote> : null}
-        </div> : note ? <BNote>{note}</BNote> : null}
+          {weekShown ? <ComingUp week={weekShown} snapshot={snapshot} lead={lead} lang={lang}/> : null}
+        </div> : null}
         {!todos.length && !partial && !snapshot.memoTask ? <BNote>{tasks?.allSet ? t.allSet : reviewCopy(lang).nothingToDo}</BNote> : null}
-      </> : <BCard title={t.nextShift} id="b-home-shift">
+      </> : <BFeatureCard title={t.nextShift} id="b-home-shift" busy={loading}>
         {/* Review F2 (NV-075): the shared state card (icon circle, one line, one teal pill), not a full grey button. */}
         <BState kind={loading ? 'loading' : paused ? (typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'paused') : denied ? 'locked' : 'failed'} line={waiting}
           action={loading || paused ? undefined : denied ? {label: t.signIn, href: '/login'} : {label: <>{t.tryAgain}<span className="b-sr">{t.toLoadHome}</span></>, onClick: onRetry, busy: refreshing}}/>
-      </BCard>}
+      </BFeatureCard>}
     </BStack>
   </BScreen>;
-  return hoursAuthority ? <HoursProvider authority={hoursAuthority}>{screen}</HoursProvider> : screen;
+  const withHours = hoursAuthority ? <HoursProvider authority={hoursAuthority}>{screen}</HoursProvider> : screen;
+  return coworkers ? <CoworkerReadsContext value={coworkers}>{withHours}</CoworkerReadsContext> : withHours;
 }
 
 export {weekRange};

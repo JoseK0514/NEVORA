@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto';
-import { isOperationalAuthorizationError, withOperationalCompany } from '@/lib/company-access/operational-scope.server';
-import { listPendingCallouts } from '@/lib/data/callouts';
-import { listManagerPendingExchanges } from '@/lib/data/exchanges';
+import { isOperationalAuthorizationError } from '@/lib/company-access/operational-scope.server';
 import { isManagementAuthorizationError } from '@/lib/data/management-session';
-import { listWorkforceLeave, readTimeOffDecision, reviewTimeOffRequest } from '@/lib/data/requests';
-import { executeShiftChange, readShiftChangeAvailability } from '@/lib/data/shift-changes';
+import { readTimeOffDecision, reviewTimeOffRequest } from '@/lib/data/requests';
+import { executeShiftChange } from '@/lib/data/shift-changes';
 import { readManagerTimeCorrections } from '@/lib/data/time-corrections.server';
 import { getWorkspace } from '@/lib/data/workspaces';
 import { NATIVE_API_VERSION, nativeFailure, nativeJson, readNativeJson, withNativeOwner } from '@/lib/native-api/http.server';
-import { OWNER_SHIFT_CHANGE_KINDS, parseTimeOffDecision, projectShiftChanges, projectTimeFixes, projectTimeOff, type Approval, type Section } from '@/lib/native-api/owner';
+import { OWNER_SHIFT_CHANGE_KINDS, parseTimeOffDecision, projectTimeFixes, type Section } from '@/lib/native-api/owner';
+import { readOwnerShiftChangeQueue, readOwnerTimeOffQueue } from '@/lib/native-api/owner-request-queue.server';
 import { shiftChangeOutcome } from '@/lib/native-api/shift-changes';
 import { isShiftChangeCommand } from '@/lib/shift-changes/command-parser';
 import type { SessionMutationProof } from '@/lib/shift-changes/types';
@@ -21,33 +19,6 @@ export const dynamic = 'force-dynamic';
 
 const unavailable = { state: 'unavailable' } as const;
 
-async function timeOff(proof: SessionMutationProof): Promise<Section<ReturnType<typeof projectTimeOff>[number]>> {
-  const read = await listWorkforceLeave(proof, 'PENDING').catch(() => null);
-  return read?.state === 'ready' ? { state: 'ready', items: projectTimeOff(read.data) } : unavailable;
-}
-
-/** The web's manager queue (src/components/manager-shift-requests.tsx): company-wide reads, then the same eligibility
- * check per request, four at a time. */
-async function shiftChanges(proof: SessionMutationProof): Promise<Section<ReturnType<typeof projectShiftChanges>[number]>> {
-  const source = await withOperationalCompany(proof, async () => {
-    const [pending, callouts] = await Promise.all([listManagerPendingExchanges(), listPendingCallouts()]);
-    const candidates = [
-      ...pending.filter(e => e.status === 'MANAGER_PENDING').map(({ id, requestRevision }) => ({ id, requestRevision, kind: 'MANAGER_APPROVE' as const })),
-      ...callouts.map(({ id, requestRevision }) => ({ id, requestRevision, kind: 'APPROVE_CALLOUT' as const })),
-    ];
-    const approvals = new Map<string, Approval>();
-    for (let start = 0; start < candidates.length; start += 4) {
-      await Promise.all(candidates.slice(start, start + 4).map(async ({ id, requestRevision, kind }) => {
-        approvals.set(id, requestRevision
-          ? await readShiftChangeAvailability(proof, { kind, requestId: id, expectedRevision: requestRevision, operationId: randomUUID() }).catch(() => ({ allowed: false, notice: null }))
-          : { allowed: false, notice: null });
-      }));
-    }
-    return projectShiftChanges(pending, callouts, approvals);
-  }).catch(() => null);
-  return source?.state === 'ready' ? { state: 'ready', items: source.data } : unavailable;
-}
-
 async function timeFixes(proof: SessionMutationProof): Promise<Section<ReturnType<typeof projectTimeFixes>[number]>> {
   const read = await readManagerTimeCorrections(proof).catch(() => null);
   return read?.state === 'ready' ? { state: 'ready', items: projectTimeFixes(read.requests) } : unavailable;
@@ -56,7 +27,7 @@ async function timeFixes(proof: SessionMutationProof): Promise<Section<ReturnTyp
 /** GET /owner/requests: what waits on the Owner, by kind. A kind that can't be read says so instead of looking empty. */
 export const GET = (request: Request) => withNativeOwner(request, false, async proof => {
   const [workspace, leave, changes, fixes] = await Promise.all([
-    getWorkspace().catch(() => null), timeOff(proof), shiftChanges(proof), timeFixes(proof),
+    getWorkspace().catch(() => null), readOwnerTimeOffQueue(proof), readOwnerShiftChangeQueue(proof), timeFixes(proof),
   ]);
   if (!workspace) return nativeFailure('unavailable', 503);
   return nativeJson({

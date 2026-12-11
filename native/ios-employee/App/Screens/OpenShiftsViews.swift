@@ -118,6 +118,7 @@ struct OpenShiftsEntry<Destination: View>: View {
 struct OwnerOpenShiftsView: View {
     let store: OpenShiftsStore
     let schedule: OwnerScheduleStore
+    @Environment(AppModel.self) private var app
     @State private var posting = false
     @State private var reviewing: ReviewWeek?
     @State private var withdrawing: OpenShift?
@@ -191,7 +192,7 @@ struct OwnerOpenShiftsView: View {
 
     /// Today in the company's zone, from the Schedule's current week when it has one.
     private var today: String {
-        schedule.currentWeek.flatMap { schedule.week($0).value?.today } ?? Format.today(in: TimeZone.current.identifier)
+        schedule.currentWeek.flatMap { schedule.week($0).value?.today } ?? Format.today(in: app.owner?.profile.timeZone ?? TimeZone.current.identifier)
     }
 
     // MARK: Waiting for the Owner
@@ -250,7 +251,7 @@ struct OwnerOpenShiftsView: View {
 
     @ViewBuilder private func postAction(_ board: OpenShiftBoard) -> some View {
         if board.locations.isEmpty {
-            Notice(tone: .info, icon: "location", text: Text("Add a location on the web before posting a shift."))
+            NoLocationNote(text: Text("Add a location before posting a shift."), identifier: "openShifts.addLocation") { await store.load() }
                 .padding(.horizontal, 4)
         } else if board.positions.isEmpty {
             Notice(tone: .info, icon: "position", text: Text("Add a position on the web before posting a shift. A posted shift needs one."))
@@ -489,28 +490,36 @@ struct PostOpenShiftSheet: View {
         .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
     }
 
+    /// Starts and Ends on rows of their own, label on the left and the time on the right, like Day above them and the
+    /// Shift time sheet (Jose, Dec 10, 2026: side by side, the two pickers sat at uneven gaps and didn't line up).
     private var timeRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            (typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-                timePicker("Starts", \.startTime, id: "openShifts.sheet.start")
+        VStack(alignment: .leading, spacing: 0) {
+            timePicker("Starts", \.startTime, id: "openShifts.sheet.start")
+                .padding(.horizontal, NV.Space.inset).padding(.vertical, 8).frame(minHeight: 60)
+            RowDivider(inset: NV.Space.inset)
+            VStack(alignment: .leading, spacing: 4) {
                 timePicker("Ends", \.endTime, id: "openShifts.sheet.end")
+                endNotes
             }
-            let minutes = ShiftDraft.minutes(draft.startTime, draft.endTime)
-            Group {
-                if minutes > 0 && draft.endTime < draft.startTime && draft.endTime != "00:00" {
-                    Text("\(Format.hours(minutes: minutes))\u{00A0}h · ends the next day")
-                } else {
-                    Text("\(Format.hours(minutes: minutes))\u{00A0}h")
-                }
-            }
-            .font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
-            if startPassed {
-                Text("This start time has passed. Pick a later time or another day.")
-                    .font(NV.Font.meta).foregroundStyle(NV.Color.amber).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("openShifts.sheet.startPassed")
+            .padding(.horizontal, NV.Space.inset).padding(.vertical, 10)
+        }
+    }
+
+    @ViewBuilder private var endNotes: some View {
+        let minutes = ShiftDraft.minutes(draft.startTime, draft.endTime)
+        Group {
+            if minutes > 0 && draft.endTime < draft.startTime && draft.endTime != "00:00" {
+                Text("\(Format.hours(minutes: minutes))\u{00A0}h · ends the next day")
+            } else {
+                Text("\(Format.hours(minutes: minutes))\u{00A0}h")
             }
         }
-        .padding(.horizontal, NV.Space.inset).padding(.vertical, 12)
+        .font(NV.Font.meta).foregroundStyle(NV.Color.grey).monospacedDigit()
+        if startPassed {
+            Text("This start time has passed. Pick a later time or another day.")
+                .font(NV.Font.meta).foregroundStyle(NV.Color.amber).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("openShifts.sheet.startPassed")
+        }
     }
 
     @ViewBuilder
@@ -766,7 +775,7 @@ struct TeammatePickUps: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("From teammates"), stacksTrailing: true) { CountPill(count: offers.count) }
             ForEach(Array(offers.enumerated()), id: \.element.id) { index, shift in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 let busy = shifts.working.contains(shift.id)
                 let row = CardRow(leading: { DateKey(iso: shift.date) }, title: Text(verbatim: Format.shiftRange(shift.startTime, shift.endTime)),
                                   detail: Text(verbatim: shift.eligible ? Dotted.join([shift.position, shift.location]) : (shift.notice ?? shift.location)), trailing: {

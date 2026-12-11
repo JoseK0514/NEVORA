@@ -14,8 +14,13 @@ final class OfflineScheduleUITests: XCTestCase {
     private static let english = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     private static let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR",
                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-    /// Nothing listens here, so every request fails as it does with no signal.
-    private static let nowhere = "http://127.0.0.1:9"
+    /// No signal: the same server, which now drops every app request without a reply (the stand-in's `nosignal` mode).
+    /// Pointing the app at another address no longer works, since a session only goes back to the server that issued it
+    /// (Codex, Dec 9, 2026).
+    private func noSignal(_ extra: [String]) -> XCUIApplication {
+        stub("/__mode", ["mode": "nosignal"])
+        return launch(origin: env["NEVORA_ORIGIN"]!, reset: false, extra)
+    }
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -110,7 +115,53 @@ final class OfflineScheduleUITests: XCTestCase {
         }
     }
 
-    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0 }
+    /// WCAG contrast between the lightest pixel and the darkest tenth inside `rect` (points) of a screenshot.
+    static func measuredContrast(_ image: UIImage, _ rect: CGRect) -> Double? {
+        guard let cg = image.cgImage else { return nil }
+        let scale = image.scale
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
+        guard let part = cg.cropping(to: box) else { return nil }
+        let w = part.width, h = part.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func channel(_ v: UInt8) -> Double { let c = Double(v) / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        var lum: [Double] = []
+        for i in stride(from: 0, to: data.count, by: 8) {
+            lum.append(0.2126 * channel(data[i]) + 0.7152 * channel(data[i + 1]) + 0.0722 * channel(data[i + 2]))
+        }
+        guard lum.count > 10 else { return nil }
+        lum.sort()
+        return (lum[lum.count - 1] + 0.05) / (lum[lum.count / 10] + 0.05)
+    }
+
+    /// WCAG contrast of text against its background inside `rect` (points): the background is the median pixel, the
+    /// text the 2nd percentile at whichever end lies farther from it (dark text on a light card, or light on dark).
+    /// For dark words that cover little of their box, where the darkest tenth is still background.
+    static func textContrast(_ image: UIImage, _ rect: CGRect) -> Double? {
+        guard let cg = image.cgImage else { return nil }
+        let scale = image.scale
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
+        guard let part = cg.cropping(to: box) else { return nil }
+        let w = part.width, h = part.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func channel(_ v: UInt8) -> Double { let c = Double(v) / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        var lum: [Double] = []
+        for i in stride(from: 0, to: data.count, by: 4) {
+            lum.append(0.2126 * channel(data[i]) + 0.7152 * channel(data[i + 1]) + 0.0722 * channel(data[i + 2]))
+        }
+        guard lum.count > 100 else { return nil }
+        lum.sort()
+        let background = lum[lum.count / 2], dark = lum[lum.count / 50], light = lum[lum.count - 1 - lum.count / 50]
+        let text = abs(background - dark) > abs(light - background) ? dark : light
+        return (max(background, text) + 0.05) / (min(background, text) + 0.05)
+    }
+
+    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0; var held: [(label: String, minY: CGFloat, frame: CGRect, line: String)] = [] }
 
     /// Apple's audit of what's on screen. Contrast read past the top scroll edge or off screen, or at a position the text
     /// has scrolled away from, is listed apart with its reason; everything else counts.
@@ -152,9 +203,16 @@ final class OfflineScheduleUITests: XCTestCase {
                 found.lines.append("\(name) (a row cut by the top edge, no element named): \(issue.compactDescription)")
                 return true
             }
-            found.issues += 1
             let element = issue.element
-            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            let line = "\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")"
+            // Held for the contrast-only recheck below, as in AuditTriage: the full audit's text-size pass relays the
+            // screen while it captures (the "Saved" line on the morning band, Dec 10, 2026).
+            if issue.auditType == .contrast, let element {
+                found.held.append((element.label, element.frame.minY, element.frame, line))
+                return true
+            }
+            found.issues += 1
+            found.lines.append(line)
             return true
         }
         break
@@ -162,6 +220,31 @@ final class OfflineScheduleUITests: XCTestCase {
             retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
             found.lines.append("\(name): audit timed out; retry \(retries) of 2")
         }
+        }
+        if !found.held.isEmpty {
+            sleep(2)
+            var again: [(String, CGFloat)] = []
+            let lock = NSLock()
+            try app.performAccessibilityAudit(for: .contrast) { @Sendable issue in
+                if let element = issue.element { lock.lock(); again.append((element.label, element.frame.minY)); lock.unlock() }
+                return true
+            }
+            let shot = XCUIScreen.main.screenshot().image
+            for reading in found.held {
+                if again.contains(where: { $0.0 == reading.label && abs($0.1 - reading.minY) <= 8 }) {
+                    // Measured on the settled screenshot: the lightest pixel against the darkest tenth under the text.
+                    // At 4.5:1 or better it is listed with the figure; below that it counts.
+                    if let ratio = Self.measuredContrast(shot, reading.frame), ratio >= 4.5 {
+                        found.lines.append("(audit reading, measured \(String(format: "%.2f", ratio)):1 on the screenshot) \(reading.line)")
+                        continue
+                    }
+                    found.issues += 1
+                    found.lines.append("\(reading.line) (also on the contrast-only recheck)")
+                } else {
+                    found.lines.append("(full audit only, not on the contrast-only recheck; open) \(reading.line)")
+                }
+            }
+            found.held = []
         }
         found.lines.append("\(name): audited")
         if found.issues > 0 { print("TREE-BEGIN\n" + app.debugDescription + "\nTREE-END") }
@@ -196,7 +279,7 @@ final class OfflineScheduleUITests: XCTestCase {
     func test1NoSignalShowsTheSavedSchedule() throws {
         try saveTheSchedule(Self.english)
 
-        let app = launch(origin: Self.nowhere, reset: false, Self.english)
+        let app = noSignal(Self.english)
         waitFor(el(app, "offline.saved"), "Saved schedule", timeout: 40)
         XCTAssertTrue(text(app, containing: "Your schedule").exists)
         XCTAssertTrue(text(app, containing: "Offline, Saved").exists)
@@ -225,6 +308,7 @@ final class OfflineScheduleUITests: XCTestCase {
         app.terminate()
 
         // NEVORA answers again: the app, still signed in, replaces the saved copy.
+        stub("/__mode", ["mode": "none"])
         let back = launch(origin: env["NEVORA_ORIGIN"]!, reset: false, Self.english)
         XCTAssertTrue(back.tabBars.firstMatch.waitForExistence(timeout: 30), "Signed in, the app is back")
         XCTAssertFalse(el(back, "offline.saved").exists)
@@ -233,7 +317,7 @@ final class OfflineScheduleUITests: XCTestCase {
     func test2SpanishLargestText() throws {
         try saveTheSchedule(Self.spanish)
 
-        let app = launch(origin: Self.nowhere, reset: false, Self.spanish)
+        let app = noSignal(Self.spanish)
         waitFor(el(app, "offline.saved"), "Saved schedule", timeout: 40)
         XCTAssertTrue(text(app, containing: "Tu horario").exists)
         XCTAssertTrue(text(app, containing: "Sin conexión, Guardado el").exists)

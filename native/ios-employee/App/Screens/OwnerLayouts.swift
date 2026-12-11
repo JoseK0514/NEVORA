@@ -100,11 +100,18 @@ struct FlowRow: Layout {
 
 // MARK: Unsaved changes
 
+extension EnvironmentValues {
+    /// While a sheet's command is still sending: its Close mark is off, so the answer isn't lost (independent review,
+    /// Dec 9, 2026). Set by `discardGuard`'s `busy`.
+    @Entry var sheetCloseHeld = false
+}
+
 extension View {
     /// A form sheet with typed changes: swipe-down is off, and Close (which sets `asking`) asks before throwing the
-    /// changes away.
+    /// changes away. While `busy` (a command still sending) neither swipe-down nor Close ends the sheet.
     func discardGuard(dirty: Bool, busy: Bool = false, asking: Binding<Bool>, discard: @escaping () -> Void) -> some View {
         self
+            .environment(\.sheetCloseHeld, busy)
             .interactiveDismissDisabled(dirty || busy)
             .confirmation("Discard your changes?", isPresented: asking) {
                 Button("Discard changes", role: .destructive, action: discard)

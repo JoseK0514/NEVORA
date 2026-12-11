@@ -140,23 +140,32 @@ final class TeamTabUITests: XCTestCase {
             let label = text.label
             if !label.isEmpty, before[label] == nil { before[label] = text.frame }
         }
+        // A field by its identifier (its label is its hint): the audit can scroll the page back to the top and read
+        // Team's search there in a capture taken while a row still sat in its place.
+        for field in app.textFields.allElementsBoundByIndex where field.exists && !field.identifier.isEmpty {
+            before["#" + field.identifier] = field.frame
+        }
         let held = before
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
-            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame,
-               frame.maxY > bar || frame.minY < top || !screen.contains(frame) || !element.isHittable {
+            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY || !element.isHittable {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
             // The audit can measure text at a place it no longer holds: a row recycled by the scroll, or a note read while
             // the layout moved. Ask for the same text afresh; if it now sits elsewhere or off screen, list it apart (open).
-            if issue.auditType == .contrast, let element = issue.element, let was = held[element.label],
+            if issue.auditType == .contrast, let element = issue.element,
+               let was = held[element.elementType == .textField && !element.identifier.isEmpty ? "#" + element.identifier : element.label],
                abs(was.minY - element.frame.minY) > 8 {
                 found.lines.append("\(name) (moved during the audit, open): \(issue.compactDescription) · \(element.label) · at y \(Int(was.minY)) before the audit, read at y \(Int(element.frame.minY))")
                 return true
             }
             if issue.auditType == .contrast, let element = issue.element, !element.label.isEmpty {
-                let fresh = app.staticTexts.matching(NSPredicate(format: "label == %@", element.label)).firstMatch
+                // A text by its words; a field (Team's search) by its identifier, as its label is its hint.
+                let fresh = element.elementType == .textField && !element.identifier.isEmpty
+                    ? app.textFields[element.identifier]
+                    : app.staticTexts.matching(NSPredicate(format: "label == %@", element.label)).firstMatch
                 if fresh.exists, !fresh.isHittable || abs(fresh.frame.minY - element.frame.minY) > 8 {
                     found.lines.append("\(name) (read where the text no longer is, open): \(issue.compactDescription) · \(element.label) · read at y \(Int(element.frame.minY)), now at y \(Int(fresh.frame.minY))")
                     return true
@@ -381,5 +390,127 @@ final class TeamTabUITests: XCTestCase {
         XCTAssertEqual(add.label, "Añadir persona", "The plus alone at this size still says what it does")
         XCTAssertGreaterThanOrEqual(add.frame.height, 44); XCTAssertGreaterThanOrEqual(add.frame.width, 44)
         report(found, "team-es-xxxl-audit")
+    }
+
+    // MARK: Owner Profile (Jose, Dec 9, 2026)
+
+    /// More, the last tab, then Profile from the name at its top.
+    private func openOwnerProfile(_ app: XCUIApplication) {
+        let tabs = app.tabBars.firstMatch.buttons
+        for _ in 0..<10 where tabs.count != 5 { sleep(1) }
+        tabs.element(boundBy: tabs.count - 1).tap()
+        XCTAssertTrue(el(app, "more.profile").waitForExistence(timeout: 15), "More")
+        sleep(1)
+    }
+
+    /// Owner, English: More keeps the company, Manage and settings and its name opens Profile. Profile's Name row opens the
+    /// Owner's own page in Team, where a changed first name is saved; back on Profile and on More, the new name shows.
+    func test3OwnerProfileAndName() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openOwnerProfile(app)
+        let name = el(app, "more.profile")
+        XCTAssertTrue(name.label.contains("Ana Costa"), "The name on More: \(name.label)")
+        XCTAssertGreaterThanOrEqual(name.frame.height, 44)
+        for id in ["more.email", "more.phone", "more.password", "more.signOut", "more.deleteAccount"] {
+            XCTAssertFalse(el(app, id).exists, "\(id) moved to Profile")
+        }
+        snapshot("profile-owner-en-01-more")
+        try audit(app, "Owner More", into: found)
+
+        app.openProfileFromMore()
+        XCTAssertTrue(app.navigationBars.staticTexts["Profile"].exists, "The page is called Profile")
+        let nameRow = el(app, "profile.name")
+        XCTAssertTrue(nameRow.label.contains("Ana Costa") && nameRow.label.contains("Change it on your page in Team"), "The Owner's name row: \(nameRow.label)")
+        XCTAssertGreaterThanOrEqual(nameRow.frame.height, 44)
+        XCTAssertTrue(el(app, "profile.employeeId").label.contains("ANA"), "The Owner's Employee ID")
+        XCTAssertTrue(el(app, "more.email").label.contains("Sign-in email"), "The Owner's email row is the sign-in email")
+        snapshot("profile-owner-en-02-profile")
+        try audit(app, "Owner Profile", into: found)
+        let signOut = el(app, "more.signOut"), delete = el(app, "more.deleteAccount")
+        scrollTo(app, signOut)
+        app.revealAboveTabBar(delete)
+        XCTAssertLessThan(signOut.frame.minY, delete.frame.minY, "Delete my account under Sign out")
+        snapshot("profile-owner-en-03-profile-foot")
+        try audit(app, "Owner Profile foot", into: found)
+
+        // The name row opens the Owner's own page in Team, with Edit.
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        nameRow.tap()
+        let edit = el(app, "person.edit")
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "The Owner's own page in Team, with Edit")
+        XCTAssertTrue(app.navigationBars.staticTexts["Ana Costa"].exists, "Titled with the Owner's name")
+        XCTAssertFalse(el(app, "person.deactivate").exists, "No deactivate on your own page")
+        snapshot("profile-owner-en-04-own-team-page")
+        edit.tap()
+        let first = app.textFields["editPerson.firstName"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "Edit details")
+        // Your own sign-in email changes on Profile, behind your password, not here.
+        XCTAssertFalse(app.textFields["editPerson.email"].exists, "No email field on your own edit")
+        XCTAssertTrue(el(app, "editPerson.emailFixed").label.contains("Change your sign-in email on Profile"), "Says where the email changes")
+        // Clear "Ana" key by key from the end, so a missing Select All menu can't leave "AnaAnabel".
+        first.tap()
+        let old = (first.value as? String) ?? ""
+        first.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + "Anabel")
+        XCTAssertEqual(first.value as? String, "Anabel", "First name reads Anabel before saving")
+        let save = el(app, "editPerson.submit")
+        scrollTo(app, save)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Your details are saved."].waitForExistence(timeout: 20), "Saved, in the first person")
+        snapshot("profile-owner-en-05-saved")
+
+        back(app)
+        XCTAssertTrue(el(app, "profile.header").waitForExistence(timeout: 10), "Back on Profile")
+        let renamed = expectation(for: NSPredicate(format: "label BEGINSWITH 'Name, Anabel Costa,'"), evaluatedWith: el(app, "profile.name"))
+        wait(for: [renamed], timeout: 15)
+        snapshot("profile-owner-en-06-renamed")
+        app.backToMore()
+        XCTAssertEqual(el(app, "more.profile").label, "Anabel Costa", "More shows the new name")
+        report(found, "profile-owner-en-audit")
+    }
+
+    /// Owner, Puerto Rico Spanish at the largest accessibility size: More and Profile read in Spanish, stay inside the
+    /// screen, keep 44 pt targets and pass Apple's audit.
+    func test4OwnerProfileSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        openOwnerProfile(app)
+        let name = el(app, "more.profile")
+        XCTAssertLessThanOrEqual(name.frame.maxX, app.windows.firstMatch.frame.width - 8, "The name row stays inside the screen: \(name.frame)")
+        snapshot("profile-owner-xxxl-es-01-more")
+        try audit(app, "ES XXXL Owner More", into: found)
+        app.openProfileFromMore()
+        XCTAssertTrue(app.navigationBars.staticTexts["Perfil"].exists, "Perfil")
+        let width = app.windows.firstMatch.frame.width
+        var shot = 2
+        let ids = ["profile.name", "profile.employeeId", "more.email", "more.phone", "more.password", "more.signOut", "more.deleteAccount"]
+        // Seven audits in a row at this size wear the Simulator down until the audit times out (code -56). A row that was
+        // wholly on screen during an earlier audit was audited there, so it gets its bounds checks but no audit of its own.
+        var audited = Set<String>()
+        for id in ids {
+            let row = el(app, id)
+            app.revealAboveTabBar(row)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(id) is at least 44 pt tall")
+            for text in app.staticTexts.allElementsBoundByIndex where text.exists && text.frame.height > 0 {
+                XCTAssertLessThanOrEqual(text.frame.maxX, width + 1, "'\(text.label)' runs off the right edge")
+            }
+            if id == "profile.name" {
+                XCTAssertTrue(row.label.contains("Cámbialo en tu página de Equipo"), "The Owner's name note, in Spanish: \(row.label)")
+            }
+            snapshot("profile-owner-xxxl-es-0\(shot)-\(id.replacingOccurrences(of: ".", with: "-"))")
+            shot += 1
+            if audited.contains(id) { continue }
+            // Which rows are wholly on screen, read before the audit: the audit's own text-size pass moves the page.
+            let bar = app.tabBars.firstMatch.frame.minY
+            for other in ids where el(app, other).exists {
+                let f = el(app, other).frame
+                if f.height > 0, f.minY >= 100, f.maxY <= bar { audited.insert(other) }
+            }
+            try audit(app, "ES XXXL Owner Profile \(id)", into: found)
+        }
+        XCTAssertEqual(audited, Set(ids), "Every Profile row was on screen during an audit")
+        report(found, "profile-owner-es-xxxl-audit")
     }
 }

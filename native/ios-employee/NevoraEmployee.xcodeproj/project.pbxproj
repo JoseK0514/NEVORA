@@ -154,7 +154,7 @@
 			"productReference" = "000000000000000000000006";
 			"productType" = "com.apple.product-type.application";
 			"buildConfigurationList" = "00000000000000000000000C";
-			"buildPhases" = ("00000000000000000000000D", "00000000000000000000000F", "000000000000000000000010", "00000000000000000000002C");
+			"buildPhases" = ("00000000000000000000003E", "00000000000000000000000D", "00000000000000000000000F", "000000000000000000000010", "00000000000000000000002C");
 			"buildRules" = ();
 			"dependencies" = ("00000000000000000000002E", "00000000000000000000003D");
 			"fileSystemSynchronizedGroups" = ("000000000000000000000001", "00000000000000000000001F", "00000000000000000000002F");
@@ -623,6 +623,20 @@
 			"isa" = "PBXTargetDependency";
 			"target" = "00000000000000000000003A";
 			"targetProxy" = "00000000000000000000003C";
+		};
+		"00000000000000000000003E" = {
+			"isa" = "PBXShellScriptBuildPhase";
+			"alwaysOutOfDate" = 1;
+			"buildActionMask" = 2147483647;
+			"files" = ();
+			"inputFileListPaths" = ();
+			"inputPaths" = ();
+			"name" = "Check the Release backend";
+			"outputFileListPaths" = ();
+			"outputPaths" = ();
+			"runOnlyForDeploymentPostprocessing" = 0;
+			"shellPath" = "/bin/sh";
+			"shellScript" = "if [ \"$CONFIGURATION\" = \"Release\" ]; then\n  case \"$NEVORA_BACKEND_ORIGIN\" in\n    https://*) ;;\n    *) echo \"error: Set NEVORA_BACKEND_ORIGIN to the HTTPS backend this Release build uses (for example NEVORA_BACKEND_ORIGIN=https://<host>). It is empty or not HTTPS.\"; exit 1 ;;\n  esac\nfi\n";
 		};
 	};
 	"rootObject" = "00000000000000000000001C";

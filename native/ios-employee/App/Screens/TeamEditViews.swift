@@ -110,9 +110,22 @@ struct EditPersonSheet: View {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
                 field(.phone, "Mobile phone", text: $draft.phone, content: .telephoneNumber, keyboard: .phonePad)
-                VStack(alignment: .leading, spacing: 6) {
-                    field(.email, "Email (optional)", text: $draft.email, content: .emailAddress, keyboard: .emailAddress, caps: .never)
-                    Text("We send their sign-in invitation here.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                if person.isSelf {
+                    // Your own sign-in email changes on Profile, where NEVORA asks for your password first; this sheet
+                    // sends it back unchanged.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Email").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                        (draft.email.isEmpty ? Text("No email yet") : Text(verbatim: draft.email)).font(NV.Font.body).foregroundStyle(NV.Color.ink)
+                        Text("Change your sign-in email on Profile.").font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("editPerson.emailFixed")
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        field(.email, "Email (optional)", text: $draft.email, content: .emailAddress, keyboard: .emailAddress, caps: .never)
+                        Text("We send their sign-in invitation here.").font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    }
                 }
                 LocationChoice(locations: team.locations, selection: $draft.locationId,
                                error: fieldProblems.contains(.location) ? "Choose a location" : nil, identifier: "editPerson.location")
@@ -138,7 +151,7 @@ struct EditPersonSheet: View {
         .motion(Motion.arrive, value: problem.map { "\($0.text)" })
         .feedback(.refused, trigger: refusals)
         .discardGuard(dirty: draft != opened, busy: store.saving, asking: $discarding) { store.discardDraft(); dismiss() }
-        .onAppear { focus = focusEmail ? .email : nil }
+        .onAppear { focus = focusEmail && !person.isSelf ? .email : nil }
         .onChange(of: draft) { old, new in
             if old.firstName != new.firstName { fieldProblems.remove(.firstName) }
             if old.lastName != new.lastName { fieldProblems.remove(.lastName) }
@@ -157,8 +170,9 @@ struct EditPersonSheet: View {
                 .textInputAutocapitalization(caps)
                 .autocorrectionDisabled()
                 .focused($focus, equals: f)
-                .submitLabel(f == .email ? .done : .next)
-                .onSubmit { focus = f == .firstName ? .lastName : f == .lastName ? .phone : f == .phone ? .email : nil }
+                // Your own record has no email field here, so the phone is its last field.
+                .submitLabel(f == .email || (f == .phone && person.isSelf) ? .done : .next)
+                .onSubmit { focus = f == .firstName ? .lastName : f == .lastName ? .phone : f == .phone && !person.isSelf ? .email : nil }
                 .accessibilityLabel(Text(label))
                 .accessibilityIdentifier("editPerson.\(f.rawValue)")
         }

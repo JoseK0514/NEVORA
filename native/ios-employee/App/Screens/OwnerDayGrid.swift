@@ -39,7 +39,7 @@ struct OwnerDayGrid: View {
     @ScaledMetric(relativeTo: .caption2) private var axis: CGFloat = 64
 
     var body: some View {
-        let spans: [String: ShiftSpan] = Dictionary(uniqueKeysWithValues: shifts.map { ($0.id, span(of: $0)) })
+        let spans: [String: ShiftSpan] = Dictionary(shifts.map { ($0.id, span(of: $0)) }, uniquingKeysWith: { first, _ in first })
         let hours: ClosedRange<Int> = DayGrid.hours(for: Array(spans.values))
         let places: [String: DayGrid.Place] = DayGrid.places(shifts.map { ($0.id, ShiftSpan(startTime: $0.startTime, endTime: $0.endTime)) })
         let height: CGFloat = CGFloat(hours.upperBound - hours.lowerBound) * hour

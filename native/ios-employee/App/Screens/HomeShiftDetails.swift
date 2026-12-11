@@ -489,7 +489,17 @@ struct CenteredInlineOrStacked: Layout {
         if inline(all, width: proposal.width) {
             return CGSize(width: all.reduce(0) { $0 + $1.width } + spacing * CGFloat(all.count - 1), height: all.map(\.height).max() ?? 0)
         }
-        return CGSize(width: all.map(\.width).max() ?? 0, height: all.reduce(0) { $0 + $1.height } + lineGap * CGFloat(all.count - 1))
+        let lines = stacked(subviews, all, width: proposal.width)
+        return CGSize(width: lines.map(\.width).max() ?? 0, height: lines.reduce(0) { $0 + $1.height } + lineGap * CGFloat(lines.count - 1))
+    }
+
+    /// One above the other, each held to the width there is: a part longer than the line (Spanish "Política de
+    /// privacidad" at the largest sizes) wraps instead of pushing the whole page past the screen's edge.
+    private func stacked(_ subviews: Subviews, _ ideal: [CGSize], width: CGFloat?) -> [CGSize] {
+        zip(subviews, ideal).map { view, size in
+            guard let width, size.width > width else { return size }
+            return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        }
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -504,7 +514,7 @@ struct CenteredInlineOrStacked: Layout {
             }
         } else {
             var y = bounds.minY
-            for (view, size) in zip(subviews, all) {
+            for (view, size) in zip(subviews, stacked(subviews, all, width: bounds.width)) {
                 view.place(at: CGPoint(x: bounds.midX - size.width / 2, y: y), proposal: ProposedViewSize(size))
                 y += size.height + lineGap
             }

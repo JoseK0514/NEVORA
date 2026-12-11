@@ -73,6 +73,7 @@ public final class ChecklistsStore {
     public var timeZone: String { today.value?.timeZone ?? TimeZone.current.identifier }
 
     public func load() async {
+        moreFailed = nil
         today = .loading(previous: today.value)
         do {
             let page = try await app.client.todaysChecklists()
@@ -88,6 +89,31 @@ public final class ChecklistsStore {
             today = .failed(error, previous: error == .denied ? nil : today.value)
         } catch is CancellationError { today = .cancelled(previous: today.value) }
         catch { today = .failed(.unavailable, previous: today.value) }
+    }
+
+    /// More of today's checklists are on the server than the list holds.
+    public var hasMore: Bool { today.value?.nextTaskCursor != nil }
+    /// Show more is reading the next pages.
+    public private(set) var loadingMore = false
+    /// The last Show more failed; the list keeps what it had.
+    public private(set) var moreFailed: APIError?
+
+    /// Reads the next pages after the list's last cursor and adds them, keeping what is already there.
+    public func loadMore() async {
+        guard !loadingMore, let current = today.value, let cursor = current.nextTaskCursor else { return }
+        loadingMore = true
+        moreFailed = nil
+        defer { loadingMore = false }
+        do {
+            let next = try await app.client.todaysChecklists(after: cursor)
+            let added = next.tasks.filter { t in !current.tasks.contains { $0.id == t.id } }
+            today = .loaded(StaffTaskPage(tasks: current.tasks + added, templates: [], hasMore: next.nextTaskCursor != nil,
+                                          nextTaskCursor: next.nextTaskCursor, nextTemplateCursor: nil, authority: next.authority,
+                                          observedAt: next.observedAt, timeZone: next.timeZone))
+        } catch let error as APIError {
+            app.handle(error)
+            moreFailed = error
+        } catch { moreFailed = .unavailable }
     }
 
     /// What the box shows: the tap, until the server answers.
@@ -183,9 +209,11 @@ public final class OwnerChecklistsStore {
     public private(set) var writing: String?
     /// While a new checklist's days are being added: how many rounds so far.
     public private(set) var addingDays = 0
-    /// Repeated over an unknown answer, a new checklist keeps its IDs.
+    /// Repeated over an unknown answer, a new checklist keeps its IDs. Once made, it's kept until its days are added
+    /// too, so Create tapped again after the days failed adds the days instead of making a second checklist
+    /// (independent review, Dec 9, 2026).
+    private var draftOperation: (draft: ChecklistDraft, templateId: String, operation: UUID, made: (id: String, revision: Int)?)?
     private var revisionOperation: StaffTaskCommand?
-    private var draftOperation: (draft: ChecklistDraft, templateId: String, operation: UUID)?
     let app: AppModel
     var writer: StaffTaskWriter { StaffTaskWriter(app: app, owner: true) }
     /// A new operation ID per deliberate write. Tests give fixed ones.
@@ -253,22 +281,31 @@ public final class OwnerChecklistsStore {
         guard writing == nil, draft.problems.isEmpty else { return .failure(.invalid) }
         if context.value == nil { await loadContext() }
         guard let authority else { return .failure(context.error == .offline ? .offline : .unavailable) }
-        if draftOperation?.draft != draft { draftOperation = (draft, makeID().uuidString.lowercased(), makeID()) }
+        if draftOperation?.draft != draft { draftOperation = (draft, makeID().uuidString.lowercased(), makeID(), nil) }
         let ids = draftOperation!
         writing = ids.templateId
         defer { writing = nil; addingDays = 0 }
-        let command = StaffTaskCommand(operationId: ids.operation, authority: authority, action: .create(templateId: ids.templateId, draft: draft))
-        switch await writer.settle(command) {
-        case .success(let receipt):
-            draftOperation = nil
-            let added = await addDays(templateId: receipt.templateId, revision: receipt.revision, authority: authority)
-            await load()
-            return added
-        case .failure(let problem):
-            // A refusal or a change starts over with new IDs; an unconfirmed one keeps them for the next tap.
-            if problem != .unconfirmed && problem != .offline { draftOperation = nil }
-            return .failure(problem)
+        let made: (id: String, revision: Int)
+        if let earlier = ids.made {
+            // Made on an earlier tap whose days didn't all land: from the newest revision the list knows.
+            let known = day.value?.templates.first { $0.id == earlier.id }?.revision ?? earlier.revision
+            made = (earlier.id, max(known, earlier.revision))
+        } else {
+            let command = StaffTaskCommand(operationId: ids.operation, authority: authority, action: .create(templateId: ids.templateId, draft: draft))
+            switch await writer.settle(command) {
+            case .success(let receipt):
+                made = (receipt.templateId, receipt.revision)
+                draftOperation?.made = made
+            case .failure(let problem):
+                // A refusal or a change starts over with new IDs; an unconfirmed one keeps them for the next tap.
+                if problem != .unconfirmed && problem != .offline { draftOperation = nil }
+                return .failure(problem)
+            }
         }
+        let added = await addDays(templateId: made.id, revision: made.revision, authority: authority)
+        if case .success = added { draftOperation = nil }
+        await load()
+        return added
     }
 
     /// Adds the next days to checklists that repeat past what the server has added.

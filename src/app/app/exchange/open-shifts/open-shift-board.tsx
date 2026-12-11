@@ -1,5 +1,6 @@
 'use client';
 
+import { noOpenShifts } from "@/components/illustrations/art/no-open-shifts";
 import { useActionState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { weekStartFor } from '@/lib/date-utils';
@@ -164,7 +165,8 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           </form> : undefined} /></li>;
       })}</CorpRows>
     </CorpCard> : <CorpCard as="div">
-      <BState kind="empty" title={t.noneToClaim} />
+      {/* The drawing only when the whole screen is empty: never under the reserved list or a result (review, Dec 9). */}
+      <BState kind="empty" art={reserved.length || state.result ? undefined : noOpenShifts} title={t.noneToClaim} />
     </CorpCard>}
   </>;
 }

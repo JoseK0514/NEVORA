@@ -223,7 +223,7 @@ final class PushUITests: XCTestCase {
         sleep(2)
         XCTAssertFalse(el(app, "push.prompt").exists)
         tab(app, ["More"])
-        XCTAssertTrue(el(app, "more.signOut").waitForExistence(timeout: 10))
+        XCTAssertTrue(el(app, "more.profile").waitForExistence(timeout: 10))
         XCTAssertFalse(el(app, "more.notifications").exists)
     }
 

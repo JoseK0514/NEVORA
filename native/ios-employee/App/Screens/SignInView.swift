@@ -24,6 +24,7 @@ struct SignInView: View {
     @AccessibilityFocusState private var messageFocused: Bool
     @State private var refusals = 0
     @State private var forgot = false
+    @State private var openedReset: PasswordResetLink?
     @State private var idHelp = false
     @State private var settingUp = false
     /// The invitation link that opened the app, handed to the setup sheet.
@@ -115,17 +116,25 @@ struct SignInView: View {
                 messageFocused = true
             }
         }
-        .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
-        .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
-        .sheet(isPresented: $settingUp, onDismiss: { workplace = app.client.workplace; invited = nil }) { SetUpAccountView(invitation: invited) }
-        // Tapping the setup email's link opens setup at the password step: no copy and paste (usability P1).
-        .onChange(of: inbox.invitation, initial: true) { _, invitation in
-            guard let invitation else { return }
-            inbox.invitation = nil
-            invited = invitation
-            settingUp = true
-        }
-        .sheet(item: $replacing) { replacement in
+        .sheet(isPresented: $forgot, onDismiss: {
+            openedReset = nil
+            if workplace != app.client.workplace {
+                employeeId = ""
+                password = ""
+                changingWorkplace = false
+                pickUpSignup()
+            }
+            routeAccountLink()
+        }) { ForgotPasswordView(employeeId: employeeId, openedReset: openedReset) }
+        .sheet(isPresented: $idHelp, onDismiss: routeAccountLink) { EmployeeIDHelpView() }
+        .sheet(isPresented: $settingUp, onDismiss: {
+            workplace = app.client.workplace
+            invited = nil
+            routeAccountLink()
+        }) { SetUpAccountView(invitation: invited) }
+        .onChange(of: inbox.account, initial: true) { _, _ in routeAccountLink() }
+        .onChange(of: working) { _, busy in if !busy { routeAccountLink() } }
+        .sheet(item: $replacing, onDismiss: routeAccountLink) { replacement in
             ReplacePasswordView(employeeId: replacement.employeeId, code: replacement.code) { signedIn in
                 password = ""
                 if !signedIn {
@@ -134,8 +143,35 @@ struct SignInView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
+        .fullScreenCover(isPresented: $trial, onDismiss: {
+            pickUpSignup()
+            routeAccountLink()
+        }) { SignupView() }
         .onAppear(perform: pickUpSignup)
+    }
+
+    private func routeAccountLink() {
+        guard let link = inbox.account, !working, !trial, !settingUp, !idHelp, replacing == nil, reading == nil else { return }
+        if forgot {
+            if case .resetPassword(let reset) = link {
+                inbox.account = nil
+                openedReset = reset
+            }
+            return
+        }
+        switch link {
+        case .invitation(let invitation):
+            inbox.account = nil
+            invited = invitation
+            settingUp = true
+        case .verifySignup:
+            // The cover consumes the link itself, including when it was already open.
+            trial = true
+        case .resetPassword(let reset):
+            inbox.account = nil
+            openedReset = reset
+            forgot = true
+        }
     }
 
     /// The chosen workplace, and after a signup whose sign-in didn't finish, the new Owner's ID.
@@ -219,6 +255,8 @@ struct SignInView: View {
                     .accessibilityHint(fieldError == .id ? Text("Enter your Employee ID") : Text(verbatim: ""))
                     .accessibilityIdentifier("signIn.employeeId")
             }
+            // Help sits with the field it's about, on the right like Forgot password (Jose, Dec 9, 2026).
+            fieldLink("Forgot ID?", id: "signIn.idHelp") { idHelp = true }
             FieldBox(label: "Password", error: fieldError == .password ? "Enter your password" : nil) {
                 HStack(spacing: 8) {
                     Group {
@@ -240,6 +278,7 @@ struct SignInView: View {
                     .accessibilityLabel(showPassword ? Text("Hide password") : Text("Show password"))
                 }
             }
+            fieldLink("Forgot password?", id: "signIn.forgot") { forgot = true }
             RememberSwitch(isOn: $remember)
                 .onChange(of: remember) { _, on in app.setRemembersSignIn(on) }
             Button(action: submit) {
@@ -255,15 +294,14 @@ struct SignInView: View {
 
     /// Ways in for people who can't sign in yet, then the Owner's separate trial, then Help and the policies, all
     /// readable before signing in.
+    /// Forgot ID and Forgot password sit with their fields; under the button, setting up an invited account, then the
+    /// Owner's separate trial, then Help and the policies, all readable before signing in.
     private var links: some View {
         VStack(spacing: 4) {
-            wayIn("Forgot password?", id: "signIn.forgot") { forgot = true }
-            wayIn("Need your Employee ID?", id: "signIn.idHelp") { idHelp = true }
-            wayIn("Got an invitation? Set up your account", id: "signIn.setUp") { settingUp = true }
+            wayIn("Set up your account", id: "signIn.setUp") { settingUp = true }
             if app.client.usesWorkplaces {
-                wayIn(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "New to NEVORA? Start a free trial",
+                wayIn(signup.isUnderway && signup.progress.step != .signIn ? "Continue setting up your company" : "Start a free trial",
                       id: "signIn.trial") { trial = true }
-                    .padding(.top, 8)
             }
             footer.padding(.top, 12)
         }
@@ -275,8 +313,22 @@ struct SignInView: View {
         Button(action: action) {
             Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    /// A small link under a field, on its right edge. Its touch area is a full 44 pt high and starts right at the
+    /// field's bottom edge (never over it), so the words sit close to the field they help with.
+    private func fieldLink(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: NV.target).contentShape(Rectangle())
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.top, -16).padding(.bottom, -6)
         .accessibilityIdentifier(id)
     }
 
@@ -292,7 +344,7 @@ struct SignInView: View {
                 }
             }
         }
-        .sheet(item: $reading) { LegalSheet(slug: $0) }
+        .sheet(item: $reading, onDismiss: routeAccountLink) { LegalSheet(slug: $0) }
     }
 
     @ViewBuilder private func footerLinks(separated: Bool) -> some View {
@@ -345,7 +397,7 @@ struct SignInView: View {
             case .invalid: show(Message(text: "Employee ID or password is incorrect.", tone: .stop))
             case .busy: show(Message(text: "Too many attempts", detail: "Try again in 15 minutes, or reset your password.", tone: .wait, webPath: "/forgot-access", webLabel: "Reset password"))
             case .deleting: show(Message(text: "This account is being deleted", detail: "It can’t sign in. For help, email support@thevelani.com with your reference.", tone: .stop))
-            case .workspaceClosed: show(Message(text: "This company closed its NEVORA account", detail: "You can’t sign in. Talk to your employer about your schedule, hours and pay.", tone: .stop))
+            case .workspaceClosed: show(Message(text: "This company closed its NEVORA account", detail: "Signing in to it is no longer possible. If you work there, ask your employer about your schedule, hours and pay.", tone: .stop)) // Read by Owners too (Codex Build 9 verification, Dec 10, 2026).
             case .passwordSetupRequired(let code?):
                 replacing = Replacement(employeeId: employeeId.trimmingCharacters(in: .whitespaces), code: code)
             case .passwordSetupRequired(nil):
@@ -396,7 +448,7 @@ struct MessageBanner: View {
     let message: SignInView.Message
     var open: (String) -> Void
     var body: some View {
-        let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info: .info }
+        let tone: Tone = switch message.tone { case .stop: .problem; case .wait: .warning; case .done: .success; case .info, .off: .info }
         VStack(alignment: .leading, spacing: 4) {
             Note(tone: tone, glyph: message.tone == .wait && message.webPath == nil && message.detail == nil ? "lock" : nil,
                  title: Text(message.text), detail: message.detail.map { Text($0) })
@@ -456,6 +508,11 @@ struct FieldBox<Content: View>: View {
                 .foregroundStyle(NV.Color.ink)
                 .padding(.leading, 14).padding(.trailing, 4)
                 .frame(minHeight: NV.touch)
+                // The field's own frame is one line of text (about 20 pt); a tap anywhere in the 48 pt box focuses it
+                // (independent review audit, Dec 9, 2026). A button inside, such as Show password, keeps its own tap.
+                // Once focused, the box's tap is off, so the field keeps its own press for the Paste menu and the cursor.
+                .contentShape(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+                .gesture(TapGesture().onEnded { focused = true }, including: focused ? .subviews : .all)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                 // Red for a problem, teal while typing (defect E-34), else the quiet edge.
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)

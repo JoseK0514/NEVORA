@@ -17,10 +17,15 @@ struct TeamView: View {
     /// Raised by Home's first-step card: the add form opens once the roster is here.
     var addRequests = 0
     @State private var adding = false
+    /// Add several at once, opened from the Add person sheet once it has closed.
+    @State private var addingSeveral = false
+    @State private var switchingToSeveral = false
+    @State private var addedSeveral: Int?
     @State private var handledAdds = 0
     @State private var newPerson: String?
     @State private var query = ""
     @State private var filter: TeamFilter = .all
+    @Environment(\.profileAvatar) private var avatar
 
     var body: some View {
         HeroScreen(refresh: { await store.load() }) {
@@ -29,6 +34,7 @@ struct TeamView: View {
                 Spacer(minLength: 12)
                 HelpButton(topic: "team")
                 if let team = store.team.value, !team.locations.isEmpty { TeamAddButton { adding = true } }
+                if let avatar { ProfileAvatarButton(avatar: avatar) }
             }
             .frame(minHeight: 48)
             HeroTitle(title: Text("Team"), sub: subtitle, subID: "team.summary", reserveSub: true).padding(.top, 10)
@@ -41,7 +47,15 @@ struct TeamView: View {
                     StaleNote(error: error, stale: Text("Team didn’t refresh.")) { await store.load() }
                 }
                 if team.locations.isEmpty {
-                    Notice(tone: .warning, text: Text("Your company has no active location, so no one can be added yet."))
+                    NoLocationNote(text: Text("Your company has no open location, so no one can be added yet."), tone: .warning,
+                                   identifier: "team.addLocation") { await store.load() }
+                }
+                if let addedSeveral {
+                    Notice(tone: .success, text: addedSeveral == 1 ? Text("Added 1 person. Open them to send their invitation.")
+                           : Text("Added \(addedSeveral) people. Open each one to send their invitation."))
+                        // On a card: the top of Team's content sits on the dark band, where the bare note was unreadable.
+                        .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).card(padding: 0)
+                        .dropIn().accessibilityIdentifier("team.addedSeveral")
                 }
                 roster(team)
             } else if let error = store.team.error {
@@ -54,9 +68,23 @@ struct TeamView: View {
             if store.team.value == nil { await store.load() }
             if addRequests > handledAdds, store.team.value?.locations.isEmpty == false { handledAdds = addRequests; adding = true }
         }
-        .sheet(isPresented: $adding, onDismiss: { store.discardDraft() }) {
-            if let team = store.team.value { AddPersonSheet(store: store, team: team) { newPerson = $0 } }
+        .sheet(isPresented: $adding, onDismiss: {
+            store.discardDraft()
+            if switchingToSeveral { switchingToSeveral = false; addingSeveral = true }
+        }) {
+            if let team = store.team.value {
+                AddPersonSheet(store: store, team: team, added: { newPerson = $0 }, several: { addedSeveral = nil; switchingToSeveral = true; adding = false })
+            }
         }
+        .sheet(isPresented: $addingSeveral) {
+            if let team = store.team.value {
+                RosterSheet(team: team) { count in
+                    withMotion(Motion.arrive) { addedSeveral = count }
+                    Task { await store.load() }
+                }
+            }
+        }
+        .feedback(.done, trigger: addedSeveral) { _, now in now != nil }
         .navigationDestination(item: $newPerson) { PersonView(store: store, id: $0) }
         .navigationDestination(for: TeamRoute.self) { route in
             switch route {
@@ -93,6 +121,8 @@ struct TeamView: View {
             .accessibilityIdentifier("team.people")
             .arrive(2)
             .transition(.inPlace)
+            // People no longer active still show, as the subtitle counts them (independent review, Dec 9, 2026).
+            if !former.isEmpty { formerCard(former) }
         } else if active.isEmpty && former.isEmpty {
             StatePanel(tone: .info, title: noMatch)
                 .arrive(2)
@@ -109,18 +139,20 @@ struct TeamView: View {
                 .arrive(2)
                 .transition(.inPlace)
             }
-            if !former.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    CardHeader(title: Text("No longer active"))
-                    rows(former)
-                }
-                .card(padding: 0)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("team.former")
-                .arrive(3)
-                .transition(.inPlace)
-            }
+            if !former.isEmpty { formerCard(former) }
         }
+    }
+
+    private func formerCard(_ former: [TeamMember]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: Text("No longer active"))
+            rows(former)
+        }
+        .card(padding: 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("team.former")
+        .arrive(3)
+        .transition(.inPlace)
     }
 
     private var noMatch: Text {
@@ -148,24 +180,14 @@ struct TeamView: View {
 /// Search by name, Employee ID or location, on a white field that sits with the cards.
 struct TeamAddButton: View {
     let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: action) {
-            // A glass capsule with its words; at accessibility sizes the plus alone, in a 44 pt circle, so the wordmark keeps its room.
-            if typeSize.isAccessibilitySize {
-                Icon("plus", size: 18).foregroundStyle(.white)
-                    .frame(width: NV.target, height: NV.target).heroGlass(Circle())
-            } else {
-                HStack(spacing: 6) {
-                    Icon("plus", size: 15)
-                    Text("Add person").font(NV.Font.inter(14, .semibold, relativeTo: .subheadline)).lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.leading, 12).padding(.trailing, 14)
-                .frame(minHeight: 36)
-                .heroGlass(NV.smallButtonShape)
-                .frame(minHeight: NV.target).contentShape(Rectangle())
-            }
+            // The plus alone at every text size, in a 36 pt glass circle on a 44 pt target like Help and the initials.
+            // With the initials on Team's bar (Dec 10, 2026) the words "Add person" no longer fit beside the wordmark
+            // and Help, and squeezed text clipped. VoiceOver and Voice Control still say "Add person".
+            Icon("plus", size: 18).foregroundStyle(.white)
+                .frame(width: 36, height: 36).heroGlass(Circle())
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(Text("Add person"))
@@ -269,18 +291,22 @@ struct Initials: View {
     let first: String
     let last: String
     var muted = false
-    /// The circle grows with the text size, up to a limit that keeps the row's name readable beside it; past that the
-    /// letters shrink to fit rather than truncating to "…".
+    /// The circle grows with the text size, as the letters do, never past what the two letters need, so the row's name
+    /// keeps its width (rows put the circle above the name at accessibility sizes). The letters never shrink to fit
+    /// (independent review, Dec 9, 2026).
     /// The person page's header uses the large circle.
     var large = false
     @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
     @ScaledMetric(relativeTo: .title2) private var largeSide: CGFloat = 48
+    /// The letters' point size at this text size: the widest two capitals in Inter semibold ("MW") take about 1.9 times it.
+    @ScaledMetric(relativeTo: .subheadline) private var letters: CGFloat = 14
+    @ScaledMetric(relativeTo: .title2) private var largeLetters: CGFloat = 18
     var body: some View {
-        let diameter = large ? min(largeSide, 80) : min(side, 64)
+        let diameter = large ? max(min(largeSide, 80), largeLetters * 1.9 + 16) : max(min(side, 64), letters * 1.9 + 16)
         Text(verbatim: "\(first.prefix(1))\(last.prefix(1))".uppercased())
             .font(large ? NV.Font.inter(18, .semibold, relativeTo: .title2) : NV.Font.inter(14, .semibold, relativeTo: .subheadline))
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .fixedSize()
             .padding(4)
             // Teal words on the tinted circle: about 5.3:1 in light, 7:1 in dark.
             .foregroundStyle(muted ? NV.Color.greyOnFill : NV.Color.teal)
@@ -309,6 +335,8 @@ struct AddPersonSheet: View {
     let store: TeamStore
     let team: Team
     let added: (String) -> Void
+    /// Switches to adding several at once; nil hides the link.
+    var several: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewPerson()
     @State private var opened: NewPerson?
@@ -322,6 +350,16 @@ struct AddPersonSheet: View {
 
     var body: some View {
         SheetScaffold(title: Text("Add a person"), close: { if dirty { discarding = true } else { dismiss() } }) {
+            if let several {
+                Button { several() } label: {
+                    HStack(spacing: 8) { Icon("team", size: 16); Text("Add several at once, from Contacts or a list").fixedSize(horizontal: false, vertical: true) }
+                        .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                        .frame(maxWidth: .infinity, minHeight: NV.target, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .disabled(store.adding)
+                .accessibilityIdentifier("addPerson.several")
+            }
             VStack(alignment: .leading, spacing: 16) {
                 field(.firstName, "First name", text: $draft.firstName, content: .givenName, caps: .words)
                 field(.lastName, "Last name", text: $draft.lastName, content: .familyName, caps: .words)
@@ -484,6 +522,7 @@ struct PersonView: View {
     /// Invite by QR code (docs/native/phase-4-plan.md, decision 11).
     @State private var showingCode = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppModel.self) private var app
 
     /// The edit sheet, opened from the toolbar or from "Add their email".
     struct EditTarget: Identifiable { let id = UUID(); let focusEmail: Bool }
@@ -497,7 +536,10 @@ struct PersonView: View {
                     if let error = read.error {
                         StaleNote(error: error, stale: Text("This didn’t refresh.")) { await store.loadPerson(id) }
                     }
-                    if savedNote { Notice(tone: .success, text: Text("Their details are saved.")).dropIn() }
+                    if savedNote {
+                        // Your own page (opened from Profile) speaks to you.
+                        Notice(tone: .success, text: detail.person.isSelf ? Text("Your details are saved.") : Text("Their details are saved.")).dropIn()
+                    }
                     invitation(detail).arrive(1)
                     details(detail.person).arrive(2)
                     if !detail.person.isSelf && detail.person.role != .owner { PersonHelpCard(person: detail.person).arrive(3) }
@@ -533,7 +575,11 @@ struct PersonView: View {
             if let person = store.person(id).value?.person, let team = store.team.value {
                 EditPersonSheet(store: store, person: person, team: team, focusEmail: target.focusEmail) {
                     withMotion(Motion.arrive) { savedNote = true }
-                    UIAccessibility.post(notification: .announcement, argument: String(localized: "Their details are saved."))
+                    UIAccessibility.post(notification: .announcement,
+                                         argument: person.isSelf ? String(localized: "Your details are saved.") : String(localized: "Their details are saved."))
+                    // Your own name shows on More, Home and Profile, which read it from the account: read it again,
+                    // however you got here (Profile's Name row or the Team tab).
+                    if person.isSelf { Task { await app.confirm() } }
                 }
             }
         }
@@ -600,7 +646,7 @@ struct PersonView: View {
                                   detail: Text("They sign in with Employee ID \(detail.person.id)."))
                     case .noEmail?:
                         InsetNote(icon: "mail", title: Text("No email on file"), detail: Text("An invitation goes to their email, so they need one first."))
-                        if detail.person.canEdit && store.team.value != nil {
+                        if detail.person.canEdit && !detail.person.isSelf && store.team.value != nil {
                             Button { editing = EditTarget(focusEmail: true) } label: { Text("Add their email") }
                                 .buttonStyle(SecondaryButtonStyle())
                                 .padding(.horizontal, NV.Space.inset).padding(.top, 4)

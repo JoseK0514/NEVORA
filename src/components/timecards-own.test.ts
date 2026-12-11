@@ -14,4 +14,7 @@ describe('who approves the viewer’s own timecard (MG-004)', () => {
   it('describes independent approval for an Owner', () => {
     expect(ownApprover(true, ['Jose Natal']).card).toBe('Another authorized reviewer approves your timecard.');
   });
+  it('names the finalize step once an Owner approves their own timecard (Dec 8, 2026)', () => {
+    expect(ownApprover(true, ['Jose Natal'], undefined, true)).toEqual({row: 'Another authorized reviewer finalizes this one', card: 'You approved your timecard. Another authorized reviewer finalizes it.'});
+  });
 });

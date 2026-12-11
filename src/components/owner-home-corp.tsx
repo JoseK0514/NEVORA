@@ -1,5 +1,4 @@
 "use client";
-import { firstReleaseEnabled } from "@/lib/first-release";
 import type { HomePayrollStatus } from '@/lib/payroll/backlog-read';
 import "./owner-home-corp.css";
 import { isStaffingRepair } from "@/lib/time-off-staffing/present";
@@ -77,7 +76,7 @@ export function OwnerHomeCorp(props: OwnerHomeCorpProps) {
       timecards={props.timecards} timecardsReady={props.timecardsReady ?? props.value !== null} businessDay={props.businessDay} nextPay={props.nextPay} payrollStatus={props.payrollStatus} setup={props.setup} setupCard={props.setupCard} billing={props.billing}
       dateLabel={props.dateLabel} summary={props.summary} week={props.week} greeting={props.greeting} onRetry={props.onRetryActions} />
     <CorpTitle title={props.greeting} sub={<>{props.dateLabel}<span role="status" className="c-sr">{props.summary}</span></>} />
-    {firstReleaseEnabled() ? null : <TodayCard {...props} />}
+    <TodayCard {...props} />
     <PaydayCard nextPay={props.nextPay} payrollStatus={props.payrollStatus} timecards={props.timecards} ready={props.timecardsReady ?? props.value !== null} connection={props.connection} businessDay={props.businessDay} />
     <ThingsToDo {...props} />
   </CorpPage>;

@@ -1,7 +1,7 @@
 # Owner round, December 8–9, 2026: hand-over
 
 Branch: `claude/owner-app` in `.claude/worktrees/owner-app`. It is local only: not pushed, not merged.
-Status: merged with `claude/ios-phase1` (Jose approved, Dec 9) and fully green on the combined code: all 64 Owner UI tests and all 336 Kit tests pass. Nothing is pushed.
+Status: merged with `claude/ios-phase1` (Jose approved, Dec 9) and fully green on the combined code: all 64 Owner UI tests and all 336 Kit tests pass. Nothing is pushed. Dec 9–10: the independent review's 15 items and nits are fixed on top of dd294b635 (see "Independent review fixes"); 56 of 64 passed in the full run on the final code, and the other 8 are explained there (time of day, weekday, a stuck Simulator), 4 of them passing on rerun.
 
 Jose's instructions, Dec 8 at night:
 - "lets just do option B for now from the home v2"
@@ -111,6 +111,13 @@ test audited, no watchdog, no password leaks. Tests 7 and 18 passed.
   `.cancelled(previous:)` fix on `claude/ios-phase1` would keep the previous state, so the test would still not see
   "Checklists aren't ready yet": why the refresh is cancelled on that screen needs a look on the merged code.
 
+**Run on the shared sheet's keyboard fix (1f8ebfbe5), Dec 9:** the main session's `KeepFocusedFieldVisible` in
+`SheetScaffold` scrolls the field being typed in above the keyboard and the pinned bar, on every sheet. 63 of 64 in one
+run, every test audited, no watchdog, no password leaks. Phase3UITests/testOwnerBannerApproveAndReview didn't see the
+Springboard notification banner within 20 s (no sheet involved) and passed alone. On the sheets with typing (Decline
+note in English and Spanish at the largest size, Add clock-out, Fix time, the Checklist editor), the field stays in
+view above the keyboard, and sheets that don't need to scroll stay put: no jumping or unexpected scrolling.
+
 **Run on the main session's recheck fixes (ef9c8f118), Dec 9:** 62 of 64 in one run. OwnerScheduleUITests/test2 hit
 the 900 s watchdog while a third Simulator (Codex's first-flow QA) loaded the Mac to 230; Phase2OwnerUITests/test9's
 audit counted the system keyboard's three empty suggestion slots on Add clock-out, now that its pinned Save stays on
@@ -180,8 +187,52 @@ What the 13 failures were, and the fix:
 Screenshots and audits for each run: `/private/tmp/claude-501/s/241585147907/scratchpad/ow/runs/<run>-<Suite>-<test>.att/`
 (scratch space on this Mac, not in the repo).
 
+## Independent review fixes (Dec 9–10, 2026)
+
+Branch fast-forwarded to dd294b635, then fixed every review item; none rejected. Before/after pictures for #1, #7 and
+#9: `~/nevora-owner-app-scratch-2026-12-09/review-shots/` (fictional data; no codes, PINs or passwords).
+
+Commits, in order:
+- 4aa2bd7cb (#1) Owner Home stays inside the screen at the largest text: two faces and "+2", nothing past the edge.
+- b94bc8383 (#4, #14) Clocker break punches named by the server's codes.
+- 993b8a53e (#5, #12) People no longer active show on a small team; Team initials keep their size (no shrink-to-fit).
+- 529d0a2bf (#13) The company's time zone for Open shifts' today and the plan's dates.
+- 2c0bed6a7 (#8, nits) Spanish wording: Buscar reemplazo, No puedo trabajar, For example.
+- c85f6a63c (#6, #9, #10, #11) Owner sheets keep typed text and stay whole at the largest text; balance history breaks
+  between words, the amount below.
+- 9172f061f (#7) The Paste control grows with text size and shows "Pegar" with its icon.
+- 08b7ae4c9 (#15) Checklist form errors announced; Home refreshes however Clocker setup ends; load states on the time fix form.
+- c2a1aad28 (#3) Create again after a checklist's days failed adds the days only.
+- 75dd07d94 Multi-line fields take their wrapping hint as the VoiceOver name (the decline note had none).
+- 88a9c9cc2 A tap anywhere in a sign-in field's 48 pt box focuses it; once focused, the field keeps its own press for Paste.
+- 09e9c9b1f (#2) One audit triage helper; CloseCompany, OwnerRequests, Plan and TeamAccessibility assert their audits.
+- f1c5b7716 Test readings the full run showed to be misreads (keyboard suggestion bar, History chips, Next starts
+  at, Team search during the audit's own scroll, the tab bar's soft edge at 40 pt).
+
+Runs on Simulator 7A4BED69, one test at a time, fictional stand-ins, 0 leaks in every run:
+- **Full run f1 (Dec 9, evening):** 55 of 64. Fixed in the tests or explained below; reruns passed.
+- **Full run f2 (Dec 10, 00:00–02:00, final app code):** 56 of 64. The 8:
+  - Phase 2 test18 and test19: the checklist stand-in sets due times for daytime, so after midnight one reads as late
+    and the expected count is off. The before build (dd294b635) fails them the same way. Run them in the day.
+  - Owner Home test2 and test4: from Thursday, Home lists "Build next week" under For you today, so "All caught up"
+    doesn't show. The before build fails test4 the same way (rerun gb). The tests assume Monday to Wednesday.
+  - Owner Schedule test5, Phase 4 invite code test3, Team test2, Phase 4 Schedule test1: after a Simulator restart and the
+    test fixes above, all four passed (rerun ga). Invite code test3's audit timeout (code -56) was the stuck Simulator:
+    it passed on the before build and the final build in the same session.
+- **Stuck Simulator:** a tap stops focusing the password field and the Paste menu never comes. `xcrun simctl shutdown`
+  then `boot` clears it.
+
+Open readings, listed apart, not counted: Team's "People who aren't active can't get an invitation." and Plan's Terms of
+Use and Privacy Policy links, from the full audit only, never on the contrast-only recheck.
+
 ## Not done or not verified
 
+- **From the review round:**
+  - Employee suites still use `!screen.contains(frame)` in their audits, and Employee multi-line fields could use
+    `wrappingHint`. Not changed here.
+  - The sign-in field tap (88a9c9cc2) is shared with Employee sign-in; the Employee SignIn suites were not run.
+  - Owner Home test2 and test4 need a fixed weekday or must accept "Build next week" from Thursday. Whether a brand-new
+    company should see "Build next week" beside its own setup step is a product call.
 - **Not run:**
   - The Employee suites. This round changed only Owner screens, with no shared kit changes.
   - A real backend: every run used fictional local stand-ins.
@@ -199,7 +250,7 @@ Screenshots and audits for each run: `/private/tmp/claude-501/s/241585147907/scr
   - An endpoint to edit a checklist.
 - **Open design points:**
   - Cover requests on Home ("Decide it in Requests") still have no link.
-  - Team initials keep their shrink-to-fit. They're decorative and hidden from VoiceOver.
+  - Team initials no longer shrink to fit; the circle grows with the letters (review #5).
   - The week card's darker well departs from the hero glass on purpose, for contrast; Jose may want to see it.
 - **Phase 3, Employee links (Employee More):** in the final run its audit flagged the "Help and support" heading for
   contrast. The heading is black on white, and the flagged position was 20 pt below where it showed, so the audit read the

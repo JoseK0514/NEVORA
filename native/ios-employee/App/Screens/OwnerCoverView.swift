@@ -166,7 +166,7 @@ struct OwnerCoverView: View {
     private func offer(_ ids: [String], cover: OwnerCover, store: CoverStore) async {
         problem = nil
         result = nil
-        let names = Dictionary(uniqueKeysWithValues: cover.people.map { ($0.employeeId, $0.name) })
+        let names = Dictionary(cover.people.map { ($0.employeeId, $0.name) }, uniquingKeysWith: { first, _ in first })
         switch await store.offer(ids) {
         case .success(.offered(let offered, let skipped)):
             sent += 1

@@ -40,6 +40,7 @@ import {readHomePayrollStatus,readNextPay} from './my-pay/next-pay';
 import {employeeViewAuthority} from '@/lib/employee-view-authority.server';
 import {payrollFeatureEnabled} from '@/lib/payroll/service';
 import {retiredViewDestination} from '@/lib/retired-views';
+import {readShiftCoworkers, type ShiftCoworkersRead} from '@/lib/data/employee-shift-coworkers.server';
 
 const DASHBOARD_VIEWS: ManagerDashboardView[] = [
   "overview",
@@ -100,7 +101,13 @@ export default async function DashboardPage({
     const presentation=await currentPresentation();
     const teamMessage=session.role==='LEAD'&&presentation.modules.updates;
     // Direction B: hours worked this week (the Time tab's own read) and the next payday (pay schedule), Employees and Leads.
-    const b=session.role==='EMPLOYEE'||session.role==='LEAD'?{lead:session.role==='LEAD',hoursAuthority:employeeViewAuthority(proof,'hours'),payday:nativePayroll&&payrollFeatureEnabled()&&presentation.modules.payStatements?(await readNextPay(workspace.timeZone).catch(()=>null))?.payday??null:null,shortcuts:[...(presentation.modules.timeOff?['timeOff'as const]:[]),...(presentation.modules.marketplace?['callout'as const,'swap'as const]:[]),'fixTime'as const]}:undefined;
+    // Web catch-up, gap 1 (Dec 9, 2026): "Working with you" on Home's shift card, streamed so it never slows Home. The
+    // iPhone's coworkers read (the person's own published shift only), started here for today's shifts and the next one;
+    // not awaited, and a failure reads as unavailable inside the card.
+    const ownShifts=(week?[...week.shifts,...(week.next?.shifts??[])]:[]).filter((shift):shift is typeof shift&{id:string}=>Boolean(shift.id));
+    const coworkerShifts=[...ownShifts.filter(shift=>shift.date===currentDate),...ownShifts.filter(shift=>shift.date>currentDate).slice(0,1)].slice(0,4);
+    const coworkers:Record<string,Promise<ShiftCoworkersRead>>=Object.fromEntries(coworkerShifts.map(shift=>[shift.id,readShiftCoworkers(proof,shift.id).catch(():ShiftCoworkersRead=>({state:'unavailable'}))]));
+    const b=session.role==='EMPLOYEE'||session.role==='LEAD'?{coworkers,lead:session.role==='LEAD',hoursAuthority:employeeViewAuthority(proof,'hours'),payday:nativePayroll&&payrollFeatureEnabled()&&presentation.modules.payStatements?(await readNextPay(workspace.timeZone).catch(()=>null))?.payday??null:null,shortcuts:[...(presentation.modules.timeOff?['timeOff'as const]:[]),...(presentation.modules.marketplace?['callout'as const,'swap'as const]:[]),'fixTime'as const]}:undefined;
     return <EmployeeDashboard b={b} intro={mobileAccessEnabled()?<MobileOnboardingGuide employeeId={session.id} lang={lang} timeOffEnabled={presentation.modules.timeOff}/>:null} authority={homeAuthority(proof)} timeAuthority={correctionAuthority(proof)} displayName={session.firstName} timeZone={workspace.timeZone} workspaceName={workspace.name} week={week} teamMessage={teamMessage} corporate={session.role==='EMPLOYEE'||session.role==='LEAD'}/>;
   }
 

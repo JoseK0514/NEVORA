@@ -116,7 +116,7 @@ struct TeamAvailabilityView: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Still owe availability"), stacksTrailing: true) { CountPill(count: week.missing.count) }
             ForEach(Array(week.missing.enumerated()), id: \.element.id) { index, person in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 CardRow(leading: { initials(person.name) }, title: Text(verbatim: person.name), stacksTrailing: true, trailing: {
                     StatusChip(text: person.state == .locked ? "Locked" : "Not sent", tone: person.state == .locked ? .stop : .wait)
                 })
@@ -137,7 +137,7 @@ struct TeamAvailabilityView: View {
                 InsetNote(icon: "availability", title: Text("No one has sent availability for this week yet."))
             }
             ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 CardRow(leading: { initials(person.name) }, title: Text(verbatim: person.name),
                         detail: Text(verbatim: AvailabilityText.windows(person)), trailing: { EmptyView() })
                     .accessibilityElement(children: .combine)

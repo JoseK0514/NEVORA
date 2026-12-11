@@ -112,8 +112,8 @@ final class OwnerScheduleUITests: XCTestCase {
         try app.performAccessibilityAudit { @Sendable issue in
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
-            if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || !screen.contains(frame) {
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < 80 || frame.minY < screen.minY || frame.maxY > screen.maxY {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -252,6 +252,10 @@ final class OwnerScheduleUITests: XCTestCase {
         el(app, "owner.schedule.editor.location").tap(); pick(app, "Calle Lo")
         el(app, "owner.schedule.editor.date").tap(); pick(app, "Tuesday")
         XCTAssertTrue(el(app, "owner.schedule.editor.clear").waitForExistence(timeout: 10), "No conflicts")
+        // Starts and Ends on rows of their own, both times at the same right edge (Jose, Dec 10, 2026).
+        let starts = el(app, "owner.schedule.editor.start"), ends = el(app, "owner.schedule.editor.end")
+        XCTAssertGreaterThan(ends.frame.minY, starts.frame.maxY - 1, "Ends sits under Starts")
+        XCTAssertEqual(ends.frame.maxX, starts.frame.maxX, accuracy: 1, "Both times end at the same edge")
         snapshot("schedule-05-editor-clear")
         try audit(app, "Editor, checks clear", into: found)
         saveEditor(app)

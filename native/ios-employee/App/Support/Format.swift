@@ -86,13 +86,14 @@ enum Format {
         return f.string(from: start, to: end)
     }
 
-    /// "Monday, Dec 8" / "lunes, 8 dic".
-    static func longDay(_ iso: String) -> String {
+    /// "Monday, Dec 8" / "Lunes, 8 dic". Inside a sentence ("Día de pago: martes, 20 nov") Spanish keeps the weekday
+    /// lowercase, so pass `midSentence`.
+    static func longDay(_ iso: String, midSentence: Bool = false) -> String {
         guard let date = CalendarMath.date(iso) else { return iso }
         var f = Date.FormatStyle(locale: locale).weekday(.wide).month(.abbreviated).day()
         f.timeZone = utc
         let text = date.formatted(f)
-        return text.prefix(1).uppercased(with: locale) + text.dropFirst()
+        return midSentence ? text : text.prefix(1).uppercased(with: locale) + text.dropFirst()
     }
 
     /// "Dec 20 – 22", "Dec 30 – Jan 2" or one day as "Thu, Dec 10".

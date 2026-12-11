@@ -31,7 +31,7 @@ it('Employee Home in Spanish: greeting, figures, the next shift, shortcuts and Y
   const words = text(home(false));
   for (const es of ['Hola de nuevo, Ana', 'Día de pago programado', 'en 10 días', 'Próximo turno', 'Mañana', 'Poncha entrada en la tableta de Calle Loíza', 'Ahí también ponchas descansos y salida',
     'Detalles del turno', 'Días libres', 'No puedo trabajar', 'Cambiar turno', 'Corregir mi tiempo', 'Tu semana', 'Programadas', 'Próximos turnos', 'Ver todos', 'Todo listo. No tienes nada pendiente ahora.',
-    '9:00 a. m.', '5:00 p. m.', 'Líder de turno', '16–22 nov']) expect(words, es).toContain(es);
+    '9:00 a. m.', '5:00 p. m.', 'Líder de este turno', '16–22 nov']) expect(words, es).toContain(es);
   for (const en of ['Welcome back', 'Scheduled payday', 'Next shift', 'Clock in on the', 'Shift details', 'Your week', 'Coming up', 'See all', 'You’re all set', ' AM', ' PM', 'Wed']) expect(words, en).not.toContain(en);
   // Dates Home formats itself read in Spanish ("mié, 18 nov", "mar 17").
   expect(words).toMatch(/mié, 18 nov/);expect(home(false)).toMatch(/<span>jue\.?<\/span>/);
@@ -42,24 +42,24 @@ it('speaks one separator per shift fact and explains partial publication without
     snapshot={{...snapshot, nextShift: null, publicationState: 'partial', unpublishedLocations: ['Condado']}} /></PortalLangProvider>);
   expect(text(html)).toContain('Condado todavía no ha publicado esta semana.');
   expect(text(html)).not.toContain('Los turnos que ves están publicados.');
-  const shift = home(false).match(/<p class="eb-shift__where">([\s\S]*?)<\/p>/)?.[1];
-  expect(shift).toBeTruthy();
-  expect(shift).toContain('<span class="b-sr">mié, 18 nov, Barista, Calle Loíza, Líder de turno</span>');
-  expect(shift).toContain('<span aria-hidden="true"><span class="eb-dots">');
-  const spokenTimes = home(false).match(/<p class="eb-shift__time"><span class="b-sr">([^<]+)<\/span>/)?.[1] ?? '';
-  expect(spokenTimes.replace(/[  ]/g, ' ')).toBe('9:00 a. m. a 5:00 p. m.');
+  // Web catch-up (Dec 9, 2026): the feature card says each fact on its own line, in the iPhone's words.
+  const card = home(false);
+  expect(card).toContain('<p class="eb-fe__where">Barista · Calle Loíza</p>');
+  expect(card).toContain('<p class="eb-fe__lead">Líder de este turno</p>');
+  expect(card).toMatch(/<span class="eb-fe__cap">Empieza<\/span><time dateTime="[^"]+">9:00[\s\u00a0\u202f]a\.[\s\u00a0\u202f]m\.<\/time>/);
+  expect(card).toMatch(/<span class="eb-fe__cap">Termina<\/span>/);
 });
 
 it('Lead Home in Spanish: Today’s team and the shift lead marker', () => {
   const words = text(home(true));
-  for (const es of ['Equipo de hoy', 'Enviar mensaje al equipo de hoy', 'Todos los que trabajan hoy', 'Líder de turno']) expect(words, es).toContain(es);
+  for (const es of ['Equipo de hoy', 'Enviar mensaje al equipo de hoy', 'Todos los que trabajan hoy', 'Líder de este turno']) expect(words, es).toContain(es);
   expect(words).toMatch(/Lideras los \d/);
   for (const en of ['Today’s team', 'Message today’s team', 'Shift lead', 'You lead all']) expect(words, en).not.toContain(en);
 });
 
 it('Home without a language stays in English, word for word', () => {
   const words = text(home(false, 'en'));
-  for (const en of ['Welcome back, Ana', 'Scheduled payday', 'in 10 days', 'Next shift', 'Clock in on the Calle Loíza tablet', 'Shift details', 'Your week', 'Coming up', 'Shift lead']) expect(words, en).toContain(en);
+  for (const en of ['Welcome back, Ana', 'Scheduled payday', 'in 10 days', 'Next shift', 'Clock in on the Calle Loíza tablet', 'Shift details', 'Your week', 'Coming up', 'Lead for this shift']) expect(words, en).toContain(en);
 });
 
 it('shared parts: the day lead, a time and the shift lead marker follow the language', () => {

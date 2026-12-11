@@ -183,7 +183,7 @@ final class FirstFlowUITests: XCTestCase {
             (0..<closes.count).map { closes.element(boundBy: $0) }.last(where: { $0.isHittable })?.tap()
             sleep(1)
         }
-        XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["more.terms"].waitForExistence(timeout: 10))
         for (button, heading, shot) in [("more.privacy", "Who we are", "07d-legal-privacy"),
                                         ("more.terms", "Using NEVORA", "07e-legal-terms")] {
             app.buttons[button].tap()
@@ -192,9 +192,12 @@ final class FirstFlowUITests: XCTestCase {
             XCTAssertFalse(app.staticTexts["This page didn’t load."].exists, "\(button) loaded its document")
             snapshot(shot)
             app.buttons["sheet.close"].tap()
-            XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["more.terms"].waitForExistence(timeout: 10))
         }
 
+        // Sign out is on Profile, which the name at the top of More opens (Dec 9, 2026).
+        app.openProfileFromMore()
+        snapshot("07f-profile")
         let signOutButton = app.buttons["more.signOut"]
         for _ in 0..<4 where !signOutButton.isHittable { app.swipeDown() }
         signOutButton.tap()
@@ -221,6 +224,7 @@ final class FirstFlowUITests: XCTestCase {
 
     private func signOut(_ app: XCUIApplication) {
         app.tabBars.buttons["More"].tap()
+        app.openProfileFromMore()
         XCTAssertTrue(app.buttons["more.signOut"].waitForExistence(timeout: 10))
         app.buttons["more.signOut"].tap()
         confirmAlert("Sign out", in: app)
@@ -382,6 +386,7 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["signIn.submit"].tap()
         XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 30), "Signed in with the new password")
         app.tabBars.buttons["More"].tap()
+        app.openProfileFromMore()
         let delete = app.buttons["more.deleteAccount"]
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
         delete.tap()
@@ -443,7 +448,11 @@ final class FirstFlowUITests: XCTestCase {
         XCTAssertTrue(terms.isHittable && relaunched.buttons["more.privacy"].isHittable && relaunched.buttons["more.help"].exists)
         XCTAssertTrue(relaunched.buttons["more.emailSupport"].label.contains("support@thevelani.com"))
         snapshot("14d-owner-more-legal")
-        relaunched.buttons["more.deleteAccount"].tap()
+        relaunched.openProfileFromMore()
+        snapshot("14d2-owner-profile")
+        let delete = relaunched.buttons["more.deleteAccount"]
+        for _ in 0..<4 where !delete.isHittable { relaunched.swipeUp() }
+        delete.tap()
         XCTAssertTrue(relaunched.secureTextFields["delete.password"].waitForExistence(timeout: 15), "Owner can start Delete my account")
         snapshot("14e-owner-delete")
         relaunched.buttons["sheet.close"].tap()
@@ -563,8 +572,8 @@ final class FirstFlowUITests: XCTestCase {
         signOut(app)
     }
 
-    /// Time and Availability: the week pager turns both ways, a finished punch gets a change request sent for review from
-    /// its punch sheet and listed under Your change requests, and next week's availability saves. Needs recorded time for the employee (seed-extra).
+    /// Time and Availability: the week pager turns both ways, a finished punch gets a time fix sent for review from
+    /// its punch sheet and listed under Your time fixes, and next week's availability saves. Needs recorded time for the employee (seed-extra).
     func test8TimeAndAvailability() {
         let app = launch(reset: false)
         ensureSignedIn(app)
@@ -579,7 +588,7 @@ final class FirstFlowUITests: XCTestCase {
         app.buttons["time.thisWeek"].tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "Back on this week")
 
-        // The first punch whose sheet offers Ask to change these times (one with a change waiting doesn't).
+        // The first punch whose sheet offers Fix these times (one with a time fix waiting doesn't).
         let ask = app.buttons["punch.ask"]
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'time.entry.'"))
         for index in 0..<rows.count {
@@ -592,7 +601,7 @@ final class FirstFlowUITests: XCTestCase {
         snapshot("14b2-punch-sheet")
         ask.tap()
         let reason = app.textFields["fix.reason"]
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Ask to change these times opened")
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "Fix these times opened")
         snapshot("14c-ask-to-change")
         reason.tap(); reason.typeText("I left at 4:45, the tablet was busy")
         app.buttons["fix.send"].tap()
@@ -612,7 +621,7 @@ final class FirstFlowUITests: XCTestCase {
         waitForSheetToClose(app, "The request sheet and the punch sheet close")
         let fixes = app.buttons["time.fix.0"]
         app.swipeUp()
-        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your change requests lists it")
+        XCTAssertTrue(fixes.waitForExistence(timeout: 15), "Your time fixes lists it")
         snapshot("14e-time-fixes")
 
         app.tabBars.buttons["More"].tap()

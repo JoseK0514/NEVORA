@@ -36,32 +36,78 @@ extension View {
     }
 }
 
-/// White wordmark on the left; the person's initials on glass on the right, opening More.
+/// White wordmark on the left; Help, the bell and the person's initials on glass on the right. The initials open
+/// Profile on every tab screen, for both roles (clean-up pass, Dec 10, 2026): the tab bar puts the way in into the
+/// environment (`ProfileEntry`), and each tab's root asks for it with `profile: true`.
 struct HeroTopBar: View {
-    var initials: String? = nil
-    var openProfile: (() -> Void)? = nil
+    /// Shows the initials when the tab bar has set up a way into Profile.
+    var profile = false
     /// The bell on Home: the unread count and the way into Notifications.
     var bell: (unread: Int, open: () -> Void)? = nil
     /// The Help topic this tab opens to ("" for the whole list); nil shows no Help button. See `HelpButton`.
     var help: String? = nil
+    @Environment(\.profileAvatar) private var avatar
     var body: some View {
         HStack(spacing: 4) {
             Wordmark(color: .white, width: 104).accessibilityHidden(true) // The brand on every tab is noise to VoiceOver.
             Spacer()
             if let help { HelpButton(topic: help) }
             if let bell { InboxBell(unread: bell.unread, open: bell.open) }
-            if let initials {
-                Button { openProfile?() } label: {
-                    Text(verbatim: initials).font(NV.Font.inter(13, .bold, relativeTo: .footnote)).foregroundStyle(.white)
-                        .dynamicTypeSize(...DynamicTypeSize.xLarge) // Two letters in a fixed circle; the label carries the meaning.
-                        .frame(width: 36, height: 36).heroGlass(Circle())
-                        .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(Text("Profile and settings"))
-            }
+            if profile, let avatar { ProfileAvatarButton(avatar: avatar) }
         }
         .frame(minHeight: 48)
+    }
+}
+
+/// The person's initials and the way into Profile, set once by the tab bar for every tab screen.
+struct ProfileAvatar {
+    let initials: String
+    let open: () -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var profileAvatar: ProfileAvatar? = nil
+}
+
+/// Initials in a glass circle. It opens Profile, and VoiceOver says so.
+struct ProfileAvatarButton: View {
+    let avatar: ProfileAvatar
+    var body: some View {
+        Button(action: avatar.open) {
+            // Two letters in a fixed circle. They follow the text size until the circle is full, then shrink to fit
+            // (never capped); a long press at the largest sizes shows them big, as iOS's own bar buttons do.
+            Text(verbatim: avatar.initials).font(NV.Font.inter(13, .bold, relativeTo: .footnote)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .padding(.horizontal, 4)
+                .frame(width: 36, height: 36).heroGlass(Circle())
+                .frame(width: NV.target, height: NV.target).contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityShowsLargeContentViewer { Text(verbatim: avatar.initials) }
+        // The initials on screen and the meaning, so VoiceOver and Voice Control match what people see ("AC").
+        .accessibilityLabel(Text("Your profile, \(avatar.initials)"))
+        .accessibilityInputLabels([Text(verbatim: avatar.initials), Text("Your profile"), Text("Profile")])
+        .accessibilityHint(Text("Opens your profile"))
+        .accessibilityIdentifier("profile.avatar")
+    }
+}
+
+/// On a tab's root, inside its NavigationStack: the avatar in the top bar pushes Profile onto this tab, as the name on
+/// More does, so the way back is the tab you were on.
+struct ProfileEntry<Profile: View>: ViewModifier {
+    let initials: String
+    @ViewBuilder var profile: () -> Profile
+    @State private var showing = false
+    func body(content: Content) -> some View {
+        content
+            .environment(\.profileAvatar, ProfileAvatar(initials: initials) { showing = true })
+            .navigationDestination(isPresented: $showing) { profile() }
+    }
+}
+
+extension View {
+    func profileEntry<Profile: View>(initials: String, @ViewBuilder profile: @escaping () -> Profile) -> some View {
+        modifier(ProfileEntry(initials: initials, profile: profile))
     }
 }
 
@@ -347,11 +393,14 @@ extension EnvironmentValues {
 /// (DESIGN.MD "facts between hairlines"). A row that hides itself (Face ID on a phone without it) leaves no gap or
 /// hairline behind.
 struct CardGroup<Content: View>: View {
-    var dividerInset: CGFloat = NV.Space.inset + 48
+    var dividerInset: CGFloat = NV.Space.rowText
+    /// A card title above the rows, with no hairline under it (Profile's "Sign-in and security").
+    var title: Text? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let title { CardHeader(title: title) }
             Group(subviews: content) { rows in
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 { RowDivider(inset: dividerInset) }
@@ -383,6 +432,60 @@ struct RowGlyph: View {
     var tone: Tone? = nil
     var body: some View {
         IconBadge(name: name, tint: tone?.ink ?? NV.Color.ink2, fill: tone?.fill ?? .clear)
+    }
+}
+
+/// The one navigation row (clean-up pass, Dec 10, 2026): a bare glyph, the title and an optional detail, then the mark
+/// that says where it goes: a chevron for a screen, an arrow for outside the app, a caret for a menu. Pressing it takes
+/// the row's faint wash. Use `NavRow` for an action and `NavLinkRow` for a pushed screen, so rows look the same
+/// everywhere new features land.
+struct NavRowLabel: View {
+    enum Way { case push, external, menu, none }
+    let icon: String
+    var tone: Tone? = nil
+    let title: Text
+    var detail: Text? = nil
+    var way: Way = .push
+    var body: some View {
+        CardRow(leading: { RowGlyph(name: icon, tone: tone) }, title: title, detail: detail, trailing: {
+            switch way {
+            case .push: Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
+            case .external: Icon("external", size: 15).foregroundStyle(NV.Color.chevron)
+            case .menu: Icon("caretDown", size: 14).foregroundStyle(NV.Color.chevron)
+            case .none: EmptyView()
+            }
+        })
+    }
+}
+
+/// A row that runs an action (opens a sheet, a form, Settings).
+struct NavRow: View {
+    let icon: String
+    var tone: Tone? = nil
+    let title: Text
+    var detail: Text? = nil
+    var way: NavRowLabel.Way = .push
+    var id: String = ""
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { NavRowLabel(icon: icon, tone: tone, title: title, detail: detail, way: way) }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier(id)
+    }
+}
+
+/// A row that pushes a screen.
+struct NavLinkRow<Destination: View>: View {
+    let icon: String
+    var tone: Tone? = nil
+    let title: Text
+    var detail: Text? = nil
+    var id: String = ""
+    @ViewBuilder var destination: () -> Destination
+    var body: some View {
+        NavigationLink(destination: destination) { NavRowLabel(icon: icon, tone: tone, title: title, detail: detail) }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier(id)
     }
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 import NevoraEmployeeKit
 
 /// One punch, opened from its row on Time: the day as the title, what's waiting on it, the total and the place, then the
-/// punch as a short timeline (clock-in, each break, clock-out). One way on, pinned to the bottom: Ask to change these
+/// punch as a short timeline (clock-in, each break, clock-out). One way on, pinned to the bottom: Fix these
 /// times, which opens the correction flow. Breaks are shown, never deducted.
 struct PunchDetailSheet: View {
     let entry: HoursEntry
@@ -22,7 +22,7 @@ struct PunchDetailSheet: View {
                 HStack(spacing: 14) {
                     if running { StatusChip(text: "Clocked in", tone: .done) }
                     if entry.corrected { StatusChip(text: "Corrected", tone: .info) }
-                    if waiting { StatusChip(text: "Change requested", tone: .wait) }
+                    if waiting { StatusChip(text: "Time fix waiting", tone: .wait) }
                 }
                 .padding(.top, -6)
                 .accessibilityElement(children: .combine)
@@ -67,18 +67,18 @@ struct PunchDetailSheet: View {
 
     /// Why there's no button: still running, a change already waiting, or a week the app can't change.
     private var reason: some View {
-        let words: Text = running ? Text("You can ask to change these times after you clock out.")
-            : waiting ? Text("You can ask for another change after your manager decides.")
-            : Text("To change these times, talk to your manager.")
+        let words: Text = running ? Text("You can fix these times after you clock out.")
+            : waiting ? Text("You can ask for another time fix after your manager decides.")
+            : Text("To fix these times, talk to your manager.")
         return Note(tone: .info, glyph: running ? "clock" : waiting ? "wait" : "info", title: words)
             .padding(.horizontal, 4).padding(.top, 2)
             .accessibilityIdentifier("punch.reason")
     }
 
     private var askButton: some View {
-        Button { asking = true } label: { Text("Ask to change these times") }
+        Button { asking = true } label: { Text("Fix these times") }
             .buttonStyle(PrimaryButtonStyle())
-            .accessibilityLabel(Text("Ask to change the times on \(Format.longDay(day))"))
+            .accessibilityLabel(Text("Fix the times on \(Format.longDay(day))"))
             .accessibilityIdentifier("punch.ask")
             .padding(.horizontal, NV.Space.gutter + 4).padding(.top, 14).padding(.bottom, 10)
             .frame(maxWidth: .infinity)

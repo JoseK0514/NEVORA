@@ -1,5 +1,6 @@
 'use client';
 
+import {OfflineSendNote,offlineSendCopy,useOnline} from './offline-send';
 import Link from 'next/link';
 import { Temporal } from '@js-temporal/polyfill';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -83,7 +84,10 @@ type Target={
 };
 
 export function EmployeeEntryCorrection({entry,zone}:{entry:EmployeeTimeEntry;zone:string}){
-  const t=employeeTimeCopy(usePortalLang());
+  const lang=usePortalLang(),t=employeeTimeCopy(lang),o=offlineSendCopy(lang);
+  // Web catch-up, gap 5: offline, the form keeps what is typed and its button waits; a send that may have reached the
+  // server is resent with the same operation ID (Try again), so it is never filed twice.
+  const online=useOnline();
   const targets=useMemo<Target[]>(()=>{
     if(!entry.clockOutAt)return [];
     return [
@@ -211,8 +215,9 @@ export function EmployeeEntryCorrection({entry,zone}:{entry:EmployeeTimeEntry;zo
       <p className="employee-time-correction-note">
         {t.originalUnchanged}
       </p>
-      <button className="employee-time-correction-submit" type="submit" aria-disabled={busy} disabled={!busy&&(retry!==null||!reason.trim()||!effective)}>
-        <PendingLabel pending={busy} pendingText={t.sending}>{t.sendRequest}</PendingLabel>
+      <OfflineSendNote online={online} className="employee-time-correction-note"/>
+      <button className="employee-time-correction-submit" type="submit" aria-disabled={busy} disabled={!busy&&(retry!==null||!reason.trim()||!effective||!online)}>
+        <PendingLabel pending={busy} pendingText={t.sending}>{online?t.sendRequest:o.sendWhenBack}</PendingLabel>
       </button>
     </form>:null}
   </div>;

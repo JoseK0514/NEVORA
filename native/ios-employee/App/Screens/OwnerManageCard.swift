@@ -1,59 +1,51 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// More's way into the Owner's weekly work that isn't a tab: Timecards, team availability, the hours export, checklists
-/// and Clocker tablets. History is on Requests, and sign-in help and time-off balances are on each person in Team.
+/// More's way into the Owner's work that isn't a tab: Timecards, team availability, Team updates, checklists and the
+/// hours export, then breaks and time off and locations. Clocker tablets sit under Your company. History is on Requests, and sign-in help,
+/// time-off balances and no-show history are on each person in Team.
 struct OwnerManageCard: View {
     let owner: OwnerMe
-    var team: TeamStore?
     var checklists: OwnerChecklistsStore?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Manage"))
-            row(icon: "clock", title: Text("Timecards"), detail: Text("Approve weeks and fix time"), id: "owner.manage.timecards") {
+        CardGroup(title: Text("Manage")) {
+            // Weekly work first, then setup that changes rarely.
+            NavLinkRow(icon: "clock", title: Text("Timecards"), detail: Text("Approve weeks and fix time"), id: "owner.manage.timecards") {
                 TimecardsView(timeZone: owner.profile.timeZone)
             }
-            RowDivider(inset: NV.Space.inset + 52)
-            row(icon: "availability", title: Text("Availability"), detail: Text("Who has sent theirs, and the deadline"), id: "owner.manage.availability") {
+            NavLinkRow(icon: "availability", title: Text("Availability"), detail: Text("Who has sent theirs, and the deadline"),
+                       id: "owner.manage.availability") {
                 TeamAvailabilityView()
             }
-            RowDivider(inset: NV.Space.inset + 52)
-            row(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
-                HoursExportView(timeZone: owner.profile.timeZone)
+            NavLinkRow(icon: "megaphone", title: Text("Team updates"), detail: Text("Send a message and see who read it"),
+                       id: "owner.manage.updates") {
+                OwnerUpdatesView()
             }
             if let checklists {
-                RowDivider(inset: NV.Space.inset + 52)
-                row(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"), id: "owner.manage.checklists") {
+                NavLinkRow(icon: "checklist", title: Text("Checklists"), detail: Text("Opening, closing and other routines"),
+                           id: "owner.manage.checklists") {
                     OwnerChecklistsView(store: checklists, timeZone: owner.profile.timeZone)
                 }
             }
-            if let team {
-                RowDivider(inset: NV.Space.inset + 52)
-                row(icon: "tablet", title: Text("Clocker tablets"), detail: Text("Tablet status and setup codes"),
-                    id: "owner.manage.clocker") {
-                    OwnerClockerTablets(team: team, timeZone: owner.profile.timeZone)
-                }
+            NavLinkRow(icon: "briefcase", title: Text("Export hours"), detail: Text("A spreadsheet file to share"), id: "owner.manage.export") {
+                HoursExportView(timeZone: owner.profile.timeZone)
             }
-            Spacer().frame(height: 6)
+            NavLinkRow(icon: "coffee", title: Text("Breaks and time off"), detail: Text("Break types and time-off policies"),
+                       id: "owner.manage.policies") {
+                OwnerPoliciesView()
+            }
+            NavLinkRow(icon: "location", title: Text("Locations"), detail: Text("Add, change or close where your team works"),
+                       id: "owner.manage.locations") {
+                LocationsView()
+            }
         }
-        .card(padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("owner.manage")
     }
-
-    private func row<Destination: View>(icon: String, title: Text, detail: Text, id: String, @ViewBuilder destination: () -> Destination) -> some View {
-        NavigationLink(destination: destination) {
-            CardRow(leading: { RowGlyph(name: icon) }, title: title, detail: detail, trailing: {
-                Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-            })
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityIdentifier(id)
-    }
 }
 
-private struct OwnerClockerTablets: View {
+struct OwnerClockerTablets: View {
     let team: TeamStore
     let timeZone: String
     @Environment(AppModel.self) private var app
@@ -106,7 +98,7 @@ private struct OwnerClockerTablets: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(tablets) { tablet in
-                        if tablet.id != tablets.first?.id { RowDivider(inset: NV.Space.inset + 52) }
+                        if tablet.id != tablets.first?.id { RowDivider(inset: NV.Space.rowText) }
                         Button { sheet = .replace(tablet) } label: {
                             CardRow(leading: { RowGlyph(name: "tablet") }, title: Text(verbatim: tablet.name),
                                     detail: tabletDetail(tablet), trailing: {
@@ -149,29 +141,27 @@ private struct OwnerClockerTablets: View {
     }
 }
 
-/// On a person in Team: help them sign in, and their time-off balance.
+/// On a person in Team: help them sign in, their time-off balance, and their no-shows.
 struct PersonHelpCard: View {
     let person: PersonDetail
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if person.active && person.role != .owner {
-                NavigationLink { SignInHelpView(employeeId: person.id, name: person.firstName) } label: {
-                    CardRow(leading: { RowGlyph(name: "lock") }, title: Text("Help them sign in"), detail: Text("A reset code or their Clocker PIN"), trailing: {
-                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                    })
+                NavLinkRow(icon: "lock", title: Text("Help them sign in"), detail: Text("A reset code or their Clocker PIN"), id: "person.signInHelp") {
+                    SignInHelpView(employeeId: person.id, name: person.firstName)
                 }
-                .buttonStyle(RowPressStyle())
-                .accessibilityIdentifier("person.signInHelp")
-                RowDivider(inset: NV.Space.inset + 52)
+                RowDivider(inset: NV.Space.rowText)
             }
-            NavigationLink { TimeOffBalanceView(employeeId: person.id, name: person.firstName) } label: {
-                CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text("Time off balance"), detail: Text("Balances, history and adjustments"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
+            NavLinkRow(icon: "timeOff", title: Text("Time off balance"), detail: Text("Balances, history and adjustments"), id: "person.balance") {
+                TimeOffBalanceView(employeeId: person.id, name: person.firstName)
             }
-            .buttonStyle(RowPressStyle())
-            .accessibilityIdentifier("person.balance")
+            if person.role != .owner {
+                RowDivider(inset: NV.Space.rowText)
+                NavLinkRow(icon: "cantWork", title: Text("No-show history"), detail: Text("Shifts missed with no notice"), id: "person.noShows") {
+                    NoShowHistoryView(employeeId: person.id, name: person.firstName)
+                }
+            }
         }
         .padding(.vertical, 4)
         .card(padding: 0)

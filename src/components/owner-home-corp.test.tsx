@@ -51,13 +51,14 @@ const html = (props: Partial<ComponentProps<typeof OwnerHomeCorp>> = {}) => with
 
 afterEach(() => { rs.unstubAllEnvs(); });
 
-it("omits Today from both Home layouts in the first release", () => {
+// Jose, Dec 9, 2026: Today shows in the first release too, as on the iPhone (it was held back on Dec 3).
+it("shows Today in both Home layouts in the first release", () => {
   rs.stubEnv("NEXT_PUBLIC_NEVORA_RELEASE_PROFILE", "first");
   const home = renderToStaticMarkup(<OwnerHomeCorp {...base} nextPay={undefined} week={{
     role: "OWNER", firstName: "Alex", days: [], people: 0, scheduledHours: 0, thisWeek: false, shortcuts: ["shift"],
   }} setup={<section>First-week setup</section>} setupCard />);
-  expect(home).not.toContain('id="home-working"');
-  expect(home).not.toContain('id="b-home-on"');
+  expect(home).toContain('id="home-working"');
+  expect(onlyB(home)).toContain('id="b-home-on"');
   expect(onlyB(home)).toContain('id="b-home-needs"');
   expect(onlyB(home)).toContain("First-week setup");
   expect(onlyB(home)).toContain("Add shift");
@@ -198,7 +199,8 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     const shifts = [shift("a", "clocked_in"), ...quiet];
     for (const registered of [true, undefined, false]) {
       const out = phone({ today: { ...today(shifts), ...(registered === undefined ? {} : { clockerRegistered: registered }) } as Today, setup: <span>setup</span> });
-      expect(out).toContain('<a href="/app?view=attendance" class="b-live__a"><span class="b-live__l"><span class="b-dot b-dot--live" aria-hidden="true"></span>Clocked in</span><span class="b-sr">\u00a0</span><span class="b-live__v">1<small> <span class="b-home-of">of\u00a03 on\u00a0shift\u00a0now</span></small></span>');
+      // Web catch-up (plan D3): Clocked in is the Today card's figure, "1 / 3".
+      expect(out).toContain('<span class="ow-today__n"><b>1</b><span> / 3</span></span>');
       expect(out).not.toContain(">Time clock<");
       expect(out).not.toContain("Not set up");
     }
@@ -206,11 +208,12 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     const ended = phone({ today: { ...today([{ ...shift("a", "done"), firstClockInAt: "2026-10-30T13:01:00Z" }, ...quiet]), clockerRegistered: false } as Today, monitor: monitor([]) });
     expect(ended).not.toContain("Not set up");
   });
-  it("leads with the shared needs-you count as a sentence and three live figures that open their lists", () => {
+  it("leads with the shared needs-you count as a sentence and live figures that open their lists", () => {
     const out = phone();
     expect(out).toMatch(/<h1>5 things need you<\/h1>/);
     // Gaps G39 (Nov 23, 2026): each figure's spoken name is its visible text (no aria-label).
-    expect(out).toContain('<a href="/app?view=attendance" class="b-live__a"><span class="b-live__l"><span class="b-dot b-dot--live" aria-hidden="true"></span>Clocked in</span>');
+    // Web catch-up (plan D3): the band leaves Clocked in to the Today card, so it never says it twice.
+    expect(out.split('<div class="b-stack')[0]).not.toContain(">Clocked in<");
     // B7 wording (NV-123): the stat and the row use one name ("Missed", as on the corporate Home).
     expect(out).toContain('<a href="/app/inbox#todo-missed" class="b-live__a"><span class="b-live__l"><span class="b-dot b-dot--warn" aria-hidden="true"></span>Missed</span><span class="b-sr">\u00a0</span><span class="b-live__v">1</span>');
     expect(out).not.toMatch(/class="b-live__a" aria-label=/);
@@ -328,44 +331,36 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     // The Owner's Payday leaves the reviewer's own card out of its count too.
     expect(phone({ timecards: ended, timecardsReady: true, businessDay: "2026-10-30", week: payrollWeek })).toMatch(/<span>2\stimecards to review<\/span><span>Pay period Oct\s19–25 ended<\/span>/);
   });
-  it("lists who is on now from Today's shifts, in Jose's words, and counts the corrections that can be decided (Phase 3, MG-011, MG-005)", () => {
-    const late = { ...shift("d", "clocked_in"), late: true, employeeName: "Gabriela Santos" };
+  it("says Today as the green card, in Jose's words, and counts the corrections that can be decided (web catch-up; Phase 3, MG-005)", () => {
+    const late = { ...shift("d", "clocked_in"), late: true, lateMinutes: 14, employeeName: "Gabriela Santos" };
     const out = phone({ today: today([shift("a", "clocked_in"), late, shift("e", "not_clocked_in"), shift("b", "upcoming"), shift("c", "no_punches")]) });
-    const card = out.slice(out.indexOf('id="b-home-on"'), out.indexOf('class="b-home-col b-home-col--b"'));
-    expect(card).toContain('<a href="/app?view=attendance" class="b-card__a" aria-label="See everyone working today">See everyone</a>');
-    // Final polish (Nov 20, 2026): the card leads with today's chart and, for phones, one row of faces; the people's rows
-    // are the "On now" list.
-    // Jose (Nov 22, 2026: no fact twice): who hasn't clocked in is listed once, under Things to do, so On now keeps the two
-    // people on the clock.
-    expect(card.slice(card.indexOf('aria-label="On now"')).match(/<li class="b-li">/g)).toHaveLength(2);
+    const card = out.slice(out.indexOf('id="b-home-on"'), out.indexOf('id="b-home-needs"'));
     expect(card).toContain('<h2 id="b-home-on-h">Today</h2>');
-    expect(card).toContain("People scheduled, two hours per bar");
-    // The row's name is its visible text (no aria-label that differs from it).
-    expect(card.match(/<button type="button" class="b-row b-row--link"/g)).toHaveLength(2);
-    expect(card).toContain('class="staff-hour"');
-    expect(card).toContain('role="group"');
-    expect(card).not.toContain('aria-label="2 clocked in');
-    // Phase 8 (a.md #11): the live word is Team's, "Clocked in". Phase 9 (spec 1.2): the normal state is quiet grey words
-    // with the green live dot; only the exceptions are amber chips, with the live dot, and "Not clocked in" says how long.
-    expect(card).toContain('<span class="b-status" data-dot="green"><span class="b-ldot" data-tone="green" aria-hidden="true"></span>Clocked in</span>');
-    expect(card).not.toContain('b-chip--green');
-    expect(card).toContain('<span class="b-chip b-chip--amber" data-dot=""><span class="b-ldot" data-tone="amber" aria-hidden="true"></span>Clocked in late</span>');
-    expect(card).not.toContain("Person e");
-    // When Things to do couldn't load, On now still lists them, with how long in Jose's words.
-    const waiting = phone({ value: null, today: today([shift("a", "clocked_in"), shift("e", "not_clocked_in")]) });
-    expect(waiting.slice(waiting.indexOf('id="b-home-on"'))).toMatch(/<span class="b-chip b-chip--amber" data-dot=""><span class="b-ldot" data-tone="amber" aria-hidden="true"><\/span>Not clocked in( · [^<]+)?<\/span>/);
+    // Two of the five shifts are on the clock; the faces lead with who needs a look (the iPhone's order).
+    expect(card).toContain('<span class="ow-today__n"><b>2</b><span> / 5</span></span>');
+    expect([...card.matchAll(/<span class="ow-face" data-state="(\w+)">/g)].map(match => match[1])).toEqual(["attention", "attention", "attention", "on"]);
+    expect(card).toContain('<span class="ow-today__plus">+1</span>');
+    // The one alert is the first who needs a look, and it opens their sheet (a button, not a link away).
+    expect(card).toContain('<button type="button" class="ow-today__alert ow-today__hit">');
+    expect(card).toContain("Person e isn’t in yet");
+    // Person c (no punches) is already a row in Things to do, so the alert's count leaves them out (no fact twice).
+    expect(card).toContain("1 more needs a look");
+    expect(card).not.toMatch(/staff-hour|b-row--link|See everyone/);
+    // Offline with Today loaded keeps the card; while Things to do's read is on its way, Today shows its loading shape
+    // (Gaps G56: no figure that then moves).
     expect(phone({ value: null, connection: "offline", offline: true, today: today([shift("e", "not_clocked_in")]) })).toContain('id="b-home-on"');
-    // Gaps G56 (Nov 23, 2026): while Things to do's read is on its way, Today waits for it (it would list them, then drop
-    // them and move).
-    for (const connection of ["loading", "reconnecting"] as const) expect(phone({ value: null, connection, today: today([shift("e", "not_clocked_in")]) })).not.toContain('id="b-home-on"');
+    for (const connection of ["loading", "reconnecting"] as const) {
+      const loading = phone({ value: null, connection, today: today([shift("e", "not_clocked_in")]) });
+      expect(loading).toContain('aria-label="Loading Today"');expect(loading).not.toContain("ow-today__n");
+    }
+    // Nobody on yet: the verdict says none of one (the fixture's 9 AM start has passed, so no "Next starts" line).
+    const ahead = phone({ today: today([shift("b", "upcoming")]), monitor: monitor([]) });
+    expect(ahead).toContain('<span class="ow-today__n"><b>0</b><span> / 1</span></span>');
+    expect(ahead).not.toContain("ow-today__next");
     // Gaps G73 (Nov 23, 2026): the cards below Things to do (Payday, This week) wait for its read too, so its growth moves
     // nothing and the Timecards tile never switches content mid-load; a failed read releases them.
     for (const connection of ["loading", "reconnecting"] as const) expect(phone({ value: null, connection, timecardsReady: false })).toContain('<div class="b-home-col b-home-col--b"></div>');
     expect(phone({ value: null, connection: "unavailable", timecardsReady: false })).toContain("Not available right now");
-    expect(card).toMatch(/9:00\sAM\s–\s5:00\sPM/);
-    expect(card).not.toMatch(/Person b|Person c/);
-    // Nobody on: the card says so and names the next start; it never lists a shift that hasn't begun.
-    expect(phone({ today: today([shift("b", "upcoming")]), monitor: monitor([]) })).toContain("Nobody is working right now. Next shift starts 9:00\u202fAM.");
     // A correction that waits on this person is counted and has its row; their own is not.
     const fix = (id: string, title: string, name: string, own=false) => item(id, "TIME_CORRECTION", "REVIEW", "timekeeping", { title, detail: `${name} · Recorded time correction.`, review:reviewFacts(own,own,'TIME_CORRECTION') });
     const counted = phone({ value: needsYou([fix("f1", "Time correction waiting for review", "James Ortiz"), fix("f2", "Your correction needs another reviewer", "Carmen Ruiz",true)], "2026-10-30", []) });
@@ -378,20 +373,14 @@ describe("Direction B phone screen (Owner and Manager Home)", () => {
     const live=monitor(["unscheduled"]);
     if(live.state!=="ready")throw Error("Fictional ready monitor expected");
     live.employees[0].scheduleMatch="UNMATCHED";
-    const out=phone({today:today([]),monitor:live});
-    const card=out.slice(out.indexOf('id="b-home-on"'),out.indexOf('class="b-home-col b-home-col--b"'));
-    expect(card).toContain("Person unscheduled");
-    // The status says "Clocked in"; the line says since when, and names no place when the card shows only one.
-    expect(card).toMatch(/In since 9:02\sAM/);
-    expect(card).not.toContain("Condado");
-    expect(card).toContain('data-dot="green"><span class="b-ldot" data-tone="green" aria-hidden="true"></span>Clocked in</span>');
-    expect(card).not.toContain("Nobody is working right now");
-    expect(card).not.toContain("5:00 PM");
-    const retired=phone({today:today([]),monitor:null});
-    expect(retired).not.toContain("Person unscheduled");
-    const matched=phone({today:today([shift("a","clocked_in")]),monitor:monitor(["a"])});
-    const matchedCard=matched.slice(matched.indexOf('id="b-home-on"'),matched.indexOf('class="b-home-col b-home-col--b"'));
-    expect(matchedCard.slice(matchedCard.indexOf('aria-label="On now"')).match(/<li class="b-li">/g)).toHaveLength(1);
+    const card=(out:string)=>out.slice(out.indexOf('id="b-home-on"'),out.indexOf('id="b-home-needs"'));
+    const out=card(phone({today:today([]),monitor:live}));
+    // No shifts, so no figure (never "0 / 0", review Dec 9): the person is said in words, and the card is live.
+    expect(out).toContain('<p class="ow-today__qt">No shifts today</p><p class="ow-today__ql">1 person is clocked in without a shift today.</p>');
+    expect(out).toContain('<span class="b-feature__live">');
+    expect(out).not.toContain("ow-today__n");
+    expect(card(phone({today:today([]),monitor:null}))).toContain("No shifts today");
+    expect(card(phone({today:today([shift("a","clocked_in")]),monitor:monitor(["a"])}))).not.toContain("ow-today__extra");
   });
   it("says coverage as one line with a bar, and nothing about what isn't required (Phase 3, OW-006)", () => {
     const coverage = { state: "ready" as const, staffing: { required: 20160, covered: 11610, percent: 57.6 }, positions: { required: 0, covered: 0, percent: null }, lead: { required: 0, covered: 0, percent: null } };
@@ -566,18 +555,13 @@ describe("Home after the Dec 2 review", () => {
     expect(timecardsRow(renderToStaticMarkup(<HomeB {...props("OWNER", [ended("a", true), unknown])} />))).toContain("At least 1 timecard");
   });
 
-  // C: a Today row is named by what it shows, in the order it shows it (axe label-content-name-mismatch).
-  it("names each Today row by its visible words, with no label that reorders them", () => {
+  // C (web catch-up): the Today card's one link is named by the sentence it shows, in the order it shows it.
+  it("names Today's verdict by its words, then each person in the order of the faces", () => {
     const late = { ...shift("d", "clocked_in"), late: true, firstClockInAt: "2026-10-30T13:14:00Z", employeeName: "Elena Santos" };
     const out = renderToStaticMarkup(<HomeB {...base} timecardsReady today={today([late, shift("a", "clocked_in")])} />);
     const card = out.slice(out.indexOf('id="b-home-on"'));
-    const rows = card.match(/<button type="button" class="b-row b-row--link"[^>]*>/g) ?? [];
-    expect(rows).toHaveLength(2);
-    for (const row of rows) expect(row).toBe('<button type="button" class="b-row b-row--link">');
-    // Name, then time, then the status: the order a reader hears is the order on screen.
-    const elena = card.slice(card.indexOf("Elena Santos"));
-    expect(elena.indexOf("Elena Santos")).toBeLessThan(elena.search(/9:00\sAM/));
-    expect(elena.search(/9:00\sAM/)).toBeLessThan(elena.indexOf("Clocked in late"));
+    expect(card).toContain('aria-label="2 of 2 clocked in. Elena Santos, Late. Person a, Working. Opens today on Schedule."');
+    expect(card).toContain("Elena Santos came in late");
   });
   // C: wherever the Today card is narrow, the status drops under the name and its line, as on Team.
   it("stacks a Today row's status under its name and time wherever the card is narrow", async () => {

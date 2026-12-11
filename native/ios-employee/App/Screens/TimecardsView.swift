@@ -68,7 +68,8 @@ struct TimecardsView: View {
                 }
             }
             if week.people.isEmpty {
-                StatePanel(tone: .info, icon: "clock", title: Text("No time recorded this week"))
+                // A whole list with nothing in it: the illustrated empty state (one empty-state rule, Dec 10, 2026).
+                Moment(art: .nothingYet, title: Text("No time recorded this week"), message: Text("Hours show up here after people clock in on the Clocker."))
                     .accessibilityIdentifier("owner.timecards.empty")
             } else {
                 approveAll(week, store: store).arrive(1).transition(.inPlace)
@@ -114,7 +115,7 @@ struct TimecardsView: View {
                 .confirmation(Text(confirmed.count == 1 ? "Approve 1 timecard?" : "Approve \(confirmed.count) timecards?"), isPresented: $confirmingAll) {
                     Button("Approve") {
                         let people = confirmed
-                        Task { await runBatch(store, confirmed: people, names: Dictionary(uniqueKeysWithValues: week.people.map { ($0.employeeId, $0.name) })) }
+                        Task { await runBatch(store, confirmed: people, names: Dictionary(week.people.map { ($0.employeeId, $0.name) }, uniquingKeysWith: { first, _ in first })) }
                     }
                     Button("Not now", role: .cancel) {}
                 } message: {
@@ -305,12 +306,13 @@ enum TimecardText {
         }
     }
 
+    /// A Clocker punch's kind, in the server's codes (migrations 0014 and 0040): one list for the receipts and the checks.
     static func action(_ raw: String) -> LocalizedStringKey {
         switch raw {
-        case "CLOCK_IN": "Clock in"
-        case "CLOCK_OUT": "Clock out"
-        case "BREAK_START": "Break start"
-        case "BREAK_END": "Break end"
+        case "CLOCK_IN": "Clock-in"
+        case "CLOCK_OUT": "Clock-out"
+        case "START_BREAK": "Break start"
+        case "END_BREAK": "Break end"
         default: "Punch"
         }
     }
@@ -416,7 +418,7 @@ struct TimecardPersonView: View {
                 InsetNote(icon: "clock", title: Text("No time recorded this week."))
             }
             ForEach(Array(person.entries.enumerated()), id: \.element.id) { index, entry in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 // An open punch gets its clock-out added directly; Fix time is for times already recorded.
                 TimecardEntryRow(entry: entry, timeZone: timeZone, canFix: entry.canFix && !entry.isOpen && person.blockedBy != .yours && person.state.isOpen,
                                  canClose: entry.isOpen && person.state.isOpen, fix: { fixSent = nil; fixing = entry }, close: { fixSent = nil; closingEntry = entry })
@@ -568,13 +570,20 @@ struct OwnerFixTimeSheet: View {
     @State private var problem: Problem?
     @State private var lastDraft: OwnerTimeFixDraft?
     @State private var finished = false
+    /// The times the form opened with, to tell an edit from a look.
+    @State private var opened: [Date] = []
+    @State private var discarding = false
     @FocusState private var reasonFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var zone: TimeZone { TimeZone(identifier: timeZone) ?? .current }
+    /// A typed reason or moved times: Close and swipe-down ask first (independent review, Dec 9, 2026).
+    private var dirty: Bool {
+        !finished && !store.fixing && (!reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || opened != [start, end])
+    }
 
     var body: some View {
-        SheetScaffold(title: Text("Fix time"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Fix time"), close: { if dirty { discarding = true } else { dismiss() } }) {
             if finished, store.lastFixApplied {
                 SentPanel(title: "Fix saved", detail: "Your timecard shows the new times.") { dismiss() }
             } else if finished {
@@ -601,6 +610,7 @@ struct OwnerFixTimeSheet: View {
         .motion(Motion.arrive, value: finished)
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
+        .discardGuard(dirty: dirty, busy: store.fixing, asking: $discarding) { dismiss() }
         .onAppear { reset() }
         .onChange(of: target) { _, _ in reset() }
     }
@@ -618,12 +628,10 @@ struct OwnerFixTimeSheet: View {
     private var targetPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What to fix").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-            Picker(selection: $target) {
-                Text("Shift times").tag(String?.none)
-                ForEach(entry.breaks) { Text(verbatim: $0.name).tag(Optional($0.id)) }
-            } label: { Text("What to fix") }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("ownerFix.target")
+            SegmentedChoice(label: Text("What to fix"), selection: $target,
+                            options: [SegmentedChoice<String?>.Option(value: nil, title: Text("Shift times"))]
+                                + entry.breaks.map { SegmentedChoice<String?>.Option(value: $0.id, title: Text(verbatim: $0.name)) },
+                            id: "ownerFix.target")
         }
         .card(padding: 18)
     }
@@ -638,8 +646,9 @@ struct OwnerFixTimeSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 FieldHeader(title: Text("Reason"), count: reason.count, limit: 500)
-                TextField(text: $reason, axis: .vertical) { Text("For example, forgot to clock out") }
+                TextField(text: $reason, prompt: Text(verbatim: ""), axis: .vertical) { Text("For example, forgot to clock out") }
                     .lineLimit(3...6)
+                    .wrappingHint(Text("For example, forgot to clock out"), showing: reason.isEmpty)
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                     .padding(14)
                     .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
@@ -674,6 +683,7 @@ struct OwnerFixTimeSheet: View {
         } else {
             start = entry.startAt; end = entry.endAt ?? max(entry.startAt, min(entry.startAt.addingTimeInterval(8 * 3600), now))
         }
+        opened = [start, end]
         problem = nil
     }
 
@@ -783,7 +793,7 @@ struct ClockerRecoveryView: View {
     private func list(_ page: ClockerRecoveryPage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(page.requests.enumerated()), id: \.element.id) { index, request in
-                if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                if index > 0 { RowDivider(inset: NV.Space.rowText) }
                 let detail = Text(verbatim: Dotted.join([request.deviceName, request.locationName,
                                                          // One unbroken date and time, so a narrow row never splits "Dec 6".
                                                          "\(Format.instantDay(request.requestedAt, timeZone: timeZone)), \(Format.clock(request.requestedAt, timeZone: timeZone))"
@@ -830,7 +840,7 @@ struct OfflinePunchList: View {
                 NavigationLink {
                     TimecardPersonView(store: store, employeeId: item.employeeId, timeZone: timeZone, week: monday(item))
                 } label: {
-                    CardRow(leading: { RowGlyph(name: "offline") }, title: Text(verbatim: "\(item.employeeName) · ") + Text(Self.action(item.action)),
+                    CardRow(leading: { RowGlyph(name: "offline") }, title: Text(verbatim: "\(item.employeeName) · ") + Text(TimecardText.action(item.action)),
                             detail: detail(item), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
                 }
                 .buttonStyle(RowPressStyle())
@@ -867,16 +877,6 @@ struct OfflinePunchList: View {
         return Text(Self.reason(item.why)).foregroundStyle(NV.Color.ink2)
             + Text(verbatim: "\n") + line
             + Text(verbatim: "\n" + Dotted.join([item.locationName, item.deviceName]))
-    }
-
-    static func action(_ raw: String) -> LocalizedStringKey {
-        switch raw {
-        case "CLOCK_IN": "Clock-in"
-        case "CLOCK_OUT": "Clock-out"
-        case "START_BREAK": "Break start"
-        case "END_BREAK": "Break end"
-        default: "Punch"
-        }
     }
 
     static func reason(_ why: OfflinePunchReview.Item.Reason) -> LocalizedStringKey {

@@ -84,7 +84,7 @@ struct OwnerHistoryView: View {
             // Long histories stay light: rows are built as they scroll in.
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: NV.Space.rowText) }
                     if HistoryText.opensCover(item, timeZone: timeZone) {
                         NavigationLink(value: CoverRoute(calloutId: item.id, timeZone: timeZone)) {
                             HistoryRow(item: item, timeZone: timeZone, opens: true)

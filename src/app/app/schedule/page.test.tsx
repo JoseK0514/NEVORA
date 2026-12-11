@@ -475,8 +475,12 @@ it('leads each week state with one action: Fill the week, Publish, or nothing on
  // Nothing planned: Fill the week is the one solid action, and no "Review schedule" on an empty week.
  f.statuses=[{locationId:'main',status:'NONE'}];f.shifts=[];f.pending=settled();
  const empty=await page({});
- expect(tasks(empty)).toContain('class="b-btn b-btn--teal fw-open"');
- expect(tasks(empty)).not.toMatch(/c-btn/);
+ // Web catch-up, gap 3 (Dec 9, 2026): a week with nothing planned is the empty-week moment, its one action Fill the week.
+ const moment=empty.match(/<div class="nv-moment c-sched-empty" data-moment="empty-week">[\s\S]*?<\/div><\/div>/)?.[0]??'';
+ expect(moment).toContain('<h2 class="nv-moment__t">Nothing planned this week</h2>');
+ expect(moment).toContain('class="b-btn b-btn--teal fw-open"');
+ expect(moment).not.toMatch(/c-btn/);
+ expect(tasks(empty)).toBe('');
  expect(desktop(empty)).toContain('class="b-btn b-btn--white fw-open"');
  expect(empty).not.toContain('Review schedule');
  expect(empty).not.toContain('Review published schedule');

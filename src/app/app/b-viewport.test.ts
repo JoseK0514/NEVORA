@@ -12,6 +12,8 @@ const B_SHEETS = [
   'components/employee-b/time.css', 'components/employee-b/pay.css',
   'app/app/owner-b-home.css', 'app/app/owner-b-schedule.css', 'app/app/owner-b-time-pay.css', 'app/app/owner-b-requests.css', 'app/app/owner-b-settings.css', 'app/app/b-restrictions.css', 'app/app/b-wages.css', 'app/app/b-workforce.css', 'app/app/b-payroll-import.css', 'app/app/b-reminders.css', 'app/app/b-review-details.css', 'app/app/b-thirty-day.css', 'app/app/employee-b-work.css', 'app/app/employee-b-account.css', 'app/app/b-motion.css', 'app/app/b-moments.css', 'app/app/b-shimmer.css',
   'components/clocker-owner-b.css',
+  // Web catch-up (Dec 9, 2026): the feature cards and the time-of-day band.
+  'components/owner-b/b-feature.css', 'components/owner-b/today-card.css', 'components/employee-b/shift-feature.css', 'components/band-light.css',
 ];
 const css = (path: string) => readFileSync(join(root, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const viewportFeatures = (query: string) => query.match(/\((?:min|max)-width:\s*\d+px\)/g) ?? [];
@@ -50,7 +52,8 @@ describe('Direction B viewport alias (NV-274)', () => {
 });
 
 describe('Direction B cascade layer (NV-066)', () => {
-  it.each(B_SHEETS.filter(path => !path.endsWith('pay.css')))('%s puts its !important declarations in @layer nv-b', path => {
+  // A sheet with no !important needs no layer (web catch-up: today-card.css, band-light.css).
+  it.each(B_SHEETS.filter(path => !path.endsWith('pay.css') && css(path).includes('!important')))('%s puts its !important declarations in @layer nv-b', path => {
     const text = css(path);
     expect(text).toMatch(/@layer nv-b \{/);
     // The only other layer name is none: one layer keeps the B rules' order among themselves as it was.

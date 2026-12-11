@@ -4,6 +4,7 @@ import {OutcomeRead} from './outcome-read';
 import Link from 'next/link';
 import {RequestPolicy} from '../time-off-admin/request-policy';
 import {useEffect,useId,useRef,useState} from 'react';
+import {OfflineSendNote,offlineSendCopy,useOnline} from '../offline-send';
 import {PlanningFrame} from './planning-frame';
 import {usePlanning} from './use-planning';
 import {PlanningOperation,PlanningOperations} from './planning-operation';
@@ -44,7 +45,7 @@ export function PickField({id,name,type,label,value,min,onChange,invalid,describ
 }
 
 export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{authority:string;selection:string;filter:string;intakeOpen?:boolean}){
- const lang=useMobileLang(),t=timeoffCopy[lang],e=t.errors;
+ const lang=useMobileLang(),t=timeoffCopy[lang],e=t.errors,online=useOnline();
  const panel=usePlanning(authority,'timeoff',selection),read=panel.read?.view==='timeoff'?panel.read:null;
  const [draft,setDraft]=useState<Draft>(empty),[operation,setOperation]=useState(()=>new PlanningOperation()),id=useRef<string|null>(null),[withdrawals]=useState(()=>new PlanningOperations());
  const storageKey='nevora:timeoff:submission:'+authority,restoredStorage=useRef(false);
@@ -129,7 +130,9 @@ export function EmployeeTimeOff({authority,selection,filter,intakeOpen=true}:{au
     <div className="eb-tof-approve"><BCallout tone="teal" icon="wait" title={t.approvesIt}>{t.keepShifts}</BCallout></div></>}
     <PlanningFeedback operation={operation} onRetry={retry}/>
     {/* Upscale M2: Send is pinned in the sheet's footer (hairline above, safe area below). */}
-    {!recoveryOnly&&<div className="tof-foot"><button className="c-btn c-btn--full" type="submit" disabled={locked||!read.enabled}>{pending?t.sending:t.send}</button></div>}</form>
+    {/* Web catch-up, gap 5: offline, what's typed stays and Send waits; a send cut off is checked and resent with its
+      * request ID (PlanningFeedback), so it is never filed twice. */}
+    {!recoveryOnly&&<div className="tof-foot"><OfflineSendNote online={online} lang={lang} className="c-note tof-offline"/><button className="c-btn c-btn--full" type="submit" disabled={locked||!read.enabled||(!online&&!pending)}>{pending?t.sending:online?t.send:offlineSendCopy(lang).sendWhenBack}</button></div>}</form>
    :isList?<>
     <nav className="c-seg" aria-label={t.listLabel}><Link href="/app/requests?filter=all" aria-current={filter==='all'?'page':undefined}>{t.all}</Link><Link href="/app/requests" aria-current={filter==='waiting'?'page':undefined}>{t.waiting}</Link><Link href="/app/requests?filter=decided" aria-current={filter==='decided'?'page':undefined}>{t.decided}</Link></nav>
     <section className="c-card" aria-label={filter==='all'?t.listLabel:filter==='decided'?t.decidedRequests:t.waitingRequests}>{shown.length?<ul className="c-rows">{shown.map(r=><TimeOffListRow key={r.id} id={'timeoff-'+r.id} lang={lang} request={r} href={timeOffDetailHref(r.id,filter)}/>)}</ul>

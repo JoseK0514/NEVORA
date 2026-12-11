@@ -91,8 +91,9 @@ final class InboxUITests: XCTestCase {
     /// Someone else is still signed in from an earlier test: More, Sign out, and its confirmation.
     private func signOutFirst(_ app: XCUIApplication) {
         app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
+        app.openProfileFromMore()
         let out = el(app, "more.signOut")
-        XCTAssertTrue(out.waitForExistence(timeout: 10), "Sign out in More")
+        XCTAssertTrue(out.waitForExistence(timeout: 10), "Sign out on Profile")
         reveal(app, out); out.tap()
         let sure = app.buttons.matching(NSPredicate(format: "label IN {'Sign out', 'Cerrar sesión'} AND NOT (identifier == 'more.signOut')")).firstMatch
         if sure.waitForExistence(timeout: 5) { sure.tap() }
@@ -226,7 +227,7 @@ final class InboxUITests: XCTestCase {
         try audit(app, "employee-3-list-lower", into: found)
 
         tap(app, "inbox.row.e-4")
-        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la aplicación").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
+        XCTAssertTrue(text(app, containing: "todavía no tiene pantalla en la aplicación. Abre NEVORA en la web").waitForExistence(timeout: 10), "A team update has no screen yet, says so")
         try audit(app, "employee-4-web-only", into: found)
 
         app.swipeDown(velocity: .fast) // back to the top of the list

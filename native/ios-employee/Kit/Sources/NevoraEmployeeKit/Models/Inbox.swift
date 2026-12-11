@@ -177,12 +177,17 @@ public enum InboxTally: Equatable, Sendable { case shifts(Int), waiting(Int) }
 /// Where an opened item leads in the app. `none` keeps the person in the inbox.
 public enum InboxDestination: Equatable, Sendable {
     case home, requests, schedule(week: String), availability(week: String), none
+    case requestItem(id: String)
+    /// Team updates, opened at one update when the notice names it.
+    case updates(id: String?)
+    /// The Employee's pay stubs (Time → Pay).
+    case pay
 }
 
 public enum InboxOpenOutcome: Equatable, Sendable { case opened(InboxDestination), gone }
 
 struct InboxOpenReply: Decodable {
-    struct Destination: Decodable { let screen: String; let week: String? }
+    struct Destination: Decodable { let screen: String; let week: String?; let id: String? }
     let state: String
     let destination: Destination?
 
@@ -190,9 +195,11 @@ struct InboxOpenReply: Decodable {
         guard state == "opened", let destination else { return state == "gone" ? .gone : nil }
         switch (destination.screen, destination.week) {
         case ("home", _): return .opened(.home)
-        case ("requests", _): return .opened(.requests)
+        case ("requests", _): return .opened(destination.id.map(InboxDestination.requestItem) ?? .requests)
         case ("schedule", let week?): return .opened(.schedule(week: week))
         case ("availability", let week?): return .opened(.availability(week: week))
+        case ("updates", _): return .opened(.updates(id: destination.id))
+        case ("pay", _): return .opened(.pay)
         default: return .opened(.none)
         }
     }

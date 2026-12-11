@@ -58,7 +58,9 @@ export function ScopedHomeLive({ weekStart, actorId, locationId, ...props }: Sco
   const read = useActionCenter(weekStart, actorId, false, true);
   const actions = read.connection === "ready" ? read.snapshot : null;
   // Gaps G41 (Nov 23, 2026): with one place chosen, Who's working opens on that place too (it dropped ?location=).
-  const homeB = locationId ? { ...props.homeB, attendanceHref: `/app?view=attendance&location=${encodeURIComponent(locationId)}` } : props.homeB;
+  // The place goes to Home as well as to the attendance link: the Today card's link to Schedule carries it, so a Manager
+  // scoped to one place opens that place's day, not every place's (ios-nevora CI, Dec 10, 2026).
+  const homeB = locationId ? { ...props.homeB, locationId, attendanceHref: `/app?view=attendance&location=${encodeURIComponent(locationId)}` } : props.homeB;
   return <PremiumHomeSurface {...props} homeB={homeB} corporate today={todayAt(today, locationId)} monitor={monitorAt(monitor, locationId)}
     monitorPending={monitor === null && monitorRefreshing && !monitorPaused} todayRefreshing={refreshing} onRetryToday={refresh}
     actions={actionsAt(actions, locationId)} actionsConnection={read.connection} onRetryActions={read.refresh}

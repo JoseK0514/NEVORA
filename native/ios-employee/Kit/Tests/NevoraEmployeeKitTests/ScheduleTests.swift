@@ -32,7 +32,7 @@ struct ScheduleTests {
         let store = ScheduleStore(app: app)
         await store.start()
         #expect(store.selectedWeek == "2026-12-07")
-        #expect(store.pages.first == "2026-11-09" && store.pages.count == 13)
+        #expect(store.pages.first == "2026-09-14" && store.pages.count == 21)
         // start returns while neighbour replies are held; observe requests, then release them explicitly.
         try await waitForPrefetch { neighbours.allSatisfy { !transport.calls("/api/mobile/v1/employee/schedule/\($0)").isEmpty } }
         #expect(neighbours.allSatisfy { store.week($0).isLoading })

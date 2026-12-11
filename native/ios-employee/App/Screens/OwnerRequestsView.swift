@@ -22,6 +22,8 @@ struct OwnerRequestsView: View {
     let store: OwnerStore
     /// Read for the shifts a time-off request lands on, shown before Approve.
     let schedule: OwnerScheduleStore
+    /// Set by Home's For you today: the request to open as Requests appears, by its `OwnerItem` id.
+    var openItem: Binding<String?> = .constant(nil)
     @State private var opened: Opened?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var decided: LocalizedStringKey?
@@ -32,7 +34,7 @@ struct OwnerRequestsView: View {
 
     var body: some View {
         HeroScreen(refresh: { await store.loadRequests() }) {
-            HeroTopBar(help: "requests")
+            HeroTopBar(profile: true, help: "requests")
             HeroTitle(title: Text("Requests"), sub: subtitle, reserveSub: true).padding(.top, 10)
         } content: {
             if let decided {
@@ -40,22 +42,13 @@ struct OwnerRequestsView: View {
                     .card(padding: 0).accessibilityElement(children: .combine).dropIn()
                     .accessibilityIdentifier("owner.requests.decided")
             }
-            if let needsCover {
-                NavigationLink(value: needsCover) {
-                    CardRow(leading: { RowGlyph(name: "pickUp", tone: .warning) }, title: Text("Find cover for \(needsCover.name)"),
-                            detail: Text(verbatim: Format.longDay(needsCover.date)), trailing: {
-                        Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                    })
-                }
-                .buttonStyle(RowPressStyle())
-                .card(padding: 0).dropIn()
-                .accessibilityIdentifier("owner.requests.findCover")
-            }
             if let requests = store.requests.value {
                 if let error = store.requests.error {
                     StaleNote(error: error, stale: Text("Requests didn’t refresh.")) { await store.loadRequests() }
                 }
                 if requests.waitingCount == 0 && !hasUnavailable(requests) {
+                    // Find cover heads the Shift changes card, which stays for it after the last request is decided.
+                    section(Text("Shift changes"), [], unavailable: false, id: "shiftChanges").transition(.inPlace)
                     Moment(art: .allCaughtUp, title: Text("You’re all caught up"), message: Text("New requests show up here."))
                         .arrive(0).accessibilityIdentifier("owner.requests.empty")
                         .transition(.inPlace)
@@ -73,6 +66,17 @@ struct OwnerRequestsView: View {
             }
         }
         .task { if store.requests.value == nil { await store.loadRequests() } }
+        // For you today opens the one request it named, once the list is here.
+        .task(id: openItem.wrappedValue) {
+            guard let id = openItem.wrappedValue else { return }
+            if store.requests.value == nil { await store.loadRequests() }
+            if let requests = store.requests.value {
+                let all = requests.timeOff.items.map(OwnerItem.timeOff) + requests.shiftChanges.items.map(OwnerItem.change)
+                    + requests.timeFixes.items.map(OwnerItem.fix)
+                if let item = all.first(where: { $0.id == id }) { opened = Opened(item: item) }
+            }
+            openItem.wrappedValue = nil
+        }
         .motion(Motion.arrive, value: store.requests.value)
         .motion(Motion.arrive, value: decided)
         // Opening Find cover clears the row: from then on History has the cover.
@@ -111,15 +115,28 @@ struct OwnerRequestsView: View {
 
     @ViewBuilder
     private func section(_ title: Text, _ items: [OwnerItem], unavailable: Bool, id: String) -> some View {
-        if unavailable || !items.isEmpty {
+        // A can't-work just approved puts Find cover at the head of Shift changes, not in a one-row card of its own.
+        let cover = id == "shiftChanges" ? needsCover : nil
+        if unavailable || !items.isEmpty || cover != nil {
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: title) { if !items.isEmpty { CountPill(count: items.count) } }
                 if unavailable {
                     InsetNote(icon: "warning", tone: .warning, title: Text("These didn’t load."), detail: Text("Pull down to try again."))
                         .padding(.horizontal, 12).padding(.bottom, 12)
                 }
+                if let cover {
+                    NavigationLink(value: cover) {
+                        // Amber: the shift has no one yet. The tone means something here.
+                        NavRowLabel(icon: "pickUp", tone: .warning, title: Text("Find cover for \(cover.name)"),
+                                    detail: Text(verbatim: Format.longDay(cover.date)))
+                    }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("owner.requests.findCover")
+                    .dropIn()
+                    if !items.isEmpty { RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.rowText) }
+                }
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 52) }
+                    if index > 0 { RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.rowText) }
                     row(item)
                 }
             }
@@ -177,17 +194,13 @@ struct OwnerRequestsView: View {
     private var history: some View {
         VStack(spacing: 0) {
             NavigationLink(value: OwnTimeOffRoute.list) {
-                CardRow(leading: { RowGlyph(name: "timeOff") }, title: Text("Your time off"), detail: Text("Add your own. It’s approved when you save it."), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
+                NavRowLabel(icon: "timeOff", title: Text("Your time off"), detail: Text("Add your own. It’s approved when you save it."))
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("owner.requests.ownTimeOff")
-            RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.inset + 52)
+            RowDivider(inset: typeSize.isAccessibilitySize ? NV.Space.inset : NV.Space.rowText)
             NavigationLink(value: HistoryRoute.history) {
-                CardRow(leading: { RowGlyph(name: "requests") }, title: Text("History"), detail: Text("Decided requests, by person and type"), trailing: {
-                    Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                })
+                NavRowLabel(icon: "requests", title: Text("History"), detail: Text("Decided requests, by person and type"))
             }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("owner.requests.history")
@@ -248,15 +261,21 @@ struct OwnerDecisionSheet: View {
     @State private var sending: Bool?
     @State private var operation = UUID()
     @State private var conflicts: Conflicts = .checking
+    @State private var discarding = false
     @FocusState private var noteFocused: Bool
+    /// A typed decline note: Close and swipe-down ask first. While a decision sends, neither ends the sheet
+    /// (independent review, Dec 9, 2026).
+    private var dirty: Bool { finished == nil && sending == nil && declining && !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// The person's shifts during a time-off request, read from the schedule before the Owner approves.
     enum Conflicts: Equatable {
         case checking, none, shifts([OwnerShift], places: [String: String]), unclear, unavailable
+        /// No shifts in the weeks checked, but the request runs past them.
+        case noneChecked(weeks: Int)
     }
 
     var body: some View {
-        SheetScaffold(title: Text(verbatim: item.employeeName), close: { dismiss() }) {
+        SheetScaffold(title: Text(verbatim: item.employeeName), close: { if dirty { discarding = true } else { dismiss() } }) {
             HStack { StatusChip(text: chip, tone: .wait); Spacer() }
             details
             if case .timeOff = item { conflictNote }
@@ -273,6 +292,7 @@ struct OwnerDecisionSheet: View {
         .motion(Motion.arrive, value: finished)
         .feedback(.done, trigger: finished) { _, now in now != nil }
         .problemFeedback(problem)
+        .discardGuard(dirty: dirty, busy: sending != nil, asking: $discarding) { dismiss() }
         .task {
             // Time off: read the person's shifts first, so a swipe to Approve asks only once the warning is known.
             async let settle: Void = { try? await Task.sleep(for: .milliseconds(650)) }()
@@ -316,7 +336,8 @@ struct OwnerDecisionSheet: View {
         guard let shifts = TimeOffConflicts.shifts(for: request, in: weeks) else { return .unclear }
         var places: [String: String] = [:]
         for week in weeks { for location in week.locations { places[location.id] = location.name } }
-        return shifts.isEmpty ? .none : .shifts(shifts, places: places)
+        if shifts.isEmpty { return TimeOffConflicts.fitsCheck(request) ? .none : .noneChecked(weeks: mondays.count) }
+        return .shifts(shifts, places: places)
     }
 
     private func conflictTitle(_ count: Int) -> Text {
@@ -347,6 +368,10 @@ struct OwnerDecisionSheet: View {
                 .card(padding: 0)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("owner.decision.conflicts")
+        case .noneChecked(let weeks):
+            InsetNote(icon: "warning", tone: .warning, title: Text("No shifts in the first \(weeks) weeks of this time off."),
+                      detail: Text("Check the later weeks on Schedule before you approve."))
+                .card(padding: 0).accessibilityElement(children: .combine).accessibilityIdentifier("owner.decision.conflicts.partial")
         case .unclear:
             InsetNote(icon: "warning", tone: .warning, title: Text("More than one person is named \(item.employeeName), so their shifts aren’t shown here."))
                 .card(padding: 0).accessibilityIdentifier("owner.decision.conflicts.unclear")
@@ -453,8 +478,9 @@ struct OwnerDecisionSheet: View {
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 10) {
             FieldHeader(title: Text("Note for \(item.employeeName)"), tag: Text("Optional"), count: note.count, limit: OwnerDecision.noteLimit)
-            TextField(text: $note, axis: .vertical) { Text("Why it can’t be approved") }
+            TextField(text: $note, prompt: Text(verbatim: ""), axis: .vertical) { Text("Why it can’t be approved") }
                 .lineLimit(3...5).focused($noteFocused)
+                .wrappingHint(Text("Why it can’t be approved"), showing: note.isEmpty)
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                 .padding(14)
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))

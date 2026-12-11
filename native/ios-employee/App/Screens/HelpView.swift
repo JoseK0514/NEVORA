@@ -33,7 +33,7 @@ struct HelpView: View {
         Topic(id: "clock", title: "Clock in, take a break, clock out", glyph: "clock", steps: [
             "Use the Clocker at work to clock in, start and end your break, and clock out.",
             "Open Time to see what was recorded. It updates after each punch.",
-            "If a punch is missing, open Time and choose Add missed time. If one is wrong, choose that punch.",
+            "If a punch is missing, open Time and choose Fix my time. If one is wrong, choose that punch.",
         ]),
         Topic(id: "confirm", title: "Confirm your week", glyph: "calendar", steps: [
             "Open Schedule and go to the week.",
@@ -56,9 +56,9 @@ struct HelpView: View {
             "The app says whether it’s yours right away or waits for your manager to confirm it.",
         ]),
         Topic(id: "fixTime", title: "Fix my time", glyph: "fixTime", steps: [
-            "Open Time and choose the punch.",
-            "Choose Ask to change these times, then say what happened, for example that you forgot to clock out.",
-            "Choose Send for review. Your time stays as recorded until your manager approves the change.",
+            "For time that wasn’t recorded, choose Fix my time on Home or Time. For a wrong punch, open Time, choose the punch, then Fix these times.",
+            "Say what happened, for example that you forgot to clock out.",
+            "Choose Send for review. Your time stays as recorded until your manager approves the time fix.",
         ]),
         Topic(id: "availability", title: "Change when you can work", glyph: "availability", steps: [
             "Open More, then Availability.",

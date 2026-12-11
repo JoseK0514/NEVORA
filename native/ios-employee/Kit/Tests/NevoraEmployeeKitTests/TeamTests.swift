@@ -241,6 +241,20 @@ extension TeamTests {
         #expect(edit.problems() == [.phone, .firstName, .location])
     }
 
+    /// The Owner's own record hides the email; a stored address this app's check wouldn't accept must not block saving
+    /// a name change. A changed address is still checked.
+    @Test func anUnchangedEmailIsNotCheckedAgain() async {
+        let stored = Self.editable.replacingOccurrences(of: #""email":null"#, with: #""email":"ana@localhost""#)
+        let (_, _, person) = await opened(stored)
+        var edit = PersonEdit(person)
+        edit.firstName = "Anabel"
+        #expect(edit.problems().isEmpty)
+        edit.email = "ana@nowhere"
+        #expect(edit.problems() == [.email])
+        edit.email = "ana@localhost"
+        #expect(edit.problems().isEmpty)
+    }
+
     @Test func onlyPositionsFailingIsFinishedWithTheSameOperation() async {
         let (store, transport, person) = await opened()
         transport.then("POST", "/api/mobile/v1/owner/team/8", 503, #"{"apiVersion":1,"state":"positions_failed"}"#)

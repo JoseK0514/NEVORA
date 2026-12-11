@@ -13,12 +13,18 @@ struct HomeView: View {
     let openInbox: () -> Void
     /// Home's Time off: opens Requests with the time-off form showing.
     var askTimeOff: () -> Void = {}
+    /// Home's Fix my time: opens the missed-time form.
+    var fixMyTime: () -> Void = {}
+    /// Needs you: opens a request on Requests, by its list id ("t-" time off, "c-" shift change).
+    var openRequest: (String) -> Void = { _ in }
+    /// Needs you: opens a time fix on Time, by its id.
+    var openFix: (String) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picking: RequestsView.PickMode?
 
     var body: some View {
         HeroScreen(refresh: { await reload() }) {
-            HeroTopBar(initials: initials, openProfile: { tab = .more }, bell: (inbox.unread, openInbox), help: "")
+            HeroTopBar(profile: true, bell: (inbox.unread, openInbox), help: "")
             HeroTitle(eyebrow: Text(verbatim: eyebrow), title: Text("Hi, \(me.employee.firstName)"))
                 .padding(.top, 14).arrive(0)
             HeroFigures(figures: figures).padding(.top, 16).arrive(1)
@@ -50,7 +56,6 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    private var initials: String { "\(me.employee.firstName.prefix(1))\(me.employee.lastName.prefix(1))".uppercased() }
 
     /// "Friday, Dec 4 · Main Office" when the person works in one place; the date alone otherwise.
     private var eyebrow: String {
@@ -61,7 +66,13 @@ struct HomeView: View {
     /// Two figures the cards below don't repeat: scheduled hours this week and the shifts still ahead in it.
     private var figures: [HeroFigure] {
         let week = schedule.currentWeekStart.flatMap { schedule.week($0).value }
-        let left = week.map { week in week.workedShifts.filter { $0.date >= Format.today(in: week.timeZone) }.count }
+        // Shifts that haven't ended yet: one that finished this morning no longer counts (Codex inspection, Dec 10).
+        let now = Date.now
+        let left = week.map { week in
+            week.workedShifts.filter { shift in
+                shift.interval(timeZone: week.timeZone).map { $0.end > now } ?? (shift.date >= Format.today(in: week.timeZone))
+            }.count
+        }
         return [
             HeroFigure(id: "week", label: Text("Scheduled this week"),
                        value: week.map { Text(verbatim: Format.hours(minutes: $0.totalMinutes)) }, unit: week == nil ? nil : Text("h"),
@@ -96,12 +107,17 @@ struct HomeView: View {
     }
 
     private func attention(_ home: Home) -> some View {
-        AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } })
+        AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } },
+                      openRequest: openRequest, openFix: openFix, checklistsUnknown: checklists.today.error != nil)
     }
 
     private var quickActions: some View {
         QuickActions(tab: $tab, stacked: typeSize.isAccessibilitySize, pick: { mode in
-            if mode == "timeOff" { askTimeOff() } else { picking = RequestsView.PickMode(id: mode) }
+            switch mode {
+            case "timeOff": askTimeOff()
+            case "fixTime": fixMyTime()
+            default: picking = RequestsView.PickMode(id: mode)
+            }
         })
     }
 }
@@ -236,11 +252,15 @@ struct AttentionCard: View {
     let home: Home
     @Binding var tab: AppTab
     var openWeek: (String) -> Void = { _ in }
+    var openRequest: (String) -> Void = { _ in }
+    var openFix: (String) -> Void = { _ in }
+    /// Today's checklists didn't load, so "all caught up" can't be said.
+    var checklistsUnknown = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if home.attention.isEmpty {
-            if home.allSet {
+            if home.allSet && !checklistsUnknown {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("You’re all caught up"),
                         detail: Text("Nothing needs you right now."), trailing: { EmptyView() })
                     .card(padding: 0)
@@ -254,7 +274,7 @@ struct AttentionCard: View {
                     if home.attention.count > 1 { CountPill(count: home.attention.count) }
                 }
                 ForEach(Array(home.attention.enumerated()), id: \.offset) { index, item in
-                    if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
+                    if index > 0 { RowDivider(inset: NV.Space.rowText) }
                     Button { go(item) } label: { row(item) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityElement(children: .combine)
@@ -266,9 +286,17 @@ struct AttentionCard: View {
         }
     }
 
+    /// Opens the item itself, not just its tab (clean-up pass, Dec 10, 2026): the week, the request or the time fix.
     private func go(_ item: AttentionItem) {
-        if item.kind == "schedule", CalendarMath.date(item.id) != nil { openWeek(item.id) }
-        tab = destination(item)
+        switch item.kind {
+        case "schedule":
+            if CalendarMath.date(item.id) != nil { openWeek(item.id) }
+            tab = .schedule
+        case "time_off": openRequest("t-\(item.id)")
+        case "shift_change": openRequest("c-\(item.id)")
+        case "time_correction": openFix(item.id)
+        default: tab = destination(item)
+        }
     }
 
     /// Glyph, title and one detail line; "Review" in teal words with the chevron, or the chevron alone. At accessibility
@@ -352,7 +380,7 @@ struct QuickActions: View {
 
     private let items: [(title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)] = [
         ("Time off", "timeOff", .requests, "timeOff"), ("Can’t work", "cantWork", .requests, "callout"),
-        ("Swap shift", "swap", .requests, "swap"), ("Fix my time", "fixTime", .time, nil),
+        ("Swap a shift", "swap", .requests, "swap"), ("Fix my time", "fixTime", .time, "fixTime"),
     ]
 
     private func go(_ item: (title: LocalizedStringKey, icon: String, tab: AppTab, mode: String?)) {
@@ -367,9 +395,9 @@ struct QuickActions: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { go(item) } label: {
-                        CardRow(leading: { RowGlyph(name: item.icon, tone: .info) }, title: Text(item.title), trailing: {
-                            Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
-                        })
+                        // Rows at large text: bare glyphs, as every list row. The grid's circles stay: there they are
+                        // the large touch target.
+                        NavRowLabel(icon: item.icon, title: Text(item.title))
                     }
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("home.quick.\(index)")
@@ -400,11 +428,16 @@ struct QuickActions: View {
 
 /// Rows don't shrink when pressed; they take a faint wash instead (mock `.row.press:active`).
 struct RowPressStyle: ButtonStyle {
-    @Environment(\.surfaceInk) private var surface
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? surface.press : .clear)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration) }
+    // The environment is read in the returned view (see PressableStyle).
+    private struct Look: View {
+        let configuration: Configuration
+        @Environment(\.surfaceInk) private var surface
+        var body: some View {
+            configuration.label
+                .background(configuration.isPressed ? surface.press : .clear)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 

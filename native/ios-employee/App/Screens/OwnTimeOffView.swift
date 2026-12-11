@@ -75,7 +75,7 @@ struct OwnTimeOffView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CardHeader(title: Text("Saved time off")) { CountPill(count: rows.count) }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, request in
-                        if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                        if index > 0 { RowDivider(inset: NV.Space.rowText) }
                         Button { opened = request } label: { TimeOffRow(request: request) }
                             .buttonStyle(RowPressStyle())
                             .accessibilityIdentifier("ownTimeOff.row.\(request.id)")

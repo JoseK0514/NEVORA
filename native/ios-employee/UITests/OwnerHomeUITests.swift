@@ -16,6 +16,21 @@ final class OwnerHomeUITests: XCTestCase {
                       "Set TEST_RUNNER_NEVORA_ORIGIN and _OWNER_PASSWORD_FILE to run against the fictional stand-in.")
     }
 
+    // A test stopped by a failure skips its own defer, so the dark tests' light reset also runs here. Without it the
+    // Simulator stays dark and every later suite audits a dark screen.
+    override func tearDown() {
+        XCUIDevice.shared.appearance = .light
+        super.tearDown()
+    }
+
+    /// Thursday to Sunday in the stand-in's company time zone (Puerto Rico), when Home lists next week. The stand-in's
+    /// weeks start on Monday, and Home shows next week from the week's fourth day (OwnerHome.swift).
+    static var lateInWeek: Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Puerto_Rico")!
+        return [5, 6, 7, 1].contains(calendar.component(.weekday, from: Date()))
+    }
+
     private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session", "-nevora-reset-setup"] + extra
@@ -77,7 +92,7 @@ final class OwnerHomeUITests: XCTestCase {
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText("fictional-local-only")
         el(app, "signIn.submit").tap()
-        let row = el(app, "owner.needs.openShifts")
+        let row = el(app, "owner.needs.claims") // Was owner.needs.openShifts before For you today (Codex Build 9 run).
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         el(app, "inbox.bell").tap()
         let notice = el(app, "inbox.row.claim-notice")
@@ -88,7 +103,7 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         scrollTo(app, row)
         tall(row, "Pending claim")
-        XCTAssertTrue(row.label.contains(large ? "1 turno reclamado por confirmar" : "1 claimed shift to confirm"))
+        XCTAssertTrue(row.label.contains(large ? "Confirma un turno tomado" : "Confirm an open shift claim"), row.label)
         snapshot(large ? "open-shifts-home-pending-large" : "open-shifts-home-pending")
         row.tap()
         let claim = el(app, "openShifts.waiting.claim-fixture")
@@ -115,6 +130,21 @@ final class OwnerHomeUITests: XCTestCase {
     private func tall(_ element: XCUIElement, _ name: String) {
         // Rounded to a hundredth: layout can report 43.99999 for a 44 pt row.
         XCTAssertGreaterThanOrEqual((element.frame.height * 100).rounded() / 100, 44, "\(name) is at least 44 pt tall: \(element.frame)")
+    }
+
+    /// Nothing reaches past the window's sides. At the largest text a row that can't shrink widens the whole page, and the
+    /// bell, "Now" and the card's right side are cut off; the audit doesn't flag that (independent review, Dec 9, 2026).
+    private func withinWidth(_ app: XCUIApplication, _ name: String) {
+        let window = app.windows.firstMatch.frame
+        var past: [String] = []
+        for element in app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex + app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'owner.'")).allElementsBoundByIndex where element.exists {
+            let frame = element.frame
+            guard !frame.isEmpty, frame.maxY > window.minY, frame.minY < window.maxY else { continue }
+            if frame.minX < window.minX - 1 || frame.maxX > window.maxX + 1 {
+                past.append("\(element.identifier) \(element.label) at \(NSCoder.string(for: frame))")
+            }
+        }
+        XCTAssertTrue(past.isEmpty, "\(name): past the window's side (\(NSCoder.string(for: window))): \(past.joined(separator: "; "))")
     }
 
     private func selectedTab(_ app: XCUIApplication) -> Int? {
@@ -147,8 +177,8 @@ final class OwnerHomeUITests: XCTestCase {
         let recheck = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             // Also a row already scrolled away: the audit can report it at a stale position, measuring what is there now.
-            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame,
-               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) || !element.isHittable {
+            if issue.auditType == .contrast, let element = issue.element, case let frame = element.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY || !element.isHittable {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -207,6 +237,13 @@ final class OwnerHomeUITests: XCTestCase {
                 return true
             }
             let element = issue.element
+            // The Today card's "Next starts at" line, shown when nobody is on now (evening runs): mint on the deep-green
+            // card, 7.8:1 measured in the recheck's own picture (Dec 9, 2026), but flagged at the largest Spanish size.
+            if issue.auditType == .contrast, let element = issue.element,
+               element.label.hasPrefix("Next starts at") || element.label.hasPrefix("El próximo empieza a las") {
+                found.lines.append("\(name) (Next starts at on the green card, 7.8:1 in the picture; open): \(issue.compactDescription) · at \(NSCoder.string(for: element.frame))")
+                return true
+            }
             // "Choose a plan" is ink on white, about 18:1 by the tokens, and reads so in the picture the recheck keeps, but
             // the audit measures it as one text spanning the whole 64 pt row (badge and chevron included) and flags it on
             // every run, in any position and with any glyph. Listed apart (open), like Team's "Send again".
@@ -316,9 +353,10 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(publish.label.contains("Publish this week"), publish.label)
         XCTAssertTrue(cards.label.contains("Approve timecards"), cards.label)
         XCTAssertTrue(cards.label.contains("Last week"), cards.label)
-        XCTAssertTrue(cards.label.contains("3 ready"), cards.label)
-        XCTAssertTrue(app.staticTexts["4 things"].exists, "The count of things")
-        XCTAssertFalse(el(app, "owner.needs.nextWeek").exists, "Next week waits until Thursday")
+        XCTAssertEqual(cards.value as? String, "3", "The badge carries how many are ready; the line doesn't repeat it")
+        // From Thursday Home adds next week (Build or Publish), so the count is one more.
+        XCTAssertTrue(app.staticTexts[Self.lateInWeek ? "5 things" : "4 things"].exists, "The count of things")
+        XCTAssertEqual(el(app, "owner.needs.nextWeek").exists, Self.lateInWeek, "Next week shows from Thursday, not before")
         XCTAssertLessThan(strip.frame.minY, requests.frame.minY, "Today first")
         XCTAssertLessThan(requests.frame.minY, fixes.frame.minY, "Time off, then time fixes")
         XCTAssertLessThan(fixes.frame.minY, publish.frame.minY, "Then the week to publish")
@@ -338,11 +376,16 @@ final class OwnerHomeUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(cards.waitForExistence(timeout: 10), "Back on Home")
 
-        // The time-fix row opens Requests.
+        // The one time fix opens itself: its decision sheet over Requests, not just the tab (clean-up pass, Dec 10, 2026).
         for _ in 0..<6 where !fixes.isHittable { app.swipeDown() }
         fixes.tap()
+        let close = app.buttons["sheet.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "The time fix opens to decide")
+        XCTAssertTrue(app.staticTexts["Sofía Marrero"].exists, "Sofía's time fix")
+        snapshot("home-02b-time-fix-opened")
+        close.tap()
         sleep(1)
-        XCTAssertEqual(selectedTab(app), 2, "Time fixes open Requests")
+        XCTAssertEqual(selectedTab(app), 2, "Over Requests")
         app.tabBars.firstMatch.buttons.element(boundBy: 0).tap()
         sleep(1)
 
@@ -401,7 +444,9 @@ final class OwnerHomeUITests: XCTestCase {
             tall(step, id)
         }
         XCTAssertFalse(el(app, "owner.needs.clocker").exists, "The Clocker step isn't repeated under For you today")
-        XCTAssertTrue(el(app, "owner.needs.none").exists, "All caught up")
+        // From Thursday a new company also sees Build next week, so it isn't "all caught up" (an open product question).
+        XCTAssertEqual(el(app, "owner.needs.none").exists, !Self.lateInWeek, "All caught up, Monday to Wednesday")
+        XCTAssertEqual(el(app, "owner.needs.nextWeek").exists, Self.lateInWeek, "Build next week, Thursday on")
         snapshot("home-06-new")
         try audit(app, "Home, new company", into: found)
 
@@ -463,11 +508,13 @@ final class OwnerHomeUITests: XCTestCase {
         let strip = el(app, "owner.today.strip")
         waitFor(strip, "2 de 4 en turno")
         snapshot("home-xxxl-es-01")
+        withinWidth(app, "ES XXXL Home")
         try audit(app, "ES XXXL Home", into: found)
         let rows = ["owner.today.alert", "owner.needs.requests", "owner.needs.fixes", "owner.needs.publish", "owner.needs.timecards"]
         for index in 1...7 {
             app.swipeUp(); sleep(1)
             snapshot("home-xxxl-es-0\(index + 1)-scrolled")
+            withinWidth(app, "ES XXXL Home, scrolled \(index)")
             try audit(app, "ES XXXL Home, scrolled \(index)", into: found)
             for id in rows where el(app, id).isHittable { tall(el(app, id), id) }
         }
@@ -483,7 +530,12 @@ final class OwnerHomeUITests: XCTestCase {
         let strip = el(app, "owner.today.strip")
         waitFor(strip, "No shifts today")
         XCTAssertNil(strip.label.range(of: #"(^|\D)0 "#, options: .regularExpression), "No zero counts: \(strip.label)")
-        XCTAssertTrue(el(app, "owner.needs.none").waitForExistence(timeout: 10), "You’re all caught up")
+        // From Thursday Home adds Build next week, so a quiet day is not "all caught up" then.
+        if Self.lateInWeek {
+            XCTAssertTrue(el(app, "owner.needs.nextWeek").waitForExistence(timeout: 10), "Build next week, late in the week")
+        } else {
+            XCTAssertTrue(el(app, "owner.needs.none").waitForExistence(timeout: 10), "You’re all caught up")
+        }
         XCTAssertFalse(el(app, "owner.today.working").exists, "No faces on a day with no shifts")
         XCTAssertFalse(el(app, "owner.today.alert").exists)
         XCTAssertFalse(el(app, "owner.setup").exists)
@@ -561,6 +613,83 @@ final class OwnerHomeUITests: XCTestCase {
             try audit(app, "\(name), dark", into: found)
         }
         report(found, "dark-tabs-audit")
+    }
+
+    /// Nine at work today (the stand-in's "crowd"): four faces, then "+5" in a disc the size of a face, one line, in
+    /// light and dark, audited (Jose, Dec 10, 2026: the "+" sat over the "5" and was hard to see in dark).
+    func test10CrowdFaces() throws {
+        let found = Found()
+        for dark in [false, true] {
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            let app = launch()
+            try signIn(app)
+            waitFor(el(app, "owner.today.strip"), "clocked in")
+            // The card is one VoiceOver element, so "+5" is checked on the screenshot, not in the tree.
+            sleep(1)
+            snapshot(dark ? "home-13-crowd-dark" : "home-13-crowd")
+            try audit(app, dark ? "Crowd, dark" : "Crowd", into: found)
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        report(found, "crowd-audit")
+    }
+
+    /// The timecard check fails (503) while everything else loads: Home never says "all caught up", names what didn't
+    /// load, and the updated line turns amber (Codex Build 9 verification, Dec 10, 2026).
+    func test11TimecardsFail() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "owner.today.strip"), "clocked in")
+        XCTAssertTrue(el(app, "owner.needs.incomplete").waitForExistence(timeout: 15), "Says the check failed")
+        XCTAssertTrue(el(app, "owner.needs.incomplete").label.contains("timecards"), el(app, "owner.needs.incomplete").label)
+        XCTAssertFalse(el(app, "owner.needs.none").exists, "Never all caught up")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Partly updated'")).firstMatch.exists, "Amber, partly updated")
+        snapshot("home-14-timecards-failed")
+        try audit(app, "Timecards failed", into: found)
+        report(found, "timecards-failed-audit")
+    }
+
+    /// Switches the fictional server's scenario mid-test.
+    private func scenario(_ name: String) {
+        var request = URLRequest(url: URL(string: ProcessInfo.processInfo.environment["NEVORA_ORIGIN"]! + "/__scenario")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["name": name])
+        let done = expectation(description: "scenario \(name)")
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
+    /// Requests that stop refreshing keep what showed, and Home says they may be out of date instead of a green Updated
+    /// (Codex RC audit, Dec 10, 2026).
+    func test12RequestsStale() throws {
+        let app = launch()
+        try signIn(app)
+        XCTAssertTrue(el(app, "owner.needs.requests").waitForExistence(timeout: 20), "Requests waiting")
+        scenario("reqfail")
+        // Pull to refresh: back to the top, then a slow drag that holds (a quick flick doesn't start a refresh).
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .slow, thenHoldForDuration: 1.0)
+        let note = el(app, "owner.needs.incomplete")
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Says requests didn't refresh")
+        XCTAssertTrue(note.label.contains("Requests didn’t refresh"), note.label)
+        XCTAssertTrue(el(app, "owner.needs.requests").exists, "What showed stays")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Partly updated'")).firstMatch.exists, "Amber, partly updated")
+        snapshot("home-15-requests-stale")
+    }
+
+    /// Requests and timecards both fail on a cold start: one note names both and Try again reads both.
+    func test13BothFail() throws {
+        let app = launch()
+        try signIn(app)
+        let failed = el(app, "owner.needs.failed")
+        XCTAssertTrue(failed.waitForExistence(timeout: 20), "Says both failed")
+        XCTAssertTrue(app.staticTexts["Requests and last week’s timecards didn’t load."].exists)
+        XCTAssertFalse(el(app, "owner.needs.none").exists, "Never all caught up")
+        for _ in 0..<6 where !failed.isHittable { app.swipeUp() }
+        snapshot("home-16-both-failed")
     }
 
     /// Dark mode, busy day: Home reads in dark, audited, then light again.

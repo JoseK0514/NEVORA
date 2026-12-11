@@ -1,7 +1,7 @@
 import SwiftUI
 import NevoraEmployeeKit
 
-/// Ask to change these times, or Add missed time. The app only asks: the manager reviews, and the server keeps every rule (overlaps,
+/// Fix these times (a recorded punch), or Fix my time (time that was never recorded). The app only asks: the manager reviews, and the server keeps every rule (overlaps,
 /// final weeks, a shift still running). Times are picked in the company's zone, whatever zone the phone is in.
 struct CorrectionSheet: View {
     let target: CorrectionTarget
@@ -29,10 +29,18 @@ struct CorrectionSheet: View {
             if sent && waiting {
                 SentPanel(title: "Saved on this phone", detail: "There’s no signal right now. It goes to your manager on its own when you’re back online.") { dismiss() }
             } else if sent {
-                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your change requests.") { dismiss() }
+                SentPanel(title: "Sent for review", detail: "Your manager reviews it. The decision shows under Your time fixes.") { dismiss() }
             } else {
                 if case .entry(let entry) = target { recorded(entry).transition(.inPlace) }
-                form.transition(.inPlace)
+                // The form needs the company's places and the week's rules: while they load it says so, and if they
+                // don't load it says that and offers Try again (independent review, Dec 9, 2026).
+                if store.corrections.value != nil {
+                    form.transition(.inPlace)
+                } else if let error = store.corrections.error {
+                    LoadProblem(error: error, failed: Text("This form didn’t load.")) { await store.refresh() }.transition(.inPlace)
+                } else {
+                    RowsSkeleton(rows: 3).transition(.inPlace)
+                }
                 if let problem { StatePanel(tone: .warning, title: Text(problem)).dropIn() }
                 // On the canvas, not a card: grey there is 4.5:1 at best, so the reassurance uses ink2 (8.7:1).
                 Text("Your manager sees the times and your reason. Nothing changes on your timecard until they approve it.")
@@ -55,6 +63,10 @@ struct CorrectionSheet: View {
         // goes on to pull the sheet down, so once a reason is typed only Close (or Send) ends the sheet.
         .interactiveDismissDisabled(!sent && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .motion(Motion.arrive, value: sent)
+        // Places that arrive after a Try again fill in the place for missed time.
+        .onChange(of: store.corrections.value?.locations.first?.id) { _, first in
+            if locationId == nil, case .missing = target { locationId = first }
+        }
         .feedback(.refused, trigger: problem != nil) { _, now in now }
         .task {
             if store.corrections.value == nil { await store.refresh() }
@@ -73,8 +85,8 @@ struct CorrectionSheet: View {
     }
 
     private var title: Text {
-        if case .entry = target { return Text("Ask to change these times") }
-        return Text("Add missed time")
+        if case .entry = target { return Text("Fix these times") }
+        return Text("Fix my time")
     }
 
     private func recorded(_ entry: HoursEntry) -> some View {
@@ -188,10 +200,10 @@ struct CorrectionSheet: View {
             sent = true
             return
         case .success(.changed(let reason)) where reason == "conflict":
-            problem = "A change to these times is already waiting. You’ll see the decision under Your change requests."
+            problem = "A time fix for these times is already waiting. You’ll see the decision under Your time fixes."
         case .success(.changed): problem = "Your hours changed while you were editing them. Check them and send again."; lastDraft = nil
         case .success(.refused(let reason)): problem = Self.refusal(reason)
-        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your change requests before sending again."
+        case .success(.unknown): problem = "NEVORA didn’t confirm it yet. Check Your time fixes before sending again."
         case .failure(.offline) where store.isWaiting(d):
             withMotion(Motion.arrive) { phase = .done }
             try? await Task.sleep(for: .milliseconds(450))
@@ -209,7 +221,7 @@ struct CorrectionSheet: View {
     static func refusal(_ reason: String) -> LocalizedStringKey {
         switch reason {
         case "overlap": "That time overlaps other recorded time."
-        case "live_state": "That shift is still running. You can ask to change it after you clock out."
+        case "live_state": "That shift is still running. You can fix its times after you clock out."
         case "invalid_interval": "Check the start and end times."
         case "finalized_period": "That week is final, so it can’t change here. Ask your manager."
         case "self_review": "This request needs a different reviewer. Ask your manager."

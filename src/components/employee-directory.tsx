@@ -1,4 +1,5 @@
 
+import { firstSetup } from "@/components/illustrations/art/first-setup";
 import { DEFAULT_WORDS, WORD_PRESETS, lower, type WordSlots } from "@/lib/workspace-presentation/words";
 import Link from "next/link";
 import { Note, Key, MagnifyingGlass, Plus, Timer, UploadSimple, UserCheck, UserMinus, UsersThree } from "@phosphor-icons/react/dist/ssr";
@@ -84,7 +85,7 @@ export function EmployeeDirectory({ employees, visibleEmployees, locations, filt
   // Dec 2, 2026 review (#29, #31, W1-E): while the Owner is alone, one state card stands in for the status filters, the
   // search and the tools: Add employee is its one button, and an Owner who can import gets a quiet "Import a staff list".
   const firstRun = isTeamFirstRun(employees, filtered);
-  const firstRunState = firstRun ? <BState kind="empty" silent icon={<UsersThree weight="bold" />} title={t.firstRunTitle} line={t.firstRunLine}
+  const firstRunState = firstRun ? <BState kind="empty" silent art={firstSetup} icon={<UsersThree weight="bold" />} title={t.firstRunTitle} line={t.firstRunLine}
     action={{ label: t.addPerson(person), href: "/app/employees/new" }}
     quiet={canImport ? <Link className="b-link" href="/app/employees/import">{t.importList}</Link> : undefined} /> : null;
   // Gaps G49 (Nov 23, 2026): "See all", without the count, on phones and desktop, as a location Manager's Team says it:

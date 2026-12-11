@@ -1,5 +1,8 @@
 'use client';
 
+import {Drawing, type DrawingArt} from "../illustrations";
+import {nothingWaiting} from "../illustrations/art/nothing-waiting";
+import {noOpenShifts} from "../illustrations/art/no-open-shifts";
 import {firstReleaseEnabled, firstReleasePathAvailable} from '@/lib/first-release';
 import {employeeRequestsCorpCopy} from '../employee-requests-corp-copy';
 import {shiftHistoryHref} from '@/lib/employee-exchange-navigation';
@@ -63,8 +66,9 @@ export function BStateCard({text, denied, retry, busy, label, kind}: {text: Reac
 }
 
 /** A centred empty state: a 48px grey icon, what is missing, then where it will appear. */
-export function BEmpty({icon, title, sub}: {icon: ReactNode; title: ReactNode; sub?: ReactNode}) {
-  return <div className="eb-empty"><BIcon tone="grey">{icon}</BIcon><p className="eb-empty__t">{title}</p>{sub ? <p className="eb-empty__s">{sub}</p> : null}</div>;
+/** Web catch-up, gap 3 (Dec 9, 2026): `art` puts an adopted spot drawing in place of the icon, for a confirmed empty. */
+export function BEmpty({icon, title, sub, art}: {icon: ReactNode; title: ReactNode; sub?: ReactNode; art?: DrawingArt}) {
+  return <div className="eb-empty" data-art={art?.name}>{art ? <Drawing art={art}/> : <BIcon tone="grey">{icon}</BIcon>}<p className="eb-empty__t">{title}</p>{sub ? <p className="eb-empty__s">{sub}</p> : null}</div>;
 }
 
 /** Open shifts with nothing to pick up, the same on Schedule's and Pick up and swap's Open shifts. */
@@ -74,7 +78,7 @@ export function OpenShiftsEmptyB({alertsHref = '/app/profile/device-alerts?from=
   const device = useEmployeeDevice()?.snapshot;
   const alerts = firstReleasePathAvailable(alertsHref) && !!device && device.state !== 'unavailable';
   const copy = requestsCopy(usePortalLang());
-  return <><BEmpty icon={<CalendarBlankIcon weight="bold"/>} title={copy.noOpenShiftsNow} sub={copy.noOpenShiftsSub}/>
+  return <><BEmpty art={noOpenShifts} icon={<CalendarBlankIcon weight="bold"/>} title={copy.noOpenShiftsNow} sub={copy.noOpenShiftsSub}/>
     {/* Review B2 (NV-158): "device", since it shows on computers too. */}
     {alerts ? <Link className="es-empty-state__a" href={alertsHref}>{copy.getAlerts}<CaretRightIcon size={16} weight="bold" aria-hidden="true"/></Link> : null}</>;
 }
@@ -127,7 +131,7 @@ export function RequestsHubB({sub, newHref, waiting, decided, forManager, waitin
       {waiting ? <BCard id="b-requests-waiting" title={forManager && waiting.length ? copy.waitingForManager : copy.waiting} count={waiting.length || undefined}>
         {extraCount ? null : waitingExtra ?? null}
         {waiting.length ? <BList>{waiting.map(row => <RequestRowB key={row.key} row={row}/>)}</BList>
-          : waitingExtra && !extraCount ? null : <BEmpty icon={<ClipboardTextIcon weight="bold"/>} title={copy.nothingWaiting} sub={copy.nothingWaitingSub}/>}
+          : waitingExtra && !extraCount ? null : <BEmpty art={nothingWaiting} icon={<ClipboardTextIcon weight="bold"/>} title={copy.nothingWaiting} sub={copy.nothingWaitingSub}/>}
       </BCard> : null}
       {/* Wave 2 (finding 41): Decided and Shift requests share one column box, so on desktop the Waiting card no longer
         * spans empty grid rows (it left a 145px hole above "Track a request"). On phones the box is the stack's own column. */}

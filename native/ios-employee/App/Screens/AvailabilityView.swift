@@ -11,6 +11,10 @@ struct AvailabilityView: View {
     @State private var week: String?
     @State private var draft: [AvailabilityWindow] = []
     @State private var loadedBasis: String?
+    /// Which week (or "normal") the draft holds. The week label and save target change at once on a week change, so the
+    /// editor and Save show only while the draft is that week's: one week's hours never save into another
+    /// (Codex inspection, Dec 10).
+    @State private var draftFor: String?
     @State private var phase: CommandPhase = .idle
     @State private var message: (tone: Tone, text: LocalizedStringKey)?
     @State private var confirmEmpty = false
@@ -20,29 +24,39 @@ struct AvailabilityView: View {
 
     private var selection: String? { mode == .usual ? "normal" : week }
     private var read: Availability? { selection.flatMap { store.read($0).value } }
+    /// The selected week's hours, only once the draft holds them.
+    private var shown: Availability? { draftFor == selection ? read : nil }
     private var locked: Bool { read?.locked ?? true }
     private var changed: Bool { read.map { !AvailabilityRules.same($0.windows, draft) } ?? false }
+    /// A week still "Not submitted" can be submitted as it stands, even when its hours match the usual week.
+    private var canSubmitAsIs: Bool { mode == .week && shown.map { !$0.submitted && !$0.locked } == true }
     private var problem: AvailabilityProblem? { AvailabilityRules.problem(draft) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NV.Space.cardGap) {
                 // NEVORA's own switch, in Inter, that stacks at accessibility sizes (defect E-24).
-                QuietSegments(selection: $mode, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
+                QuietSegments(selection: modeChoice, options: [(.week, "One week"), (.usual, "Usual week")], label: "Which hours")
                     .accessibilityIdentifier("availability.mode")
 
-                if mode == .week, let week { weekBar(week) }
-                if let read {
-                    status(read)
+                // The week bar and the status line go at once and the new ones fade in (the app's in-place rule), so
+                // "Dec 14 – 20" never shows through the usual-week note while the rows move up.
+                if mode == .week, let week { weekBar(week).transition(.inPlace) }
+                if let read = shown {
+                    status(read).id(mode).transition(.inPlace)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
                     // One card for the week, a hairline between days, like a settings list: seven separate cards read
-                    // as seven unrelated things.
+                    // as seven unrelated things. Each selection has its own card, which fades in whole at its final
+                    // size: swapped inside one card, each day's time boxes dropped in or folded away while the card
+                    // resized, and the switch jumped (Jose, Dec 10, 2026).
                     CardGroup(dividerInset: NV.Space.inset) {
                         ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
                             DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
-                                .arrive(day)
                         }
                     }
+                    .id(draftFor)
+                    .transition(.inPlace)
+                    .arrive()
                 // One week can't be picked until the usual week has been read (it names next week): if that read
                 // failed, its error shows here, with Try again, instead of a skeleton that never ends.
                 } else if let error = store.read(selection ?? "normal").error {
@@ -57,7 +71,7 @@ struct AvailabilityView: View {
         .navigationTitle(Text("Availability"))
         .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large) // A large title truncates there.
         .toolbar(.visible, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) { if read != nil && !locked { saveBar.background(.regularMaterial) } }
+        .safeAreaInset(edge: .bottom) { if shown != nil && !locked { saveBar.background(.regularMaterial) } }
         .refreshable { await Task { await load() }.value } // Not cancelled by a redraw (see HeroScreen).
         .feedback(.done, trigger: saves)
         .confirmation("Unavailable all week?", isPresented: $confirmEmpty) {
@@ -65,10 +79,37 @@ struct AvailabilityView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
+            if let asked = store.requestedWeek { store.requestedWeek = nil; mode = .week; week = asked }
+            else if store.showingUsual { mode = .usual }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
-        .onChange(of: selection) { _, _ in Task { await load() } }
+        // The switch and the week arrows swap the draft in the same tap (modeChoice, go(to:)); this catches any other
+        // week change, such as a reminder opening a week.
+        .onChange(of: selection) { _, _ in if draftFor != selection { swap() }; Task { await load() } }
+        // Leaving with Back keeps unsaved edits for the session; opening Availability again brings them back.
+        .onDisappear { hold() }
+    }
+
+    /// One week / Usual week. The other selection's saved hours go into the draft in the same update as the switch, so
+    /// they move with the switch's animation. Swapped later, in onChange, the hours and status snapped into place while
+    /// the week bar was still fading, and the words overlapped (Jose, Dec 10, 2026: the switch felt buggy; seen on a
+    /// screen recording). Only a selection never read yet shows the loading rows.
+    private var modeChoice: Binding<Mode> {
+        Binding(get: { mode }, set: { new in
+            guard new != mode else { return }
+            hold()
+            mode = new
+            store.showingUsual = new == .usual
+            swap()
+        })
+    }
+
+    private func go(to start: String?) {
+        guard let start else { return }
+        hold()
+        week = start
+        swap()
     }
 
     private func binding(_ day: Int) -> Binding<[AvailabilityWindow]> {
@@ -77,7 +118,8 @@ struct AvailabilityView: View {
     }
 
     private func load() async {
-        message = nil
+        // A refresh clears earlier results, but not the note that edits from an earlier visit aren't saved yet.
+        if case .info? = message?.tone {} else { message = nil }
         if selection == nil {
             // One week needs the usual week first (it says which week is next).
             await store.load("normal")
@@ -89,21 +131,53 @@ struct AvailabilityView: View {
         adopt()
     }
 
-    /// Takes the server's hours into the draft, unless the person is part-way through editing the same read.
+    /// Takes the server's hours into the draft, unless the person is part-way through editing the same read. On opening
+    /// the screen, edits kept from an earlier visit come back first.
     private func adopt() {
         guard let read else { return }
-        if loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis }
+        if draftFor != selection, let selection, store.drafts[selection] != nil { takeCached(); return }
+        if draftFor != selection || loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis; draftFor = selection }
+    }
+
+    /// The selection's hours go in without animating: the new card fades in whole (see the CardGroup above), so the day
+    /// rows don't grow or fold one by one inside the switch's animation.
+    private func swap() {
+        var quiet = Transaction(); quiet.disablesAnimations = true
+        withTransaction(quiet) { takeCached() }
+    }
+
+    /// Keeps the selection's unsaved edits before the switch moves away from it.
+    private func hold() {
+        guard let selection, draftFor == selection else { return }
+        store.drafts[selection] = changed ? AvailabilityDraft(windows: draft, basis: loadedBasis) : nil
+    }
+
+    /// On a switch, the selection's unsaved edits come back as they were left; otherwise its saved hours replace the draft
+    /// at once, or the editor waits for them. Edits made against hours that changed elsewhere since are not brought back
+    /// over the newer hours: the person is told and sees the current ones.
+    private func takeCached() {
+        message = nil
+        guard let read else { draftFor = nil; return }
+        if let selection, let kept = store.drafts.removeValue(forKey: selection) {
+            if kept.basis == read.basis {
+                draft = kept.windows; loadedBasis = kept.basis; draftFor = selection
+                if changed { message = (.info, "Your changes aren’t saved yet.") }
+                return
+            }
+            message = (.warning, "Your saved hours changed somewhere else. Check them and save again.")
+        }
+        draft = read.windows; loadedBasis = read.basis; draftFor = selection
     }
 
     private func weekBar(_ start: String) -> some View {
         HStack {
-            Button { week = CalendarMath.addWeeks(-1, to: start) } label: { Icon("caretLeft", size: 16).frame(width: NV.target, height: NV.target) }
+            Button { go(to: CalendarMath.addWeeks(-1, to: start)) } label: { Icon("caretLeft", size: 16).frame(width: NV.target, height: NV.target) }
                 .accessibilityLabel(Text("Previous week")).accessibilityIdentifier("availability.previous")
             Spacer()
             Text(verbatim: Format.weekRange(start)).font(NV.Font.bodyStrong).foregroundStyle(NV.Color.ink).monospacedDigit()
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button { week = CalendarMath.addWeeks(1, to: start) } label: { Icon("caretRight", size: 16).frame(width: NV.target, height: NV.target) }
+            Button { go(to: CalendarMath.addWeeks(1, to: start)) } label: { Icon("caretRight", size: 16).frame(width: NV.target, height: NV.target) }
                 .accessibilityLabel(Text("Next week")).accessibilityIdentifier("availability.next")
         }
         .foregroundStyle(NV.Color.ink2)
@@ -140,7 +214,7 @@ struct AvailabilityView: View {
                 CommandLabel(phase: phase) { Text("Save availability") }
             }
             .buttonStyle(PrimaryButtonStyle(busy: phase != .idle))
-            .disabled(!changed || problem != nil || phase != .idle)
+            .disabled(!(changed || canSubmitAsIs) || problem != nil || phase != .idle || draftFor != selection)
             .accessibilityIdentifier("availability.save")
             StillWorking(busy: phase == .busy)
         }
@@ -148,7 +222,7 @@ struct AvailabilityView: View {
     }
 
     private func save(confirmEmpty: Bool) async {
-        guard let selection else { return }
+        guard let selection, draftFor == selection else { return }
         withMotion(Motion.arrive) { phase = .busy }
         let result = await store.save(selection, windows: draft, confirmEmpty: confirmEmpty)
         switch result {
@@ -239,9 +313,12 @@ struct DayHours: View {
         }
     }
 
+    // A closed week is read-only: its times show but don't open a picker (Codex RC audit, Dec 10, 2026).
     @ViewBuilder private func fields(_ i: Int) -> some View {
         TimeField(label: "From", hhmm: Binding(get: { windows[i].startTime }, set: { windows[i].startTime = $0 }), end: false)
+            .disabled(locked)
         TimeField(label: "To", hhmm: Binding(get: { windows[i].endTime }, set: { windows[i].endTime = $0 }), end: true)
+            .disabled(locked)
     }
 
     private func remove(_ i: Int) -> some View {

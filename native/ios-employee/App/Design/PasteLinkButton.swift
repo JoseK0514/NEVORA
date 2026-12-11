@@ -4,20 +4,24 @@ import UniformTypeIdentifiers
 
 /// The system Paste control at full button size. SwiftUI's PasteButton keeps its compact 34pt height whatever control
 /// size it's given; this wraps UIPasteControl, which reads the clipboard only when the person taps it (no "Allow Paste"
-/// prompt) and can be sized like the app's other buttons: full width, 48pt high, teal capsule.
+/// prompt) and can be sized like the app's other buttons: full width, at least 48pt high, teal capsule. It grows with
+/// the text size: at a fixed 48 pt the control dropped its label at the largest sizes (independent review, Dec 9, 2026).
 struct PasteLinkButton: View {
     let identifier: String
     let pasted: ([String]) -> Void
+    /// One line of the label at this text size (22 pt at the default size), plus the button's padding.
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
 
     var body: some View {
-        PasteControl(identifier: identifier, pasted: pasted)
-            .frame(maxWidth: .infinity, minHeight: NV.touch, maxHeight: NV.touch)
+        PasteControl(identifier: identifier, pasted: pasted, height: max(NV.touch, line + 26))
+            .frame(maxWidth: .infinity)
     }
 }
 
 private struct PasteControl: UIViewRepresentable {
     let identifier: String
     let pasted: ([String]) -> Void
+    let height: CGFloat
 
     func makeUIView(context: Context) -> PasteHost {
         let host = PasteHost()
@@ -45,7 +49,7 @@ private struct PasteControl: UIViewRepresentable {
     func updateUIView(_ host: PasteHost, context: Context) { host.pasted = pasted }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: PasteHost, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 320, height: NV.touch)
+        CGSize(width: proposal.width ?? 320, height: height)
     }
 }
 

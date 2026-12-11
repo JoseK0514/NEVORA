@@ -203,8 +203,10 @@ final class Phase2OwnerUITests: XCTestCase {
         // The text-size pass grows the screen while it captures, so text in the lower third ends up off screen and reads as
         // "partially unsupported". Those rows are listed apart; each test scrolls them up and audits them again.
         let lower = screen.minY + (bar - screen.minY) * 0.65
-        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's.
-        let keyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
+        // The system keyboard, with its suggestion bar: iOS's own controls, not the app's. The keyboard's frame leaves out
+        // the suggestion bar (about 56 pt above it), which a multi-line field shows.
+        let keys = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : .null
+        let keyboard = keys.isNull ? keys : CGRect(x: keys.minX, y: keys.minY - 56, width: keys.width, height: keys.height + 56)
         let held = Held()
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             if let frame = issue.element?.frame, !keyboard.isNull, keyboard.intersects(frame) {
@@ -213,9 +215,22 @@ final class Phase2OwnerUITests: XCTestCase {
             }
             // Rows scrolled under the tab bar's material, or under the top scroll-edge blur (status bar and sheet grabber),
             // are measured through the blur; they're listed apart.
-            if issue.auditType == .contrast, let frame = issue.element?.frame,
-               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || !screen.contains(frame) {
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.minX >= screen.minX - 1, frame.maxX <= screen.maxX + 1 /* above or below the screen, never past a side */,
+               frame.maxY > bar - 24 /* the bar's soft scroll edge rises above its frame */ || frame.minY < top || frame.minY < screen.minY || frame.maxY > screen.maxY {
                 found.lines.append("\(name) (under the bar, past the top edge or off screen): \(issue.compactDescription) · \(issue.element?.label ?? "")")
+                return true
+            }
+            // History's type chips scroll sideways by design (HistoryKindPicker): a chip partly past the right edge is
+            // still being scrolled to, not a row too wide for the screen.
+            // Owner Home's greeting, white on the deep-teal band: listed apart as open, as in OwnerHomeUITests.
+            if issue.auditType == .contrast, let element = issue.element, element.frame.maxY < 260,
+               element.label.hasPrefix("Hi, ") || element.label.hasPrefix("Hola, ") {
+                found.lines.append("\(name) (greeting, white on the band, open): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
+            if issue.auditType == .contrast, let element = issue.element, element.identifier.hasPrefix("owner.history.kind."),
+               element.frame.maxX > screen.maxX + 1 {
+                found.lines.append("\(name) (a History chip scrolled past the right edge): \(issue.compactDescription) · \(element.label)")
                 return true
             }
             if issue.auditType == .dynamicType, let frame = issue.element?.frame, frame.minY > lower {
@@ -848,6 +863,7 @@ final class Phase2OwnerUITests: XCTestCase {
         snapshot("xxxl-es-19-balance")
         try audit(app, "ES XXXL Time off balance", into: found)
         app.swipeUp(); snapshot("xxxl-es-20-balance-scrolled")
+        elementShot(el(app, "balance.history"), "xxxl-es-20-balance-history")
         app.swipeDown(); app.swipeDown()
         tapInView(app, el(app, "balance.adjust.VAC"), "Ajustar")
         XCTAssertTrue(el(app, "adjust.save").waitForExistence(timeout: 10))
@@ -1105,6 +1121,11 @@ final class Phase2OwnerUITests: XCTestCase {
         let post = el(app, "openShifts.sheet.post")
         XCTAssertTrue(post.waitForExistence(timeout: 10), "The post sheet")
         XCTAssertFalse(post.isEnabled, "Post waits for a location and a position")
+        // Day, Starts and Ends: each time at the same right edge as Day's date (Jose, Dec 10, 2026).
+        let day = el(app, "openShifts.sheet.day"), starts = el(app, "openShifts.sheet.start"), ends = el(app, "openShifts.sheet.end")
+        XCTAssertGreaterThan(ends.frame.minY, starts.frame.maxY - 1, "Ends sits under Starts")
+        XCTAssertEqual(ends.frame.maxX, starts.frame.maxX, accuracy: 1, "Both times end at the same edge")
+        XCTAssertEqual(starts.frame.maxX, day.frame.maxX, accuracy: 1, "The times line up with the day")
         snapshot("os-05-post-sheet")
         try audit(app, "Post an open shift", into: found)
         el(app, "openShifts.sheet.location").tap()
@@ -1321,7 +1342,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(result.label.contains("No se llenó nada"), result.label)
         XCTAssertTrue(el(app, "owner.fill.figures").exists == false, "Nothing to count when nothing was planned")
         let setup = el(app, "owner.fill.setup.0")
-        XCTAssertTrue(setup.label.contains("Configura el personal mínimo y la regla de líder.") && setup.label.contains("Añade al menos un período de cobertura"), setup.label)
+        XCTAssertTrue(setup.label.contains("Configura el personal mínimo y la regla de líder.") && setup.label.contains("Añade al menos un horario de turno"), setup.label)
         XCTAssertTrue(el(app, "owner.fill.setup.1").label.contains("Escoge quién puede trabajar aquí"), el(app, "owner.fill.setup.1").label)
         snapshot("fw-es-03-invalid")
         try audit(app, "ES XXXL Fill the week, needs setup", into: found)
@@ -1550,6 +1571,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertTrue(el(app, "clocker.ended").waitForExistence(timeout: 15))
         XCTAssertTrue(text(app, "Este código de configuración ya se usó o venció.").exists)
         snapshot("cs-es-04-used")
+        elementShot(el(app, "clocker.ended"), "cs-es-04-used-panel")
         try audit(app, "ES XXXL Clocker code used", into: found)
         for step in 1...3 { app.swipeUp(); usleep(500_000); snapshot("cs-es-04-used-\(step)") }
         try audit(app, "ES XXXL Clocker code used, scrolled", into: found)
@@ -1777,7 +1799,7 @@ final class Phase2OwnerUITests: XCTestCase {
         tapInView(app, el(app, "checklistTemplate.stop"), "Stop this checklist")
         let stop = app.alerts.firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        XCTAssertTrue(stop.staticTexts["NEVORA won’t plan any more days. Days already planned, up to 30 days ahead, stay. Skip any you don’t need."].exists)
+        XCTAssertTrue(stop.staticTexts["Future days that haven’t started will be removed. Today and work already started stay unchanged."].exists)
         snapshot("ck-13-stop-ask")
         stop.buttons["Stop checklist"].tap()
         XCTAssertTrue(el(app, "checklists.outcome").waitForExistence(timeout: 15))

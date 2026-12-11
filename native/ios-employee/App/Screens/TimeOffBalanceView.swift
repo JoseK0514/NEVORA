@@ -110,14 +110,15 @@ struct TimeOffBalanceView: View {
     }
 
     private func history(_ read: OwnerTimeOffBalance) -> some View {
-        let labels = Dictionary(uniqueKeysWithValues: read.balances.map { ($0.code, $0.label) })
+        let labels = Dictionary(read.balances.map { ($0.code, $0.label) }, uniquingKeysWith: { first, _ in first })
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("History"))
             if read.entries.isEmpty { InsetNote(icon: "timeOff", title: Text("Nothing recorded yet.")) }
             ForEach(Array(read.entries.enumerated()), id: \.element.id) { index, entry in
                 if index > 0 { RowDivider() }
+                // At accessibility sizes the amount moves under the words, so "Vacaciones" keeps whole words.
                 CardRow(leading: { EmptyView() }, title: Text(verbatim: Dotted.join([BalanceText.kind(entry.kind), labels[entry.policyCode]])),
-                        detail: Text(verbatim: [Format.longDay(entry.effectiveDate), entry.note].compactMap { $0 }.joined(separator: "\n")), trailing: {
+                        detail: Text(verbatim: [Format.longDay(entry.effectiveDate), entry.note].compactMap { $0 }.joined(separator: "\n")), stacksTrailing: true, trailing: {
                     Text(verbatim: BalanceText.signed(entry.minutes)).font(NV.Font.bodyStrong).monospacedDigit()
                         .foregroundStyle(entry.minutes < 0 ? NV.Color.red : NV.Color.green)
                 })
@@ -176,23 +177,25 @@ struct AdjustTimeOffSheet: View {
     @State private var confirming = false
     @State private var lastDraft: TimeOffAdjustmentDraft?
     @State private var openDate: String?
+    @State private var discarding = false
 
     private static let utc = TimeZone(identifier: "UTC")!
+    /// Hours or a note typed: Close and swipe-down ask first (independent review, Dec 9, 2026).
+    private var dirty: Bool {
+        !store.adjusting && !(hours.trimmingCharacters(in: .whitespaces).isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
 
     var body: some View {
-        SheetScaffold(title: Text(verbatim: balance.label), close: { dismiss() }) {
+        SheetScaffold(title: Text(verbatim: balance.label), close: { if dirty { discarding = true } else { dismiss() } }) {
             Text("\(name) has \(BalanceText.amount(balance.balanceMinutes, fullDay: balance.fullDayMinutes)).")
                 .font(NV.Font.body).foregroundStyle(NV.Color.ink2)
             VStack(alignment: .leading, spacing: 14) {
-                Picker(selection: $adding) {
-                    Text("Add time").tag(true)
-                    Text("Remove time").tag(false)
-                } label: { Text("Adjust") }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("adjust.direction")
+                SegmentedChoice(label: Text("Adjust"), selection: $adding,
+                                options: [.init(value: true, title: Text("Add time")), .init(value: false, title: Text("Remove time"))],
+                                id: "adjust.direction")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hours").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    TextField(text: $hours) { Text(verbatim: "8") }
+                    TextField(text: $hours) { Text("For example, 8") }
                         .keyboardType(.decimalPad)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink).monospacedDigit()
                         .padding(.horizontal, 14).frame(minHeight: NV.touch)
@@ -210,8 +213,9 @@ struct AdjustTimeOffSheet: View {
                 .tint(NV.Color.teal)
                 VStack(alignment: .leading, spacing: 6) {
                     FieldHeader(title: Text("Note"), tag: Text("Required"), count: note.count, limit: 500)
-                    TextField(text: $note, axis: .vertical) { Text("For example, an agreed day off") }
+                    TextField(text: $note, prompt: Text(verbatim: ""), axis: .vertical) { Text("For example, an agreed day off") }
                         .lineLimit(2...4)
+                        .wrappingHint(Text("For example, an agreed day off"), showing: note.isEmpty)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink)
                         .padding(14)
                         .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
@@ -235,6 +239,7 @@ struct AdjustTimeOffSheet: View {
         }
         .motion(Motion.arrive, value: problem)
         .problemFeedback(problem)
+        .discardGuard(dirty: dirty, busy: store.adjusting, asking: $discarding) { dismiss() }
         .onAppear { date = maxDate }
     }
 

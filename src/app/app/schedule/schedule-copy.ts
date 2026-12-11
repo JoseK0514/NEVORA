@@ -32,6 +32,8 @@ const en = {
     withWeek: (label: string, week: string) => `${label}, ${week}`,
     timesIn: (zone: string) => `Times in ${zone}`,
     openShiftsUnchecked: "Couldn’t check open shifts. Reload to try again.",
+    // Web catch-up, gap 3 (Dec 9, 2026): the empty week's moment, over Fill the week.
+    emptyWeekTitle: "Nothing planned this week", emptyWeekLine: "Fill the week to start a draft. Nobody sees it until you publish.",
     confirmed: "Confirmed",
     confirmationUnavailable: "Confirmation unavailable — review the current schedule again.",
     errorConflict: "The schedule changed. Review the current week before confirming.",
@@ -289,6 +291,7 @@ const es: typeof en = {
     withWeek: (label: string, week: string) => `${label}, ${week}`,
     timesIn: (zone: string) => `Horas en ${zone}`,
     openShiftsUnchecked: "No pudimos verificar los turnos disponibles. Recarga para intentarlo de nuevo.",
+    emptyWeekTitle: "No hay nada planificado esta semana", emptyWeekLine: "Llena la semana para empezar un borrador. Nadie lo ve hasta que publiques.",
     confirmed: "Confirmado",
     confirmationUnavailable: "Confirmación no disponible — vuelve a revisar el horario actual.",
     errorConflict: "El horario cambió. Revisa la semana actual antes de confirmar.",

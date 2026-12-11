@@ -142,7 +142,7 @@ struct OwnerChecklistsView: View {
                     }
                     let here = tasks.filter { $0.locationId == place }
                     ForEach(Array(here.enumerated()), id: \.element.id) { index, task in
-                        if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
+                        if index > 0 { RowDivider(inset: NV.Space.rowText) }
                         NavigationLink { OwnerChecklistTaskView(store: store, taskId: task.id, report: { outcome = $0 }) } label: { taskRow(task) }
                             .buttonStyle(RowPressStyle())
                             .accessibilityIdentifier("checklists.task.\(task.title)")
@@ -183,7 +183,7 @@ struct OwnerChecklistsView: View {
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("checklists.newRow")
             ForEach(templates) { template in
-                RowDivider(inset: NV.Space.inset + 52)
+                RowDivider(inset: NV.Space.rowText)
                 NavigationLink { OwnerChecklistTemplateView(store: store, templateId: template.id, report: { outcome = $0 }) } label: {
                     CardRow(leading: { RowGlyph(name: "checklist") }, title: Text(verbatim: template.draft.title),
                             detail: Text(verbatim: Dotted.join([

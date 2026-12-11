@@ -76,6 +76,8 @@ struct ClockerSetupSheet: View {
         .onChange(of: scenePhase) { _, now in
             if now == .background, ticket != nil { ticket = nil; showsCode = false; dropped = true }
         }
+        // However the sheet ends (Done, Close or a swipe down), Home refreshes once a tablet was added
+        // (independent review, Dec 9, 2026).
         .onDisappear { ticket = nil; reportChange() }
         .task(id: ticket?.expiresAt) { await expire() }
         .task {
@@ -121,7 +123,7 @@ struct ClockerSetupSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             FieldBox(label: "Tablet name", errorText: nameError) {
                 // Wraps at the largest text sizes instead of clipping. A name is one line, so Return finishes it.
-                TextField(text: $name, axis: .vertical) { Text("e.g. Front counter") }
+                TextField(text: $name, axis: .vertical) { Text("For example, Front counter") }
                     .lineLimit(1...3)
                     .textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled()
@@ -159,7 +161,8 @@ struct ClockerSetupSheet: View {
 
     @ViewBuilder private var locationField: some View {
         if let team = team.team.value, team.locations.isEmpty {
-            Notice(tone: .warning, icon: "warning", text: Text("Add a location on the web first, under Settings. A tablet belongs to one location."))
+            NoLocationNote(text: Text("Add a location first. A tablet belongs to one location."), tone: .warning,
+                           identifier: "clocker.addLocation") { await self.team.load() }
                 .accessibilityIdentifier("clocker.noLocations")
         } else if let team = team.team.value {
             VStack(alignment: .leading, spacing: 6) {
@@ -338,7 +341,9 @@ struct ClockerSetupSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             StatePanel(tone: .warning, icon: "timer",
                        title: ended == .expired ? Text("The setup code expired.") : Text("This setup code was already used or has expired."),
-                       message: ended == .usedOrExpired ? Text("If the tablet connected, you can use it now.") : nil)
+                       message: ended == .expired
+                           ? Text("The tablet stays on your list. Get a new code from its row on the web, under Clocker tablets.")
+                           : Text("If the tablet connected, it’s ready to use. If not, get a new code from its row on the web, under Clocker tablets."))
             if let problem { ProblemNote(problem: problem).accessibilityIdentifier("clocker.problem") }
             VStack(spacing: 10) {
                 if let id = deviceId ?? replacement?.id {

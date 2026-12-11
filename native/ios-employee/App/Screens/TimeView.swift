@@ -8,6 +8,11 @@ struct TimeView: View {
     let store: HoursStore
     /// The published schedule, for this week's estimate.
     let schedule: ScheduleStore
+    /// Hours or My pay. Pay shows once the company shares pay stubs; a notice about a new stub opens it.
+    @Binding var section: TimeSection
+    @State private var pay: PayStubsStore?
+    /// Set by Home's Needs you: the time fix to open as Time appears.
+    var openFix: Binding<String?> = .constant(nil)
     @State private var visible: String?
     @State private var pageTurns = 0
     @State private var fixing: CorrectionTarget?
@@ -18,10 +23,28 @@ struct TimeView: View {
 
     var body: some View {
         Group {
+            if section == .pay, let pay { MyPayView(store: pay, section: $section) } else { hours }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task {
+            if pay == nil { pay = PayStubsStore(app: app) }
+            if pay?.list.value == nil { await pay?.load() }
+        }
+    }
+
+    /// The switch shows only while pay stubs are on, so a company that doesn't use them sees Time as before.
+    private var paySwitch: Binding<TimeSection>? {
+        guard let pay, !pay.off, pay.list.value != nil else { return nil }
+        return $section
+    }
+
+    private var hours: some View {
+        Group {
             if store.pages.isEmpty {
                 HeroScreen(refresh: { await store.start() }) {
-                    HeroTopBar(help: "clock")
+                    HeroTopBar(profile: true, help: "clock")
                     HeroTitle(title: Text("Time"), reserveSub: true).padding(.top, 10)
+                    if let paySwitch { HoursPaySwitch(section: paySwitch).padding(.top, 16) }
                     WeekCardPlaceholder().padding(.top, 16)
                 } content: {
                     if let error = store.now.error { ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.start() } } else { WeekSkeleton() }
@@ -32,7 +55,7 @@ struct TimeView: View {
                         ForEach(store.pages, id: \.self) { start in
                             TimeWeekPage(weekStart: start, store: store, schedule: schedule, visible: start == visible, turn: turn,
                                          fix: { fixing = $0 }, open: { openedFix = $0 },
-                                         openPunch: { openedPunch = OpenedPunch(entry: $0, timeZone: $1) })
+                                         openPunch: { openedPunch = OpenedPunch(entry: $0, timeZone: $1) }, paySwitch: paySwitch)
                                 .containerRelativeFrame(.horizontal)
                                 .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                     content
@@ -55,6 +78,12 @@ struct TimeView: View {
         .feedback(.selection, trigger: pageTurns)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $fixing) { target in CorrectionSheet(target: target, store: store) }
+        .task(id: openFix.wrappedValue) {
+            guard let id = openFix.wrappedValue else { return }
+            if store.corrections.value == nil { await store.refresh() }
+            if let list = store.corrections.value, let fix = (list.waiting + list.decided).first(where: { $0.id == id }) { openedFix = fix }
+            openFix.wrappedValue = nil
+        }
         .sheet(item: $openedFix) { fix in CorrectionDetailSheet(fix: fix, timeZone: store.corrections.value?.timeZone ?? "UTC") }
         .sheet(item: $openedPunch) { punch in PunchDetailSheet(entry: punch.entry, timeZone: punch.timeZone, store: store) }
         .task {
@@ -102,7 +131,7 @@ struct OpenedPunch: Identifiable {
     var id: String { entry.id }
 }
 
-/// What a change request is for: a recorded punch, or time that was never recorded.
+/// What a time fix is for: a recorded punch, or time that was never recorded.
 enum CorrectionTarget: Identifiable, Hashable {
     case entry(HoursEntry)
     case missing(day: String)
@@ -123,6 +152,7 @@ struct TimeWeekPage: View {
     let fix: (CorrectionTarget) -> Void
     let open: (Correction) -> Void
     let openPunch: (HoursEntry, String) -> Void
+    var paySwitch: Binding<TimeSection>? = nil
     @Environment(AppModel.self) private var app
 
     private var isThisWeek: Bool { weekStart == store.currentWeekStart }
@@ -136,9 +166,10 @@ struct TimeWeekPage: View {
             async let shifts: Void = isThisWeek ? schedule.reload(weekStart) : ()
             _ = await (hours, shifts)
         }) {
-            HeroTopBar(help: "clock")
+            HeroTopBar(profile: true, help: "clock")
             HeroTitle(title: Text("Time"), sub: state.value.map(summary), subID: visible ? "time.summary" : "", reserveSub: true)
                 .padding(.top, 10)
+            if let paySwitch { HoursPaySwitch(section: paySwitch).padding(.top, 16) }
             weekCard.padding(.top, 16)
         } content: {
             if isThisWeek, let now = store.now.value { NowCard(now: now).arrive(0)
@@ -150,8 +181,9 @@ struct TimeWeekPage: View {
                     StaleNote(error: error, stale: Text("This week didn’t refresh.")) { await store.show(weekStart) }
                 }
                 WeekHours(week: week, waiting: store.corrections.value?.waiting ?? [], visible: visible,
-                          open: { openPunch($0, week.timeZone) }, ask: { fix(.entry($0)) }).arrive(1)
-                fixCard(week).arrive(2)
+                          open: { openPunch($0, week.timeZone) }, ask: { fix(.entry($0)) },
+                          fixMissing: week.status == .finalized ? nil : { fix(.missing(day: min(Format.today(in: week.timeZone), week.end))) })
+                    .arrive(1)
             } else if let error = state.error {
                 ScheduleProblem(error: error, failed: Text("Your hours didn’t load.")) { await store.show(weekStart) }
             } else {
@@ -193,18 +225,6 @@ struct TimeWeekPage: View {
                          ids: visible ? "time" : nil, turn: turn)
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
             .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    @ViewBuilder private func fixCard(_ week: HoursWeek) -> some View {
-        if week.status != .finalized {
-            Button { fix(.missing(day: min(Format.today(in: week.timeZone), week.end))) } label: {
-                CardRow(leading: { RowGlyph(name: "plus") }, title: Text("Add missed time"),
-                        detail: Text("A shift or part of one that didn’t get recorded"), trailing: { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) })
-            }
-            .buttonStyle(RowPressStyle())
-            .card(padding: 0)
-            .accessibilityIdentifier(visible ? "time.addMissed" : "")
-        }
     }
 }
 
@@ -259,7 +279,7 @@ struct NowCard: View {
 }
 
 /// The week's punches, one row each, newest day last. Each row opens its punch; a finished recorded punch with no
-/// change waiting also offers Ask to change these times from a long press and to VoiceOver. No swipe: on Time a
+/// change waiting also offers Fix these times from a long press and to VoiceOver. No swipe: on Time a
 /// sideways swipe turns the week.
 struct WeekHours: View {
     let week: HoursWeek
@@ -269,12 +289,17 @@ struct WeekHours: View {
     let visible: Bool
     let open: (HoursEntry) -> Void
     let ask: (HoursEntry) -> Void
+    /// Fix my time for time that was never recorded: the card's last row while the week can still take one (no
+    /// one-row card of its own, clean-up pass, Dec 10, 2026).
+    var fixMissing: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Your hours")) { statusChip }
+            if !week.entries.isEmpty { WeekRhythm(week: week) }
             if week.entries.isEmpty {
-                Text("No time recorded this week.").font(NV.Font.bodySmall).foregroundStyle(NV.Color.grey)
-                    .padding(.horizontal, NV.Space.inset).padding(.bottom, 18)
+                // An empty list inside a card with other content: a note, not bare grey words (one empty-state rule).
+                InsetNote(icon: "clock", title: Text("No time recorded this week."))
+                    .padding(.horizontal, 12).padding(.bottom, fixMissing == nil ? 12 : 4)
             } else {
                 ForEach(Array(week.entries.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { RowDivider() }
@@ -290,9 +315,14 @@ struct WeekHours: View {
                 }
                 if week.pendingCorrections > 0 {
                     InsetNote(icon: "hourglass", tone: .warning, title: week.pendingCorrections == 1
-                              ? Text("1 change is waiting for review.") : Text("\(week.pendingCorrections) changes are waiting for review."))
+                              ? Text("1 time fix is waiting for review.") : Text("\(week.pendingCorrections) time fixes are waiting for review."))
                         .padding(.horizontal, 12).padding(.bottom, 12)
                 }
+            }
+            if let fixMissing {
+                RowDivider()
+                NavRow(icon: "fixTime", title: Text("Fix my time"), detail: Text("Add time that didn’t get recorded"),
+                       id: visible ? "time.addMissed" : "", action: fixMissing)
             }
         }
         .card(padding: 0)
@@ -317,9 +347,9 @@ private struct AskToChange: ViewModifier {
         if enabled {
             content
                 .contextMenu {
-                    Button(action: run) { Label { Text("Ask to change these times") } icon: { Image("Icons/fixTime") } }
+                    Button(action: run) { Label { Text("Fix these times") } icon: { Image("Icons/fixTime") } }
                 }
-                .accessibilityAction(named: Text("Ask to change these times"), run)
+                .accessibilityAction(named: Text("Fix these times"), run)
         } else {
             content
         }
@@ -367,7 +397,7 @@ struct EntryRow: View {
                     .accessibilityIdentifier("hours.offline.\(entry.id)")
             }
             if entry.corrected { StatusChip(text: "Corrected", tone: .info).padding(.top, 2) }
-            if waitingChange { StatusChip(text: "Change requested", tone: .wait).padding(.top, 2) }
+            if waitingChange { StatusChip(text: "Time fix waiting", tone: .wait).padding(.top, 2) }
         }
     }
 
@@ -388,7 +418,7 @@ struct EntryRow: View {
         parts += entry.breaks.map(breakLine)
         if entry.savedOffline { parts.append(String(localized: "Recorded offline")) }
         if entry.corrected { parts.append(String(localized: "Corrected")) }
-        if waitingChange { parts.append(String(localized: "Change requested")) }
+        if waitingChange { parts.append(String(localized: "Time fix waiting")) }
         parts.append(Format.duration(seconds: entry.seconds))
         return parts.joined(separator: ", ")
     }
@@ -402,7 +432,7 @@ struct FixesCard: View {
         if let list = store.corrections.value, !(list.waiting.isEmpty && list.decided.isEmpty) {
             let rows = list.waiting + list.decided.prefix(5)
             VStack(alignment: .leading, spacing: 0) {
-                CardHeader(title: Text("Your change requests")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
+                CardHeader(title: Text("Your time fixes")) { if !list.waiting.isEmpty { CountPill(count: list.waiting.count) } }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, fix in
                     if index > 0 { RowDivider(inset: NV.Space.inset + 48) }
                     Button { open(fix) } label: {
@@ -435,7 +465,7 @@ struct CorrectionDetailSheet: View {
     let timeZone: String
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        SheetScaffold(title: Text("Change request"), close: { dismiss() }) {
+        SheetScaffold(title: Text("Time fix"), close: { dismiss() }) {
             HStack { CorrectionChip(status: fix.status); Spacer() }
             VStack(alignment: .leading, spacing: 0) {
                 if let a = fix.originalStartAt, let b = fix.originalEndAt {

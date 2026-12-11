@@ -64,14 +64,47 @@ struct ChecklistsTests {
     @Test func todayFollowsItsCursor() async {
         let (app, transport) = signedIn()
         let second = "33333333-3333-4333-8333-333333333333"
-        // The backend pages today with ?afterTaskId= (a path segment answers 404).
+        // The backend pages today with a path segment, today/{taskId}: native routes answer 400 to any query string.
         transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
-        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task(id: second)]))
+        transport.then("GET", Self.employee + "today/" + Self.task1, 200, Self.page([Self.task(id: second)]))
         let store = employeeStore(app)
         await store.load()
         #expect(Set(store.tasks.map(\.id)) == [Self.task1, second])
-        #expect(transport.calls(Self.employee + "today").map(\.query) == [nil, "afterTaskId=" + Self.task1])
+        #expect(transport.calls(Self.employee + "today").map(\.query) == [nil])
+        #expect(transport.calls(Self.employee + "today/" + Self.task1).map(\.query) == [nil])
         #expect(store.today.value?.hasMore == false)
+    }
+
+    /// Past 21 pages (525 tasks) the list stops with its cursor kept, and Show more carries on from it (Codex RC audit,
+    /// Dec 10, 2026: the app stopped at 525 with no way to the rest).
+    @Test func pastTwentyOnePagesShowMoreCarriesOn() async {
+        let (app, transport) = signedIn()
+        func id(_ n: Int) -> String { String(format: "33333333-3333-4333-8333-%012d", n) }
+        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task(id: id(0))], nextTask: id(0)))
+        for n in 1...21 {
+            transport.then("GET", Self.employee + "today/" + id(n - 1), 200, Self.page([Self.task(id: id(n))], nextTask: n == 21 ? nil : id(n)))
+        }
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.tasks.count == 21)
+        #expect(store.hasMore)
+        #expect(store.today.value?.nextTaskCursor?.id == id(20))
+        await store.loadMore()
+        #expect(store.tasks.count == 22)
+        #expect(Set(store.tasks.map(\.id)).count == 22)
+        #expect(!store.hasMore)
+        #expect(store.moreFailed == nil)
+    }
+
+    /// A failed second page on a cold start is a failure Home can name, never an empty day.
+    @Test func aFailedLaterPageIsAnErrorNotAnEmptyDay() async {
+        let (app, transport) = signedIn()
+        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
+        transport.then("GET", Self.employee + "today/" + Self.task1, 503, #"{"state":"unavailable","reason":"read_failed"}"#)
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.today.error != nil)
+        #expect(store.tasks.isEmpty)
     }
 
     @Test func quickTapsShowAtOnceAndEachSendsTheRevisionTheLastReceiptReturned() async throws {
@@ -257,6 +290,37 @@ struct ChecklistsTests {
         transport.on("POST", path, 403, #"{"status":"blocked","reason":"access_denied"}"#)
         #expect(await store.create(draft).problem == .denied)
         #expect(commands(transport, owner: true).last?["operationId"] as? String != sent[0]["operationId"] as? String)
+    }
+
+    /// The checklist was made but adding its days failed: Create again adds the days, never a second checklist
+    /// (independent review, Dec 9, 2026).
+    @Test func createAgainAfterTheDaysFailedAddsTheDaysOnly() async throws {
+        let (app, transport) = signedIn(role: .owner)
+        transport.on("GET", Self.owner + "context", 200, Self.context)
+        transport.on("POST", Self.owner + "context", 200, Self.contextPage2)
+        transport.on("POST", Self.owner + "query", 200, Self.page([]))
+        let store = OwnerChecklistsStore(app: app)
+        var n = 0
+        store.makeID = { n += 1; return Self.op(n) }
+        await store.load(date: "2026-12-08")
+        let draft = ChecklistDraft(title: "Opening", locationId: "loc-1", assigneeId: "BEN", checklist: [ChecklistItem(label: "Lights on")],
+                                   schedule: ChecklistSchedule(frequency: .daily, startDate: "2026-12-08", dueTime: "09:00"))
+        // IDs: 1 the checklist, 2 its creation, 3 the first round of days (refused), 4 the round on the next tap.
+        let templateId = Self.opText(1)
+        let path = Self.owner + "commands"
+        transport.then("POST", path, 200, Self.committed(2, template: templateId, task: nil, revision: 1))
+        transport.then("POST", path, 409, #"{"status":"conflict","reason":"state_changed"}"#)
+        #expect(await store.create(draft).problem == .changed)
+        transport.then("POST", path, 200, Self.committed(4, template: templateId, task: nil, revision: 2, more: false))
+        #expect(await store.create(draft).problem == nil)
+        let sent = commands(transport, owner: true)
+        #expect(sent.map { $0["kind"] as? String } == ["CREATE_TEMPLATE", "SYNC_TEMPLATE", "SYNC_TEMPLATE"])
+        #expect(sent[2]["templateId"] as? String == templateId && sent[2]["expectedRevision"] as? Int == 1)
+        // Done: the next Create, even of the same draft, is a new checklist.
+        transport.then("POST", path, 403, #"{"status":"blocked","reason":"access_denied"}"#)
+        _ = await store.create(draft)
+        #expect(commands(transport, owner: true).last?["kind"] as? String == "CREATE_TEMPLATE")
+        #expect(commands(transport, owner: true).last?["templateId"] as? String != templateId)
     }
 
     /// Stop, then the list page reloading at the same time: the read that started first and answers last must not put

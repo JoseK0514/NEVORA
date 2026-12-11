@@ -380,14 +380,18 @@ extension APIClient {
                              observedAt: page.observedAt, timeZone: page.timeZone)
     }
 
-    /// The Employee's checklists for today at the places they're on the published schedule.
-    public func todaysChecklists() async throws -> StaffTaskPage {
-        var page: StaffTaskPage = try await get(Self.staffTasks(false, "today"))
+    /// The Employee's checklists for today at the places they're on the published schedule. Up to 21 pages (525 tasks)
+    /// a call; `after` carries on from where an earlier call stopped, so Show more reaches the rest (Codex RC audit,
+    /// Dec 10, 2026: the app stopped at 525 with no way on).
+    public func todaysChecklists(after start: StaffTaskCursor? = nil) async throws -> StaffTaskPage {
+        var page: StaffTaskPage = try await get(Self.staffTasks(false, start.map { "today/\($0.id.lowercased())" } ?? "today"))
         var tasks = page.tasks
         var pages = 0
         while let cursor = page.nextTaskCursor, pages < 20 {
             pages += 1
-            page = try await get(Self.staffTasks(false, "today"), query: [URLQueryItem(name: "afterTaskId", value: cursor.id.lowercased())])
+            // The cursor is a path segment, today/{taskId}: native routes refuse any query string with 400 (Codex Build 9
+            // verification, Dec 10, 2026).
+            page = try await get(Self.staffTasks(false, "today/\(cursor.id.lowercased())"))
             tasks += page.tasks.filter { t in !tasks.contains { $0.id == t.id } }
         }
         return StaffTaskPage(tasks: tasks, templates: [], hasMore: page.nextTaskCursor != nil, nextTaskCursor: page.nextTaskCursor,

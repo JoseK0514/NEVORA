@@ -81,7 +81,12 @@ enum NV {
     /// 36 pt and smaller. Choices, filters, badges and handles stay capsules.
     static let buttonShape = RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
     static let smallButtonShape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-    enum Space { static let gutter: CGFloat = 14; static let inset: CGFloat = 18; static let cardGap: CGFloat = 12 }
+    enum Space {
+        static let gutter: CGFloat = 14; static let inset: CGFloat = 18; static let cardGap: CGFloat = 12
+        /// The one hairline indent between rows that lead with a mark (a glyph, date key or face): the row's text edge,
+        /// the 36 pt mark and its 12 pt gap past the card inset (clean-up pass, Dec 10, 2026).
+        static let rowText: CGFloat = inset + 48
+    }
     /// HIG touch target; Direction B uses 48 for primary touch controls.
     static let target: CGFloat = 44
     static let touch: CGFloat = 48
@@ -154,13 +159,22 @@ extension View {
 }
 
 /// Press feedback: scale to .96 over 150 ms; none when Reduce Motion is on.
+///
+/// The styles here read the environment (enabled, Reduce Motion) in the view they return, not in the style itself: a
+/// style built inside another style (HoldStyle, QuietButtonStyle, ActionStyle, AnyButtonStyle) is never installed on a
+/// view, so its own @Environment read only the defaults, and a disabled button could look enabled (Codex Build 9
+/// verification, Dec 10, 2026: SwiftUI's environment warning on Time).
 struct PressableStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration) }
+    private struct Look: View {
+        let configuration: Configuration
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+                .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 
@@ -168,8 +182,12 @@ struct PressableStyle: ButtonStyle {
 /// width under the white spinner and check, so the wait reads as progress, not as disabled.
 struct PrimaryButtonStyle: ButtonStyle {
     var busy = false
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration, busy: busy) }
+    private struct Look: View {
+        let configuration: Configuration
+        let busy: Bool
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
@@ -181,6 +199,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             // A light top edge and the teal glow (DESIGN.MD 1A). Full width, so it darkens on press and never scales.
             .overlay(NV.buttonShape.strokeBorder(LinearGradient(colors: [.white.opacity(enabled ? 0.28 : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
@@ -189,8 +208,13 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = NV.Color.ink
     var edge: Color = NV.Color.hairline.opacity(0.14)
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration, tint: tint, edge: edge) }
+    private struct Look: View {
+        let configuration: Configuration
+        let tint: Color
+        let edge: Color
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled ? tint : NV.Color.disabledText)
@@ -200,6 +224,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(NV.buttonShape.fill(NV.Color.raised).overlay(NV.buttonShape.fill(tint.opacity(configuration.isPressed ? 0.06 : 0)))
                 .shadow(color: NV.Color.shadow.opacity(configuration.isPressed ? 0.03 : 0.07), radius: 6, y: 3)) // On the button, not the words.
             .overlay(NV.buttonShape.strokeBorder(edge, lineWidth: 1))
+        }
     }
 }
 
@@ -207,8 +232,12 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct SurfaceButtonStyle: ButtonStyle {
     var compact = true
     var tint: Color = NV.Color.ink
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration, tint: tint) }
+    private struct Look: View {
+        let configuration: Configuration
+        let tint: Color
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        var body: some View {
         configuration.label
             .font(NV.Font.bodySmallStrong)
             .foregroundStyle(tint)
@@ -219,6 +248,7 @@ struct SurfaceButtonStyle: ButtonStyle {
             .overlay(NV.buttonShape.strokeBorder(NV.Color.hairline.opacity(0.14), lineWidth: 1))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 
@@ -258,7 +288,8 @@ struct IconBadge: View {
 
 /// Status label (DESIGN.MD premium pass): one 6pt dot in the tone's colour, then the words in ink2 600. No pill.
 struct StatusChip: View {
-    enum Tone { case info, wait, done, stop }
+    /// `off`: something turned off on purpose (a break type, a policy), a grey dot: not a problem, not waiting.
+    enum Tone { case info, wait, done, stop, off }
     let text: LocalizedStringKey
     let tone: Tone
     @Environment(\.surfaceInk) private var surface
@@ -268,6 +299,7 @@ struct StatusChip: View {
         case .wait: surface.warning
         case .done: surface.success
         case .stop: NV.Color.red
+        case .off: surface.grey
         }
         HStack(spacing: 6) {
             Circle().fill(ink).frame(width: 6, height: 6).accessibilityHidden(true)

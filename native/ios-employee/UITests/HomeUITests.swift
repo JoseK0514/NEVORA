@@ -206,7 +206,7 @@ final class HomeUITests: XCTestCase {
             }
             if issue.auditType == .contrast, let frame = issue.element?.frame,
                quickTiles.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(frame) }),
-               ["Time off", "Can’t work", "Swap shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
+               ["Time off", "Can’t work", "Swap a shift", "Fix my time"].contains(issue.element?.label.trimmingCharacters(in: .whitespaces) ?? "") {
                 found.lines.append("\(name) (quick action tile, words 18.4:1 and icon 5.4:1 by token; circle read as text background): \(issue.compactDescription) · \(issue.element?.label ?? "")")
                 return true
             }
@@ -501,6 +501,14 @@ final class HomeUITests: XCTestCase {
         waitFor(app.buttons["timeOff.send"], "The time-off form, without a second tap")
         snapshot("home-en-9-time-off-form")
         try audit(app, "en-time-off-form", into: found)
+        // Part of day: Day, From and To on rows of their own, each time at the right edge (Jose, Dec 10, 2026).
+        app.buttons["Part of day"].tap()
+        let from = app.datePickers["From"], to = app.datePickers["To"]
+        waitFor(to, "Part of day shows From and To")
+        XCTAssertGreaterThan(to.frame.minY, from.frame.maxY - 1, "To sits under From, not beside it")
+        XCTAssertEqual(to.frame.maxX, from.frame.maxX, accuracy: 1, "Both times end at the same edge")
+        snapshot("home-en-9b-time-off-part-of-day")
+        app.buttons["All day"].tap()
         let close = app.buttons["sheet.close"]
         waitFor(close, "Close")
         close.tap()
@@ -514,9 +522,9 @@ final class HomeUITests: XCTestCase {
         let app = launch(Self.spanish)
         try signIn(app)
         waitFor(el(app, "home.shiftDetails"), "Inicio")
-        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar turno")
-        XCTAssertEqual(swap.label, "Intercambiar turno", "Swap in Spanish: \(swap.label)")
-        checkTarget(swap, "Intercambiar turno")
+        let swap = reveal(app, el(app, "home.quick.2"), "Intercambiar un turno")
+        XCTAssertEqual(swap.label, "Intercambiar un turno", "Swap in Spanish, the same words as on Requests: \(swap.label)")
+        checkTarget(swap, "Intercambiar un turno")
     }
 
     // MARK: Approved usability changes (Dec 8, 2026)
@@ -574,6 +582,35 @@ final class HomeUITests: XCTestCase {
     }
 
     /// P2: one list of shifts to pick up, the same from Requests and from Schedule: teammates' offers, then open shifts.
+    // MARK: Can't work: who reads the details (Dec 10, 2026)
+
+    /// Illness and its details go to the manager under the person's name (declared as Health in PrivacyInfo.xcprivacy).
+    /// The form says who reads the details and that medical details aren't needed.
+    func test21CantWorkSaysWhoReads() throws { try cantWork(spanish: false) }
+
+    func test22CantWorkSaysWhoReadsSpanishLargest() throws { try cantWork(spanish: true) }
+
+    private func cantWork(spanish: Bool) throws {
+        mode("callout")
+        let found = Found()
+        let app = launch(spanish ? Self.spanish : [])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        reveal(app, el(app, "home.quick.1"), spanish ? "No puedo trabajar" : "Can’t work").tap()
+        let tomorrow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'picker.shift.' AND isEnabled == true")).firstMatch
+        waitFor(tomorrow, "Tomorrow's shift in the picker")
+        tomorrow.tap()
+        let illness = app.buttons["callout.reason.ILLNESS"]
+        waitFor(illness, "Reasons")
+        reveal(app, illness, "Illness").tap()
+        let note = el(app, "callout.privacy")
+        _ = reveal(app, note, "Who reads the details")
+        XCTAssertTrue(note.label.hasPrefix(spanish ? "Tu gerente ve esto." : "Your manager sees this."), note.label)
+        snapshot(spanish ? "cant-work-es-xxxl-privacy" : "cant-work-en-privacy")
+        try audit(app, spanish ? "es-xxxl-cant-work" : "en-cant-work", into: found)
+        report(found, "cant-work-audit")
+    }
+
     func test12OnePickUpList() throws {
         mode("overnight")
         let found = Found()
@@ -723,7 +760,7 @@ final class HomeUITests: XCTestCase {
     private func darkTour(_ app: XCUIApplication, _ prefix: String, mode: String = "dark", into found: Found) throws {
         let stops: [(tab: Int, anchor: String, name: String)] = [
             (0, "home.shiftDetails", "home"), (1, "schedule.next", "schedule"), (2, "time.now", "time"),
-            (3, "requests.newTimeOff", "requests"), (4, "more.signOut", "more"),
+            (3, "requests.newTimeOff", "requests"), (4, "more.profile", "more"),
         ]
         for stop in stops {
             app.tabBars.buttons.element(boundBy: stop.tab).tap()

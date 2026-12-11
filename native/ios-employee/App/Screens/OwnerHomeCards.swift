@@ -34,11 +34,53 @@ enum OwnerHomePush: Hashable, Identifiable {
 
 /// The list, or one calm line when nothing waits.
 struct OwnerForYouCard: View {
+    /// What Home couldn't check. Either one keeps the card from saying "all caught up".
+    struct Missing: Equatable {
+        var requests = false
+        var timecards = false
+        /// The requests read failed on a refresh: the list shows the last ones that loaded, which may be out of date.
+        var stale = false
+        var any: Bool { requests || timecards || stale }
+    }
     let todos: [OwnerTodo]
+    var missing = Missing()
     let push: (OwnerHomePush) -> Void
+    private var incomplete: Bool { missing.any }
 
     var body: some View {
-        if todos.isEmpty {
+        VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+            if incomplete {
+                InsetNote(icon: "warning", tone: .warning, title: missingTitle, detail: missingDetail)
+                    .card(padding: 0)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("owner.needs.incomplete")
+                    .transition(.inPlace)
+            }
+            list
+        }
+    }
+
+    private var missingTitle: Text {
+        // A failed refresh keeps the last requests on screen, so it says they may be out of date (Codex RC audit, Dec 10).
+        if missing.stale {
+            return missing.timecards ? Text("Requests didn’t refresh, and last week’s timecards didn’t load.")
+                                     : Text("Requests didn’t refresh, so these may be out of date.")
+        }
+        return switch (missing.requests, missing.timecards) {
+        case (true, true): Text("Some requests and last week’s timecards didn’t load.")
+        case (false, true): Text("Last week’s timecards didn’t load.")
+        default: Text("Some requests didn’t load.")
+        }
+    }
+
+    private var missingDetail: Text {
+        missing.requests || missing.stale ? Text("Pull down to try again, or open Requests.") : Text("Pull down to try again, or open Timecards in More.")
+    }
+
+    @ViewBuilder private var list: some View {
+        if todos.isEmpty && incomplete {
+            EmptyView()
+        } else if todos.isEmpty {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("You’re all caught up").font(NV.Font.rowTitle).foregroundStyle(NV.Color.ink)

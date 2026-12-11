@@ -115,9 +115,9 @@ final class ProfileUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Tabs")
     }
 
-    /// Opens More (the last tab) and waits for the profile.
+    /// Opens More (the last tab), then Profile from the name at its top.
     /// The Owner's tabs can rebuild while access loads, so the last tab is looked up again on each try.
-    private func openMore(_ app: XCUIApplication) {
+    private func openMore(_ app: XCUIApplication, thenProfile: Bool = true) {
         let profile = el(app, "more.profile")
         for _ in 0..<3 where !profile.exists {
             sleep(1)
@@ -128,6 +128,8 @@ final class ProfileUITests: XCTestCase {
         }
         XCTAssertTrue(profile.exists, "More opened")
         sleep(1)
+        // Contact details and the password moved to Profile, which the name on More opens (Dec 9, 2026).
+        if thenProfile { app.openProfileFromMore() }
     }
 
     /// Scrolls More until `id` can be tapped.
@@ -437,7 +439,7 @@ final class ProfileUITests: XCTestCase {
         waitFor(password, "The current password field")
         XCTAssertEqual(password.label, "Contraseña actual", "The password field's name, in Spanish")
         snapshot("profile-xxxl-es-21-owner-password")
-        try audit(app, "ES XXXL Owner, current password", into: found)
+        try audit(app, "ES XXXL Owner, current password", into: found, editing: "contact.email")
         paste(app, password, try self.password("ANA"))
         saveContact(app)
         waitFor(el(app, "contact.pending"), "The pending link card")
@@ -550,7 +552,7 @@ final class ProfileUITests: XCTestCase {
         snapshot("profile-06-cancelled")
         try audit(app, "Email change cancelled", into: found)
         closeSheet(app)
-        XCTAssertTrue(el(app, "more.phone").label.contains("(787) 555-0199"), "More shows the saved phone: \(el(app, "more.phone").label)")
+        XCTAssertTrue(el(app, "more.phone").label.contains("(787) 555-0199"), "Profile shows the saved phone: \(el(app, "more.phone").label)")
         report(found, "profile-contact-audit")
     }
 
@@ -748,7 +750,159 @@ final class ProfileUITests: XCTestCase {
         app.buttons["contact.cancelChange"].tap()
         waitFor(text(app, containing: "Email change cancelled"), "Cancelled")
         closeSheet(app)
-        XCTAssertTrue(el(app, "more.phone").label.contains("(787) 555-0111"), "More shows the saved phone: \(el(app, "more.phone").label)")
+        XCTAssertTrue(el(app, "more.phone").label.contains("(787) 555-0111"), "Profile shows the saved phone: \(el(app, "more.phone").label)")
         report(found, "profile-owner-email-audit")
+    }
+
+    // MARK: Profile (Jose, Dec 9, 2026): the name on More opens it
+
+    /// Nothing on screen reaches past the screen's edges (a word too long for its line pushes the page wider).
+    private func checkFits(_ app: XCUIApplication, _ where_: String) {
+        let width = app.windows.firstMatch.frame.width
+        // Every element that reaches past the right edge, from the tree's text, so a too-wide page names its cause.
+        let wide = app.debugDescription.split(separator: "\n").filter { line in
+            guard let r = line.range(of: #"\{\{(-?[\d.]+), (-?[\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}"#, options: .regularExpression) else { return false }
+            let nums = line[r].split(whereSeparator: { !"0123456789.-".contains($0) }).compactMap { Double($0) }
+            return nums.count == 4 && nums[0] + nums[2] > Double(width) + 1 && nums[2] < 2000
+        }
+        XCTAssertTrue(wide.isEmpty, "\(where_): the page reaches past the screen's right edge:\n" + wide.joined(separator: "\n"))
+        let texts = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex)
+            .filter { $0.exists && $0.frame.height > 0 && $0.frame.width > 0 }
+        for text in texts {
+            XCTAssertLessThanOrEqual(text.frame.maxX, width + 1, "\(where_): '\(text.label)' runs off the right edge: \(text.frame)")
+            XCTAssertGreaterThanOrEqual(text.frame.minX, -1, "\(where_): '\(text.label)' runs off the left edge: \(text.frame)")
+        }
+    }
+
+    /// Employee, English: More shows the name as the way into Profile and keeps work and app settings; Profile has the
+    /// name (changed by a manager), the Employee ID with Copy, the contact rows, Sign-in and security, then Sign out and
+    /// Delete my account, in that order, each a 44 pt target, with Apple's audit on both pages.
+    func test7ProfileFromMore() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        openMore(app, thenProfile: false)
+
+        let name = el(app, "more.profile")
+        XCTAssertTrue(name.isHittable, "The name on More can be tapped")
+        XCTAssertTrue(name.label.contains("Luis Ortiz"), "The name row says whose profile: \(name.label)")
+        XCTAssertGreaterThanOrEqual(name.frame.height, 44, "The name row is at least 44 pt tall: \(name.frame)")
+        for id in ["more.email", "more.phone", "more.password", "more.faceID", "more.signOut", "more.deleteAccount", "profile.employeeId"] {
+            XCTAssertFalse(el(app, id).exists, "\(id) moved to Profile")
+        }
+        for id in ["more.availability", "more.calendar", "more.help", "more.language", "more.emailSupport", "more.terms", "more.privacy"] {
+            XCTAssertTrue(el(app, id).exists, "\(id) stays on More")
+        }
+        snapshot("profile-en-01-more")
+        try audit(app, "EN More", into: found)
+
+        name.tap()
+        waitFor(el(app, "profile.header"), "Profile")
+        XCTAssertTrue(app.navigationBars.staticTexts["Profile"].exists, "The page is called Profile")
+        XCTAssertTrue(el(app, "profile.header").label.contains("Luis Ortiz"), "Profile names the person")
+        let nameRow = el(app, "profile.name"), idRow = el(app, "profile.employeeId")
+        XCTAssertTrue(nameRow.label.contains("Luis Ortiz") && nameRow.label.contains("Ask your manager or Owner to change your name"),
+                      "An Employee's name is read-only and says who changes it: \(nameRow.label)")
+        XCTAssertFalse(nameRow.isEnabled && nameRow.elementType == .button, "An Employee's name row opens nothing")
+        XCTAssertTrue(idRow.label == "Employee ID, 2, You sign in with it.",
+                      "The Employee ID row: \(idRow.label)")
+        let email = el(app, "more.email"), phone = el(app, "more.phone")
+        XCTAssertTrue(email.label.contains("luis@costa-cafe.example"), "The email row: \(email.label)")
+        XCTAssertLessThan(nameRow.frame.minY, idRow.frame.minY, "Name, then Employee ID")
+        XCTAssertLessThan(idRow.frame.minY, email.frame.minY, "Employee ID, then email")
+        XCTAssertLessThan(email.frame.minY, phone.frame.minY, "Email, then phone")
+        snapshot("profile-en-02-profile-top")
+        try audit(app, "EN Profile", into: found)
+
+        // Copy puts the ID on the pasteboard and says so, then goes back to Copy.
+        let copy = el(app, "profile.copyId")
+        checkTarget(copy, "Copy Employee ID")
+        XCTAssertEqual(copy.label, "Copy Employee ID")
+        UIPasteboard.general.items = []
+        copy.tap()
+        let copied = expectation(for: NSPredicate(format: "label == 'Employee ID copied'"), evaluatedWith: copy)
+        wait(for: [copied], timeout: 3)
+        XCTAssertTrue(UIPasteboard.general.hasStrings, "Copy put the ID on the pasteboard")
+        snapshot("profile-en-03-copied")
+        let reset = expectation(for: NSPredicate(format: "label == 'Copy Employee ID'"), evaluatedWith: copy)
+        wait(for: [reset], timeout: 6)
+        UIPasteboard.general.string = ""
+
+        let password = reveal(app, "more.password")
+        checkTarget(password, "Change password")
+        XCTAssertLessThan(phone.frame.minY, password.frame.minY, "Contact rows, then Sign-in and security")
+        XCTAssertTrue(app.staticTexts["Sign-in and security"].exists, "The security card has its title")
+        let signOut = reveal(app, "more.signOut"), delete = el(app, "more.deleteAccount")
+        app.revealAboveTabBar(delete)
+        XCTAssertTrue(delete.isHittable && signOut.isHittable, "Delete my account shows under Sign out, clear of the tab bar")
+        XCTAssertLessThan(password.frame.maxY, signOut.frame.minY, "Sign out comes after the security card")
+        XCTAssertLessThan(signOut.frame.minY, delete.frame.minY, "Delete my account comes last")
+        checkTarget(signOut, "Sign out"); checkTarget(delete, "Delete my account")
+        checkFits(app, "EN Profile")
+        snapshot("profile-en-04-profile-foot")
+        try audit(app, "EN Profile, foot", into: found)
+
+        // Sign out asks first; Cancel keeps you here and signed in.
+        signOut.tap()
+        let cancel = app.buttons.matching(NSPredicate(format: "label == 'Cancel'")).firstMatch
+        waitFor(cancel, "The sign-out confirmation")
+        cancel.tap()
+        XCTAssertTrue(el(app, "profile.header").waitForExistence(timeout: 5) && !app.textFields["signIn.employeeId"].exists, "Still signed in, on Profile")
+
+        // Back goes to More, and More opens Profile again.
+        app.backToMore()
+        XCTAssertFalse(el(app, "profile.header").exists, "Back on More")
+        app.openProfileFromMore()
+        report(found, "profile-page-en-audit")
+    }
+
+    /// Employee, Puerto Rico Spanish at the largest accessibility size: the name on More and every part of Profile read
+    /// in Spanish, stay inside the screen, keep 44 pt targets and pass Apple's audit.
+    func test8ProfileSpanishLargestText() throws {
+        let found = Found()
+        let app = launch(Self.spanish)
+        try signIn(app)
+        openMore(app, thenProfile: false)
+        let name = el(app, "more.profile")
+        XCTAssertTrue(name.isHittable && name.label.contains("Luis Ortiz"), "The name on More: \(name.label)")
+        snapshot("profile-xxxl-es-01-more")
+        checkFits(app, "ES XXXL More")
+        let width = app.windows.firstMatch.frame.width
+        XCTAssertLessThanOrEqual(name.frame.maxX, width - 8, "The name row, chevron included, stays inside the screen: \(name.frame)")
+        try audit(app, "ES XXXL More", into: found)
+
+        name.tap()
+        waitFor(el(app, "profile.header"), "Perfil")
+        XCTAssertTrue(app.navigationBars.staticTexts["Perfil"].exists, "The page is called Perfil")
+        XCTAssertTrue(el(app, "profile.name").label.contains("Pídele a tu gerente o al dueño que cambie tu nombre"), "The name note, in Spanish")
+        XCTAssertTrue(el(app, "profile.employeeId").label.contains("ID de empleado"), "The ID row, in Spanish")
+        checkFits(app, "ES XXXL Profile top")
+        snapshot("profile-xxxl-es-02-profile-top")
+        try audit(app, "ES XXXL Profile", into: found)
+
+        let copy = reveal(app, "profile.copyId")
+        checkTarget(copy, "Copiar ID de empleado")
+        XCTAssertEqual(copy.label, "Copiar ID de empleado")
+        let email = reveal(app, "more.email")
+        checkTarget(email, "The email row")
+        checkFits(app, "ES XXXL Profile details")
+        snapshot("profile-xxxl-es-03-profile-details")
+        try audit(app, "ES XXXL Profile details", into: found)
+
+        let password = reveal(app, "more.password")
+        checkTarget(password, "Cambiar contraseña")
+        XCTAssertTrue(app.staticTexts["Inicio de sesión y seguridad"].exists, "The security card's title, in Spanish")
+        checkFits(app, "ES XXXL Profile security")
+        snapshot("profile-xxxl-es-04-profile-security")
+        try audit(app, "ES XXXL Profile security", into: found)
+
+        let signOut = reveal(app, "more.signOut"), delete = reveal(app, "more.deleteAccount")
+        app.revealAboveTabBar(delete)
+        XCTAssertTrue(signOut.label.contains("Cerrar sesión") && delete.label.contains("Borrar mi cuenta"), "The account actions, in Spanish")
+        checkTarget(signOut, "Cerrar sesión"); checkTarget(delete, "Borrar mi cuenta")
+        checkFits(app, "ES XXXL Profile foot")
+        snapshot("profile-xxxl-es-05-profile-foot")
+        try audit(app, "ES XXXL Profile foot", into: found)
+        report(found, "profile-page-es-xxxl-audit")
     }
 }

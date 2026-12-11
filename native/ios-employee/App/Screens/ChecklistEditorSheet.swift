@@ -165,19 +165,42 @@ struct ChecklistEditorSheet: View {
     private var nameField: some View {
         VStack(alignment: .leading, spacing: 6) {
             FieldHeader(title: Text("Name"), count: title.utf16.count, limit: 120)
-            // One line, as tall as the box: a vertical-axis field's tap area is only its text, under 44 points.
-            TextField(text: Binding(get: { title }, set: { title = String($0.prefix(120)) }), prompt: Text("e.g. Opening")) { Text("Name") }
-                .font(NV.Font.body).foregroundStyle(NV.Color.ink)
-                .padding(.horizontal, 14).frame(minHeight: 50)
-                .background(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).fill(NV.Color.card))
-                .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
-                    .strokeBorder(focus == .title ? NV.Color.teal : NV.Color.fieldEdge.opacity(0.5), lineWidth: focus == .title ? 2 : 1))
-                .focused($focus, equals: .title)
-                .submitLabel(.done)
-                .accessibilityValue(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(verbatim: title))
-                .accessibilityHint(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(""))
-                .textInputAutocapitalization(.sentences)
-                .accessibilityIdentifier("checklistEditor.name")
+            // Wraps at the largest text sizes instead of cutting the name or the hint off: iOS ends a one-line field's
+            // placeholder in "…" there (Apple's audit reads it as clipped). A name is one line, so Return finishes it.
+            // The hint is drawn apart because iOS cuts a field's own placeholder to one line; VoiceOver still hears "Name".
+            ZStack(alignment: .topLeading) {
+                Text("For example, Opening").foregroundStyle(Color(uiColor: .placeholderText))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .opacity(title.isEmpty ? 1 : 0)
+                    .padding(.vertical, 13)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                // Two lines tall from the start, as on Clocker setup: a vertical field's target is its text view, and one
+                // line of it is under 44 pt however much padding the box has.
+                TextField(text: Binding(get: { title }, set: { new in
+                    if new.contains("\n") { title = String(new.replacingOccurrences(of: "\n", with: "").prefix(120)); focus = nil }
+                    else { title = String(new.prefix(120)) }
+                }), prompt: Text(verbatim: ""), axis: .vertical) { Text("Name") }
+                    .lineLimit(2...3)
+                    .padding(.vertical, 13)
+                    .focused($focus, equals: .title)
+                    .submitLabel(.done)
+                    .accessibilityLabel(Text("Name"))
+                    .accessibilityValue(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(verbatim: title))
+                    .accessibilityHint(showErrors && clean(title).isEmpty ? Text("Give the checklist a name.") : Text(""))
+                    .textInputAutocapitalization(.sentences)
+                    .accessibilityIdentifier("checklistEditor.name")
+            }
+            .font(NV.Font.body).foregroundStyle(NV.Color.ink)
+            .padding(.horizontal, 14).frame(minHeight: 50)
+            .background(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).fill(NV.Color.card))
+            .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
+                .strokeBorder(focus == .title ? NV.Color.teal : NV.Color.fieldEdge.opacity(0.5), lineWidth: focus == .title ? 2 : 1))
+            // The field's own frame is its text; a tap anywhere in the box focuses it (as on sign-in). Once focused, the
+            // box's tap is off, so the field keeps its own press for the cursor and the edit menu.
+            .contentShape(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
+            .gesture(TapGesture().onEnded { focus = .title }, including: focus == .title ? .subviews : .all)
             if showErrors && clean(title).isEmpty { fieldError(Text("Give the checklist a name."), id: "checklistEditor.name.error") }
         }
     }
@@ -499,6 +522,18 @@ struct ChecklistEditorSheet: View {
 
     private func clean(_ text: String, multiline: Bool = false) -> String { ChecklistDraft.clean(text, multiline: multiline) }
 
+    /// The words of a field's note, as it shows under the field.
+    private static func spoken(_ problem: ChecklistDraft.Problem) -> String? {
+        switch problem {
+        case .title: String(localized: "Give the checklist a name.")
+        case .place: String(localized: "Choose where it’s done.")
+        case .person: String(localized: "Choose who does it.")
+        case .items: String(localized: "Add at least one item.")
+        case .weekdays: String(localized: "Pick at least one day.")
+        case .itemTooLong, .note: nil
+        }
+    }
+
     // MARK: Save
 
     private var draft: ChecklistDraft {
@@ -515,6 +550,10 @@ struct ChecklistEditorSheet: View {
         let draft = draft
         guard draft.problems.isEmpty else {
             withMotion(Motion.arrive) { showErrors = true }
+            // The notes under the fields show for sight; VoiceOver hears the first one (independent review, Dec 9, 2026).
+            if let first = draft.problems.lazy.compactMap(Self.spoken).first {
+                UIAccessibility.post(notification: .announcement, argument: first)
+            }
             return
         }
         phase = .busy

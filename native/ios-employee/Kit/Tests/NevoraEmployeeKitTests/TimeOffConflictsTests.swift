@@ -53,6 +53,31 @@ struct TimeOffConflictsTests {
         #expect(TimeOffConflicts.shifts(for: lateNight, in: [w])?.map(\.id) == ["night"])
     }
 
+    /// Codex inspection, Dec 10: a Sunday overnight shift runs into Monday's time off, and Monday starts a new week.
+    @Test func anOvernightShiftFromTheDayBeforeCounts() async throws {
+        let monday = try Self.request("2026-12-14", "2026-12-14")
+        #expect(TimeOffConflicts.weeks(for: monday) == ["2026-12-07", "2026-12-14"])
+        let before = await Self.week("2026-12-07", shifts: [Self.shift("night", date: "2026-12-13", start: "22:00", end: "06:00"),
+                                                            Self.shift("day", date: "2026-12-13", start: "07:00", end: "15:00")])
+        let w = await Self.week("2026-12-14", shifts: [])
+        #expect(TimeOffConflicts.shifts(for: monday, in: [before, w])?.map(\.id) == ["night"])
+        // Ending at midnight exactly doesn't touch the next day.
+        let toMidnight = await Self.week("2026-12-07", shifts: [Self.shift("late", date: "2026-12-13", start: "16:00", end: "00:00")])
+        #expect(TimeOffConflicts.shifts(for: monday, in: [toMidnight, w]) == [])
+    }
+
+    /// Codex inspection, Dec 10: a request longer than the check never reads as clear.
+    @Test func aRequestLongerThanTheCheckIsNotClear() async throws {
+        let long = try Self.request("2026-12-07", "2027-01-31")
+        #expect(!TimeOffConflicts.fitsCheck(long))
+        #expect(TimeOffConflicts.fitsCheck(try Self.request("2026-12-07", "2026-12-20")))
+        var weeks: [OwnerWeek] = []
+        for monday in TimeOffConflicts.weeks(for: long) { weeks.append(await Self.week(monday, shifts: [])) }
+        #expect(TimeOffConflicts.shifts(for: long, in: weeks) == [])
+        #expect(!TimeOffConflicts.covered(long, by: weeks))
+        #expect(!OutsideApproval.timeOffClear(long, weeks: weeks))
+    }
+
     @Test func aSharedNameIsNotGuessed() async throws {
         let w = await Self.week("2026-12-07", shifts: [Self.shift("a", date: "2026-12-08"), Self.shift("b", employee: "9", date: "2026-12-08")],
                                 people: [("2", "Luis Ortiz"), ("9", "Luis Ortiz")])

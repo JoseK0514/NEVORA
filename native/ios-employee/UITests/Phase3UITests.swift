@@ -36,11 +36,17 @@ final class Phase3UITests: XCTestCase {
 
         tab(app, ["More"])
         reveal(app, el(app, "more.liveActivity"))
-        XCTAssertTrue(el(app, "more.faceID").exists && el(app, "more.liveActivity").exists, "Both switches in More")
+        XCTAssertTrue(el(app, "more.liveActivity").exists, "The Lock Screen switch in More")
         try audit(app, "employee-more", into: found)
+        // Face ID is on Profile, under Sign-in and security (Dec 9, 2026).
+        app.openProfileFromMore()
+        reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"), "Face ID turns on after a match")
-        try audit(app, "employee-more-faceid-on", into: found)
+        // Scoped to the switch: ProfileUITests test7 and test8 audit the whole Profile page. Here the rest of the page
+        // is listed apart, not counted (the grey labels, 4.96:1, read as low contrast on some runs and not others).
+        try audit(app, "employee-profile-faceid-on", into: found, scope: ["more.faceID"])
+        app.backToMore()
 
         XCUIDevice.shared.press(.home)
         sleep(3)
@@ -61,6 +67,7 @@ final class Phase3UITests: XCTestCase {
         var app = launch(faceID: "match")
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         tab(app, ["More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
@@ -81,6 +88,7 @@ final class Phase3UITests: XCTestCase {
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         XCTAssertFalse(el(app, "lock.open").exists, "A fresh sign-in isn't covered")
         tab(app, ["More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
@@ -102,18 +110,20 @@ final class Phase3UITests: XCTestCase {
         report(found, "phase3-cover-audit")
     }
 
-    /// Puerto Rico Spanish at the largest accessibility size: More's switches and the cover.
+    /// Puerto Rico Spanish at the largest accessibility size: Face ID on Profile, the Lock Screen switch on More, and the cover.
     func testSpanishLargestText() throws {
         let found = Found()
         var app = launch(faceID: "match", spanishLargest: true)
         try signIn(app, as: "2", file: "NEVORA_EMPLOYEE_PASSWORD_FILE")
         tab(app, ["Más", "More"])
+        app.openProfileFromMore()
         reveal(app, el(app, "more.faceID"))
-        try audit(app, "es-xxxl-more-faceid", into: found, scope: ["more.faceID", "more.liveActivity"])
+        try audit(app, "es-xxxl-profile-faceid", into: found, scope: ["more.faceID"])
         flip(app, "more.faceID")
         XCTAssertTrue(waitFor(el(app, "more.faceID"), value: "1"))
+        app.backToMore()
         reveal(app, el(app, "more.liveActivity"))
-        try audit(app, "es-xxxl-more-live-activity", into: found, scope: ["more.faceID", "more.liveActivity"])
+        try audit(app, "es-xxxl-more-live-activity", into: found, scope: ["more.liveActivity"])
         app.terminate()
 
         app = launch(faceID: "nomatch", reset: false, spanishLargest: true)
@@ -438,7 +448,9 @@ final class Phase3UITests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         let bar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : screen.maxY
         let nav = app.navigationBars.firstMatch
-        let top = max(80, (nav.exists ? nav.frame.maxY : 0) + 24)
+        // The soft scroll edge reaches about 60 points under an inline title (as in AuditTriage.swift): on Profile, with
+        // Face ID scrolled into view, the Name label sits just under the bar, faded, and reads as low contrast.
+        let top = max(80, (nav.exists ? nav.frame.maxY : 0) + 60)
         let handler: @Sendable (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             let f = issue.element?.frame ?? .zero
             // As in the Phase 1 and 2 audits: contrast read through the tab bar's material, the top scroll-edge blur, or

@@ -486,7 +486,7 @@ struct QuietSegments<Value: Hashable>: View {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                 let chosen = option.0 == selection
                 Button {
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25)) { selection = option.0 }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { selection = option.0 } // Under Reduce Motion the thumb moves at once.
                 } label: {
                     Text(option.1).font(NV.Font.bodySmallStrong).lineLimit(1)
                         .foregroundStyle(chosen ? NV.Color.ink : NV.Color.greyOnFill)

@@ -86,8 +86,9 @@ final class CloseCompanyUITests: XCTestCase {
         // Owner Home's strip shows as the tabs swap in; let the tab bar settle before counting its buttons.
         sleep(1)
         app.tabBars.firstMatch.buttons.element(boundBy: app.tabBars.firstMatch.buttons.count - 1).tap()
+        app.openProfileFromMore()
         let delete = el(app, "more.deleteAccount")
-        XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete my account in More")
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete my account on Profile")
         reveal(app, delete)
         delete.tap()
     }
@@ -122,26 +123,14 @@ final class CloseCompanyUITests: XCTestCase {
         button.tap()
     }
 
-    final class Found: @unchecked Sendable { var lines: [String] = [] }
+    typealias Found = AuditTally
 
     private func audit(_ app: XCUIApplication, _ name: String, into found: Found) throws {
-        sleep(2) // Let sheets, dialogs and the keyboard settle, so contrast is read from the settled screen.
-        try app.performAccessibilityAudit { @Sendable issue in
-            let f = issue.element?.frame ?? .zero
-            found.lines.append("\(name): \(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "") · y \(Int(f.minY))–\(Int(f.maxY))")
-            return true
-        }
-        found.lines.append("\(name): audited")
+        try triagedAudit(app, name, into: found)
         snapshot(name)
     }
 
-    private func report(_ found: Found, _ name: String) {
-        let attachment = XCTAttachment(string: found.lines.joined(separator: "\n"))
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        print("AUDIT-BEGIN \(name)\n" + found.lines.joined(separator: "\n") + "\nAUDIT-END")
-    }
+    private func report(_ found: Found, _ name: String) { assertAudited(found, name) }
 
     private func launch(spanishLargest: Bool) -> XCUIApplication {
         let app = XCUIApplication()
@@ -212,6 +201,9 @@ final class CloseCompanyUITests: XCTestCase {
         try audit(app, "1-closed-signed-out", into: found)
         try signIn(app, expectHome: false)
         XCTAssertTrue(text(app, containing: "closed its NEVORA account").waitForExistence(timeout: 15), "Sign-in refused")
+        // Owners read this too: not addressed to an employee only (Codex Build 9 verification, Dec 10, 2026).
+        XCTAssertTrue(text(app, containing: "If you work there").exists, "Wording for both roles")
+        snapshot("close-sign-in-refused")
         XCTAssertFalse(el(app, "owner.today.strip").exists)
         try audit(app, "2-sign-in-refused", into: found)
         report(found, "close-now-en")

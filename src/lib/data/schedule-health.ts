@@ -150,6 +150,9 @@ export async function saveScheduleHealthSettings(input: {
   staffingSettings: readonly StaffingInput[];
   hourTargets: readonly HourTargetInput[];
   proof: SessionMutationProof;
+  /** The iPhone's version check (Dec 10, 2026): each location's staffing as the phone read it (staffingVersion).
+   * Checked after the staffing rows are locked; a difference refuses the save with `staffing_changed`. */
+  expectedStaffing?: ReadonlyMap<string, string>;
 }, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
   const actorId = input.proof?.employee?.id ?? '';
   assertManagementProof(input.proof, actorId);
@@ -176,15 +179,22 @@ export async function saveScheduleHealthSettings(input: {
       THEN '1' ELSE 'settings_employee_invalid' END)::integer`, values: [targetIds, workspace.id] },
     { text: 'SELECT employee_id FROM employee_scheduling_settings WHERE employee_id=ANY($1::text[]) ORDER BY employee_id FOR UPDATE', values: [targetIds] },
     { text: 'SELECT location_id FROM location_staffing_settings WHERE location_id=ANY($1::text[]) ORDER BY location_id FOR UPDATE', values: [locationIds] },
+    ...[...(input.expectedStaffing ?? [])].sort(([a], [b]) => a.localeCompare(b)).map(([locationId, version]) => ({
+      text: `SELECT (CASE WHEN ${staffingVersionSql('$1')}=$2 THEN '1' ELSE 'staffing_changed' END)::integer`, values: [locationId, version] })),
     ...operationalScopeStatements(input.proof,workspace,{kind:'COMPANY'}),
     ...staffingWriteStatements(staffingSettings),
     ...hourTargetWriteStatements(hourTargets),
     ...operationalScopeStatements(input.proof,workspace,{kind:'COMPANY'}),
   ]);
 }
-export async function saveLocationStaffingSettings(settings: readonly StaffingInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
-  await saveScheduleHealthSettings({ staffingSettings: settings, hourTargets: [], proof }, executor);
+export async function saveLocationStaffingSettings(settings: readonly StaffingInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor(), expectedStaffing?: ReadonlyMap<string, string>): Promise<void> {
+  await saveScheduleHealthSettings({ staffingSettings: settings, hourTargets: [], proof, expectedStaffing }, executor);
 }
+
+/** A location's staffing as one text, "4|true", or "|" before it's set: the same in SQL and in staffingVersion. */
+export const staffingVersionSql = (location: string) => `(COALESCE((SELECT s.minimum_staff_per_shift::text FROM location_staffing_settings s WHERE s.location_id=${location}),'')||'|'||COALESCE((SELECT s.requires_designated_lead::text FROM location_staffing_settings s WHERE s.location_id=${location}),''))`;
+export const staffingVersion = (setting: Pick<LocationStaffingSetting, 'minimumStaffPerShift' | 'requiresDesignatedLead'>) =>
+  `${setting.minimumStaffPerShift ?? ''}|${setting.requiresDesignatedLead ?? ''}`;
 export async function saveEmployeeHourTargets(targets: readonly HourTargetInput[], proof: SessionMutationProof, executor: SqlExecutor = neonNotificationExecutor()): Promise<void> {
   await saveScheduleHealthSettings({ staffingSettings: [], hourTargets: targets, proof }, executor);
 }
@@ -370,15 +380,21 @@ export type ShiftTimeInput = {
 };
 
 export async function saveShiftTime(
-  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof },
+  input: ShiftTimeInput & { locationId: string; actorEmployeeId: string; proof: SessionMutationProof; expectedVersion?: string },
   executor?: SqlExecutor,
 ) {
   return saveShiftTimes({ ...input, shifts: [input] }, executor);
 }
 
-/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. */
+/** One location's shift times as a fingerprint of its daily rows (day, hours, people). The iPhone reads it with the
+ * list and sends it back with a save (Dec 10, 2026), so two editors don't silently overwrite each other; the web keeps
+ * last-save-wins. `location` is a SQL expression naming the location id. */
+export const shiftTimesVersionSql = (location: string) => `(SELECT md5(COALESCE(string_agg(w.day_of_week::text||'|'||w.start_time::text||'|'||w.end_time::text||'|'||COALESCE(w.minimum_staff::text,''), ',' ORDER BY w.day_of_week, w.start_time, w.end_time), '')) FROM location_coverage_windows w WHERE w.location_id=${location})`;
+
+/** Copy the reviewed shift times atomically. A retry of the same times updates the same daily rows. With
+ * `expectedVersion`, the save is refused (`shift_times_changed`) unless the locked rows still match that fingerprint. */
 export async function saveShiftTimes(
-  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof },
+  input: { locationId: string; shifts: ShiftTimeInput[]; actorEmployeeId: string; proof: SessionMutationProof; expectedVersion?: string },
   executor?: SqlExecutor,
 ) {
   assertManagementProof(input.proof, input.actorEmployeeId);
@@ -394,6 +410,9 @@ export async function saveShiftTimes(
     { text: "SELECT (CASE WHEN EXISTS(SELECT 1 FROM locations WHERE id=$1 AND workspace_id=$2 AND active=true) THEN '1' ELSE 'coverage_location_invalid' END)::integer",
       values: [input.locationId, workspace.id] },
     { text: 'SELECT id FROM location_coverage_windows WHERE location_id=$1 ORDER BY id FOR UPDATE', values: [input.locationId] },
+    ...(input.expectedVersion === undefined ? [] : [{
+      text: `SELECT (CASE WHEN ${shiftTimesVersionSql('$1')}=$2 THEN '1' ELSE 'shift_times_changed' END)::integer`,
+      values: [input.locationId, input.expectedVersion] }]),
     ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
     ...writes,
     ...operationalScopeStatements(input.proof, workspace, { kind: 'COMPANY' }),
