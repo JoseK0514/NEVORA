@@ -7,6 +7,7 @@ import {
   applyOwnerCopy, checkOwnerShift, createOwnerShift, deleteOwnerShift, editOwnerShift, previewOwnerCopy, publishOwnerWeek, readOwnerPublishReview, readOwnerWeek,
 } from '../../lib/native-api/owner-schedule.server';
 import { readOwnerCoverage } from '../../lib/native-api/owner-coverage.server';
+import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import type { ShiftDraft } from '../../lib/native-api/owner-schedule';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 
@@ -187,4 +188,20 @@ it('reads staffed openings for the signed-in Owner and keeps scheduling writes s
   expect(after).toMatchObject({status:200,body:{today:'2030-10-14',locations:[
     {id:'loc-1',gaps:[{date:'2030-10-20',startTime:'22:00',endTime:'24:00',openPlaces:1}]},
   ]}});
+});
+
+it('requires current Owner authority even when a Manager has company-wide access', async () => {
+  await q("UPDATE employees SET role='MANAGER' WHERE id='ANA'");
+  const target = await readOwnerOperationalScope(owner, 'ANA', db.executor);
+  if (target.state !== 'ready') throw new Error('Manager fixture is unavailable');
+  const {employeeUpdatedAt, roleGeneration, scopeRevision} = target.data.current;
+  const saved = await assignOperationalScope(owner, 'ANA', {
+    action:'ASSIGN', operationId:randomUUID(), expectedEmployeeVersion:employeeUpdatedAt,
+    expectedRoleGeneration:roleGeneration, expectedScopeRevision:scopeRevision,
+    scope:{mode:'COMPANY',locationIds:[]},
+  }, db.executor);
+  expect(saved.state).toBe('saved');
+  const manager = await fixtureProof(db.executor, 'ANA');
+  const staleOwnerProof: SessionMutationProof = {...manager, employee:{...manager.employee, role:'OWNER'}};
+  expect(await readOwnerCoverage(staleOwnerProof, week, db.executor)).toEqual({status:403,body:{state:'denied'}});
 });

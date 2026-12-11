@@ -231,7 +231,9 @@ async function scopedCoverageRead<T>(
     const requested: OperationalFootprint | undefined = mode === 'COMPANY' ? {kind:'COMPANY'}
       : locationId === undefined ? undefined : {kind:'LOCATIONS',locationIds:[locationId]};
     const access = await assertOperationalAccess(proof, requested, executor);
-    if (access.scope.mode !== mode) return {state:'unavailable',reason:'access_denied'};
+    if (access.scope.mode !== mode || (mode === 'COMPANY' && access.role !== 'OWNER')) {
+      return {state:'unavailable',reason:'access_denied'};
+    }
     const locationIds = locationId === undefined ? access.scope.locationIds : [locationId];
     const footprint: OperationalFootprint = requested ?? {kind:'LOCATIONS',locationIds};
     const fence = operationalScopeStatements(proof, access.workspace, footprint, access.authority);
