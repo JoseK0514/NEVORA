@@ -19,14 +19,30 @@ final class TeamUpdatesUITests: StubbedFeatureUITestCase {
         XCTAssertTrue(el(app, "updates.item.u-old").exists)
         XCTAssertFalse(el(app, "updates.gotIt.u-old").exists, "An update that asks nothing has no Got it")
         try audit(app, "updates-employee-waiting", into: found)
+        // Seeing the update that asks nothing reads it, as Mark as read does on the web (Jose, Dec 10, 2026: opened
+        // updates stayed unread). The one that asks for Got it stays waiting.
+        let reads = { self.commands().filter { $0["kind"] as? String == "MARK_READ" } }
+        for _ in 0..<20 where reads().isEmpty { usleep(250_000) }
+        XCTAssertEqual(reads().count, 1, "One read receipt, for the update that asks nothing")
+        let ref = reads().first?["ref"] as? [String: Any]
+        XCTAssertEqual(ref?["kind"] as? String, "COMMUNICATION")
+        XCTAssertEqual(ref?["id"] as? String, "u-old")
+        XCTAssertEqual(ref?["version"] as? String, "rev-u-old")
         tap(app, "updates.gotIt.u-ask")
         XCTAssertTrue(el(app, "updates.confirmed.u-ask").waitForExistence(timeout: 15), "Confirmed after Got it")
-        let sent = commands()
+        let sent = commands().filter { $0["kind"] as? String != "MARK_READ" }
         XCTAssertEqual(sent.count, 1, "One Got it, sent once")
         XCTAssertEqual(sent.first?["kind"] as? String, "ACKNOWLEDGE")
         XCTAssertEqual(sent.first?["communicationId"] as? String, "u-ask")
         XCTAssertEqual(sent.first?["expectedRevisionId"] as? String, "rev-u-ask")
         try audit(app, "updates-employee-confirmed", into: found)
+        // Opened again, nothing is sent twice: the server now says it was read.
+        app.buttons["sheet.close"].firstMatch.tap()
+        sleep(2)
+        tap(app, "more.updates", "More → Team updates again")
+        XCTAssertTrue(el(app, "updates.item.u-old").waitForExistence(timeout: 15))
+        sleep(2)
+        XCTAssertEqual(reads().count, 1, "Read once, not again")
         report(found, "updates-employee-audit")
     }
 

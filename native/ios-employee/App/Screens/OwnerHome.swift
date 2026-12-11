@@ -107,9 +107,12 @@ struct OwnerHomeView: View {
     private var nextMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(1, to: $0) } }
     private var lastMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(-1, to: $0) } }
     /// Something on Home didn't load: the requests (or a part of them) or the timecard check.
+    /// A failed refresh counts even when earlier requests still show (Codex RC audit, Dec 10, 2026: old counts sat under a
+    /// green "Updated").
     private var homePartial: Bool {
-        guard let requests = store.requests.value else { return store.requests.error != nil || timecardsFailed }
-        return timecardsFailed || requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable
+        if store.requests.error != nil || timecardsFailed { return true }
+        guard let requests = store.requests.value else { return false }
+        return requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable
     }
     private var nextWeek: OwnerWeek? { nextMonday.flatMap { schedule.week($0).value } }
 
@@ -219,9 +222,15 @@ struct OwnerHomeView: View {
             // A section that didn't load is never "all caught up" (Codex inspection, Dec 10).
             OwnerForYouCard(todos: todos(requests),
                             missing: .init(requests: requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable,
-                                           timecards: timecardsFailed)) { pushed = $0 }
+                                           timecards: timecardsFailed, stale: store.requests.error != nil)) { pushed = $0 }
         } else if let error = store.requests.error, store.today.value != nil {
-            LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
+            // Both reads failed on a cold start: both are named (Codex RC audit, Dec 10, 2026).
+            LoadProblem(error: error, failed: timecardsFailed ? Text("Requests and last week’s timecards didn’t load.") : Text("Requests didn’t load.")) {
+                async let requests: Void = store.loadRequests()
+                async let cards: Void = loadTimecards()
+                _ = await (requests, cards)
+            }
+            .accessibilityIdentifier("owner.needs.failed")
         } else if store.today.error == nil {
             RowsSkeleton(rows: 3)
         }

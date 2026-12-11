@@ -135,6 +135,14 @@ class Handler(BaseHTTPRequestHandler):
                     for entry in data["employee"]:
                         if entry["id"] == body.get("communicationId"):
                             entry["ownAcknowledgedAt"] = "2035-12-10T15:00:00.000+00:00"
+                elif body.get("kind") == "MARK_READ":
+                    # The web's read receipt for an update that doesn't require Got it (refused for a required one).
+                    ref = body.get("ref", {})
+                    for entry in data["employee"]:
+                        if entry["id"] == ref.get("id"):
+                            if entry["acknowledgement"] == "REQUIRED":
+                                return self.send_json(403, {"status": "blocked", "reason": "required_action"})
+                            entry["ownReadAt"] = "2035-12-10T15:00:00.000+00:00"
                 elif body.get("kind") == "PUBLISH":
                     draft = body.get("draft", {})
                     data["owner"].insert(0, item("u-new", draft.get("title", ""), draft.get("body", ""),

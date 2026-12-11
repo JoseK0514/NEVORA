@@ -99,7 +99,15 @@ struct CoverageView: View {
             let parts = clock.split(separator: ":").compactMap { Int($0) }
             return parts.count >= 2 ? parts[0] * 60 + parts[1] : nil
         }
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: .now).map {
+            let d = calendar.dateComponents([.year, .month, .day], from: $0)
+            return String(format: "%04d-%02d-%02d", d.year ?? 0, d.month ?? 0, d.day ?? 0)
+        } ?? ""
         func over(_ gap: OwnerCoverage.Gap) -> Bool {
+            // Yesterday's overnight window (22:00–06:00) is still on until it ends this morning (Codex RC audit, Dec 10).
+            if gap.date == yesterday, let start = minutes(gap.startTime), let end = minutes(gap.endTime), end < start {
+                return end <= minutesNow
+            }
             if gap.date < today { return true }
             guard gap.date == today, let start = minutes(gap.startTime), let end = minutes(gap.endTime), end > start else { return false }
             return end <= minutesNow // An overnight window (ending at or after midnight) is still ahead today.

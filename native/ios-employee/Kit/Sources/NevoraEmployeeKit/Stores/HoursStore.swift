@@ -119,6 +119,11 @@ public final class AvailabilityStore {
     public private(set) var saving = false
     /// The week a notice asked to open (an availability reminder names it). Availability takes it once, on opening.
     public var requestedWeek: String?
+    /// Unsaved edits per selection ("normal" or a week), kept for the session while the person switches weeks or leaves
+    /// the screen, so Back never throws them away (Codex RC audit, Dec 10, 2026). Each names the read it was made on.
+    public var drafts: [String: AvailabilityDraft] = [:]
+    /// Usual week was showing when the person left, so Availability reopens there.
+    public var showingUsual = false
     let app: AppModel
 
     public init(app: AppModel) { self.app = app }
@@ -146,4 +151,11 @@ public final class AvailabilityStore {
         await load(selection)
         return result
     }
+}
+
+/// Availability edits not saved yet, and the read (basis) they were made on.
+public struct AvailabilityDraft: Equatable, Sendable {
+    public let windows: [AvailabilityWindow]
+    public let basis: String?
+    public init(windows: [AvailabilityWindow], basis: String?) { self.windows = windows; self.basis = basis }
 }

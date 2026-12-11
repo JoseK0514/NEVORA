@@ -99,6 +99,30 @@ struct TeamUpdatesTests {
         #expect(lookups.count == 1)
     }
 
+    /// Seeing an update that doesn't require Got it records the web's read receipt once (Jose, Dec 10, 2026: opened updates
+    /// stayed unread). A required one, a confirmed one and one already read send nothing.
+    @Test func seeingAnUpdateThatDoesntAskForGotItMarksItRead() async throws {
+        let transport = StubTransport()
+        let store = store(transport, owner: false)
+        let read = Self.item("seen", ack: "NONE").replacingOccurrences(of: #""ownReadAt":null"#, with: #""ownReadAt":"2026-12-10T13:10:00.000Z""#)
+        transport.on("GET", Self.employeeBase + "/list", 200, Self.list([Self.item("info", ack: "NONE"), Self.item("ask"), Self.item("welcome", ack: "OPTIONAL", own: "2026-12-10T13:09:00.000Z"), read]))
+        transport.on("POST", Self.employeeBase + "/command", 200, #"{"status":"committed","id":"info","version":"rev-info","operationId":"x"}"#)
+        await store.load()
+        #expect(store.list.value?.updates.first { $0.id == "seen" }?.readAt != nil)
+        let recorded = await store.markShownRead()
+        #expect(recorded == 1)
+        let sent = transport.calls(Self.employeeBase + "/command").map(\.json)
+        #expect(sent.count == 1)
+        let body = try #require(sent.first)
+        #expect(Set(body.keys) == ["kind", "operationId", "authority", "ref"])
+        #expect(body["kind"] as? String == "MARK_READ" && body["authority"] as? String == Self.authority)
+        let ref = try #require(body["ref"] as? [String: Any])
+        #expect(ref["kind"] as? String == "COMMUNICATION" && ref["id"] as? String == "info" && ref["version"] as? String == "rev-info")
+        // The same screen again sends nothing new for what was recorded this session.
+        _ = await store.markShownRead()
+        #expect(transport.calls(Self.employeeBase + "/command").count == 1)
+    }
+
     @Test func gotItForAnUpdateThatChangedOrLeftReadsAsSuch() async throws {
         let transport = StubTransport()
         let store = store(transport, owner: false)

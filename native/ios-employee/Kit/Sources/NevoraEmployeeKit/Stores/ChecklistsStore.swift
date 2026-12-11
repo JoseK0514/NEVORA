@@ -73,6 +73,7 @@ public final class ChecklistsStore {
     public var timeZone: String { today.value?.timeZone ?? TimeZone.current.identifier }
 
     public func load() async {
+        moreFailed = nil
         today = .loading(previous: today.value)
         do {
             let page = try await app.client.todaysChecklists()
@@ -88,6 +89,31 @@ public final class ChecklistsStore {
             today = .failed(error, previous: error == .denied ? nil : today.value)
         } catch is CancellationError { today = .cancelled(previous: today.value) }
         catch { today = .failed(.unavailable, previous: today.value) }
+    }
+
+    /// More of today's checklists are on the server than the list holds.
+    public var hasMore: Bool { today.value?.nextTaskCursor != nil }
+    /// Show more is reading the next pages.
+    public private(set) var loadingMore = false
+    /// The last Show more failed; the list keeps what it had.
+    public private(set) var moreFailed: APIError?
+
+    /// Reads the next pages after the list's last cursor and adds them, keeping what is already there.
+    public func loadMore() async {
+        guard !loadingMore, let current = today.value, let cursor = current.nextTaskCursor else { return }
+        loadingMore = true
+        moreFailed = nil
+        defer { loadingMore = false }
+        do {
+            let next = try await app.client.todaysChecklists(after: cursor)
+            let added = next.tasks.filter { t in !current.tasks.contains { $0.id == t.id } }
+            today = .loaded(StaffTaskPage(tasks: current.tasks + added, templates: [], hasMore: next.nextTaskCursor != nil,
+                                          nextTaskCursor: next.nextTaskCursor, nextTemplateCursor: nil, authority: next.authority,
+                                          observedAt: next.observedAt, timeZone: next.timeZone))
+        } catch let error as APIError {
+            app.handle(error)
+            moreFailed = error
+        } catch { moreFailed = .unavailable }
     }
 
     /// What the box shows: the tap, until the server answers.

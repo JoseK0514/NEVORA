@@ -50,6 +50,8 @@ public struct TeamUpdate: Decodable, Equatable, Sendable, Identifiable {
     public let confirmation: Confirmation
     /// When this person confirmed this version; nil while it still asks.
     public let confirmedAt: Date?
+    /// When this person marked this version read (updates that don't require Got it); nil while unread.
+    public let readAt: Date?
     /// Who it went to and who confirmed. Only the Owner's read carries it.
     public let recipients: [Recipient]?
     public let audience: Audience?
@@ -57,7 +59,7 @@ public struct TeamUpdate: Decodable, Equatable, Sendable, Identifiable {
     public let authority: String
 
     enum CodingKeys: String, CodingKey {
-        case id, revisionId, contentHash, title, body, publishedAt, acknowledgement, ownAcknowledgedAt, management, authority
+        case id, revisionId, contentHash, title, body, publishedAt, acknowledgement, ownAcknowledgedAt, ownReadAt, management, authority
     }
     struct Management: Decodable {
         struct Draft: Decodable { struct Scope: Decodable { let kind: String; let locationId: String? }; let scope: Scope }
@@ -75,6 +77,7 @@ public struct TeamUpdate: Decodable, Equatable, Sendable, Identifiable {
         publishedAt = try c.decodeIfPresent(String.self, forKey: .publishedAt).flatMap(UpdateTime.parse)
         confirmation = try c.decodeIfPresent(Confirmation.self, forKey: .acknowledgement) ?? .unknown
         confirmedAt = try c.decodeIfPresent(String.self, forKey: .ownAcknowledgedAt).flatMap(UpdateTime.parse)
+        readAt = try c.decodeIfPresent(String.self, forKey: .ownReadAt).flatMap(UpdateTime.parse)
         authority = try c.decodeIfPresent(String.self, forKey: .authority) ?? ""
         let management = try c.decodeIfPresent(Management.self, forKey: .management)
         recipients = management?.recipients
@@ -87,15 +90,19 @@ public struct TeamUpdate: Decodable, Equatable, Sendable, Identifiable {
     }
 
     public init(id: String, revisionId: String = "rev", contentHash: String = String(repeating: "a", count: 64), title: String, body: String,
-                publishedAt: Date? = nil, confirmation: Confirmation = .required, confirmedAt: Date? = nil, recipients: [Recipient]? = nil,
-                audience: Audience? = nil, authority: String = String(repeating: "b", count: 64)) {
+                publishedAt: Date? = nil, confirmation: Confirmation = .required, confirmedAt: Date? = nil, readAt: Date? = nil,
+                recipients: [Recipient]? = nil, audience: Audience? = nil, authority: String = String(repeating: "b", count: 64)) {
         self.id = id; self.revisionId = revisionId; self.contentHash = contentHash; self.title = title; self.body = body
-        self.publishedAt = publishedAt; self.confirmation = confirmation; self.confirmedAt = confirmedAt; self.recipients = recipients
+        self.publishedAt = publishedAt; self.confirmation = confirmation; self.confirmedAt = confirmedAt; self.readAt = readAt
+        self.recipients = recipients
         self.audience = audience; self.authority = authority
     }
 
     /// The Employee still has to tap "Got it".
     public var needsConfirmation: Bool { confirmation == .required && confirmedAt == nil }
+    /// Shown to the person but not recorded as read yet. Only updates that don't require Got it are marked read by
+    /// being seen; a required one stays waiting until Got it (the server refuses a read receipt for it).
+    public var needsRead: Bool { (confirmation == .none || confirmation == .optional) && confirmedAt == nil && readAt == nil }
     /// "Got it" is offered: asked for, or welcome, and not given yet.
     public var canConfirm: Bool { (confirmation == .required || confirmation == .optional) && confirmedAt == nil }
     /// The Owner's tally: how many confirmed out of how many it went to.
@@ -351,6 +358,15 @@ extension APIClient {
         return try await updateCommand(owner: false, body: body)
     }
 
+    /// Records that the person read this version (the web's "Mark as read"). Only for updates that don't require Got it.
+    public func markTeamUpdateRead(_ update: TeamUpdate, operationId: UUID) async throws -> TeamUpdateOutcome {
+        struct Ref: Encodable { let kind = "COMMUNICATION"; let id: String; let version: String }
+        struct Body: Encodable { let kind = "MARK_READ"; let operationId: String; let authority: String; let ref: Ref }
+        let body = Body(operationId: operationId.uuidString.lowercased(), authority: update.authority,
+                        ref: Ref(id: update.id, version: update.revisionId))
+        return try await updateCommand(owner: false, body: body)
+    }
+
     /// After an unknown answer: did that operation commit? `.done` when it did, `.unknown` when the server has no record
     /// of it (sending the same body again is then safe).
     public func teamUpdateOperation(owner: Bool, operationId: UUID) async throws -> TeamUpdateOutcome {
@@ -389,6 +405,9 @@ public final class TeamUpdatesStore {
     public let owner: Bool
     let app: AppModel
     private var confirmations: [String: UUID] = [:]
+    /// Read receipts sent or being sent this session, and the operation each used (reused after an unknown answer).
+    private var reading: Set<String> = []
+    private var readOperations: [String: UUID] = [:]
 
     public init(app: AppModel, owner: Bool) { self.app = app; self.owner = owner }
 
@@ -422,6 +441,26 @@ public final class TeamUpdatesStore {
         if case .failure(.offline) = result { return result }
         await load()
         return result
+    }
+
+    /// Marks every update on screen that doesn't require Got it as read, as the web's "Mark as read" does, so the
+    /// notice and the bell stop counting it (Jose, Dec 10, 2026: opened updates stayed unread). Quiet: a failure leaves
+    /// it unread for the next visit. Returns how many the server recorded.
+    @discardableResult
+    public func markShownRead() async -> Int {
+        guard !owner, let updates = list.value?.updates else { return 0 }
+        var recorded = 0
+        for update in updates where update.needsRead && !reading.contains(update.id + ":" + update.revisionId) {
+            let key = update.id + ":" + update.revisionId
+            reading.insert(key)
+            let operation = readOperations[key] ?? UUID()
+            readOperations[key] = operation
+            let outcome = try? await app.client.markTeamUpdateRead(update, operationId: operation)
+            if outcome == .done { recorded += 1; readOperations[key] = nil }
+            if outcome != .unknown { readOperations[key] = nil }
+            if outcome != .done { reading.remove(key) }
+        }
+        return recorded
     }
 
     // MARK: Owner

@@ -650,6 +650,48 @@ final class OwnerHomeUITests: XCTestCase {
         report(found, "timecards-failed-audit")
     }
 
+    /// Switches the fictional server's scenario mid-test.
+    private func scenario(_ name: String) {
+        var request = URLRequest(url: URL(string: ProcessInfo.processInfo.environment["NEVORA_ORIGIN"]! + "/__scenario")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["name": name])
+        let done = expectation(description: "scenario \(name)")
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
+    /// Requests that stop refreshing keep what showed, and Home says they may be out of date instead of a green Updated
+    /// (Codex RC audit, Dec 10, 2026).
+    func test12RequestsStale() throws {
+        let app = launch()
+        try signIn(app)
+        XCTAssertTrue(el(app, "owner.needs.requests").waitForExistence(timeout: 20), "Requests waiting")
+        scenario("reqfail")
+        // Pull to refresh: back to the top, then a slow drag that holds (a quick flick doesn't start a refresh).
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .slow, thenHoldForDuration: 1.0)
+        let note = el(app, "owner.needs.incomplete")
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Says requests didn't refresh")
+        XCTAssertTrue(note.label.contains("Requests didn’t refresh"), note.label)
+        XCTAssertTrue(el(app, "owner.needs.requests").exists, "What showed stays")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Partly updated'")).firstMatch.exists, "Amber, partly updated")
+        snapshot("home-15-requests-stale")
+    }
+
+    /// Requests and timecards both fail on a cold start: one note names both and Try again reads both.
+    func test13BothFail() throws {
+        let app = launch()
+        try signIn(app)
+        let failed = el(app, "owner.needs.failed")
+        XCTAssertTrue(failed.waitForExistence(timeout: 20), "Says both failed")
+        XCTAssertTrue(app.staticTexts["Requests and last week’s timecards didn’t load."].exists)
+        XCTAssertFalse(el(app, "owner.needs.none").exists, "Never all caught up")
+        for _ in 0..<6 where !failed.isHittable { app.swipeUp() }
+        snapshot("home-16-both-failed")
+    }
+
     /// Dark mode, busy day: Home reads in dark, audited, then light again.
     func test7DarkMode() throws {
         let found = Found()

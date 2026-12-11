@@ -348,6 +348,10 @@ final class TimeUITests: XCTestCase {
         openTime(app)
         let line = summary(app, startsWith: "About ")
         XCTAssertTrue(line.contains(" this week · ") && line.hasSuffix(" so far"), "Estimate, then what's recorded: \(line)")
+        // The week's rhythm (Jose, Dec 10, 2026): one bar a day, read out as one line.
+        let rhythm = el(app, "time.rhythm")
+        XCTAssertTrue(rhythm.exists, "The week's bars")
+        XCTAssertTrue(rhythm.label.contains("Monday"), rhythm.label)
         snapshot("time-01-this-week")
         try audit(app, "This week", into: found)
 
@@ -811,6 +815,79 @@ final class TimeUITests: XCTestCase {
         XCTAssertEqual(monday.value as? String, edited, "The edit is still there")
         XCTAssertTrue(save.isEnabled, "Save is still on")
         snapshot("availability-usual-kept-edit")
+    }
+
+    /// Back keeps an unsaved edit too (Codex RC audit, Dec 10, 2026): Usual week, change Monday, Back to More, open
+    /// Availability again. It opens on Usual week with Monday still changed, Save on, and a note that nothing is saved yet.
+    func test10AvailabilityKeepsEditsAfterBack() throws {
+        let app = launch()
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        let open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20), "Availability loaded")
+        el(app, "availability.mode").buttons["Usual week"].tap(); sleep(2)
+        let before = monday.value as? String
+        monday.tap(); sleep(1)
+        let edited = monday.value as? String
+        XCTAssertNotEqual(before, edited, "Monday changed")
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Back on More")
+        open.tap()
+        XCTAssertTrue(monday.waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertFalse(el(app, "availability.previous").exists, "Opens on Usual week, where the edit was")
+        XCTAssertEqual(monday.value as? String, edited, "The edit came back")
+        XCTAssertTrue(el(app, "availability.save").isEnabled, "Save is still on")
+        XCTAssertTrue(app.staticTexts["Your changes aren’t saved yet."].exists, "Says nothing is saved yet")
+        snapshot("availability-back-kept-edit")
+    }
+
+    /// A closed week can't open the time picker (Codex RC audit, Dec 10, 2026): its hours show, read only.
+    func test11AvailabilityClosedWeekIsReadOnly() throws {
+        stub("/__mode", ["mode": "availlocked"])
+        let app = launch()
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        let open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "availability.previous").exists, "One week")
+        sleep(2)
+        XCTAssertFalse(monday.isEnabled, "The day can't be turned off")
+        let pickers = app.datePickers.allElementsBoundByIndex
+        XCTAssertFalse(pickers.isEmpty, "Monday's hours show")
+        for picker in pickers { XCTAssertFalse(picker.isEnabled, "A closed week's time can't be changed") }
+        XCTAssertFalse(el(app, "availability.save").exists, "No Save on a closed week")
+        snapshot("availability-closed-week")
+    }
+
+    /// Checklists that didn't load say so, and Home doesn't say you're all caught up (Codex RC audit, Dec 10, 2026).
+    /// Then, with more than 21 pages, Home offers Show more and fetches the rest.
+    func test12ChecklistsFailThenShowMore() throws {
+        stub("/__mode", ["mode": "checklists-fail"])
+        let app = launch()
+        try signIn(app)
+        let failed = el(app, "home.checklists.failed")
+        XCTAssertTrue(failed.waitForExistence(timeout: 20), "Checklists didn't load")
+        XCTAssertTrue(app.staticTexts["Your checklists didn’t load."].exists)
+        XCTAssertFalse(app.staticTexts["You’re all caught up"].exists, "Not all caught up while checklists are unknown")
+        for _ in 0..<6 where !failed.isHittable { app.swipeUp() }
+        snapshot("home-checklists-failed")
+        stub("/__mode", ["mode": "checklists-many"])
+        let retry = failed.buttons["Try again"].exists ? failed.buttons["Try again"] : app.buttons["Try again"].firstMatch
+        retry.tap()
+        let more = el(app, "home.checklists.more")
+        XCTAssertTrue(more.waitForExistence(timeout: 30), "Show more after 21 pages")
+        for _ in 0..<30 where !more.isHittable { app.swipeUp() }
+        snapshot("home-checklists-more")
+        more.tap()
+        XCTAssertTrue(until(more, "exists == false", 30), "Everything loaded")
+        XCTAssertTrue(checklistRow(app, "Zone check 24").exists, "The last of today's checklists")
     }
 
 }

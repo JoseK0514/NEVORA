@@ -18,8 +18,12 @@ app functionality, and never used for tracking. The app has no ads, no analytics
 | Other user content | Reasons and hours in requests, notes on decisions | Sending a request or deciding one |
 | Purchase history | Apple's signed App Store transaction | An Owner subscribes, renews or restores |
 | Device ID | This iPhone's push token | A person turns on notifications |
+| Health and Fitness | An Employee may choose Illness as the reason in Can't work and write optional details. The screen says the manager sees them and that medical details aren't needed. | Sending Can't work with Illness |
 
-Data not collected: location, contacts, photos, health, financial info (Apple handles payment), browsing history,
+Health was added Dec 10, 2026 to match the manifest (`NSPrivacyCollectedDataTypeHealth`, linked, not tracking, app
+functionality). In App Store Connect, answer App Privacy with Health and Fitness under "Data linked to you".
+
+Data not collected: location, contacts, photos, financial info (Apple handles payment), browsing history,
 diagnostics, crash data.
 
 ## Guideline checks

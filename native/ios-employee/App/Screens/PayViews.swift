@@ -95,7 +95,13 @@ struct MyPayView: View {
                         .padding(.top, 12)
                         .accessibilityIdentifier("pay.empty")
                 } else {
-                    list(stubs).arrive(0)
+                    // The newest stub is Pay's feature card, drawn in as the page opens; the earlier ones list below.
+                    let latest = stubs[0]
+                    LatestStubCard(stub: latest, opening: store.opening == latest.id, disabled: store.opening != nil) { Task { await open(latest) } }
+                        .accessibilityFocused($focusedStub, equals: latest.id)
+                        .accessibilityIdentifier("pay.stub.\(latest.id)")
+                        .arrive(0)
+                    if stubs.count > 1 || store.olderCursor != nil { list(Array(stubs.dropFirst())).arrive(1) }
                     Notice(tone: .info, icon: "lock",
                            text: Text("Each stub is your employer’s own document. NEVORA doesn’t calculate pay. Questions about your pay go to your employer."))
                         .padding(.horizontal, 4)
@@ -124,7 +130,7 @@ struct MyPayView: View {
 
     private func list(_ stubs: [PayStub]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: Text("Pay stubs"))
+            CardHeader(title: Text("Earlier stubs"))
             ForEach(Array(stubs.enumerated()), id: \.element.id) { index, stub in
                 if index > 0 { RowDivider(inset: NV.Space.inset + 52) }
                 Button { Task { await open(stub) } } label: {
@@ -143,7 +149,7 @@ struct MyPayView: View {
                 .accessibilityIdentifier("pay.stub.\(stub.id)")
             }
             if store.olderCursor != nil {
-                RowDivider()
+                if !stubs.isEmpty { RowDivider() }
                 if let olderProblem {
                     (olderProblem == .offline ? Text("You’re offline. Connect, then try again.") : Text("Older stubs didn’t load. Try again."))
                         .font(NV.Font.meta).foregroundStyle(NV.Color.amber)

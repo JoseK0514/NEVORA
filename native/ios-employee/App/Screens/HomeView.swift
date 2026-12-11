@@ -108,7 +108,7 @@ struct HomeView: View {
 
     private func attention(_ home: Home) -> some View {
         AttentionCard(home: home, tab: $tab, openWeek: { week in Task { await schedule.show(week) } },
-                      openRequest: openRequest, openFix: openFix)
+                      openRequest: openRequest, openFix: openFix, checklistsUnknown: checklists.today.error != nil)
     }
 
     private var quickActions: some View {
@@ -254,11 +254,13 @@ struct AttentionCard: View {
     var openWeek: (String) -> Void = { _ in }
     var openRequest: (String) -> Void = { _ in }
     var openFix: (String) -> Void = { _ in }
+    /// Today's checklists didn't load, so "all caught up" can't be said.
+    var checklistsUnknown = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if home.attention.isEmpty {
-            if home.allSet {
+            if home.allSet && !checklistsUnknown {
                 CardRow(leading: { RowGlyph(name: "checkCircle", tone: .success) }, title: Text("You’re all caught up"),
                         detail: Text("Nothing needs you right now."), trailing: { EmptyView() })
                     .card(padding: 0)

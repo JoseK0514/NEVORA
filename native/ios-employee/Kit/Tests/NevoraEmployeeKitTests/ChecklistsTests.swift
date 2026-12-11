@@ -75,6 +75,38 @@ struct ChecklistsTests {
         #expect(store.today.value?.hasMore == false)
     }
 
+    /// Past 21 pages (525 tasks) the list stops with its cursor kept, and Show more carries on from it (Codex RC audit,
+    /// Dec 10, 2026: the app stopped at 525 with no way to the rest).
+    @Test func pastTwentyOnePagesShowMoreCarriesOn() async {
+        let (app, transport) = signedIn()
+        func id(_ n: Int) -> String { String(format: "33333333-3333-4333-8333-%012d", n) }
+        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task(id: id(0))], nextTask: id(0)))
+        for n in 1...21 {
+            transport.then("GET", Self.employee + "today/" + id(n - 1), 200, Self.page([Self.task(id: id(n))], nextTask: n == 21 ? nil : id(n)))
+        }
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.tasks.count == 21)
+        #expect(store.hasMore)
+        #expect(store.today.value?.nextTaskCursor?.id == id(20))
+        await store.loadMore()
+        #expect(store.tasks.count == 22)
+        #expect(Set(store.tasks.map(\.id)).count == 22)
+        #expect(!store.hasMore)
+        #expect(store.moreFailed == nil)
+    }
+
+    /// A failed second page on a cold start is a failure Home can name, never an empty day.
+    @Test func aFailedLaterPageIsAnErrorNotAnEmptyDay() async {
+        let (app, transport) = signedIn()
+        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
+        transport.then("GET", Self.employee + "today/" + Self.task1, 503, #"{"state":"unavailable","reason":"read_failed"}"#)
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.today.error != nil)
+        #expect(store.tasks.isEmpty)
+    }
+
     @Test func quickTapsShowAtOnceAndEachSendsTheRevisionTheLastReceiptReturned() async throws {
         let (app, transport) = signedIn()
         transport.on("GET", Self.employee + "today", 200, Self.page([Self.task()]))

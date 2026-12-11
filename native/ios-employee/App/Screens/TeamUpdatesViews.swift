@@ -76,6 +76,8 @@ struct EmployeeUpdatesSheet: View {
         .task {
             if store == nil { store = TeamUpdatesStore(app: app, owner: false) }
             await store?.load()
+            // Seeing an update that doesn't need Got it reads it, as tapping Mark as read does on the web.
+            await store?.markShownRead()
         }
         .accessibilityIdentifier("updates.employee")
     }

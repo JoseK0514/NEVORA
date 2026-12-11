@@ -19,10 +19,6 @@ struct AvailabilityView: View {
     @State private var message: (tone: Tone, text: LocalizedStringKey)?
     @State private var confirmEmpty = false
     @State private var saves = 0
-    /// Unsaved edits kept per selection ("normal" or a week) while the person looks at the other one, so switching One
-    /// week / Usual week or the week never throws edits away (Codex Build 9 verification, Dec 10, 2026).
-    @State private var held: [String: Held] = [:]
-    struct Held { let windows: [AvailabilityWindow]; let basis: String? }
 
     enum Mode: Hashable { case week, usual }
 
@@ -50,13 +46,17 @@ struct AvailabilityView: View {
                     status(read).id(mode).transition(.inPlace)
                     if let message { Notice(tone: message.tone, text: Text(message.text)).dropIn() }
                     // One card for the week, a hairline between days, like a settings list: seven separate cards read
-                    // as seven unrelated things.
+                    // as seven unrelated things. Each selection has its own card, which fades in whole at its final
+                    // size: swapped inside one card, each day's time boxes dropped in or folded away while the card
+                    // resized, and the switch jumped (Jose, Dec 10, 2026).
                     CardGroup(dividerInset: NV.Space.inset) {
                         ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { day in
                             DayHours(day: day, windows: binding(day), locked: locked, problem: problem)
-                                .arrive(day)
                         }
                     }
+                    .id(draftFor)
+                    .transition(.inPlace)
+                    .arrive()
                 // One week can't be picked until the usual week has been read (it names next week): if that read
                 // failed, its error shows here, with Try again, instead of a skeleton that never ends.
                 } else if let error = store.read(selection ?? "normal").error {
@@ -80,12 +80,15 @@ struct AvailabilityView: View {
         } message: { Text("Your manager sees that you can’t work any day this week.") }
         .task {
             if let asked = store.requestedWeek { store.requestedWeek = nil; mode = .week; week = asked }
+            else if store.showingUsual { mode = .usual }
             if week == nil { week = store.read("normal").value?.nextWeek }
             await load()
         }
         // The switch and the week arrows swap the draft in the same tap (modeChoice, go(to:)); this catches any other
         // week change, such as a reminder opening a week.
-        .onChange(of: selection) { _, _ in if draftFor != selection { takeCached() }; Task { await load() } }
+        .onChange(of: selection) { _, _ in if draftFor != selection { swap() }; Task { await load() } }
+        // Leaving with Back keeps unsaved edits for the session; opening Availability again brings them back.
+        .onDisappear { hold() }
     }
 
     /// One week / Usual week. The other selection's saved hours go into the draft in the same update as the switch, so
@@ -97,7 +100,8 @@ struct AvailabilityView: View {
             guard new != mode else { return }
             hold()
             mode = new
-            takeCached()
+            store.showingUsual = new == .usual
+            swap()
         })
     }
 
@@ -105,7 +109,7 @@ struct AvailabilityView: View {
         guard let start else { return }
         hold()
         week = start
-        takeCached()
+        swap()
     }
 
     private func binding(_ day: Int) -> Binding<[AvailabilityWindow]> {
@@ -114,7 +118,8 @@ struct AvailabilityView: View {
     }
 
     private func load() async {
-        message = nil
+        // A refresh clears earlier results, but not the note that edits from an earlier visit aren't saved yet.
+        if case .info? = message?.tone {} else { message = nil }
         if selection == nil {
             // One week needs the usual week first (it says which week is next).
             await store.load("normal")
@@ -126,16 +131,25 @@ struct AvailabilityView: View {
         adopt()
     }
 
-    /// Takes the server's hours into the draft, unless the person is part-way through editing the same read.
+    /// Takes the server's hours into the draft, unless the person is part-way through editing the same read. On opening
+    /// the screen, edits kept from an earlier visit come back first.
     private func adopt() {
         guard let read else { return }
+        if draftFor != selection, let selection, store.drafts[selection] != nil { takeCached(); return }
         if draftFor != selection || loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis; draftFor = selection }
+    }
+
+    /// The selection's hours go in without animating: the new card fades in whole (see the CardGroup above), so the day
+    /// rows don't grow or fold one by one inside the switch's animation.
+    private func swap() {
+        var quiet = Transaction(); quiet.disablesAnimations = true
+        withTransaction(quiet) { takeCached() }
     }
 
     /// Keeps the selection's unsaved edits before the switch moves away from it.
     private func hold() {
         guard let selection, draftFor == selection else { return }
-        held[selection] = changed ? Held(windows: draft, basis: loadedBasis) : nil
+        store.drafts[selection] = changed ? AvailabilityDraft(windows: draft, basis: loadedBasis) : nil
     }
 
     /// On a switch, the selection's unsaved edits come back as they were left; otherwise its saved hours replace the draft
@@ -144,9 +158,10 @@ struct AvailabilityView: View {
     private func takeCached() {
         message = nil
         guard let read else { draftFor = nil; return }
-        if let selection, let kept = held.removeValue(forKey: selection) {
+        if let selection, let kept = store.drafts.removeValue(forKey: selection) {
             if kept.basis == read.basis {
                 draft = kept.windows; loadedBasis = kept.basis; draftFor = selection
+                if changed { message = (.info, "Your changes aren’t saved yet.") }
                 return
             }
             message = (.warning, "Your saved hours changed somewhere else. Check them and save again.")
@@ -298,9 +313,12 @@ struct DayHours: View {
         }
     }
 
+    // A closed week is read-only: its times show but don't open a picker (Codex RC audit, Dec 10, 2026).
     @ViewBuilder private func fields(_ i: Int) -> some View {
         TimeField(label: "From", hhmm: Binding(get: { windows[i].startTime }, set: { windows[i].startTime = $0 }), end: false)
+            .disabled(locked)
         TimeField(label: "To", hhmm: Binding(get: { windows[i].endTime }, set: { windows[i].endTime = $0 }), end: true)
+            .disabled(locked)
     }
 
     private func remove(_ i: Int) -> some View {

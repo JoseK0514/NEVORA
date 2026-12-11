@@ -126,13 +126,22 @@ struct ChecklistRing: View {
 
 // MARK: - Employee, on Home
 
-/// Today's checklists on Home, between the next shift and what needs the person. Shown only when there are some.
+/// Today's checklists on Home, between the next shift and what needs the person. Shown when there are some, and when
+/// they didn't load: a failed read is said with Try again, never left blank under "all caught up" (Codex RC audit,
+/// Dec 10, 2026).
 struct ChecklistsCard: View {
     let store: ChecklistsStore
 
     var body: some View {
         let tasks = store.tasks
-        if !tasks.isEmpty {
+        if tasks.isEmpty, let error = store.today.error, error != .offline, !store.unsupported {
+            LoadProblem(error: error, failed: Text("Your checklists didn’t load.")) { await store.load() }
+                .accessibilityIdentifier("home.checklists.failed")
+        } else if !tasks.isEmpty {
+            if let error = store.today.error, error != .offline {
+                StaleNote(error: error, stale: Text("Your checklists didn’t refresh.")) { await store.load() }
+                    .accessibilityIdentifier("home.checklists.stale")
+            }
             VStack(alignment: .leading, spacing: 0) {
                 CardHeader(title: Text("Checklists"), stacksTrailing: true) {
                     let open = tasks.filter { !$0.isClosed }.count
@@ -144,11 +153,31 @@ struct ChecklistsCard: View {
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("home.checklist.\(index)")
                 }
+                if store.hasMore { more }
                 Spacer().frame(height: 6)
             }
             .card(padding: 0)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("home.checklists")
+        }
+    }
+
+    /// The rest of today's checklists, past the first 525.
+    private var more: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            RowDivider(inset: NV.Space.rowText)
+            if store.moreFailed != nil {
+                Text("More checklists didn’t load. Try again.").font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                    .padding(.horizontal, NV.Space.inset).padding(.top, 6)
+                    .accessibilityIdentifier("home.checklists.moreFailed")
+            }
+            Button { Task { await store.loadMore() } } label: {
+                CommandLabel(phase: store.loadingMore ? .busy : .idle, tint: NV.Color.teal, busyLabel: "Loading") { Text("Show more checklists") }
+            }
+            .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+            .frame(maxWidth: .infinity, minHeight: NV.target)
+            .disabled(store.loadingMore)
+            .accessibilityIdentifier("home.checklists.more")
         }
     }
 

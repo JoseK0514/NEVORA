@@ -295,6 +295,7 @@ struct WeekHours: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: Text("Your hours")) { statusChip }
+            if !week.entries.isEmpty { WeekRhythm(week: week) }
             if week.entries.isEmpty {
                 // An empty list inside a card with other content: a note, not bare grey words (one empty-state rule).
                 InsetNote(icon: "clock", title: Text("No time recorded this week."))

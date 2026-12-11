@@ -38,7 +38,9 @@ struct OwnerForYouCard: View {
     struct Missing: Equatable {
         var requests = false
         var timecards = false
-        var any: Bool { requests || timecards }
+        /// The requests read failed on a refresh: the list shows the last ones that loaded, which may be out of date.
+        var stale = false
+        var any: Bool { requests || timecards || stale }
     }
     let todos: [OwnerTodo]
     var missing = Missing()
@@ -59,7 +61,12 @@ struct OwnerForYouCard: View {
     }
 
     private var missingTitle: Text {
-        switch (missing.requests, missing.timecards) {
+        // A failed refresh keeps the last requests on screen, so it says they may be out of date (Codex RC audit, Dec 10).
+        if missing.stale {
+            return missing.timecards ? Text("Requests didn’t refresh, and last week’s timecards didn’t load.")
+                                     : Text("Requests didn’t refresh, so these may be out of date.")
+        }
+        return switch (missing.requests, missing.timecards) {
         case (true, true): Text("Some requests and last week’s timecards didn’t load.")
         case (false, true): Text("Last week’s timecards didn’t load.")
         default: Text("Some requests didn’t load.")
@@ -67,7 +74,7 @@ struct OwnerForYouCard: View {
     }
 
     private var missingDetail: Text {
-        missing.requests ? Text("Pull down to try again, or open Requests.") : Text("Pull down to try again, or open Timecards in More.")
+        missing.requests || missing.stale ? Text("Pull down to try again, or open Requests.") : Text("Pull down to try again, or open Timecards in More.")
     }
 
     @ViewBuilder private var list: some View {

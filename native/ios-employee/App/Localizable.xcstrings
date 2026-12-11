@@ -26327,6 +26327,106 @@
           }
         }
       }
+    },
+    "Your changes aren’t saved yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus cambios aún no están guardados."
+          }
+        }
+      }
+    },
+    "Requests didn’t refresh, and last week’s timecards didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las solicitudes no se actualizaron y las tarjetas de tiempo de la semana pasada no cargaron."
+          }
+        }
+      }
+    },
+    "Requests didn’t refresh, so these may be out of date.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las solicitudes no se actualizaron, así que esto puede estar desactualizado."
+          }
+        }
+      }
+    },
+    "Requests and last week’s timecards didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las solicitudes y las tarjetas de tiempo de la semana pasada no cargaron."
+          }
+        }
+      }
+    },
+    "Your checklists didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus listas de tareas no cargaron."
+          }
+        }
+      }
+    },
+    "Your checklists didn’t refresh.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus listas de tareas no se actualizaron."
+          }
+        }
+      }
+    },
+    "More checklists didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cargaron más listas de tareas. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Show more checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver más listas de tareas"
+          }
+        }
+      }
+    },
+    "Latest pay stub": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último comprobante de pago"
+          }
+        }
+      }
+    },
+    "Earlier stubs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobantes anteriores"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

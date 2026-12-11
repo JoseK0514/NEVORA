@@ -160,6 +160,21 @@ objects[app]['dependencies'].append(add('PBXTargetDependency', target=service, t
 objects[project]['targets'].append(service)
 objects[project]['attributes']['TargetAttributes'][service] = {'CreatedOnToolsVersion': '27.0'}
 
+# A Release build needs the backend it talks to. Without one the app opens on a configuration error, so the build
+# stops here and says what to set (Codex RC audit, Dec 10, 2026: the default Release resolved to an empty origin).
+# Release accepts HTTPS only. Debug and the Simulator tests are untouched.
+release_guard = add('PBXShellScriptBuildPhase', alwaysOutOfDate=1, buildActionMask=2147483647, files=[], inputFileListPaths=[],
+                    inputPaths=[], name='Check the Release backend', outputFileListPaths=[], outputPaths=[],
+                    runOnlyForDeploymentPostprocessing=0, shellPath='/bin/sh',
+                    shellScript='if [ "$CONFIGURATION" = "Release" ]; then\n'
+                                '  case "$NEVORA_BACKEND_ORIGIN" in\n'
+                                '    https://*) ;;\n'
+                                '    *) echo "error: Set NEVORA_BACKEND_ORIGIN to the HTTPS backend this Release build uses '
+                                '(for example NEVORA_BACKEND_ORIGIN=https://<host>). It is empty or not HTTPS."; exit 1 ;;\n'
+                                '  esac\n'
+                                'fi\n')
+objects[app]['buildPhases'].insert(0, release_guard)
+
 
 def encode(value, level=0):
     if isinstance(value, dict):
@@ -234,7 +249,12 @@ for name in ['Debug', 'Release']:
 # the notification service, and is named per bundle so a development build never reads a release build's session.
 entitlements = {
     'NevoraEmployee': {'aps-environment': 'development', 'com.apple.security.application-groups': [APP_GROUP],
-                       'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN]},
+                       'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN],
+                       # Universal links for the Development host and the QA signup and company hosts (added with the
+                       # Owner integration, f874ed9b9; kept here so regenerating doesn't drop them).
+                       'com.apple.developer.associated-domains': [
+                           'applinks:nevora-ios-development-20261207.onrender.com', 'applinks:signup-ios-qa.nevora.team',
+                           'applinks:company-a.portal-ios-qa.nevora.team', 'applinks:company-b.portal-ios-qa.nevora.team']},
     'NevoraWidgets': {'com.apple.security.application-groups': [APP_GROUP]},
     'NevoraNotificationService': {'keychain-access-groups': [SHARED_KEYCHAIN]},
 }
