@@ -79,6 +79,12 @@ public final class ChecklistsStore {
             let page = try await app.client.todaysChecklists()
             unsupported = false
             today = .loaded(page)
+        } catch let stopped as ChecklistsInterrupted {
+            // Some pages came back: keep them, and Show more carries on from the one that failed.
+            app.handle(stopped.error)
+            unsupported = false
+            today = .loaded(stopped.read)
+            moreFailed = stopped.error
         } catch APIError.notFound {
             unsupported = true
             today = .loaded(StaffTaskPage(tasks: [], templates: [], hasMore: false, nextTaskCursor: nil, nextTemplateCursor: nil,
@@ -105,15 +111,23 @@ public final class ChecklistsStore {
         moreFailed = nil
         defer { loadingMore = false }
         do {
-            let next = try await app.client.todaysChecklists(after: cursor)
-            let added = next.tasks.filter { t in !current.tasks.contains { $0.id == t.id } }
-            today = .loaded(StaffTaskPage(tasks: current.tasks + added, templates: [], hasMore: next.nextTaskCursor != nil,
-                                          nextTaskCursor: next.nextTaskCursor, nextTemplateCursor: nil, authority: next.authority,
-                                          observedAt: next.observedAt, timeZone: next.timeZone))
+            add(try await app.client.todaysChecklists(after: cursor), to: current)
+        } catch let stopped as ChecklistsInterrupted {
+            app.handle(stopped.error)
+            add(stopped.read, to: current)
+            moreFailed = stopped.error
         } catch let error as APIError {
             app.handle(error)
             moreFailed = error
         } catch { moreFailed = .unavailable }
+    }
+
+    /// Adds pages after the list's last cursor, skipping any checklist already listed.
+    private func add(_ next: StaffTaskPage, to current: StaffTaskPage) {
+        let added = next.tasks.filter { t in !current.tasks.contains { $0.id == t.id } }
+        today = .loaded(StaffTaskPage(tasks: current.tasks + added, templates: [], hasMore: next.nextTaskCursor != nil,
+                                      nextTaskCursor: next.nextTaskCursor, nextTemplateCursor: nil, authority: next.authority,
+                                      observedAt: next.observedAt, timeZone: next.timeZone))
     }
 
     /// What the box shows: the tap, until the server answers.

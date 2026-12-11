@@ -142,16 +142,30 @@ struct ChecklistRing: View {
 /// Dec 10, 2026).
 struct ChecklistsCard: View {
     let store: ChecklistsStore
+    /// Home itself couldn't reach NEVORA, and its own note already says so for the whole screen.
+    var appOffline = false
+
+    /// A checklist failure Home shows here. A dropped connection on the checklist read alone, with the rest of Home
+    /// loaded, is named here too, as a read that didn't load (release audit, Dec 11, 2026: it was left unsaid).
+    private var problem: APIError? {
+        guard let error = store.today.error, !(error == .offline && appOffline) else { return nil }
+        return error == .offline ? .unavailable : error
+    }
 
     var body: some View {
         let tasks = store.tasks
-        if tasks.isEmpty, let error = store.today.error, error != .offline, !store.unsupported {
+        if tasks.isEmpty, let error = problem, !store.unsupported {
             LoadProblem(error: error, failed: Text("Your checklists didn’t load.")) { await store.load() }
                 .accessibilityIdentifier("home.checklists.failed")
         } else if !tasks.isEmpty {
-            if let error = store.today.error, error != .offline {
+            if let error = problem {
                 StaleNote(error: error, stale: Text("Your checklists didn’t refresh.")) { await store.load() }
                     .accessibilityIdentifier("home.checklists.stale")
+            } else if store.moreFailed != nil, !appOffline {
+                // Some pages came back and a later one didn't: say how many are here and carry on from there.
+                StatePanel(tone: .warning, title: Text("Some of today’s checklists didn’t load."),
+                           message: Text("\(tasks.count) loaded so far."), actionTitle: "Try again") { await store.loadMore() }
+                    .accessibilityIdentifier("home.checklists.partial")
             }
             let shown = Array(ChecklistWords.byUrgency(tasks).prefix(Self.onHome))
             let overflow = tasks.count > shown.count || store.hasMore
@@ -263,7 +277,7 @@ struct ChecklistsListView: View {
     /// How many have loaded so far, and the way to the rest.
     private func more(loaded: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(store.moreFailed != nil ? "More checklists didn’t load. Try again." : "\(loaded) loaded so far. There are more for today.")
+            Text(store.moreFailed != nil ? "\(loaded) loaded so far. The rest didn’t load. Try again." : "\(loaded) loaded so far. There are more for today.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(store.moreFailed != nil ? "checklists.moreFailed" : "checklists.loaded")

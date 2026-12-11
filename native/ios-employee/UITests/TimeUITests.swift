@@ -947,4 +947,112 @@ final class TimeUITests: XCTestCase {
         XCTAssertTrue(last.exists, "The last of today's checklists")
     }
 
+    // MARK: Dropped connections (release audit, Dec 11, 2026)
+
+    private func text(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    /// How many of today's checklists the stand-in holds for this person.
+    private func checklistsOnServer() -> Int {
+        var count = -1
+        let done = expectation(description: "count")
+        URLSession.shared.dataTask(with: URL(string: env["NEVORA_ORIGIN"]! + "/__checklists")!) { data, _, _ in
+            count = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["mineToday"] as? Int ?? -1
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 10)
+        return count
+    }
+
+    /// On the full list: Show more until everything is in, then the count matches the server's, so nothing is missing
+    /// or listed twice.
+    private func loadTheRest(_ app: XCUIApplication) {
+        let more = el(app, "checklists.more")
+        for _ in 0..<3 where more.exists {
+            more.tap()
+            sleep(1)
+            _ = until(more, "isEnabled == true", 30)
+        }
+        XCTAssertFalse(more.exists, "Everything loaded")
+        let total = checklistsOnServer()
+        XCTAssertGreaterThan(total, 21, "More than one call's worth on the server")
+        XCTAssertTrue(text(app, "All \(total)").exists, "All \(total), each once")
+    }
+
+    /// Home loads and only the checklist read loses its connection: Home says the checklists didn't load and Try again
+    /// brings them, through Show more to the last one.
+    func test14ChecklistsConnectionDrops() throws {
+        stub("/__mode", ["mode": "checklists-offline"])
+        let app = launch()
+        try signIn(app)
+        let failed = el(app, "home.checklists.failed")
+        XCTAssertTrue(failed.waitForExistence(timeout: 20), "Checklists didn't load")
+        XCTAssertTrue(app.staticTexts["Your checklists didn’t load."].exists)
+        XCTAssertFalse(app.staticTexts["You’re offline."].exists, "Home reached NEVORA; only the checklists didn't")
+        XCTAssertFalse(el(app, "home.stale").exists, "Home itself is current")
+        XCTAssertFalse(app.staticTexts["You’re all caught up"].exists, "Not all caught up while checklists are unknown")
+        for _ in 0..<6 where !failed.isHittable { app.swipeUp() }
+        snapshot("home-checklists-dropped")
+        stub("/__mode", ["mode": "checklists-many"])
+        let retry = failed.buttons["Try again"].exists ? failed.buttons["Try again"] : app.buttons["Try again"].firstMatch
+        retry.tap()
+        let all = el(app, "home.checklists.all")
+        XCTAssertTrue(all.waitForExistence(timeout: 30), "See all once they load")
+        for _ in 0..<6 where !all.isHittable { app.swipeUp() }
+        all.tap()
+        XCTAssertTrue(el(app, "checklists.more").waitForExistence(timeout: 15), "Show more")
+        loadTheRest(app)
+    }
+
+    /// The connection drops on a later page: the pages that came back stay, Home and the list say how many, and Show
+    /// more carries on from the page that failed.
+    func test15ChecklistsDropOnALaterPage() throws {
+        stub("/__mode", ["mode": "checklists-manydrop"])
+        let app = launch()
+        try signIn(app)
+        let partial = el(app, "home.checklists.partial")
+        XCTAssertTrue(partial.waitForExistence(timeout: 30), "Says some didn't load")
+        XCTAssertTrue(text(app, "Some of today’s checklists didn’t load.").exists)
+        XCTAssertTrue(text(app, "3 loaded so far.").exists, "Two pages after the first came back: 3")
+        XCTAssertTrue(el(app, "home.checklist.0").exists, "The loaded ones stay on Home")
+        for _ in 0..<6 where !partial.isHittable { app.swipeUp() }
+        snapshot("home-checklists-partial")
+        let all = el(app, "home.checklists.all")
+        for _ in 0..<6 where !all.isHittable { app.swipeUp() }
+        all.tap()
+        let failed = el(app, "checklists.moreFailed")
+        XCTAssertTrue(failed.waitForExistence(timeout: 15), "The list says the rest didn't load")
+        XCTAssertTrue(failed.label.contains("3 loaded so far. The rest didn’t load."), failed.label)
+        XCTAssertTrue(text(app, "All 3").exists, "The filter counts what's here")
+        snapshot("checklists-list-partial")
+        // Still no connection: the rows stay and nothing is added twice.
+        el(app, "checklists.more").tap()
+        XCTAssertTrue(until(el(app, "checklists.more"), "isEnabled == true", 30))
+        XCTAssertTrue(text(app, "All 3").exists, "Still 3 after a second drop")
+        stub("/__mode", ["mode": "checklists-many"])
+        loadTheRest(app)
+        snapshot("checklists-list-complete")
+    }
+
+    /// No connection at all after Home loaded: Home keeps what it has and says it's offline and when that loaded.
+    func test16HomeOfflineSaysWhatIsSaved() throws {
+        let app = launch()
+        try signIn(app)
+        XCTAssertTrue(text(app, "Updated ").waitForExistence(timeout: 30), "Home loaded")
+        stub("/__mode", ["mode": "alloffline"])
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        top.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        let stale = el(app, "home.stale")
+        XCTAssertTrue(stale.waitForExistence(timeout: 40), "Home says it's offline")
+        XCTAssertTrue(text(app, "You’re offline.").exists)
+        XCTAssertTrue(text(app, "You’re seeing what loaded at ").exists, "Says how old the saved Home is")
+        XCTAssertTrue(text(app, "Offline · Updated ").exists, "The freshness line agrees")
+        snapshot("home-offline-saved")
+        stub("/__mode", ["mode": "none"])
+        let retry = stale.buttons["Try again"].exists ? stale.buttons["Try again"] : app.buttons["Try again"].firstMatch
+        retry.tap()
+        XCTAssertTrue(until(stale, "exists == false", 30), "Back online, the note goes")
+    }
+
 }

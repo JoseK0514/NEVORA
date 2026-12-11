@@ -86,8 +86,10 @@ struct HomeView: View {
 
     @ViewBuilder private var content: some View {
         if let home = store.home.value {
-            if let error = store.home.error, error != .offline {
-                StaleNote(error: error, stale: Text("Home didn’t refresh.")) { await store.load() }
+            if let error = store.home.error {
+                // Offline too: Home is showing saved data, so it says so and how old it is (release audit, Dec 11, 2026).
+                StaleNote(error: error, stale: Text("Home didn’t refresh."), updated: store.updatedAt) { await reload() }
+                    .accessibilityIdentifier("home.stale")
             }
             // Most-used first (usability proposal P6, Jose, Dec 8, 2026): the next shift, anything that needs review, then
             // the four quick actions so they sit as near the first screen as the shift card allows, then checklists.
@@ -95,7 +97,7 @@ struct HomeView: View {
             NextShiftCard(home: home, store: store, open: { tab = .schedule }).arrive(2)
             if !home.attention.isEmpty { attention(home).arrive(3) }
             quickActions.arrive(3)
-            ChecklistsCard(store: checklists).arrive(4)
+            ChecklistsCard(store: checklists, appOffline: store.home.error == .offline).arrive(4)
             if home.attention.isEmpty { attention(home).arrive(4) }
         } else if let error = store.home.error {
             LoadProblem(error: error, failed: Text("Your next shift didn’t load.")) { await store.load() }

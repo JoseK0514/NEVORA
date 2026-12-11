@@ -200,16 +200,30 @@ final class PlanUITests: XCTestCase {
 
     /// A team of 31 can't pick Small (up to 30); the paused screen says why.
     func test3TeamLargerThanThePlan() throws {
-        try teamLargerThanThePlan(dark: false)
+        try teamLargerThanThePlan(.light)
     }
 
-    /// The same 31-person team in dark mode (audit, Dec 11, 2026: Small's reason fell under 4.5:1 at 60% opacity).
+    /// The same 31-person team with the iPhone in Dark and Automatic picked (audit, Dec 11, 2026: Small's reason fell
+    /// under 4.5:1 at 60% opacity).
     func test9TeamLargerThanThePlanDark() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        sleep(1) // A Simulator just booted can take the change late; the check below catches a light screen.
-        try teamLargerThanThePlan(dark: true)
+        try teamLargerThanThePlan(.iPhoneDark)
     }
+
+    /// The iPhone in Light and the app's own Dark picked on the paused screen (release audit, Dec 11, 2026).
+    func test10TeamLargerThanThePlanAppDark() throws {
+        try teamLargerThanThePlan(.appDark)
+    }
+
+    /// Puerto Rico Spanish at the largest accessibility size, light and dark.
+    func test11TeamLargerThanThePlanSpanishLargest() throws {
+        try teamLargerThanThePlan(.light, spanishLargest: true)
+    }
+
+    func test12TeamLargerThanThePlanSpanishLargestDark() throws {
+        try teamLargerThanThePlan(.iPhoneDark, spanishLargest: true)
+    }
+
+    enum Look { case light, iPhoneDark, appDark }
 
     /// The canvas at the screen's bottom-left corner, outside the cards: near black in dark mode, near white in light.
     private func screenIsDark() -> Bool {
@@ -220,18 +234,64 @@ final class PlanUITests: XCTestCase {
         return (Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2])) / 3 < 100
     }
 
-    private func teamLargerThanThePlan(dark: Bool) throws {
+    private func screenTurns(dark: Bool, within seconds: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        repeat {
+            if screenIsDark() == dark { return true }
+            usleep(400_000)
+        } while Date() < end
+        return screenIsDark() == dark
+    }
+
+    /// Puts the iPhone in Dark. On iOS 27 Simulators one XCUIDevice change is sometimes dropped and the device stays
+    /// Light (release audit, Dec 11, 2026: the light screen came from the device, not the app), so this asks again,
+    /// up to three times. An app that ignored the iPhone's setting still fails the check that follows.
+    private func iPhoneDark() {
+        for _ in 0..<3 {
+            XCUIDevice.shared.appearance = .light
+            XCUIDevice.shared.appearance = .dark
+            if screenTurns(dark: true, within: 5) { return }
+        }
+    }
+
+    private func teamLargerThanThePlan(_ look: Look, spanishLargest: Bool = false) throws {
         scenario("big")
-        let app = launch(), found = Found()
+        let app = launch(spanishLargest: spanishLargest), found = Found()
         try signIn(app, landing: "paused")
         XCTAssertTrue(el(app, "plan.list").waitForExistence(timeout: 15))
+        switch look {
+        case .light: break
+        case .iPhoneDark: iPhoneDark()
+        case .appDark:
+            // The paused screen keeps Appearance, so the Owner can pick Dark here.
+            let row = el(app, "more.appearance")
+            reveal(app, row)
+            row.tap()
+            XCTAssertTrue(app.buttons["Dark"].waitForExistence(timeout: 10), "The three choices")
+            app.buttons["Dark"].tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 5) && row.label.contains("Dark"), "The row names Dark: \(row.label)")
+            top(app)
+        }
+        let dark = look != .light
+        XCTAssertTrue(screenTurns(dark: dark, within: 5), dark ? "The screen is in dark mode" : "The screen is in light mode")
         XCTAssertFalse(el(app, "plan.small").isEnabled, "Too small for the team")
-        XCTAssertTrue(text(app, containing: "Your team has 31 people, more than this plan covers.").exists, "Small says why")
+        let reason = spanishLargest ? "Tu equipo tiene 31 personas, más de las que cubre este plan." : "Your team has 31 people, more than this plan covers."
+        XCTAssertTrue(text(app, containing: reason).exists, "Small says why")
         XCTAssertTrue(el(app, "plan.team").isEnabled, "Team can be picked")
         XCTAssertTrue(el(app, "plan.team").isSelected, "Team is picked")
-        XCTAssertEqual(screenIsDark(), dark, dark ? "The screen is in dark mode" : "The screen is in light mode")
-        try audit(app, dark ? "1-too-big-dark" : "1-too-big", into: found)
-        report(found, dark ? "plan-big-dark" : "plan-big-en")
+        let screen = app.windows.firstMatch.frame
+        for id in ["plan.small", "plan.team"] {
+            XCTAssertLessThanOrEqual(el(app, id).frame.maxX, screen.maxX + 0.5, "\(id) stays inside the screen: \(el(app, id).frame)")
+        }
+        let name = (spanishLargest ? "es-" : "") + (look == .light ? "light" : look == .iPhoneDark ? "iphone-dark" : "app-dark")
+        try audit(app, "1-too-big-" + name, into: found)
+        // The eligibility rows from the top of Small, its reason first; at the largest sizes Team may sit below.
+        let small = el(app, "plan.small")
+        for _ in 0..<12 where small.frame.minY > 140 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where small.frame.minY < 60 { app.swipeDown(velocity: .slow) }
+        XCTAssertEqual(screenIsDark(), dark, "Still in the same appearance after scrolling")
+        snapshot("2-eligibility-" + name)
+        report(found, "plan-big-" + name)
     }
 
     /// Billed outside the App Store: shown, nothing sold. 51 or more people: support quotes a plan.

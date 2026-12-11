@@ -26358,16 +26358,6 @@
         }
       }
     },
-    "More checklists didn’t load. Try again.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No cargaron más listas de tareas. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
     "Show more checklists": {
       "localizations": {
         "es": {
@@ -26654,6 +26644,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu equipo tiene %lld personas, más de las que cubre este plan."
+          }
+        }
+      }
+    },
+    "%lld loaded so far. The rest didn’t load. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cargadas hasta ahora. Las demás no cargaron. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Some of today’s checklists didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas de tus listas de tareas de hoy no cargaron."
+          }
+        }
+      }
+    },
+    "%lld loaded so far.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cargadas hasta ahora."
+          }
+        }
+      }
+    },
+    "You’re seeing what loaded at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás viendo lo que cargó a las %@."
           }
         }
       }

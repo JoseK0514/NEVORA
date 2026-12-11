@@ -154,11 +154,15 @@ struct LoadProblem: View {
 struct StaleNote: View {
     let error: APIError
     let stale: Text
+    /// When what's shown last came back, so the note can say how old it is.
+    var updated: Date? = nil
     let retry: () async -> Void
     var body: some View {
         StatePanel(tone: error == .offline ? .info : .warning, icon: error == .offline ? "offline" : nil,
                    title: error == .offline ? Text("You’re offline.") : stale,
-                   message: Text("You’re seeing what loaded earlier."), actionTitle: "Try again", action: retry)
+                   message: updated.map { Text("You’re seeing what loaded at \($0.formatted(date: .omitted, time: .shortened)).") }
+                       ?? Text("You’re seeing what loaded earlier."),
+                   actionTitle: "Try again", action: retry)
     }
 }
 

@@ -178,6 +178,12 @@ public struct ChecklistTemplate: Decodable, Equatable, Sendable, Identifiable {
 public struct StaffTaskCursor: Codable, Equatable, Sendable { public let businessDate: String; public let id: String }
 
 /// A page of checklists: the days asked for, and (for the Owner) the checklists themselves.
+/// Today's checklists stopped part way: `read` holds the pages that came back, its cursor the page that didn't.
+public struct ChecklistsInterrupted: Error, Sendable {
+    public let read: StaffTaskPage
+    public let error: APIError
+}
+
 public struct StaffTaskPage: Decodable, Equatable, Sendable {
     public let tasks: [StaffTask]
     public let templates: [ChecklistTemplate]
@@ -383,19 +389,29 @@ extension APIClient {
     /// The Employee's checklists for today at the places they're on the published schedule. Up to 21 pages (525 tasks)
     /// a call; `after` carries on from where an earlier call stopped, so Show more reaches the rest (Codex RC audit,
     /// Dec 10, 2026: the app stopped at 525 with no way on).
+    ///
+    /// A page after the first that fails throws `ChecklistsInterrupted` with the pages read so far and the cursor that
+    /// failed, so the rows already read stay and the next call carries on from there (release audit, Dec 11, 2026).
     public func todaysChecklists(after start: StaffTaskCursor? = nil) async throws -> StaffTaskPage {
         var page: StaffTaskPage = try await get(Self.staffTasks(false, start.map { "today/\($0.id.lowercased())" } ?? "today"))
         var tasks = page.tasks
         var pages = 0
+        func gathered(next: StaffTaskCursor?) -> StaffTaskPage {
+            StaffTaskPage(tasks: tasks, templates: [], hasMore: next != nil, nextTaskCursor: next, nextTemplateCursor: nil,
+                          authority: page.authority, observedAt: page.observedAt, timeZone: page.timeZone)
+        }
         while let cursor = page.nextTaskCursor, pages < 20 {
             pages += 1
             // The cursor is a path segment, today/{taskId}: native routes refuse any query string with 400 (Codex Build 9
             // verification, Dec 10, 2026).
-            page = try await get(Self.staffTasks(false, "today/\(cursor.id.lowercased())"))
+            do { page = try await get(Self.staffTasks(false, "today/\(cursor.id.lowercased())")) }
+            catch let error as APIError where [.offline, .unavailable, .unreadable].contains(error) {
+                // A refusal, a paused workspace or a gone route still ends the whole read.
+                throw ChecklistsInterrupted(read: gathered(next: cursor), error: error)
+            }
             tasks += page.tasks.filter { t in !tasks.contains { $0.id == t.id } }
         }
-        return StaffTaskPage(tasks: tasks, templates: [], hasMore: page.nextTaskCursor != nil, nextTaskCursor: page.nextTaskCursor,
-                             nextTemplateCursor: nil, authority: page.authority, observedAt: page.observedAt, timeZone: page.timeZone)
+        return gathered(next: page.nextTaskCursor)
     }
 
     /// Sends one write. A dropped connection or an unreadable answer is unknown, never a guess.
