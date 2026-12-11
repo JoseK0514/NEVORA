@@ -39,6 +39,51 @@ it('Today shows only checklists at locations with an effective published shift f
  expect(await listTodayStaffTasks(self,task.id,db.executor)).toMatchObject({state:'ready',tasks:[]});
  expect(await listTodayStaffTasks(bob,null,db.executor)).toMatchObject({state:'ready',tasks:[]});
 });
+it.each([24, 25, 26, 525, 526])('Today lists all %i checklists exactly once across page boundaries', async (count) => {
+  await q(
+    "INSERT INTO schedules(id,location_id,week_start,status,created_by) VALUES('checklist-schedule','loc-1',$1,'PUBLISHED','owner')",
+    [weekStartFor(today)],
+  );
+  await q(
+    "INSERT INTO shifts(id,schedule_id,employee_id,date,start_time,end_time) VALUES('checklist-shift','checklist-schedule','alice',$1,'08:00','16:00')",
+    [today],
+  );
+  await q(`WITH added AS (
+    INSERT INTO staff_task_templates(id,workspace_id,location_id,assignee_id,draft,next_date)
+    SELECT gen_random_uuid(),'workspace-fuel','loc-1','alice',$1::jsonb,$2::date
+    FROM generate_series(1,$3::int)
+    RETURNING id,workspace_id,draft
+  ) INSERT INTO staff_task_instances(id,workspace_id,template_id,business_date,location_id,assignee_id,snapshot,due_at)
+    SELECT gen_random_uuid(),workspace_id,id,$2::date,'loc-1','alice',draft,clock_timestamp() FROM added`,
+    [JSON.stringify(draft()), today, count],
+  );
+
+  const expected = (await q('SELECT id FROM staff_task_instances ORDER BY id')).map(row => row.id);
+  expect(expected).toHaveLength(count);
+  const seen: string[] = [];
+  let cursor: string | null = null;
+
+  for (let offset = 0; offset < count; offset += 25) {
+    if (offset === 25) {
+      const unavailable: SqlExecutor = { ...db.executor, transaction: async () => { throw new Error('temporary database outage'); } };
+      expect(await listTodayStaffTasks(self, cursor, unavailable)).toMatchObject({ state: 'unavailable' });
+    }
+
+    const page = await listTodayStaffTasks(self, cursor, db.executor);
+    if (page.state !== 'ready') throw new Error(`Today checklist page unavailable at offset ${offset}`);
+    const ids = page.tasks.map(task => task.id);
+    const hasMore = offset + 25 < count;
+    expect(ids).toEqual(expected.slice(offset, offset + 25));
+    expect(page.hasMore).toBe(hasMore);
+    expect(page.nextTaskCursor).toEqual(hasMore ? { businessDate: today, id: ids[24] } : null);
+    seen.push(...ids);
+    cursor = page.nextTaskCursor?.id ?? null;
+  }
+
+  expect(seen).toEqual(expected);
+  expect(new Set(seen).size).toBe(count);
+  expect(await q('SELECT id FROM staff_task_instances ORDER BY id')).toEqual(expected.map(id => ({ id })));
+});
 it('context exposes active eligible people and safe short-lived authority; employees see only their locations',async()=>{const ctx=await readStaffTaskContext(owner,db.executor);expect(ctx).toMatchObject({state:'ready',management:true,hasMore:false,authority:staffTaskAuthority(owner)});if(ctx.state!=='ready')throw Error('context');expect(ctx.validForMs).toBeGreaterThan(0);expect(ctx.validForMs).toBeLessThanOrEqual(15000);expect(JSON.stringify(ctx)).not.toContain(owner.sessionTokenHash);expect(ctx.employees.find(e=>e.id==='alice')?.eligibleLocationIds).toEqual(['loc-1']);expect(await readStaffTaskContext(self,db.executor)).toMatchObject({state:'ready',management:false,employees:[expect.objectContaining({id:'alice'})],locations:[expect.objectContaining({id:'loc-1'})]});});
 it('same actor/session replay recovers one immutable receipt; changed payload conflicts and ambiguous commit recovers',async()=>{const templateId=randomUUID(),c={kind:'CREATE_TEMPLATE',templateId,draft:draft(),operationId:randomUUID(),authority:staffTaskAuthority(owner)} as StaffTaskCommand;let dropped=false;const ex:SqlExecutor={...db.executor,transaction:async(s,signal)=>{const r=await db.executor.transaction(s,signal);if(!dropped&&s.some(x=>x.text.includes('SELECT staff_task_apply'))){dropped=true;throw Error('synthetic lost commit response');}return r;}};expect(await executeStaffTaskCommand(owner,c,ex)).toEqual({status:'outcome_unknown',operationId:c.operationId});const recovered=await findStaffTaskOperation(owner,c.operationId,db.executor);expect(recovered).toMatchObject({status:'committed',templateId});expect(await Promise.all([executeStaffTaskCommand(owner,c,db.executor),executeStaffTaskCommand(owner,c,db.executor)])).toEqual([recovered,recovered]);expect(await executeStaffTaskCommand(owner,{...c,draft:{...draft(),title:'Changed'}} as StaffTaskCommand,db.executor)).toMatchObject({status:'conflict'});expect(await q('SELECT * FROM staff_task_operations')).toHaveLength(1);expect(await q('SELECT * FROM staff_task_templates')).toHaveLength(1);expect(await findStaffTaskOperation(bob,c.operationId,db.executor)).toMatchObject({status:'outcome_unknown'});});
 it('concurrent synchronization and completion serialize exact revisions without duplicate dates or events',async()=>{const templateId=await create();const c={kind:'SYNC_TEMPLATE',templateId,expectedRevision:1,operationId:randomUUID(),authority:staffTaskAuthority(self)} as StaffTaskCommand;const results=await Promise.all([executeStaffTaskCommand(self,c,db.executor),executeStaffTaskCommand(self,c,db.executor)]);expect(results[0]).toMatchObject({status:'committed',createdCount:31,revision:2});expect(results[1]).toEqual(results[0]);expect(await q('SELECT * FROM staff_task_instances')).toHaveLength(31);const list=await listStaffTasks(self,{fromDate:today,toDate:today,view:'MINE',locationId:null},db.executor);if(list.state!=='ready')throw Error('list');const task=list.tasks[0];await run(self,{kind:'CHECK_ITEM',taskId:task.id,expectedRevision:1,itemId,checked:true});const completed=await Promise.all([run(self,{kind:'COMPLETE',taskId:task.id,expectedRevision:2}),run(self,{kind:'COMPLETE',taskId:task.id,expectedRevision:2})]);expect(completed.map(r=>r.status).sort()).toEqual(['committed','conflict']);expect(await q("SELECT * FROM staff_task_events WHERE kind='COMPLETE'")).toHaveLength(1);});
