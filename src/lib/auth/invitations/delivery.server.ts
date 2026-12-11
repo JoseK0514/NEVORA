@@ -16,7 +16,7 @@ export function invitationDelivery(env:Record<string,string|undefined>=process.e
   if(!validRegisteredEmail(registeredEmail)||!/^[A-Za-z0-9_-]{43}$/.test(proof)||Buffer.from(proof,'base64url').toString('base64url')!==proof||!Number.isFinite(Date.parse(expiresAt)))throw new InvitationDeliveryError('FAILED');
   let prepared=false;
   try {
-   const email=invitationEmail(`${mail.origin}/activate#proof=${await publicWorkspaceToken('INVITATION',proof,Date.parse(expiresAt))}`,employeeId,companyName?{companyName,firstName,timeZone,expiresAt}:undefined);
+   const email=await invitationEmail(`${mail.origin}/activate#proof=${await publicWorkspaceToken('INVITATION',proof,Date.parse(expiresAt))}`,employeeId,companyName?{companyName,firstName,timeZone,expiresAt}:undefined);
    prepared=true;
    const result=await mail.sendRegistered(registeredEmail,email.subject,email.text,email.html);
    const accepted=result.accepted;

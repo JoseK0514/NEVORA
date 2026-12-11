@@ -31,10 +31,10 @@ export function recoveryDelivery(env:Record<string,string|undefined>=process.env
  const mail=validatedMailTransport(env);
  if(!mail)return null;
  return {async send(email,proof,context) {
-  const message=recoveryEmail(`${mail.origin}/reset-access#proof=${await publicWorkspaceToken('RECOVERY',proof,context?.expiresAt?Date.parse(context.expiresAt):Date.now()+15*60*1000)}`,context);
+  const message=await recoveryEmail(`${mail.origin}/reset-access#proof=${await publicWorkspaceToken('RECOVERY',proof,context?.expiresAt?Date.parse(context.expiresAt):Date.now()+15*60*1000)}`,context);
   await mail.sendRegistered(email,message.subject,message.text,message.html);
  },async notifyReset(email,context){
-  const message=passwordChangedEmail(mail.origin,context);
+  const message=await passwordChangedEmail(mail.origin,context);
   await mail.sendRegistered(email,message.subject,message.text,message.html);
  }};
 }

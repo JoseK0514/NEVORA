@@ -14,7 +14,29 @@ describe('private signup proof and encrypted delivery custody',()=>{
 });
 describe('verification delivery uses the actual registered channel',()=>{
  it('is off unless explicitly configured and never constructs an unsafe origin',()=>{const c=onboardingTestConfig();expect(verificationDelivery({},c)).toBeNull();expect(verificationDelivery({NEVORA_ONBOARDING_EMAIL_ENABLED:'true',FUEL_PORTAL_ORIGIN:'https://foreign.invalid'},c)).toBeNull();});
- it.each(['en','es'] as const)('sends %s verification with its language in the URL and proof only in a fragment through owned SMTP',async locale=>{const smtp=await fakeInvitationSmtp();try{const c=onboardingTestConfig({NEVORA_SIGNUP_ORIGIN:smtp.env.FUEL_PORTAL_ORIGIN});const sender=verificationDelivery({...smtp.env,NEVORA_ONBOARDING_EMAIL_ENABLED:'true'},c);expect(sender).not.toBeNull();await sender!.send({email:'owner@example.invalid',proof:newOnboardingToken(),locale,expiresAt:new Date(Date.now()+1800000).toISOString()});expect(smtp.messages.length).toBe(1);const body=smtp.messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');const link=body.match(/http:\/\/127\.0\.0\.1:\d+\/onboarding\/verify[^\s]+/)?.[0];expect(!!link).toBe(true);const u=new URL(link!);expect(u.search).toBe('?lang='+locale);expect(u.hash.startsWith('#proof=')).toBe(true);expect(body.includes(locale==='es'?'Verifica':'Verify')).toBe(true);}finally{await smtp.close();}});
+ it.each(['en','es'] as const)('keeps the %s link destination and sends one English message in both SMTP parts',async locale=>{
+  const smtp=await fakeInvitationSmtp();
+  try {
+   const c=onboardingTestConfig({NEVORA_SIGNUP_ORIGIN:smtp.env.FUEL_PORTAL_ORIGIN});
+   const sender=verificationDelivery({...smtp.env,NEVORA_ONBOARDING_EMAIL_ENABLED:'true'},c);
+   expect(sender).not.toBeNull();
+   const proof=newOnboardingToken();
+   await sender!.send({email:'owner@example.invalid',proof,locale,expiresAt:new Date(Date.now()+1800000).toISOString()});
+   expect(smtp.messages).toHaveLength(1);
+   const message=smtp.messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
+   const link=c.signupOrigin+'/onboarding/verify?lang='+locale+'#proof='+proof;
+   expect(message).toContain('Content-Type: multipart/alternative');
+   expect(message).toContain('Content-Type: text/plain');
+   expect(message).toContain('Content-Type: text/html');
+   expect(message).toContain('\r\n'+link+'\r\n');
+   expect(message).toContain('href="'+link+'"');
+   expect(message.split(link)).toHaveLength(3);
+   expect(message).toContain('Verify my email');
+   expect(message).toContain('lang="en"');
+   expect(message).not.toContain('lang="es"');
+   expect(message).toContain(' ET.');
+  }finally{await smtp.close();}
+ });
  it.each([['reject_before_data','FAILED'],['drop_after_data','UNKNOWN']] as const)('retains truthful %s SMTP outcome',async(mode,state)=>{const smtp=await fakeInvitationSmtp(mode);try{const c=onboardingTestConfig({NEVORA_SIGNUP_ORIGIN:smtp.env.FUEL_PORTAL_ORIGIN});const sender=verificationDelivery({...smtp.env,NEVORA_ONBOARDING_EMAIL_ENABLED:'true'},c)!;await expect(sender.send({email:'owner@example.invalid',proof:newOnboardingToken(),locale:'en',expiresAt:new Date(Date.now()+1800000).toISOString()})).rejects.toMatchObject({deliveryState:state});}finally{await smtp.close();}});
 });
 

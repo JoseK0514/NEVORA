@@ -167,7 +167,7 @@ it('integrates frozen mobile Access with real sessions, activation, recovery and
  }
 });
 
-it('PB-026 and PB-022 enforce new passwords and render bilingual company emails in real browsers',async()=>{
+it('PB-026 and PB-022 enforce new passwords and render English company emails in real browsers',async()=>{
  const evidence=process.env.NEVORA_MOBILE_ACCESS_EVIDENCE;
  if(!evidence)throw Error('Select external NEVORA_MOBILE_ACCESS_EVIDENCE');
  await mkdir(evidence,{recursive:true});
@@ -270,18 +270,24 @@ it('PB-026 and PB-022 enforce new passwords and render bilingual company emails 
    await preview.route(origin+'/__owned-email-preview',async(route:{fulfill(v:{status:number;contentType:string;body:string}):Promise<void>})=>route.fulfill({status:200,contentType:'text/html',body:previewHtml}));
    for(const email of captured){const kind=email.kind;
     expect(email.text).toContain('North Harbor Foods');expect(email.html).toContain('North Harbor Foods');
-    if(kind==='reset'){expect(email.text).toContain('15 minutes');expect(email.text).toContain('15 minutos');}
+    if(kind!=='changed'){expect(email.text).toContain('This link works once.');expect(email.text).toContain(' ET.');}
     step=engine+' '+kind+' email';await writeFile(evidence+'/'+engine+'-'+kind+'.html',email.html);await writeFile(evidence+'/'+engine+'-'+kind+'.txt',email.text);
     for(const width of [320,1440]){
      await preview.setViewportSize({width,height:1000});previewHtml=email.html;await preview.goto(origin+'/__owned-email-preview',{waitUntil:'networkidle'});
-     expect(await preview.locator('section[lang="en"]').count()).toBe(1);expect(await preview.locator('section[lang="es"]').count()).toBe(1);
+     expect(await preview.locator('html').getAttribute('lang')).toBe('en');
+     expect(await preview.locator('[lang="es"]').count()).toBe(0);
+     expect(await preview.locator('h1').count()).toBe(1);
+     const link=await preview.locator('a').getAttribute('href');
+     expect(link).toBeTruthy();
+     expect(email.text.split(/\r?\n/).filter(line=>line===link)).toHaveLength(1);
+     expect(await preview.locator('body').innerText()).not.toContain(link!);
      expect(await preview.locator('img[alt="NEVORA"]').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
      expect(await preview.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
      await preview.keyboard.press(process.platform==='darwin'&&engine==='webkit'?'Alt+Tab':'Tab');expect(await preview.evaluate(()=>document.activeElement?.tagName)).toBe('A');
      await preview.screenshot({path:evidence+'/'+engine+'-'+kind+'-email-'+width+'.png',fullPage:true});
     }
    }
-   checks.push(engine+': real local SMTP invitation/reset, 15 minimum, EN/ES breach reasons with retained proof, company rejection, long phrase acceptance, reset single-use, ordinary sign-in, all three bilingual HTML/text emails at 320/1440px with keyboard links and no overflow');
+   checks.push(engine+': real local SMTP invitation/reset, 15 minimum, EN/ES breach reasons with retained proof, company rejection, long phrase acceptance, reset single-use, ordinary sign-in, all three single-language HTML/text emails at 320/1440px with keyboard links and no overflow');
    await context.close();
   }
   expect(errors).toEqual([]);passed=true;
@@ -300,7 +306,7 @@ it('PB-022 long and absent names keep account emails readable on a narrow screen
   try{
    const page=await browser.newPage({viewport:{width:320,height:900}});await page.route('**/*',(r:{abort():Promise<void>})=>r.abort());
    for(const context of [{companyName:'A'.repeat(160),firstName:'B'.repeat(160)},{companyName:'Fictional Shop',firstName:null}]){
-    for(const email of [invitationEmail('https://company.invalid/activate#proof=FICTIONAL','F'.repeat(128),context),recoveryEmail('https://company.invalid/reset-access#proof=FICTIONAL',context),passwordChangedEmail('https://company.invalid',context)]){
+    for(const email of await Promise.all([invitationEmail('https://company.invalid/activate#proof=FICTIONAL','F'.repeat(128),context),recoveryEmail('https://company.invalid/reset-access#proof=FICTIONAL',context),passwordChangedEmail('https://company.invalid',context)])){
      await page.setContent(email.html,{waitUntil:'load'});
      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
      expect(await page.locator('body').evaluate((el:HTMLElement)=>getComputedStyle(el).fontFamily)).toContain('Arial');

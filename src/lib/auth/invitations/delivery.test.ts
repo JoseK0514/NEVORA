@@ -4,14 +4,14 @@ import {fakeInvitationSmtp} from '@/test/integration/company-access-smtp.test-su
 rs.mock('server-only',()=>({}));
 import {invitationDelivery} from './delivery.server';
 
-it('PB-022 sends bilingual HTML and plain text through real owned SMTP with company and issued expiry',async()=>{
+it('PB-022 sends one English message in HTML and plain text through owned SMTP with company and issued expiry',async()=>{
  const smtp=await fakeInvitationSmtp();try{
   const expiresAt=new Date(Date.now()+7*86400000).toISOString();
   await invitationDelivery(smtp.env)!.send({registeredEmail:'target@example.invalid',employeeId:'FICTIONAL-EMPLOYEE',proof:randomBytes(32).toString('base64url'),expiresAt,companyName:'Harbor Studio',firstName:'Avery',timeZone:'America/Puerto_Rico'});
   expect(smtp.messages).toHaveLength(1);
   const mail=smtp.messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
   expect(mail).toContain('multipart/alternative');expect(mail).toContain('text/plain');expect(mail).toContain('text/html');
-  expect(mail).toContain('Harbor Studio');expect(mail).toContain('lang="en"');expect(mail).toContain('lang="es"');
+  expect(mail).toContain('Harbor Studio');expect(mail).toContain('lang="en"');expect(mail).not.toContain('lang="es"');expect(mail).toContain(' ET.');
   expect(mail).toContain('FICTIONAL-EMPLOYEE');expect(mail).toContain('/activate#proof=');
   expect(mail).not.toContain('Your Owner invited');
  }finally{await smtp.close();}
@@ -59,7 +59,7 @@ it('classifies a staging-recipient refusal as definitely failed without opening 
 
 it('classifies a rendering failure before SMTP as FAILED without opening a connection',async()=>{
  const smtp=await fakeInvitationSmtp();try{
-  await expect(invitationDelivery(smtp.env)!.send({registeredEmail:'target@example.invalid',proof:randomBytes(32).toString('base64url'),expiresAt:new Date(Date.now()+900000).toISOString(),companyName:'Fictional Shop',timeZone:'Invalid/Zone'})).rejects.toMatchObject({deliveryState:'FAILED'});
+  await expect(invitationDelivery(smtp.env)!.send({registeredEmail:'target@example.invalid',proof:randomBytes(32).toString('base64url'),expiresAt:new Date(Date.now()+900000).toISOString(),companyName:'   ',timeZone:'America/Puerto_Rico'})).rejects.toMatchObject({deliveryState:'FAILED'});
   expect(smtp.connections).toBe(0);expect(smtp.messages).toHaveLength(0);
  }finally{await smtp.close();}
 });
