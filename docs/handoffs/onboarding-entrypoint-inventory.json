@@ -5707,6 +5707,357 @@
       "status": "CONVERTED",
       "reason": "The verified signup actor and versioned command reserve the original operation. The private provider worker has a separate credential.",
       "isolatedBehavior": "CONTROL_PLANE"
+    },
+    {
+      "path": "src/app/.well-known/apple-app-site-association/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Returns public Apple link paths from validated deployment app identifiers and the request host. Reads no company data.",
+      "isolatedBehavior": "BOUND_ORIGIN"
+    },
+    {
+      "path": "src/app/api/calendar/schedule.ics/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Requires the calendar credential and opens its company-bound CALENDAR envelope before invoking the private schedule feed.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/clocker/[location]/offline/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Uses company-scoped Clocker cookies and SQL. The handler checks device and location, then requires PIN identity or the device-bound offline grant.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/employee/calendar-subscriptions/authenticated/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Delegates to the authenticated calendar credential handler with a company session, request boundary, and scoped calendar service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/internal/notifications/native-dispatch/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Requires the worker credential and enabled schedule before resolving the registered origin to a company WORKER binding.",
+      "isolatedBehavior": "BOUND_WORKER"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/calendar/authenticated/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/open-shifts/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/pay/statements/[id]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/pay/statements/older/[cursor]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/pay/statements/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/staff-tasks/[...resource]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/employee/updates/[...resource]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Employee wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/break-types/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-devices/[deviceId]/rotate/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-devices/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/clocker-recovery/offline/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/coverage/weeks/[weekStart]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/locations/[locationId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/locations/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/notifications/[id]/preview/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/open-shifts/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/requests/own-time-off/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/roster/preview/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/roster/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule-settings/requests/[scope]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule-settings/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule-settings/staffing/[locationId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/generate/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/schedule/weeks/[weekStart]/generate/undo/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/shift-times/[locationId]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/shift-times/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/staff-tasks/[...resource]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/no-shows/before/[cursor]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/team/[employeeId]/no-shows/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/time-off/policies/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/entries/[entryId]/close/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/timecards/summary/[weekStart]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/mobile/v1/owner/updates/[...resource]/route.ts",
+      "tags": [
+        "native-runtime-boundary-review"
+      ],
+      "status": "CONVERTED",
+      "reason": "The native Owner wrapper resolves the registered company, opens its session envelope, and enforces the current role before delegating to the application service.",
+      "isolatedBehavior": "BOUND_APPLICATION"
+    },
+    {
+      "path": "src/app/api/owner/clocker-recovery/offline/route.ts",
+      "tags": [
+        "request-entrypoint"
+      ],
+      "status": "CONVERTED",
+      "reason": "Validates the request boundary and current company session. The offline review service requires the Owner role and scoped SQL.",
+      "isolatedBehavior": "BOUND_APPLICATION"
     }
   ],
   "routingEvidence": "Task2: actual owned A/B PostgreSQL databases through installed Neon HTTP protocol; not hosted Neon evidence.",
