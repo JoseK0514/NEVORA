@@ -2,6 +2,13 @@
 /docs/*
 !/docs/guides
 !/docs/guides/**
+# Next type-checks tests that import these two synthetic fixtures.
+!/docs/handoffs
+/docs/handoffs/*
+!/docs/handoffs/2026-11-16-backend-phase2-finance-fixtures.json
+!/docs/handoffs/2026-11-16-backend-phase5-contracts
+/docs/handoffs/2026-11-16-backend-phase5-contracts/*
+!/docs/handoffs/2026-11-16-backend-phase5-contracts/consumer-state-fixtures.json
 /native/
 /outputs/
 /work/
