@@ -497,13 +497,23 @@ public actor APIClient {
     }
 
     /// Sets a new password with the code from the recovery email. Every session ends, this phone's included.
-    public func resetPassword(code: String, password: String) async throws -> ResetOutcome {
+    public func resetPassword(code: String, password: String, company: BackendOrigin? = nil) async throws -> ResetOutcome {
         struct Body: Encodable { let proof: String; let password: String }
         struct Reply: Decodable { let state: String; let passwordReason: String? }
-        let (data, status) = try await perform("api/mobile/v1/auth/reset", method: "POST", body: Body(proof: code, password: password), authorized: false)
+        let target: Target
+        if let company {
+            guard let issuer = accountCompanyOrigin(company.url) else { return .invalid(passwordReason: nil) }
+            target = .origin(issuer)
+        } else {
+            target = .company
+        }
+        let (data, status) = try await perform("api/mobile/v1/auth/reset", method: "POST", body: Body(proof: code, password: password), authorized: false, to: target)
         let reply = try? JSONDecoder.nevora.decode(Reply.self, from: data)
         switch (status, reply?.state) {
-        case (200, "reset"): tokens.clear(); return .reset
+        case (200, "reset"):
+            tokens.clear()
+            if usesWorkplaces, case .origin(let issuer) = target { setWorkplace(issuer) }
+            return .reset
         case (400, "invalid"): return .invalid(passwordReason: reply?.passwordReason)
         case (503, _): return .unavailable
         default: throw Self.error(status: status, data: data)

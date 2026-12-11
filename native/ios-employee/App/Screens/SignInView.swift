@@ -24,6 +24,7 @@ struct SignInView: View {
     @AccessibilityFocusState private var messageFocused: Bool
     @State private var refusals = 0
     @State private var forgot = false
+    @State private var openedReset: PasswordResetLink?
     @State private var idHelp = false
     @State private var settingUp = false
     /// The invitation link that opened the app, handed to the setup sheet.
@@ -115,17 +116,25 @@ struct SignInView: View {
                 messageFocused = true
             }
         }
-        .sheet(isPresented: $forgot) { ForgotPasswordView(employeeId: employeeId) }
-        .sheet(isPresented: $idHelp) { EmployeeIDHelpView() }
-        .sheet(isPresented: $settingUp, onDismiss: { workplace = app.client.workplace; invited = nil }) { SetUpAccountView(invitation: invited) }
-        // Tapping the setup email's link opens setup at the password step: no copy and paste (usability P1).
-        .onChange(of: inbox.invitation, initial: true) { _, invitation in
-            guard let invitation else { return }
-            inbox.invitation = nil
-            invited = invitation
-            settingUp = true
-        }
-        .sheet(item: $replacing) { replacement in
+        .sheet(isPresented: $forgot, onDismiss: {
+            openedReset = nil
+            if workplace != app.client.workplace {
+                employeeId = ""
+                password = ""
+                changingWorkplace = false
+                pickUpSignup()
+            }
+            routeAccountLink()
+        }) { ForgotPasswordView(employeeId: employeeId, openedReset: openedReset) }
+        .sheet(isPresented: $idHelp, onDismiss: routeAccountLink) { EmployeeIDHelpView() }
+        .sheet(isPresented: $settingUp, onDismiss: {
+            workplace = app.client.workplace
+            invited = nil
+            routeAccountLink()
+        }) { SetUpAccountView(invitation: invited) }
+        .onChange(of: inbox.account, initial: true) { _, _ in routeAccountLink() }
+        .onChange(of: working) { _, busy in if !busy { routeAccountLink() } }
+        .sheet(item: $replacing, onDismiss: routeAccountLink) { replacement in
             ReplacePasswordView(employeeId: replacement.employeeId, code: replacement.code) { signedIn in
                 password = ""
                 if !signedIn {
@@ -134,8 +143,35 @@ struct SignInView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
+        .fullScreenCover(isPresented: $trial, onDismiss: {
+            pickUpSignup()
+            routeAccountLink()
+        }) { SignupView() }
         .onAppear(perform: pickUpSignup)
+    }
+
+    private func routeAccountLink() {
+        guard let link = inbox.account, !working, !trial, !settingUp, !idHelp, replacing == nil, reading == nil else { return }
+        if forgot {
+            if case .resetPassword(let reset) = link {
+                inbox.account = nil
+                openedReset = reset
+            }
+            return
+        }
+        switch link {
+        case .invitation(let invitation):
+            inbox.account = nil
+            invited = invitation
+            settingUp = true
+        case .verifySignup:
+            // The cover consumes the link itself, including when it was already open.
+            trial = true
+        case .resetPassword(let reset):
+            inbox.account = nil
+            openedReset = reset
+            forgot = true
+        }
     }
 
     /// The chosen workplace, and after a signup whose sign-in didn't finish, the new Owner's ID.
@@ -308,7 +344,7 @@ struct SignInView: View {
                 }
             }
         }
-        .sheet(item: $reading) { LegalSheet(slug: $0) }
+        .sheet(item: $reading, onDismiss: routeAccountLink) { LegalSheet(slug: $0) }
     }
 
     @ViewBuilder private func footerLinks(separated: Bool) -> some View {
