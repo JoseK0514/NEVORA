@@ -305,6 +305,9 @@ final class OfflineScheduleUITests: XCTestCase {
         retry.tap()
         sleep(3)
         XCTAssertTrue(el(app, "offline.saved").exists, "Still the saved schedule")
+
+        // The signal comes back: Try again opens the app in place, and the live schedule loads (audit, Dec 11, 2026).
+        reconnect(app)
         app.terminate()
 
         // NEVORA answers again: the app, still signed in, replaces the saved copy.
@@ -336,5 +339,20 @@ final class OfflineScheduleUITests: XCTestCase {
         }
         try audit(app, "offline-es-scrolled", into: found)
         report(found, "offline-schedule-es")
+        reconnect(app)
+    }
+
+    /// NEVORA answers again; Try again leaves the saved copy for the live app and its Schedule tab.
+    private func reconnect(_ app: XCUIApplication) {
+        stub("/__mode", ["mode": "none"])
+        let retry = el(app, "offline.retry")
+        for _ in 0..<6 where !(retry.exists && retry.isHittable) { app.swipeDown(); usleep(500_000) }
+        retry.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Back online, the app opens")
+        XCTAssertFalse(el(app, "offline.saved").exists, "The saved copy gives way")
+        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        let live = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "schedule.")).firstMatch
+        waitFor(live, "Live schedule")
+        snapshot("reconnected-schedule")
     }
 }

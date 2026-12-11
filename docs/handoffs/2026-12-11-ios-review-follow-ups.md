@@ -61,3 +61,23 @@ Jose asked for Check your email and Paste your reset link to be cleaner and more
 UI only; no server route changed. A debug-only launch switch, `-nevora-open-trial`, opens sign-up in UI tests on the single-host stand-in.
 
 Tests, iPhone 17 Simulator, fictional stand-ins: Forgot password guidance, the sign-up email link, the sign-in links, sign-up's Check your email (new), and the reset and invitation screens in Spanish at the largest text (new) all pass. `FirstFlowUITests` (live Development with its mail folder) was updated for the extra tap but not run here.
+
+## Follow-up: Codex audit of 143e62ebc, two iPhone UI items (Dec 11, 2026)
+
+Codex audited `143e62ebc` (Development plus the iPhone rehearsal and English email templates). Every file this change touches is identical in `143e62ebc`, `01b3974d0` and ios-nevora `cdf54c2e2`, so the commit applies to the integrated candidate without conflicts.
+
+**Small plan contrast.** Reproduced on an iPhone 18 Pro Max Simulator (iOS 27) with the 31-person fixture: `PlanUITests/test3TeamLargerThanThePlan` failed on Small's line, including on the contrast-only recheck. The row was drawn at 60% opacity, which pulled its grey detail under 4.5:1. The row is now full strength: the name is grey, the radio gives way to a glyph, Small stays disabled, and the reason reads in ink2 on its own line ("Your team has 31 people, more than this plan covers." / "Tu equipo tiene 31 personas, más de las que cubre este plan."). Team stays enabled and picked. A dark copy of the case, `test9TeamLargerThanThePlanDark`, checks that the screen is really dark before it audits. Both cases and `test6SpanishLargest` pass.
+
+**Offline schedule times.** Both offline tests passed on the unchanged source on a compact iPhone SE (3rd generation) and the 18 Pro Max. Their contrast readings were taken after the text had scrolled away and are listed apart. The pictures still showed a real layout fault: in Spanish at the largest size the day label kept about a third of the row, so the time broke inside "a. m." on the SE ("9:00 a. m" with the period on the next line) and before the dash on the Pro Max ("12:00 p. m." then "– 6:00 p. m."). At accessibility sizes the day now sits above the shift on one line ("LUN 7"), and the time breaks only after the dash. The same `DayList` serves the live Schedule. Default sizes are unchanged.
+
+Both offline tests now also check reconnection in place: with the signal back, Try again opens the app and its live Schedule. Test 1 still relaunches afterwards and confirms the saved copy is gone.
+
+Results, fictional stand-ins, Simulator, iOS 27:
+
+- iPhone 18 Pro Max: Plan test3 (light), test9 (dark) and test6 (Spanish, largest) pass. Offline test1 and test2 pass.
+- iPhone SE (3rd generation): offline test1 and test2 pass. ScheduleUITests test0 (Spanish, largest) passes.
+- `ScheduleUITests` test1 and test2 fail on the SE with one reading, the white "7" in the day strip on the band. The unchanged `cdf54c2e2` build fails the same way on the same Simulator, so the fault predates this change and appears only on the compact phone. Open.
+- Rams: 92/100, no critical findings. Its four notes were checked against the code and left as they are: disabled rows stay in VoiceOver as dimmed, the combined rows already read their status words, and the strikethrough and 11.5 pt weekday are older patterns.
+- VoiceOver on a phone: pending. These are Simulator and audit results only.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, email, billing tests and release verification. The App Store upload stays on hold.

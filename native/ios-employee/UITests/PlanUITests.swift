@@ -17,6 +17,12 @@ final class PlanUITests: XCTestCase {
         post("/__reset", "{}")
     }
 
+    // A test stopped by a failure skips its own defer; without this the Simulator stays dark for the next suite.
+    override func tearDown() {
+        XCUIDevice.shared.appearance = .light
+        super.tearDown()
+    }
+
     private func post(_ path: String, _ body: String) {
         var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + path)!)
         request.httpMethod = "POST"; request.httpBody = Data(body.utf8)
@@ -194,15 +200,38 @@ final class PlanUITests: XCTestCase {
 
     /// A team of 31 can't pick Small (up to 30); the paused screen says why.
     func test3TeamLargerThanThePlan() throws {
+        try teamLargerThanThePlan(dark: false)
+    }
+
+    /// The same 31-person team in dark mode (audit, Dec 11, 2026: Small's reason fell under 4.5:1 at 60% opacity).
+    func test9TeamLargerThanThePlanDark() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        sleep(1) // A Simulator just booted can take the change late; the check below catches a light screen.
+        try teamLargerThanThePlan(dark: true)
+    }
+
+    /// The canvas at the screen's bottom-left corner, outside the cards: near black in dark mode, near white in light.
+    private func screenIsDark() -> Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage, let data = image.dataProvider?.data,
+              let bytes = CFDataGetBytePtr(data) else { return false }
+        let step = image.bitsPerPixel / 8, x = 12, y = image.height - 12
+        let at = y * image.bytesPerRow + x * step
+        return (Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2])) / 3 < 100
+    }
+
+    private func teamLargerThanThePlan(dark: Bool) throws {
         scenario("big")
         let app = launch(), found = Found()
         try signIn(app, landing: "paused")
         XCTAssertTrue(el(app, "plan.list").waitForExistence(timeout: 15))
         XCTAssertFalse(el(app, "plan.small").isEnabled, "Too small for the team")
-        XCTAssertTrue(text(app, containing: "Your team has 31 people").exists)
+        XCTAssertTrue(text(app, containing: "Your team has 31 people, more than this plan covers.").exists, "Small says why")
+        XCTAssertTrue(el(app, "plan.team").isEnabled, "Team can be picked")
         XCTAssertTrue(el(app, "plan.team").isSelected, "Team is picked")
-        try audit(app, "1-too-big", into: found)
-        report(found, "plan-big-en")
+        XCTAssertEqual(screenIsDark(), dark, dark ? "The screen is in dark mode" : "The screen is in light mode")
+        try audit(app, dark ? "1-too-big-dark" : "1-too-big", into: found)
+        report(found, dark ? "plan-big-dark" : "plan-big-en")
     }
 
     /// Billed outside the App Store: shown, nothing sold. 51 or more people: support quotes a plan.

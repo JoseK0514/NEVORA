@@ -322,12 +322,13 @@ private struct PlanRow: View {
             CardRow(leading: {
                 if selectable && fits && !current { RadioMark(selected: selected).frame(width: 36, height: 36) }
                 else { RowGlyph(name: current ? "checkCircle" : "profile", tone: current ? .success : nil) }
-            }, title: PlanContent.name(plan.key, employees: plan.employees), detail: detail) {
+            }, title: title, detail: detail) {
                 if recommended && fits && !current {
                     StatusChip(text: "Fits your team", tone: .info).fixedSize() // A status: dot and words, no pill.
                 }
             }
-            .opacity(fits ? 1 : 0.6)
+            // No fade on a plan the team outgrew (audit, Dec 11, 2026): at 60% the reason fell under 4.5:1. The name
+            // goes grey, the radio gives way to a glyph, and the reason reads in full on its own line.
         }
         .buttonStyle(BareButtonStyle())
         .disabled(!selectable || !fits || current)
@@ -337,11 +338,19 @@ private struct PlanRow: View {
         .feedback(.selection, trigger: selected) { _, now in now }
     }
 
+    private var title: Text {
+        let name = PlanContent.name(plan.key, employees: plan.employees)
+        return fits ? name : name.foregroundStyle(NV.Color.grey)
+    }
+
     private var detail: Text {
         let cost = price.map { Text("\($0) a month") } ?? Text("Price loading")
         let covers = Text("Up to \(plan.employees) employees · \(cost)")
         if current { return Text("\(covers) · Your plan") }
-        if !fits { return Text("\(covers) · Your team has \(team) people") }
+        if !fits {
+            let reason = Text("Your team has \(team) people, more than this plan covers.").foregroundStyle(NV.Color.ink2)
+            return Text("\(covers)\n\(reason)")
+        }
         return covers
     }
 }
