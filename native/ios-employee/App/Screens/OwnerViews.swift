@@ -89,6 +89,7 @@ struct OwnerTabs: View {
                 InboxSheet(store: inbox, owner: true) { destination in
                     switch destination {
                     case .requests: tab = .requests
+                    case .requestItem(let id): openingRequest = id; tab = .requests
                     case .home: tab = .home
                     case .schedule(let week): openWeek = week; tab = .schedule
                     case .updates(let id): updates = UpdatesFocus(target: id)

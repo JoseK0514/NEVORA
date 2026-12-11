@@ -50,7 +50,7 @@ export async function assertOperationalAccess(proof:SessionMutationProof,footpri
  await readTransaction(executor,[...workspaceReadGuard(workspace),
   {text:'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE',values:[proof.employee.id]},
   ...operationalScopeStatements(proof,workspace,actual,view.authority)]);
- return {workspace,authority:view.authority,scope:view.scope,observedAt:view.observedAt,validForMs:view.validForMs};
+ return {workspace,authority:view.authority,scope:view.scope,role:view.role,observedAt:view.observedAt,validForMs:view.validForMs};
 }
 /** Fence a private command response to its original server admission, including
  * error exits. Never read a fresh authority here and rebind an in-flight request. */

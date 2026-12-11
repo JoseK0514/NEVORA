@@ -349,10 +349,7 @@ public struct InvitationLink: Equatable, Sendable {
             company = nil
         }
         // Syntax only, like the web page: a bare proof, or a workplace envelope. The server decides.
-        let bare = candidate.range(of: #"^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"#, options: .regularExpression) != nil
-        let envelope = candidate.count <= 4096
-            && candidate.range(of: #"^nw1_v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{1,3000}\.[A-Za-z0-9_-]{22}$"#, options: .regularExpression) != nil
-        guard bare || envelope else { return nil }
+        guard PasswordResetLink.isValidProof(candidate) else { return nil }
         proof = candidate
     }
 }

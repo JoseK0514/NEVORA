@@ -1,5 +1,5 @@
 import {assertOperationalAccess,assertOriginalOperationalAccess,isOperationalAuthorizationError,operationalScopeStatements,OperationalAuthorizationError,OperationalUnavailableError} from '../company-access/operational-scope.server';
-import type {OperationalRead} from '../company-access/model';
+import type {OperationalFootprint,OperationalRead} from '../company-access/model';
 import {buildManagerActionItems} from '../assistance/manager-actions';
 import {workspaceReadGuard} from './workspaces';
 import { createHash } from 'node:crypto';
@@ -223,14 +223,19 @@ function projectCoverageSelection(source: GenerationSource, review: ReturnType<t
 async function scopedCoverageRead<T>(
   proof: SessionMutationProof,
   locationId: string | undefined,
-  load: (source: GenerationSource, locationIds: string[], workspaceId: string) => T,
+  load: (source: GenerationSource, locationIds: string[] | undefined, workspaceId: string) => T,
   executor: SqlExecutor = neonNotificationExecutor(),
+  mode: OperationalFootprint['kind'] = 'LOCATIONS',
 ): Promise<OperationalRead<T>> {
   try {
-    const access = await assertOperationalAccess(proof, locationId === undefined ? undefined : {kind:'LOCATIONS',locationIds:[locationId]}, executor);
-    if (access.scope.mode !== 'LOCATIONS') return {state:'unavailable',reason:'access_denied'};
+    const requested: OperationalFootprint | undefined = mode === 'COMPANY' ? {kind:'COMPANY'}
+      : locationId === undefined ? undefined : {kind:'LOCATIONS',locationIds:[locationId]};
+    const access = await assertOperationalAccess(proof, requested, executor);
+    if (access.scope.mode !== mode || (mode === 'COMPANY' && access.role !== 'OWNER')) {
+      return {state:'unavailable',reason:'access_denied'};
+    }
     const locationIds = locationId === undefined ? access.scope.locationIds : [locationId];
-    const footprint = {kind:'LOCATIONS' as const,locationIds};
+    const footprint: OperationalFootprint = requested ?? {kind:'LOCATIONS',locationIds};
     const fence = operationalScopeStatements(proof, access.workspace, footprint, access.authority);
     const guards = [...workspaceReadGuard(access.workspace),
       {text:'SELECT id FROM employees WHERE id=$1 ORDER BY id FOR SHARE',values:[proof.employee.id]},
@@ -238,9 +243,9 @@ async function scopedCoverageRead<T>(
     const rows = await executor.transaction([...guards, {text:`SELECT ${generationSourceSql} AS source`,values:[]}, ...fence]);
     const source = (rows[guards.length]?.[0] as {source?:GenerationSource}|undefined)?.source;
     if (!source) return {state:'unavailable',reason:'read_failed'};
-    const data = load(source, locationIds, access.workspace.id);
+    const data = load(source, mode === 'LOCATIONS' ? locationIds : undefined, access.workspace.id);
     await assertOriginalOperationalAccess(proof, access, executor);
-    return {state:'ready',data,coverage:footprint,authority:access.authority,observedAt:access.observedAt,validForMs:access.validForMs};
+    return {state:'ready',data,coverage:{kind:mode,locationIds},authority:access.authority,observedAt:access.observedAt,validForMs:access.validForMs};
   } catch (error) {
     if (isOperationalAuthorizationError(error)) return {state:'unavailable',reason:'access_denied'};
     if (error instanceof OperationalUnavailableError && error.reason === 'not_configured') return {state:'unavailable',reason:'not_configured'};
@@ -325,14 +330,14 @@ export async function readScopedCoverageRepairSelection(token: string, proof: Se
   }, executor);
 }
 
-/** The iPhone's Coverage (Dec 10, 2026): the week's open places from today on, in every location the session may see,
+/** The iPhone Owner's Coverage: the week's open places from today on, across active company locations,
  * each with the people the shared rules allow, ranked as Find cover ranks them. One read of the scheduling source.
  * A place missing a position is offered with that position; one missing a Lead is offered as a Lead shift. */
-export async function readScopedCoverageWeek(proof: SessionMutationProof, weekStart: string, executor?: SqlExecutor) {
+export async function readOwnerCoverageWeek(proof: SessionMutationProof, weekStart: string, executor: SqlExecutor, now: Date) {
   if (!isValidWeekStart(weekStart)) return {state:'unavailable' as const,reason:'access_denied' as const};
   return scopedCoverageRead(proof, undefined, (source, locationIds, workspaceId) => {
     const facts = coverageFacts(source, weekStart, workspaceId);
-    const today = businessDate(new Date(), facts.workspace.timeZone);
+    const today = businessDate(now, facts.workspace.timeZone);
     const gaps = coverageHealth(facts, weekStart, locationIds).coverageBlocks
       .filter(block => !block.covered && block.gap !== null && block.requiresLead !== null && block.date >= today)
       .map(block => {
@@ -350,5 +355,5 @@ export async function readScopedCoverageWeek(proof: SessionMutationProof, weekSt
           candidates: candidates.map(c => ({employeeId: c.employeeId, employeeName: c.employeeName, scheduledHours: c.scheduledHours, targetHours: c.targetHours})) };
       });
     return { today, gaps };
-  }, executor);
+  }, executor, 'COMPANY');
 }

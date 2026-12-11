@@ -144,6 +144,7 @@ struct MainTabs: View {
         switch destination {
         case .home: tab = .home
         case .requests: tab = .requests
+        case .requestItem(let id): openingRequest = id; tab = .requests
         case .schedule(let week):
             tab = .schedule
             if let schedule { Task { await schedule.show(week) } }

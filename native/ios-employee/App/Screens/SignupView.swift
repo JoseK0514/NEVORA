@@ -11,8 +11,7 @@ struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The email's link, when tapping it in Mail opened the app.
-    var arrived: String? = nil
+    @Environment(LinkInbox.self) private var inbox
 
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
@@ -40,7 +39,18 @@ struct SignupView: View {
         .motion(Motion.arrive, value: signup.problem)
         .feedback(.refused, trigger: signup.problem) { _, now in now != nil }
         .interactiveDismissDisabled(signup.working)
-        .task(id: arrived) { if let arrived { await signup.open(link: arrived) } }
+        .onChange(of: inbox.account, initial: true) { _, _ in takeVerificationLink() }
+        .onChange(of: signup.working) { _, busy in if !busy { takeVerificationLink() } }
+    }
+
+    private func takeVerificationLink() {
+        Task {
+            guard case .verifySignup(let proof)? = inbox.account, !signup.working else { return }
+            inbox.account = nil
+            guard signup.progress.step == .email || signup.progress.step == .checkEmail else { return }
+            signup.editedText("LINK")
+            await signup.open(link: proof)
+        }
     }
 
     private var language: String { locale.language.languageCode?.identifier == "es" ? "es" : "en" }
@@ -134,7 +144,7 @@ private struct EmailStep: View {
             HStack(alignment: .top, spacing: 2) {
                 Button { agreed.toggle(); missingConsent = false } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        NV.smallButtonShape
                             .fill(agreed ? NV.Color.tealFill : NV.Color.card)
                             .strokeBorder(agreed ? NV.Color.tealFill : (missingConsent ? NV.Color.red : NV.Color.fieldEdge), lineWidth: agreed ? 0 : 1.5)
                             .frame(width: 24, height: 24)
@@ -459,6 +469,7 @@ private struct PasswordStep: View {
             .textContentType(.newPassword).textInputAutocapitalization(.never).autocorrectionDisabled()
             .focused($focus, equals: index).submitLabel(index == 0 ? .next : .done)
             .accessibilityLabel(index == 0 ? Text("Password") : Text("Type it again"))
+            .accessibilityHint(index == 0 ? Text("At least \(Self.minimum) characters") : Text("Both passwords match"))
             .accessibilityIdentifier(index == 0 ? "signup.password" : "signup.again")
     }
 

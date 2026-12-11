@@ -59,6 +59,7 @@ struct InboxTests {
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"schedule","week":"2026-12-07"}}"#) == .opened(.schedule(week: "2026-12-07")))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"availability","week":"2026-12-14"}}"#) == .opened(.availability(week: "2026-12-14")))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"home"}}"#) == .opened(.home))
+        #expect(try outcome(#"{"state":"opened","destination":{"screen":"requests","id":"t-leave-1"}}"#) == .opened(.requestItem(id: "t-leave-1")))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"none"}}"#) == .opened(.none))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"schedule"}}"#) == .opened(.none))
         #expect(try outcome(#"{"state":"opened","destination":{"screen":"pay"}}"#) == .opened(.pay))

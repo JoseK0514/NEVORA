@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {PDFDocument,PDFDict,PDFArray,PDFStream,PDFName} from 'pdf-lib';
+import {PDFDict,PDFArray,PDFStream,PDFName} from 'pdf-lib';
 import {Temporal} from '@js-temporal/polyfill';
 import type {SessionMutationProof} from '../shift-changes/types';
 import type {SqlExecutor} from '../notifications/types';
@@ -7,6 +7,7 @@ import {neonNotificationExecutor} from '../data/notification-transactions';
 import {authority,enabled,locks,snapshotRead,statement as q,workspaceSql as ws} from './store';
 import {PayrollError,uuid} from './model';
 import {stableExportJson} from '../payroll-export/json';
+import {readIssuedPdfObjects} from './issued-pdf-parser';
 const MAX_PDF=2*1024*1024;
 const digest=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
 const invalid=()=>new PayrollError('INVALID_ISSUED_PDF',400);
@@ -16,14 +17,9 @@ export async function validateIssuedPdf(base64:unknown):Promise<Buffer>{
  if(typeof base64!=='string'||base64.length>Math.ceil(MAX_PDF/3)*4||!base64.length)throw invalid();
  const bytes=Buffer.from(base64,'base64');
  if(bytes.length>MAX_PDF||bytes.toString('base64')!==base64||bytes.subarray(0,5).toString()!=='%PDF-')throw invalid();
- // Only classic, uncompressed object structures are supported. This rejects
- // object/xref streams before pdf-lib can inflate their parser input. Page
- // content/image streams remain opaque: we never decompress or render them.
- const structural=bytes.toString('latin1').replace(/#([a-f0-9]{2})/gi,(_,hex:string)=>String.fromCharCode(parseInt(hex,16)));
- if(/\/(?:ObjStm|XRef)\b/.test(structural)||(structural.match(/\bendobj\b/g)?.length??0)>2000)throw invalid();
+ if((bytes.toString('latin1').match(/\bendobj\b/g)?.length??0)>2000)throw invalid();
  try{
-  const pdf=await PDFDocument.load(bytes,{updateMetadata:false});
-  if(pdf.getPageCount()<1||pdf.getPageCount()>20)throw invalid();
+  const objects=await readIssuedPdfObjects(bytes);
   const forbidden=new Set(['JS','JavaScript','OpenAction','AA','Launch','EmbeddedFile','EmbeddedFiles','Filespec','XFA','RichMedia','AcroForm','URI','SubmitForm','ResetForm','ImportData','GoToR','GoToE','Rendition','Movie','Sound','SetOCGState','Trans','Thread','Hide']);
   const seen=new Set<unknown>();
   const inspect=(object:unknown)=>{
@@ -35,7 +31,7 @@ export async function validateIssuedPdf(base64:unknown):Promise<Buffer>{
    }
    if(object instanceof PDFArray)for(const value of object.asArray())inspect(value);
   };
-  for(const [,object] of pdf.context.enumerateIndirectObjects())inspect(object);
+  for(const [,object] of objects)inspect(object);
   return bytes;
  }catch{throw invalid();}
 }

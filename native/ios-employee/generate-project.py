@@ -11,7 +11,8 @@ import plistlib
 
 root = Path(__file__).resolve().parent
 objects = {}
-BUNDLE = 'com.velani.nevora.employee.development'
+DEVELOPMENT_BUNDLE = 'com.velani.nevora.employee.development'
+BUNDLE = '$(NEVORA_APPLICATION_BUNDLE_ID)'
 # Phase 3: the App Group the widgets read, and the keychain group the notification service reads (entitlements below).
 APP_GROUP = 'group.' + BUNDLE
 SHARED_KEYCHAIN = '$(AppIdentifierPrefix)' + BUNDLE + '.shared'
@@ -51,6 +52,7 @@ common = dict(
     TARGETED_DEVICE_FAMILY='1', CODE_SIGN_STYLE='Automatic', DEVELOPMENT_TEAM=TEAM,
     CURRENT_PROJECT_VERSION='1', MARKETING_VERSION='1.0.0', ENABLE_USER_SCRIPT_SANDBOXING='YES',
     LOCALIZATION_PREFERS_STRING_CATALOGS='YES', SWIFT_EMIT_LOC_STRINGS='YES',
+    NEVORA_APPLICATION_BUNDLE_ID=DEVELOPMENT_BUNDLE, NEVORA_APS_ENVIRONMENT='development',
 )
 app_settings = dict(
     common, PRODUCT_NAME='NEVORA', PRODUCT_MODULE_NAME='NevoraEmployee', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE,
@@ -167,11 +169,11 @@ release_guard = add('PBXShellScriptBuildPhase', alwaysOutOfDate=1, buildActionMa
                     inputPaths=[], name='Check the Release backend', outputFileListPaths=[], outputPaths=[],
                     runOnlyForDeploymentPostprocessing=0, shellPath='/bin/sh',
                     shellScript='if [ "$CONFIGURATION" = "Release" ]; then\n'
-                                '  case "$NEVORA_BACKEND_ORIGIN" in\n'
-                                '    https://*) ;;\n'
-                                '    *) echo "error: Set NEVORA_BACKEND_ORIGIN to the HTTPS backend this Release build uses '
-                                '(for example NEVORA_BACKEND_ORIGIN=https://<host>). It is empty or not HTTPS."; exit 1 ;;\n'
-                                '  esac\n'
+                                '  if ! printf "%s" "$NEVORA_BACKEND_ORIGIN" | /usr/bin/grep -Eiq '
+                                "'^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]([a-z0-9-]*[a-z0-9])?(:[0-9]+)?/?$'; then\n"
+                                '    echo "error: Set NEVORA_BACKEND_ORIGIN to the HTTPS origin for this Release build '
+                                '(for example https://qa.example.com)."; exit 1\n'
+                                '  fi\n'
                                 'fi\n')
 objects[app]['buildPhases'].insert(0, release_guard)
 
@@ -248,7 +250,7 @@ for name in ['Debug', 'Release']:
 # without a group (the session, push keys) stay where they were; the shared group holds only the Owner's session copy for
 # the notification service, and is named per bundle so a development build never reads a release build's session.
 entitlements = {
-    'NevoraEmployee': {'aps-environment': 'development', 'com.apple.security.application-groups': [APP_GROUP],
+    'NevoraEmployee': {'aps-environment': '$(NEVORA_APS_ENVIRONMENT)', 'com.apple.security.application-groups': [APP_GROUP],
                        'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN],
                        # Universal links for the Development host and the QA signup and company hosts (added with the
                        # Owner integration, f874ed9b9; kept here so regenerating doesn't drop them).

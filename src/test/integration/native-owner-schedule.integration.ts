@@ -6,6 +6,8 @@ import { fixtureProof } from './shift-change-api';
 import {
   applyOwnerCopy, checkOwnerShift, createOwnerShift, deleteOwnerShift, editOwnerShift, previewOwnerCopy, publishOwnerWeek, readOwnerPublishReview, readOwnerWeek,
 } from '../../lib/native-api/owner-schedule.server';
+import { readOwnerCoverage } from '../../lib/native-api/owner-coverage.server';
+import { assignOperationalScope, readOwnerOperationalScope } from '../../lib/company-access/operational-scope.server';
 import type { ShiftDraft } from '../../lib/native-api/owner-schedule';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
 
@@ -147,4 +149,59 @@ it('turns away anyone who is not the Owner', async () => {
   expect((await createOwnerShift(ana, week, randomUUID(), draft(), db.executor)).status).toBe(403);
   expect((await publishOwnerWeek(ana, week, randomUUID(), 'a'.repeat(64), db.executor)).status).toBe(403);
   expect(await shiftCount()).toBe(0);
+});
+
+it('reads staffed openings for the signed-in Owner and keeps scheduling writes scoped to their week', async () => {
+  await q(`INSERT INTO location_staffing_settings(location_id,minimum_staff_per_shift,requires_designated_lead)
+    VALUES('loc-1',1,false) ON CONFLICT(location_id) DO UPDATE
+    SET minimum_staff_per_shift=1,requires_designated_lead=false;
+    INSERT INTO location_coverage_windows(id,location_id,day_of_week,start_time,end_time,minimum_staff) VALUES
+    ('owner-coverage-sunday','loc-1',0,'22:00','24:00',1),
+    ('owner-coverage-monday','loc-1',1,'00:00','06:00',1);`);
+  const sunday = await readOwnerCoverage(owner, week, db.executor, new Date('2030-10-14T03:30:00Z'));
+  expect(sunday).toMatchObject({status:200,body:{today:'2030-10-13',locations:[
+    {id:'loc-1',gaps:[{date:'2030-10-13',startTime:'22:00',endTime:'24:00',openPlaces:1}]},
+  ]}});
+
+  const mondayNow = new Date('2030-10-14T05:00:00Z');
+  const monday = await readOwnerCoverage(owner, next, db.executor, mondayNow);
+  expect(monday).toMatchObject({status:200,body:{today:'2030-10-14',locations:[
+    {id:'loc-1',gaps:[
+      {date:'2030-10-14',startTime:'00:00',endTime:'06:00',openPlaces:1},
+      {date:'2030-10-20',startTime:'22:00',endTime:'24:00',openPlaces:1},
+    ]},
+  ]}});
+  expect(await readOwnerCoverage(owner, week, db.executor, mondayNow))
+    .toMatchObject({status:200,body:{today:'2030-10-14',locations:[]}});
+  const employee = await fixtureProof(db.executor, 'ANA');
+  expect(await readOwnerCoverage(employee, next, db.executor, mondayNow)).toEqual({status:403,body:{state:'denied'}});
+  expect(await shiftCount()).toBe(0);
+
+  const shift = draft({date:next,startTime:'00:00',endTime:'06:00'});
+  const op = randomUUID();
+  expect(await createOwnerShift(owner, next, op, shift, db.executor)).toMatchObject({status:200,body:{state:'done'}});
+  expect(await createOwnerShift(owner, next, op, shift, db.executor)).toMatchObject({status:200,body:{state:'done'}});
+  expect(await q(`SELECT s.employee_id,s.date::text FROM shifts s JOIN schedules w ON w.id=s.schedule_id
+    WHERE s.id=$1 AND w.week_start=$2`,[op,next])).toEqual([{employee_id:'ANA',date:next}]);
+  expect(await shiftCount()).toBe(1);
+  const after = await readOwnerCoverage(owner, next, db.executor, mondayNow);
+  expect(after).toMatchObject({status:200,body:{today:'2030-10-14',locations:[
+    {id:'loc-1',gaps:[{date:'2030-10-20',startTime:'22:00',endTime:'24:00',openPlaces:1}]},
+  ]}});
+});
+
+it('requires current Owner authority even when a Manager has company-wide access', async () => {
+  await q("UPDATE employees SET role='MANAGER' WHERE id='ANA'");
+  const target = await readOwnerOperationalScope(owner, 'ANA', db.executor);
+  if (target.state !== 'ready') throw new Error('Manager fixture is unavailable');
+  const {employeeUpdatedAt, roleGeneration, scopeRevision} = target.data.current;
+  const saved = await assignOperationalScope(owner, 'ANA', {
+    action:'ASSIGN', operationId:randomUUID(), expectedEmployeeVersion:employeeUpdatedAt,
+    expectedRoleGeneration:roleGeneration, expectedScopeRevision:scopeRevision,
+    scope:{mode:'COMPANY',locationIds:[]},
+  }, db.executor);
+  expect(saved.state).toBe('saved');
+  const manager = await fixtureProof(db.executor, 'ANA');
+  const staleOwnerProof: SessionMutationProof = {...manager, employee:{...manager.employee, role:'OWNER'}};
+  expect(await readOwnerCoverage(staleOwnerProof, week, db.executor)).toEqual({status:403,body:{state:'denied'}});
 });

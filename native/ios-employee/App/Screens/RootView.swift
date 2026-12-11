@@ -71,10 +71,20 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
-            if let link = GlanceLink(url: url) { links.pending = link } else { invited(url) }
+            if let link = GlanceLink(url: url) { links.pending = link } else { openAccountLink(url) }
         }
-        // The setup email's link, as a universal link once the company's site vouches for the app (Codex: hosting).
-        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in invited(activity.webpageURL) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in openAccountLink(activity.webpageURL) }
+        #if DEBUG
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            for flag in ["-nevora-open-account-link", "-nevora-open-invitation", "-nevora-open-signup-link"] {
+                if let index = args.firstIndex(of: flag), args.indices.contains(index + 1) {
+                    openAccountLink(URL(string: args[index + 1]))
+                    break
+                }
+            }
+        }
+        #endif
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: phaseKey)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: app.billingUnavailable)
         // Signing in lands with a light success tap; resuming a saved session stays quiet.
@@ -95,13 +105,14 @@ struct RootView: View {
         }
     }
 
-    /// An invitation is for someone setting up a new account: on a phone where someone is signed in, it does nothing.
-    /// A web link Mail handed over: the sign-up email's, or a company's setup invitation. Signed in, neither applies.
-    private func invited(_ url: URL?) {
-        guard app.signedInId == nil else { return }
-        if let signup = LinkInbox.signupVerification(url) { links.signupLink = signup; return }
-        guard let invitation = LinkInbox.invitation(url) else { return }
-        links.invitation = invitation
+    /// Mail links belong to the signed-out flow. A cold launch waits for the saved session to be checked.
+    private func openAccountLink(_ url: URL?) {
+        switch app.phase {
+        case .launching, .signedOut:
+            if let url, let link = app.client.accountLink(url) { links.account = link }
+        default:
+            break
+        }
     }
 
     private func sessionChanged() {
@@ -109,13 +120,16 @@ struct RootView: View {
         case .signedOut:
             lock.signedOut(); shifts.stop(); GlanceWriter.clear(); SessionShare.clear()
         case .signedIn(let me):
+            links.account = nil
             lock.signedIn(me.employee.id); shifts.start(employeeId: me.employee.id, client: app.client); SessionShare.sync(owner: false)
         case .signedInOwner(let owner):
+            links.account = nil
             lock.signedIn(owner.employee.id); shifts.stop(); SessionShare.sync(owner: true)
             #if DEBUG
             Task { await TestBanner.schedule(app.client) }
             #endif
         case .unreachable:
+            links.account = nil
             // The saved schedule is behind the same Face ID cover as the app. Face ID works without a signal.
             if let id = app.savedSchedule?.employeeId { lock.signedIn(id) }
         case .launching:
@@ -143,10 +157,10 @@ struct LaunchView: View {
         ZStack {
             HeroBackground().ignoresSafeArea()
             Wordmark(color: .white, width: 168)
-            .opacity(shown ? 1 : 0)
+            .opacity(shown || reduceMotion ? 1 : 0)
             .scaleEffect(shown || reduceMotion ? 1 : 0.96)
         }
-        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.arrive) { shown = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : Motion.arrive) { shown = true } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "NEVORA"))
     }
@@ -255,6 +269,6 @@ private struct SavedStatus: View {
             .accessibilityIdentifier("offline.retry")
         }
         .fixedSize(horizontal: false, vertical: true)
-        .heroGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .heroGlass(RoundedRectangle(cornerRadius: NV.Radius.card, style: .continuous))
     }
 }
