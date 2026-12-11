@@ -201,6 +201,9 @@ final class CloseCompanyUITests: XCTestCase {
         try audit(app, "1-closed-signed-out", into: found)
         try signIn(app, expectHome: false)
         XCTAssertTrue(text(app, containing: "closed its NEVORA account").waitForExistence(timeout: 15), "Sign-in refused")
+        // Owners read this too: not addressed to an employee only (Codex Build 9 verification, Dec 10, 2026).
+        XCTAssertTrue(text(app, containing: "If you work there").exists, "Wording for both roles")
+        snapshot("close-sign-in-refused")
         XCTAssertFalse(el(app, "owner.today.strip").exists)
         try audit(app, "2-sign-in-refused", into: found)
         report(found, "close-now-en")

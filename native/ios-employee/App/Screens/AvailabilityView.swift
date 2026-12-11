@@ -19,6 +19,10 @@ struct AvailabilityView: View {
     @State private var message: (tone: Tone, text: LocalizedStringKey)?
     @State private var confirmEmpty = false
     @State private var saves = 0
+    /// Unsaved edits kept per selection ("normal" or a week) while the person looks at the other one, so switching One
+    /// week / Usual week or the week never throws edits away (Codex Build 9 verification, Dec 10, 2026).
+    @State private var held: [String: Held] = [:]
+    struct Held { let windows: [AvailabilityWindow]; let basis: String? }
 
     enum Mode: Hashable { case week, usual }
 
@@ -91,6 +95,7 @@ struct AvailabilityView: View {
     private var modeChoice: Binding<Mode> {
         Binding(get: { mode }, set: { new in
             guard new != mode else { return }
+            hold()
             mode = new
             takeCached()
         })
@@ -98,6 +103,7 @@ struct AvailabilityView: View {
 
     private func go(to start: String?) {
         guard let start else { return }
+        hold()
         week = start
         takeCached()
     }
@@ -126,10 +132,26 @@ struct AvailabilityView: View {
         if draftFor != selection || loadedBasis != read.basis || !changed { draft = read.windows; loadedBasis = read.basis; draftFor = selection }
     }
 
-    /// On a week change, the new week's saved hours replace the draft at once, or the editor waits for them.
+    /// Keeps the selection's unsaved edits before the switch moves away from it.
+    private func hold() {
+        guard let selection, draftFor == selection else { return }
+        held[selection] = changed ? Held(windows: draft, basis: loadedBasis) : nil
+    }
+
+    /// On a switch, the selection's unsaved edits come back as they were left; otherwise its saved hours replace the draft
+    /// at once, or the editor waits for them. Edits made against hours that changed elsewhere since are not brought back
+    /// over the newer hours: the person is told and sees the current ones.
     private func takeCached() {
         message = nil
-        if let read { draft = read.windows; loadedBasis = read.basis; draftFor = selection } else { draftFor = nil }
+        guard let read else { draftFor = nil; return }
+        if let selection, let kept = held.removeValue(forKey: selection) {
+            if kept.basis == read.basis {
+                draft = kept.windows; loadedBasis = kept.basis; draftFor = selection
+                return
+            }
+            message = (.warning, "Your saved hours changed somewhere else. Check them and save again.")
+        }
+        draft = read.windows; loadedBasis = read.basis; draftFor = selection
     }
 
     private func weekBar(_ start: String) -> some View {

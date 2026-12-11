@@ -55,15 +55,22 @@ struct CoverageView: View {
         Text("Week of \(Format.weekRange(week)). Spots no one fills yet, from today on, with the people the schedule rules allow, best fit first.")
             .font(NV.Font.bodySmall).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 4)
-        if let read = store.coverage.value {
+        if let all = store.coverage.value {
+            let read = current(all)
             if let error = store.coverage.error {
                 StaleNote(error: error, stale: Text("Open spots didn’t refresh.")) { await store.load() }
             }
             if let saved { Notice(tone: .success, text: Text(verbatim: saved)).dropIn().accessibilityIdentifier("coverage.saved") }
             if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("coverage.problem") }
+            if read.ended > 0 {
+                Text(read.ended == 1 ? "1 spot earlier today ended unfilled." : "\(read.ended) spots earlier today ended unfilled.")
+                    .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .accessibilityIdentifier("coverage.ended")
+            }
             if read.locations.isEmpty {
-                StatePanel(tone: .success, icon: "checkCircle", title: Text("Every spot is filled."),
-                           message: Text("Nothing is open from today to the end of this week."))
+                StatePanel(tone: .success, icon: "checkCircle", title: read.ended > 0 ? Text("No open spots ahead.") : Text("Every spot is filled."),
+                           message: read.ended > 0 ? Text("Nothing is open from now to the end of this week.") : Text("Nothing is open from today to the end of this week."))
                     .arrive(0)
                     .accessibilityIdentifier("coverage.empty")
             } else {
@@ -76,6 +83,36 @@ struct CoverageView: View {
         } else {
             RowsSkeleton(rows: 4)
         }
+    }
+
+    /// The open spots still ahead. A window that already ended today isn't something to fill, so it leaves the list and
+    /// the count and is mentioned once instead (Codex Build 9 verification, Dec 10, 2026: 7–11 AM showed "2 open" at
+    /// 6:15 PM). One that has started but not ended stays: there's still time to cover the rest.
+    private func current(_ coverage: OwnerCoverage) -> (locations: [OwnerCoverage.Location], ended: Int) {
+        // The company's zone, from the week Schedule already read; the phone's own zone only if that isn't there.
+        let zone = schedule.week(week).value.flatMap { TimeZone(identifier: $0.timeZone) } ?? .current
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone
+        let now = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: .now)
+        let today = String(format: "%04d-%02d-%02d", now.year ?? 0, now.month ?? 0, now.day ?? 0)
+        let minutesNow = (now.hour ?? 0) * 60 + (now.minute ?? 0)
+        func minutes(_ clock: String) -> Int? {
+            let parts = clock.split(separator: ":").compactMap { Int($0) }
+            return parts.count >= 2 ? parts[0] * 60 + parts[1] : nil
+        }
+        func over(_ gap: OwnerCoverage.Gap) -> Bool {
+            if gap.date < today { return true }
+            guard gap.date == today, let start = minutes(gap.startTime), let end = minutes(gap.endTime), end > start else { return false }
+            return end <= minutesNow // An overnight window (ending at or after midnight) is still ahead today.
+        }
+        var ended = 0
+        let locations: [OwnerCoverage.Location] = coverage.locations.compactMap { location in
+            let ahead = location.gaps.filter { gap in
+                if over(gap) { ended += gap.openPlaces; return false }
+                return true
+            }
+            return ahead.isEmpty ? nil : location.keeping(ahead)
+        }
+        return (locations, ended)
     }
 
     private func card(_ location: OwnerCoverage.Location, store: CoverageStore) -> some View {

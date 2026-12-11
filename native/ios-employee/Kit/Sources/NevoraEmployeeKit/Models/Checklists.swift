@@ -387,7 +387,9 @@ extension APIClient {
         var pages = 0
         while let cursor = page.nextTaskCursor, pages < 20 {
             pages += 1
-            page = try await get(Self.staffTasks(false, "today"), query: [URLQueryItem(name: "afterTaskId", value: cursor.id.lowercased())])
+            // The cursor is a path segment, today/{taskId}: native routes refuse any query string with 400 (Codex Build 9
+            // verification, Dec 10, 2026).
+            page = try await get(Self.staffTasks(false, "today/\(cursor.id.lowercased())"))
             tasks += page.tasks.filter { t in !tasks.contains { $0.id == t.id } }
         }
         return StaffTaskPage(tasks: tasks, templates: [], hasMore: page.nextTaskCursor != nil, nextTaskCursor: page.nextTaskCursor,

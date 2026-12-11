@@ -31,6 +31,8 @@ struct OwnerHomeView: View {
     @State private var addingTablet = false
     /// Last week's timecards, for "Approve timecards".
     @State private var timecards: OwnerTimecardSummary?
+    /// The last timecard read failed: Home says so instead of "all caught up" (Codex Build 9 verification, Dec 10, 2026).
+    @State private var timecardsFailed = false
     @State private var pushed: OwnerHomePush?
 
     var body: some View {
@@ -48,7 +50,7 @@ struct OwnerHomeView: View {
             forYou.arrive(2)
             PushPrompt(owner: true).arrive(2)
             if let t = store.today.value {
-                FreshnessLine(updated: t.observedAt, offline: store.today.error == .offline).frame(maxWidth: .infinity)
+                FreshnessLine(updated: t.observedAt, offline: store.today.error == .offline, partial: homePartial).frame(maxWidth: .infinity)
             }
         }
         .navigationDestination(isPresented: $showingPlan) { PlanView() }
@@ -104,6 +106,11 @@ struct OwnerHomeView: View {
     private var week: OwnerWeek? { thisWeek.flatMap { schedule.week($0).value } }
     private var nextMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(1, to: $0) } }
     private var lastMonday: String? { thisWeek.flatMap { CalendarMath.addWeeks(-1, to: $0) } }
+    /// Something on Home didn't load: the requests (or a part of them) or the timecard check.
+    private var homePartial: Bool {
+        guard let requests = store.requests.value else { return store.requests.error != nil || timecardsFailed }
+        return timecardsFailed || requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable
+    }
     private var nextWeek: OwnerWeek? { nextMonday.flatMap { schedule.week($0).value } }
 
     private func loadNextWeek() async {
@@ -111,10 +118,17 @@ struct OwnerHomeView: View {
         await schedule.load(nextMonday)
     }
 
-    /// Last week's timecards: the week an Owner approves once it's over. A failed read leaves the row out.
+    /// Last week's timecards: the week an Owner approves once it's over. A failed read keeps what Home last knew and
+    /// says the check failed, so an empty list never reads as nothing to approve.
     private func loadTimecards() async {
         guard let lastMonday else { return }
-        timecards = try? await app.client.ownerTimecardSummary(week: lastMonday)
+        do {
+            timecards = try await app.client.ownerTimecardSummary(week: lastMonday)
+            timecardsFailed = false
+        } catch is CancellationError {
+        } catch {
+            timecardsFailed = true
+        }
     }
 
     // MARK: Today
@@ -204,7 +218,8 @@ struct OwnerHomeView: View {
         if let requests = store.requests.value, store.today.value != nil {
             // A section that didn't load is never "all caught up" (Codex inspection, Dec 10).
             OwnerForYouCard(todos: todos(requests),
-                            incomplete: requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable) { pushed = $0 }
+                            missing: .init(requests: requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable,
+                                           timecards: timecardsFailed)) { pushed = $0 }
         } else if let error = store.requests.error, store.today.value != nil {
             LoadProblem(error: error, failed: Text("Requests didn’t load.")) { await store.loadRequests() }
         } else if store.today.error == nil {

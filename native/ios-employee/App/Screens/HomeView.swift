@@ -426,11 +426,16 @@ struct QuickActions: View {
 
 /// Rows don't shrink when pressed; they take a faint wash instead (mock `.row.press:active`).
 struct RowPressStyle: ButtonStyle {
-    @Environment(\.surfaceInk) private var surface
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? surface.press : .clear)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration) }
+    // The environment is read in the returned view (see PressableStyle).
+    private struct Look: View {
+        let configuration: Configuration
+        @Environment(\.surfaceInk) private var surface
+        var body: some View {
+            configuration.label
+                .background(configuration.isPressed ? surface.press : .clear)
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        }
     }
 }
 

@@ -15,7 +15,12 @@ enum PolicyWords {
         }
     }
 
-    static func hours(_ minutes: Int) -> String { "\(Format.hours(minutes: minutes))\u{00A0}h" }
+    /// Exact to the quarter hour: 465 minutes is "7.75 h", never a rounded "7.8 h" (Codex Build 9 verification, Dec 10,
+    /// 2026).
+    static func hours(_ minutes: Int) -> String {
+        let value = (Double(minutes) / 60).formatted(.number.precision(.fractionLength(0...2)).locale(Format.locale))
+        return "\(value)\u{00A0}h"
+    }
 
     /// `offInline`: at accessibility sizes "Off" ends the detail line instead of sitting beside it, so the detail keeps
     /// whole words (a beside-label left "Descans-o" in Spanish at the largest text).
@@ -246,6 +251,9 @@ private struct BreakTypeSheet: View {
                     .focused($naming)
                     .textInputAutocapitalization(.sentences)
                     .submitLabel(.done)
+                    // Held while a save is out or unconfirmed: a retry must send the same draft under the same operation
+                    // (Codex Build 9 verification, Dec 10, 2026).
+                    .disabled(locked || store.saving)
                     .accessibilityIdentifier("policies.breakSheet.name")
                 if showErrors && draft.problem == .name {
                     Text("Give the break a name, up to 80 characters.").font(NV.Font.meta).foregroundStyle(NV.Color.red)
@@ -255,6 +263,7 @@ private struct BreakTypeSheet: View {
             SegmentedChoice(label: Text("Kind of break"), selection: $draft.category,
                             options: BreakType.Category.allCases.map { .init(value: $0, title: PolicyWords.category($0)) },
                             id: "policies.breakSheet.category")
+                .disabled(locked || store.saving)
             VStack(alignment: .leading, spacing: 0) {
                 Toggle(isOn: Binding(get: { draft.targetMinutes != nil }, set: { draft.targetMinutes = $0 ? (draft.targetMinutes ?? 15) : nil })) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -287,7 +296,7 @@ private struct BreakTypeSheet: View {
                 .accessibilityIdentifier("policies.breakSheet.active")
             }
             .card(padding: 0)
-            .disabled(locked)
+            .disabled(locked || store.saving)
             if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("policies.breakSheet.problem") }
         } action: {
             Button { Task { await save() } } label: {
@@ -357,6 +366,7 @@ private struct PolicySheet: View {
                     .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous)
                         .strokeBorder(naming ? NV.Color.teal : NV.Color.fieldEdge.opacity(0.5), lineWidth: naming ? 2 : 1))
                     .focused($naming)
+                    .disabled(locked || store.saving)
                     .accessibilityIdentifier("policies.policySheet.name")
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -376,7 +386,7 @@ private struct PolicySheet: View {
                 .accessibilityIdentifier("policies.policySheet.enabled")
             }
             .card(padding: 0)
-            .disabled(locked)
+            .disabled(locked || store.saving)
             VStack(alignment: .leading, spacing: 0) {
                 readOnly(Text("Earn rate"), policy.earnedMinutesPer100Hours > 0
                          ? Text("\(PolicyWords.hours(policy.earnedMinutesPer100Hours)) per 100 h worked") : Text("No company accrual rate"))

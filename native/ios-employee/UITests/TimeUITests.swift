@@ -785,4 +785,32 @@ final class TimeUITests: XCTestCase {
         sleep(2)
     }
 
+    /// An unsaved edit survives the switch (Codex Build 9 verification, Dec 10, 2026): Usual week, change Monday, Save
+    /// turns on; One week and back; Monday is still changed and Save still on. Nothing was sent.
+    func test9AvailabilityKeepsUnsavedEdits() throws {
+        let app = launch()
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        let open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20), "Availability loaded")
+        let usual = el(app, "availability.mode").buttons["Usual week"], week = el(app, "availability.mode").buttons["One week"]
+        usual.tap(); sleep(3)
+        let save = el(app, "availability.save")
+        XCTAssertFalse(save.isEnabled, "Nothing to save yet")
+        let before = monday.value as? String
+        monday.tap(); sleep(1)
+        let edited = monday.value as? String
+        XCTAssertNotEqual(before, edited, "Monday changed")
+        XCTAssertTrue(save.isEnabled, "Save turns on")
+        week.tap(); sleep(3)
+        XCTAssertTrue(el(app, "availability.previous").exists, "One week")
+        usual.tap(); sleep(3)
+        XCTAssertEqual(monday.value as? String, edited, "The edit is still there")
+        XCTAssertTrue(save.isEnabled, "Save is still on")
+        snapshot("availability-usual-kept-edit")
+    }
+
 }

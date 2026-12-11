@@ -8,6 +8,13 @@ import XCTest
 final class OwnerPoliciesUITests: StubbedFeatureUITestCase {
     private func writes() -> [[String: Any]] { get("/__p2/policies")["writes"] as? [[String: Any]] ?? [] }
 
+    /// − value + keeps its full width: two 56 pt buttons, the gaps and the value ("15 min", "7.75 h"). Squeezed, the value
+    /// ran under + while the audit passed (Jose, Dec 10, 2026: the stepper read 166 pt wide).
+    private func fullWidth(_ stepper: XCUIElement, _ name: String) {
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5), name)
+        XCTAssertGreaterThanOrEqual(stepper.frame.width, 180, "\(name) stepper at full width: \(stepper.frame)")
+    }
+
     func test1AddABreakType() throws {
         let found = Found()
         let app = launch()
@@ -20,6 +27,7 @@ final class OwnerPoliciesUITests: StubbedFeatureUITestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap(); name.typeText("Coffee")
         tap(app, "policies.breakSheet.hasLength")
+        fullWidth(el(app, "policies.breakSheet.minutes"), "Length")
         try audit(app, "policies-break-sheet", into: found)
         tap(app, "policies.breakSheet.save")
         XCTAssertTrue(el(app, "policies.break.bt-new").waitForExistence(timeout: 15), "The new type is listed")
@@ -53,6 +61,8 @@ final class OwnerPoliciesUITests: StubbedFeatureUITestCase {
         XCTAssertTrue(stepper.waitForExistence(timeout: 10))
         XCTAssertTrue(el(app, "policies.policySheet.readOnly").exists, "Earn rate and carryover are shown, read only")
         el(app, "policies.policySheet.fullDay.fewer").tap() // 8 h → 7.75 h
+        XCTAssertEqual(stepper.value as? String, "7.75\u{00A0}h", "Exact, not a rounded 7.8 h")
+        fullWidth(stepper, "Full day")
         try audit(app, "policies-policy-sheet", into: found)
         tap(app, "policies.policySheet.save")
         XCTAssertTrue(el(app, "policies.outcome").waitForExistence(timeout: 15))

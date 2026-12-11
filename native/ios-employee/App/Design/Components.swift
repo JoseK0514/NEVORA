@@ -320,17 +320,21 @@ struct Notice: View {
     }
 }
 
-/// "Updated 10:46 PM", or "Offline · Updated 10:46 PM" when the last refresh couldn't reach NEVORA.
+/// "Updated 10:46 PM", or "Offline · Updated 10:46 PM" when the last refresh couldn't reach NEVORA, or "Partly updated
+/// 10:46 PM" when some of the screen didn't load (an amber dot either way, never the all-clear green).
 struct FreshnessLine: View {
     let updated: Date?
     var offline = false
+    var partial = false
     var body: some View {
         if let updated {
+            let time = updated.formatted(date: .omitted, time: .shortened)
             HStack(spacing: 6) {
-                Circle().fill(offline ? NV.Color.amber : NV.Color.green).frame(width: 6, height: 6).accessibilityHidden(true)
+                Circle().fill(offline || partial ? NV.Color.amber : NV.Color.green).frame(width: 6, height: 6).accessibilityHidden(true)
                 Group {
-                    if offline { Text("Offline · Updated \(updated.formatted(date: .omitted, time: .shortened))") }
-                    else { Text("Updated \(updated.formatted(date: .omitted, time: .shortened))") }
+                    if offline { Text("Offline · Updated \(time)") }
+                    else if partial { Text("Partly updated \(time)") }
+                    else { Text("Updated \(time)") }
                 }
                 .font(NV.Font.caption).foregroundStyle(offline ? NV.Color.amber : NV.Color.greyOnFill) // Sits on the canvas, not a card.
                 .monospacedDigit()

@@ -73,20 +73,27 @@ struct CountStepper: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
+        StepperRow(alwaysStacked: typeSize.isAccessibilitySize) {
             VStack(alignment: .leading, spacing: 2) {
                 label.font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
                 if let detail { detail.font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 stepButton("minus", by: -1, enabled: value > range.lowerBound)
-                Text(verbatim: shown).font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit()
-                    .contentTransition(.numericText()).frame(minWidth: 44)
+                // One line ("7.75 h" never breaks between the number and its unit), in a slot as wide as the widest value,
+                // so − and + stay put while the value changes.
+                ZStack {
+                    Text(verbatim: widest).hidden()
+                    Text(verbatim: shown).contentTransition(.numericText())
+                }
+                .font(NV.Font.figure).foregroundStyle(NV.Color.ink).monospacedDigit().lineLimit(1)
+                .frame(minWidth: 44)
                 stepButton("plus", by: 1, enabled: value < range.upperBound)
             }
+            // The stepper keeps its full width; the label beside it wraps instead (Jose, Dec 10, 2026: "15 min" ran under
+            // the + button).
+            .fixedSize()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(Text(verbatim: shown))
@@ -103,6 +110,9 @@ struct CountStepper: View {
     }
 
     private var shown: String { display?(value) ?? "\(value)" }
+    private var widest: String {
+        [range.lowerBound, range.upperBound, value].map { display?($0) ?? "\($0)" }.max { $0.count < $1.count } ?? shown
+    }
 
     private func stepButton(_ icon: String, by delta: Int, enabled: Bool) -> some View {
         Button { withMotion(Motion.swap) { value = min(range.upperBound, max(range.lowerBound, value + delta * step)) } } label: {
@@ -112,6 +122,49 @@ struct CountStepper: View {
         .buttonStyle(SurfaceButtonStyle(compact: true, tint: NV.Color.teal))
         .disabled(!enabled)
         .accessibilityIdentifier("\(identifier).\(delta > 0 ? "more" : "fewer")")
+    }
+}
+
+/// A stepper's row: the label, then − value + at its full width on the right. When the label wouldn't fit on one line
+/// beside it and would have under 120 pt to wrap in (a small iPhone, large text), or at accessibility sizes, the stepper
+/// goes under the label instead, so neither the label breaks into slivers nor the value runs under a button.
+private struct StepperRow: Layout {
+    var alwaysStacked: Bool
+    private let gap: CGFloat = 12, rowGap: CGFloat = 10, labelMinimum: CGFloat = 120
+
+    private func plan(_ width: CGFloat?, _ subviews: Subviews) -> (stacked: Bool, label: CGSize, stepper: CGSize) {
+        let stepper = subviews[1].sizeThatFits(.unspecified)
+        guard let width, width.isFinite else {
+            let label = subviews[0].sizeThatFits(.unspecified)
+            return (alwaysStacked, label, stepper)
+        }
+        let room = width - stepper.width - gap
+        // Side by side when the label fits on one line in the room left ("Length"), or still has 120 pt to wrap in.
+        let labelOneLine = subviews[0].sizeThatFits(.unspecified).width
+        if !alwaysStacked && room >= min(labelOneLine, labelMinimum) {
+            return (false, subviews[0].sizeThatFits(.init(width: room, height: nil)), stepper)
+        }
+        return (true, subviews[0].sizeThatFits(.init(width: width, height: nil)), stepper)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let p = plan(proposal.width, subviews)
+        if p.stacked { return CGSize(width: proposal.width ?? max(p.label.width, p.stepper.width), height: p.label.height + rowGap + p.stepper.height) }
+        return CGSize(width: proposal.width ?? p.label.width + gap + p.stepper.width, height: max(p.label.height, p.stepper.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let p = plan(bounds.width, subviews)
+        if p.stacked {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: .init(width: bounds.width, height: p.label.height))
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + p.label.height + rowGap), proposal: .init(p.stepper))
+        } else {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                              proposal: .init(width: bounds.width - p.stepper.width - gap, height: p.label.height))
+            subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .init(p.stepper))
+        }
     }
 }
 

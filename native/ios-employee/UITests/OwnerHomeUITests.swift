@@ -92,7 +92,7 @@ final class OwnerHomeUITests: XCTestCase {
         let password = app.secureTextFields["signIn.password"]
         password.tap(); password.typeText("fictional-local-only")
         el(app, "signIn.submit").tap()
-        let row = el(app, "owner.needs.openShifts")
+        let row = el(app, "owner.needs.claims") // Was owner.needs.openShifts before For you today (Codex Build 9 run).
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         el(app, "inbox.bell").tap()
         let notice = el(app, "inbox.row.claim-notice")
@@ -103,7 +103,7 @@ final class OwnerHomeUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         scrollTo(app, row)
         tall(row, "Pending claim")
-        XCTAssertTrue(row.label.contains(large ? "1 turno reclamado por confirmar" : "1 claimed shift to confirm"))
+        XCTAssertTrue(row.label.contains(large ? "Confirma un turno tomado" : "Confirm an open shift claim"), row.label)
         snapshot(large ? "open-shifts-home-pending-large" : "open-shifts-home-pending")
         row.tap()
         let claim = el(app, "openShifts.waiting.claim-fixture")
@@ -632,6 +632,22 @@ final class OwnerHomeUITests: XCTestCase {
         }
         XCUIDevice.shared.appearance = .light
         report(found, "crowd-audit")
+    }
+
+    /// The timecard check fails (503) while everything else loads: Home never says "all caught up", names what didn't
+    /// load, and the updated line turns amber (Codex Build 9 verification, Dec 10, 2026).
+    func test11TimecardsFail() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        waitFor(el(app, "owner.today.strip"), "clocked in")
+        XCTAssertTrue(el(app, "owner.needs.incomplete").waitForExistence(timeout: 15), "Says the check failed")
+        XCTAssertTrue(el(app, "owner.needs.incomplete").label.contains("timecards"), el(app, "owner.needs.incomplete").label)
+        XCTAssertFalse(el(app, "owner.needs.none").exists, "Never all caught up")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Partly updated'")).firstMatch.exists, "Amber, partly updated")
+        snapshot("home-14-timecards-failed")
+        try audit(app, "Timecards failed", into: found)
+        report(found, "timecards-failed-audit")
     }
 
     /// Dark mode, busy day: Home reads in dark, audited, then light again.

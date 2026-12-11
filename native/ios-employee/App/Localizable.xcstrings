@@ -16092,16 +16092,6 @@
         }
       }
     },
-    "You can’t sign in. Talk to your employer about your schedule, hours and pay.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No puedes iniciar sesión. Habla con tu patrono sobre tu horario, tus horas y tu pago."
-          }
-        }
-      }
-    },
     "You can’t subscribe in the app right now": {
       "localizations": {
         "es": {
@@ -26234,6 +26224,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu perfil, %@"
+          }
+        }
+      }
+    },
+    "Some requests and last week’s timecards didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas solicitudes y las tarjetas de tiempo de la semana pasada no cargaron."
+          }
+        }
+      }
+    },
+    "Last week’s timecards didn’t load.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tarjetas de tiempo de la semana pasada no cargaron."
+          }
+        }
+      }
+    },
+    "Pull down to try again, or open Timecards in More.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza hacia abajo para intentarlo de nuevo, o abre Tarjetas de tiempo en Más."
+          }
+        }
+      }
+    },
+    "Partly updated %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado en parte %@"
+          }
+        }
+      }
+    },
+    "1 spot earlier today ended unfilled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 espacio de más temprano hoy terminó sin cubrir."
+          }
+        }
+      }
+    },
+    "%lld spots earlier today ended unfilled.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld espacios de más temprano hoy terminaron sin cubrir."
+          }
+        }
+      }
+    },
+    "No open spots ahead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quedan espacios sin cubrir."
+          }
+        }
+      }
+    },
+    "Nothing is open from now to the end of this week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada sin cubrir desde ahora hasta el final de esta semana."
+          }
+        }
+      }
+    },
+    "Signing in to it is no longer possible. If you work there, ask your employer about your schedule, hours and pay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no es posible iniciar sesión en ella. Si trabajas allí, pregúntale a tu patrono sobre tu horario, tus horas y tu pago."
           }
         }
       }

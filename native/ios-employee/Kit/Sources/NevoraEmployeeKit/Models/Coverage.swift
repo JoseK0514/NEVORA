@@ -40,6 +40,11 @@ public struct OwnerCoverage: Decodable, Equatable, Sendable {
     public var openPlaces: Int { locations.reduce(0) { $0 + $1.gaps.reduce(0) { $0 + $1.openPlaces } } }
 }
 
+extension OwnerCoverage.Location {
+    /// The same location with only these places (the app drops windows that already ended today).
+    public func keeping(_ gaps: [OwnerCoverage.Gap]) -> OwnerCoverage.Location { .init(id: id, name: name, gaps: gaps) }
+}
+
 extension OwnerCoverage.Gap {
     /// The new shift that fills this place with one person.
     public func shift(for employeeId: String, at locationId: String) -> ShiftDraft {

@@ -64,13 +64,14 @@ struct ChecklistsTests {
     @Test func todayFollowsItsCursor() async {
         let (app, transport) = signedIn()
         let second = "33333333-3333-4333-8333-333333333333"
-        // The backend pages today with ?afterTaskId= (a path segment answers 404).
+        // The backend pages today with a path segment, today/{taskId}: native routes answer 400 to any query string.
         transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
-        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task(id: second)]))
+        transport.then("GET", Self.employee + "today/" + Self.task1, 200, Self.page([Self.task(id: second)]))
         let store = employeeStore(app)
         await store.load()
         #expect(Set(store.tasks.map(\.id)) == [Self.task1, second])
-        #expect(transport.calls(Self.employee + "today").map(\.query) == [nil, "afterTaskId=" + Self.task1])
+        #expect(transport.calls(Self.employee + "today").map(\.query) == [nil])
+        #expect(transport.calls(Self.employee + "today/" + Self.task1).map(\.query) == [nil])
         #expect(store.today.value?.hasMore == false)
     }
 

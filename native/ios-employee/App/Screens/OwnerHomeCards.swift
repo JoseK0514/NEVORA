@@ -34,16 +34,21 @@ enum OwnerHomePush: Hashable, Identifiable {
 
 /// The list, or one calm line when nothing waits.
 struct OwnerForYouCard: View {
+    /// What Home couldn't check. Either one keeps the card from saying "all caught up".
+    struct Missing: Equatable {
+        var requests = false
+        var timecards = false
+        var any: Bool { requests || timecards }
+    }
     let todos: [OwnerTodo]
-    /// Some requests didn't load: the card says so rather than "all caught up".
-    var incomplete = false
+    var missing = Missing()
     let push: (OwnerHomePush) -> Void
+    private var incomplete: Bool { missing.any }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NV.Space.cardGap) {
             if incomplete {
-                InsetNote(icon: "warning", tone: .warning, title: Text("Some requests didn’t load."),
-                          detail: Text("Pull down to try again, or open Requests."))
+                InsetNote(icon: "warning", tone: .warning, title: missingTitle, detail: missingDetail)
                     .card(padding: 0)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("owner.needs.incomplete")
@@ -51,6 +56,18 @@ struct OwnerForYouCard: View {
             }
             list
         }
+    }
+
+    private var missingTitle: Text {
+        switch (missing.requests, missing.timecards) {
+        case (true, true): Text("Some requests and last week’s timecards didn’t load.")
+        case (false, true): Text("Last week’s timecards didn’t load.")
+        default: Text("Some requests didn’t load.")
+        }
+    }
+
+    private var missingDetail: Text {
+        missing.requests ? Text("Pull down to try again, or open Requests.") : Text("Pull down to try again, or open Timecards in More.")
     }
 
     @ViewBuilder private var list: some View {

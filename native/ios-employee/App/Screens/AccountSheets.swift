@@ -431,8 +431,13 @@ struct DeleteAccountView: View {
 /// Filled red button for the one irreversible action. Same size and press as the primary button.
 struct DangerButtonStyle: ButtonStyle {
     var busy = false
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration, busy: busy) }
+    // The environment is read in the returned view (see PressableStyle).
+    private struct Look: View {
+        let configuration: Configuration
+        let busy: Bool
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
         configuration.label
             .font(NV.Font.bodyStrong)
             .foregroundStyle(enabled || busy ? .white : NV.Color.disabledText)
@@ -442,5 +447,6 @@ struct DangerButtonStyle: ButtonStyle {
             .background(NV.buttonShape.fill(enabled || busy ? NV.Color.redFill.opacity(configuration.isPressed || busy ? 0.85 : 1) : NV.Color.disabledFill))
             // Full width, so it darkens on press and never scales (defect E-31).
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }

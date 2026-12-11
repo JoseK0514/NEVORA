@@ -71,6 +71,8 @@ private struct PasswordAgain: View {
             HStack(spacing: 8) {
                 Group { if visible { TextField("", text: $password) } else { SecureField("", text: $password) } }
                     .textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
+                    // The field itself is a 44 pt target, not just its 20 pt line of text (Codex Build 9 verification).
+                    .frame(minHeight: NV.target).contentShape(Rectangle())
                     .accessibilityLabel(Text("Password")).accessibilityIdentifier(id)
                 Button { visible.toggle() } label: {
                     Icon(visible ? "eyeSlash" : "eye", size: 20).foregroundStyle(NV.Color.grey).frame(width: NV.target, height: NV.target)

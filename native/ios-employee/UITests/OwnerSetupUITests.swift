@@ -285,6 +285,9 @@ final class OwnerSetupUITests: XCTestCase {
         reveal(app, entry, "Open spots entry")
         entry.tap()
         XCTAssertTrue(el(app, "coverage.gap.gap-1").waitForExistence(timeout: 20), "Tonight's spot")
+        // 12–12:15 AM today already ended: not listed as open, and said once (Codex Build 9 verification, Dec 10, 2026).
+        XCTAssertFalse(el(app, "coverage.gap.gap-0").exists, "An ended window isn't an open spot")
+        XCTAssertTrue(el(app, "coverage.ended").exists, "Said once that it ended unfilled")
         XCTAssertTrue(text(app, beginningWith: "Lead needed").exists || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Lead needed'")).firstMatch.exists)
         snapshot("setup-05-open-spots")
         try audit(app, "Open spots", into: found)
