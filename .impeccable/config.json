@@ -31,6 +31,12 @@
         ],
         "createdAt": "2026-10-14T00:25:46.165Z",
         "reason": "Repository requirement: AGENTS.md Visual system and page assets requires the local Inter/JetBrains Mono fonts; DESIGN.MD and the approved employee refinement retain them. Exception is limited to this existing local font declaration file."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "nevora clocker",
+        "createdAt": "2026-12-08T21:42:00.653Z",
+        "reason": "Existing kiosk-local alias of the bundled Inter font recorded in DESIGN.md and loaded from the local Inter assets for offline use."
       }
     ]
   }

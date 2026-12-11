@@ -1,5 +1,7 @@
 import 'server-only';
 
+import {openShiftClaimIntents} from '../notifications/open-shift-claim';
+import {notificationIntentStatements} from './notifications';
 import { randomUUID } from 'node:crypto';
 import { shiftBoundaryInstants } from '../business-time';
 import { isOperationalAuthorizationError } from '../company-access/operational-scope.server';
@@ -46,6 +48,7 @@ type Posting = OpenShiftView & {
   startsAt: string;
   postedBy: string;
   claimedBy: string | null;
+  claimantName: string | null;
   assignmentId: string | null;
   visibility: Extract<OpenShiftResult, { state: 'claimed' }>['visibility'] | null;
 };
@@ -57,7 +60,7 @@ const projection = `o.id::text, o.location_id AS "locationId", l.name AS "locati
   o.position_id AS "positionId", p.name AS "positionName", o.date::text AS date,
   left(o.start_time::text,5) AS "startTime", left(o.end_time::text,5) AS "endTime",
   o.time_zone AS "timeZone", o.starts_at::text AS "startsAt", o.posted_by AS "postedBy",
-  o.claimed_by AS "claimedBy", o.assignment_id AS "assignmentId",
+  o.claimed_by AS "claimedBy", NULLIF(trim(concat_ws(' ',c.first_name,c.last_name)),'') AS "claimantName", o.assignment_id AS "assignmentId",
   CASE WHEN o.assignment_visibility='pending' AND ${capturedClaim}
     THEN 'published' ELSE o.assignment_visibility END AS visibility,
   CASE WHEN o.assignment_visibility='pending' AND NOT ${capturedClaim}
@@ -69,14 +72,16 @@ const projection = `o.id::text, o.location_id AS "locationId", l.name AS "locati
 const postings = `FROM manager_open_shifts o
   JOIN locations l ON l.id=o.location_id AND l.workspace_id=o.workspace_id
   JOIN positions p ON p.id=o.position_id AND p.workspace_id=o.workspace_id
+  LEFT JOIN employees c ON c.id=o.claimed_by
   WHERE o.workspace_id=$1`;
 const postingQuery = (workspaceId: string, id: string): SqlStatement => ({
   text: `SELECT ${projection} ${postings} AND o.id=$2::uuid`, values: [workspaceId, id],
 });
 
-function publicPosting(row: Posting): OpenShiftView {
+function publicPosting(row: Posting, withClaimant = false): OpenShiftView {
   const { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state } = row;
   return { id, locationId, locationName, positionId, positionName, date, startTime, endTime, state,
+    ...(withClaimant && row.claimedBy && row.claimantName ? { claimant: { id: row.claimedBy, name: row.claimantName } } : {}),
     ...(row.state === 'filled' && row.visibility === 'pending' ? { pendingOwnerConfirmation: true } : {}) };
 }
 
@@ -162,7 +167,7 @@ export async function listClaimableOpenShifts(proof: SessionMutationProof, execu
   const row = result[guards.length][0] as {rows: Posting[]; source: GenerationSource | null};
   if (!row.source) return [];
   const ineligible = eligibilityChecker(row.source, workspace, proof.employee.id, row.rows.map(shift => shift.date));
-  return row.rows.filter(shift => shift.state === 'open' ? !ineligible(shift) : shift.visibility === 'pending').map(publicPosting);
+  return row.rows.filter(shift => shift.state === 'open' ? !ineligible(shift) : shift.visibility === 'pending').map(row => publicPosting(row));
 }
 
 type CatalogRow = {id: string; name: string};
@@ -189,7 +194,7 @@ export async function readManagedOpenShifts(proof: SessionMutationProof, executo
     values: [workspace.id, locationIds],
   }, ...guards.slice(2)]);
   const [locations, positions, rows] = result.slice(guards.length);
-  return { locations: locations as CatalogRow[], positions: positions as CatalogRow[], shifts: (rows as Posting[]).map(publicPosting) };
+  return { locations: locations as CatalogRow[], positions: positions as CatalogRow[], shifts: (rows as Posting[]).map(row => publicPosting(row, true)) };
 }
 
 function unchangedPosting(posting: Posting, command: Extract<OpenShiftCommand, {kind: 'post'}>, actor: string) {
@@ -351,7 +356,9 @@ async function claimPosting(proof: SessionMutationProof, id: string, executor: S
   await mutationTransaction(executor, [
     ...generationMutationGuards(source, [weekStart]),
     ...workspaceReadGuard(workspace).slice(1), employeeLock(employeeId), ...session,
-    claim, ...prepared.statements, ...session, deadline,
+    claim, ...prepared.statements,
+    ...(requiresOwner?notificationIntentStatements(openShiftClaimIntents({id,assignmentId,startsAt:posting.startsAt,observedAt,recipients:state.recipients,config})):[]),
+    ...session, deadline,
   ]);
   return { state: 'claimed', id, assignmentId, visibility };
 }

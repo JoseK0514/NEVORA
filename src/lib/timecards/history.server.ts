@@ -20,7 +20,7 @@ export async function readTimecardHistory(proof:SessionMutationProof,input:unkno
     ...(access?operationalScopeStatements(proof,workspace,{kind:'COMPANY'},access.authority):[])];
   const result=await executor.transaction([...guards,{text:`SELECT h.operation_id AS "operationId",h.revision,h.action,
     h.occurred_at::text AS "occurredAt",trim(a.first_name||' '||a.last_name) AS "actorName",h.note,
-    h.source_hash AS "sourceHash",h.snapshot
+    h.source_hash AS "sourceHash",h.snapshot,h.own_change AS "ownChange"
     FROM timecard_revisions h JOIN employees a ON a.id=h.actor_employee_id
     WHERE h.workspace_id=$1 AND h.employee_id=$2 AND h.start_date=$3::date AND h.end_date=$4::date
       AND h.revision<$5::bigint AND EXISTS(SELECT 1 FROM timecard_revisions anchor WHERE anchor.workspace_id=h.workspace_id

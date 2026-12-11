@@ -1,0 +1,49 @@
+/* Owner Home's Today card (today-card.tsx) on the feature card (b-feature.css). The iPhone's sizes: the figure 48/700
+ * with " / 4" at 24/600, faces 36px with a 2px ring inside the edge (green in, amber needs a look, white at 28% later),
+ * the alert a full-width row with an amber dot. Under the kit's root, so it outranks the kit's unlayered rules. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__verdict { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px var(--b-inset) 18px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__hit { color: inherit; text-decoration: none; text-align: left; font: inherit; border: 0; background: transparent; cursor: pointer; }
+@media (hover: hover) { :is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__hit:hover { background: var(--b-feature-press); } }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__hit:active { background: var(--b-feature-press); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__n { display: flex; align-items: baseline; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__n > b { font-size: 3rem; line-height: 3rem; font-weight: 700; letter-spacing: -0.04em; color: #FFFFFF; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__n > span { font-size: 1.5rem; line-height: 1.75rem; font-weight: 600; letter-spacing: -0.02em; color: var(--b-feature-grey); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__l { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-ink2); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__next { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-grey); font-variant-numeric: tabular-nums; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__who { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__faces { display: flex; align-items: center; gap: 6px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-face { display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.28); font-size: 0.78125rem; font-weight: 600; color: #FFFFFF; letter-spacing: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-face[data-state="on"] { box-shadow: inset 0 0 0 2px var(--b-feature-green); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-face[data-state="attention"] { box-shadow: inset 0 0 0 2px var(--b-feature-amber); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-face--bone { background: var(--b-feature-quiet); box-shadow: none; }
+@media (forced-colors: active) { :is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-face { border: 2px solid CanvasText; } }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__plus { padding-left: 2px; font-size: var(--b-fs-caption); font-weight: 600; color: var(--b-feature-ink2); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__note { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-feature-grey); }
+
+/* The one problem: a row the card's width, its dot on the first line. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__alert { display: flex; align-items: baseline; gap: 12px; width: calc(100% - 16px); min-height: 66px; margin: 0 8px; padding: 14px calc(var(--b-inset) - 8px); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--b-feature-amber); transform: translateY(-1px); }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__at { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__pt { font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); font-weight: 600; color: #FFFFFF; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__pl { font-size: var(--b-fs-meta); line-height: var(--b-lh-meta); color: var(--b-feature-grey); font-variant-numeric: tabular-nums; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__extra { margin: 0; padding: 2px var(--b-inset) 14px; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-ink2); }
+
+/* No shifts, or Today didn't load. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__quiet { display: flex; flex-direction: column; gap: 4px; padding: 2px var(--b-inset) 18px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__qt { margin: 0; font-size: var(--b-fs-title-sm); line-height: var(--b-lh-title-sm); font-weight: 700; color: #FFFFFF; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__ql { margin: 0; font-size: var(--b-fs-body-sm); line-height: var(--b-lh-body-sm); color: var(--b-feature-ink2); }
+
+/* Loading: the card's own shape. */
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__bones { display: flex; flex-direction: column; gap: 14px; padding: 16px var(--b-inset) 22px; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__bones .ow-today__verdict { padding: 0; }
+:is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__bones .ow-today__fig { gap: 10px; }
+
+/* Narrow phones and 200% text: the faces go under the figure. */
+@media (max-width: 359px) {
+  :is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__verdict { flex-direction: column; align-items: flex-start; }
+  :is(#c-root, html) .app-shell[data-nv-b] .b-feature .ow-today__who { align-items: flex-start; text-align: left; }
+}
+html[data-text-step="200"] .app-shell[data-nv-b] .b-feature .ow-today__verdict { flex-direction: column; align-items: flex-start; gap: 16px; }
+html[data-text-step="200"] .app-shell[data-nv-b] .b-feature .ow-today__who { align-items: flex-start; text-align: left; }

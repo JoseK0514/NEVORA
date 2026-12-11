@@ -26,7 +26,8 @@ rs.mock('@/lib/workspace-presentation/current.server', () => ({currentBrand: asy
 rs.mock('@/lib/workspace-presentation/words', () => ({wordPreset: () => ({en: {}})}));
 rs.mock('@/components/app-shell', () => ({AppShell: ({children}: {children: ReactNode}) => <div data-shell="true">{children}</div>}));
 rs.mock('@/components/passkeys/passkey-offer', () => ({PasskeyOffer: () => null}));
-rs.mock('next/navigation',()=>({usePathname:()=>state.recovery||'/app'}));
+// The band's time-of-day light (web catch-up, Dec 9) writes its first frame with useServerInsertedHTML.
+rs.mock('next/navigation',()=>({usePathname:()=>state.recovery||'/app',useServerInsertedHTML:()=>{}}));
 import PlatformLayout from './layout';
 
 beforeEach(() => {

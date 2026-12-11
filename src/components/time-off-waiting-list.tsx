@@ -1,4 +1,5 @@
 "use client";
+import { allCaughtUp } from "@/components/illustrations/art/all-caught-up";
 import { RequestPaidDetails, type PaidRequest } from './time-off-admin/request-paid-details';
 import { BSpin } from "@/components/owner-b/b-kit";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -53,7 +54,7 @@ export function TimeOffWaitingList({ requests, result, empty }: { requests: Wait
   const lang = usePortalLang();
   const t = TIME_COPY[lang];
   // #25: nothing waits and nothing was just decided: the kit's empty state, in the list's card.
-  if (!requests.length && !kept) return <div className="q-list q-emptycard"><BState kind="empty" title={empty?.title ?? t.allCaughtUp} line={empty?.line ?? t.newShowUpHere} /></div>;
+  if (!requests.length && !kept) return <div className="q-list q-emptycard"><BState kind="empty" art={allCaughtUp} title={empty?.title ?? t.allCaughtUp} line={empty?.line ?? t.newShowUpHere} /></div>;
   return <ul className="q-list q-requests" aria-label={t.waitingTimeOff} aria-busy={staffing.status === "loading" || undefined}>{kept ? <li className="q-result">{kept}</li> : null}{requests.map(request => {
     const conflicts = checked.has(request.id) ? conflictsFor(staffing, request.id) : null;
     const clear = conflicts !== null && conflicts.length === 0 && !request.ptoPolicyId;

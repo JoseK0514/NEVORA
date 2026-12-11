@@ -28,6 +28,8 @@ const timeSql=`WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at), c
  WHERE t.clock_out_at IS NULL OR t.clock_out_at>d.start OR t.id IN(SELECT id FROM recent)
 ), rows AS (
  SELECT t.id,t.employee_id,t.location_name,t.clock_in_at::text,t.clock_out_at::text,t.status,
+  EXISTS(SELECT 1 FROM clocker_offline_punches offline WHERE offline.time_entry_id=t.id
+    AND offline.workspace_id=$2 AND offline.outcome='recorded') AS recorded_offline,
   NOT EXISTS(SELECT 1 FROM own other WHERE other.id<>t.id
     AND t.clock_in_at<COALESCE(other.clock_out_at,'infinity'::timestamptz)
     AND other.clock_in_at<COALESCE(t.clock_out_at,'infinity'::timestamptz)) AS history_valid,

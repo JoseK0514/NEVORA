@@ -83,7 +83,7 @@ const EMPLOYEE_SIDEBAR_ORDER = ["/app", "/app/schedule", "/app/my-time", "/app/m
 // link, so a Lead keeps the sidebar entry.
 // Direction B for Leads (Jose, Nov 8, 2026): a Lead has the Employee's sidebar, tabs and current-page rules.
 const OWNER_SIDEBAR_HOLDERS: Record<string, string> = { ...SIDEBAR_HOLDERS,
-  "/app/requests": "/app/requests/hub", "/app/exchange": "/app/requests/hub", "/app/availability": "/app/requests/hub",
+  "/app/requests": "/app/requests/hub", "/app/exchange": "/app/requests/hub", "/app/availability": "/app/schedule",
 };
 function sidebarHolders(role: UserRole) { return role === "EMPLOYEE" || role === "LEAD" ? EMPLOYEE_SIDEBAR_HOLDERS : role === "OWNER" ? OWNER_SIDEBAR_HOLDERS : SIDEBAR_HOLDERS; }
 
@@ -207,10 +207,9 @@ export function activeNavigationHref(role: UserRole, path: string, payroll?: Pay
   // or Manager's sidebar, rail and phone tab light Schedule there (they lit Things to do and Home).
   if (role !== "EMPLOYEE" && role !== "LEAD" && matches("/app/exchange/open-shifts") &&
       navigationForRole(role, payroll, context).some(item => item.href === "/app/schedule")) return "/app/schedule";
-  // Owner review has one permanent parent. Jose (Dec 5, 2026): Availability opens from Requests and goes back there, so it
-  // lights Requests; opened from Schedule's menu (from=schedule) it goes back to Schedule and lights Schedule.
+  // Owner review has one permanent parent; availability and posted open shifts remain Schedule tools.
   if (role === "OWNER") {
-    if (matches("/app/availability")) return query.get("from") === "schedule" ? "/app/schedule" : "/app/requests/hub";
+    if (matches("/app/availability")) return "/app/schedule";
     if (matches("/app/requests") || matches("/app/exchange")) return "/app/requests/hub";
   }
   // IS-67: an employee's Timecards belongs to the Hours family, so the Pay or Hours tab stays current on it.
@@ -306,9 +305,8 @@ export function mobileTabsForRole(role: UserRole, payroll?: PayrollCapabilities,
   // Owner: Requests is always a primary destination; Payroll stays in the sidebar and authorized More.
   if (role === "OWNER") return [
     { ...home, owns: ["/app", "/app/inbox"] },
-    { ...schedule, owns: [...schedule.owns, "/app/exchange/open-shifts"] },
-    // Jose (Dec 5, 2026): an Owner reaches Availability from Requests, so it lights Requests and its Back returns there.
-    { ...requests, owns: ["/app/requests/hub", "/app/requests", "/app/exchange", "/app/availability"] },
+    { ...schedule, owns: [...schedule.owns, "/app/availability", "/app/exchange/open-shifts"] },
+    { ...requests, owns: ["/app/requests/hub", "/app/requests", "/app/exchange"] },
     { href: "/app/timecards", label: "Time", icon: "clock" as const, owns: ["/app/timecards", ...(authorized.has("/app/payroll") ? [] : ["/app/payroll-export"])] },
     { href: "/app/employees", label: "Team", icon: "employees" as const, owns: ["/app/employees", "/app/account-recovery"] },
   ].filter(tab => authorized.has(tab.href));

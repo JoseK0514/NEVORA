@@ -11,7 +11,7 @@ import {parseDelegatedTimeCorrections} from './delegated';
 
 export type CorrectionActionResponse =
   | {state:'pending';operationId:string;requestId:string;revision:number}
-  | {state:'approved';operationId:string;requestId:string;revision:number;adjustmentId:string}
+  | {state:'approved';operationId:string;requestId:string;revision:number;adjustmentId:string;ownChange?:true}
   | {state:'rejected';operationId:string;requestId:string;revision:number}
   | {state:'blocked';reason:'self_review'|'stale_source'|'overlap'|'live_state'|'invalid_interval'|'finalized_period'}
   | {state:'conflict'}
@@ -33,7 +33,7 @@ function action(value:unknown):CorrectionActionResponse{
   if(['pending','approved','rejected'].includes(value.state)&&uuid(value.operationId)&&uuid(value.requestId)&&revision(value.revision)){
     if(value.state==='approved'){
       if(!uuid(value.adjustmentId))throw new Error('Invalid correction response');
-      return {state:'approved',operationId:value.operationId,requestId:value.requestId,revision:value.revision,adjustmentId:value.adjustmentId};
+      return {state:'approved',operationId:value.operationId,requestId:value.requestId,revision:value.revision,adjustmentId:value.adjustmentId,...(value.ownChange===true?{ownChange:true as const}:{})};
     }
     return {state:value.state as 'pending'|'rejected',operationId:value.operationId,requestId:value.requestId,revision:value.revision};
   }
@@ -101,6 +101,9 @@ export async function fetchDelegatedTimeCorrections(employeeId:string,actorId:st
 }
 export async function submitDelegatedTimeCorrection(employeeId:string,command:CorrectionRequestCommand,actorId:string,authority:string,signal:AbortSignal):Promise<CorrectionActionResponse>{
  const result=await post('/api/manager/time-corrections/delegated/'+encodeURIComponent(employeeId),command,actorId,authority,signal);
+ // An Owner fixing their own hours is the recorded decision maker (Codex contract, Dec 8, 2026): the server approves it in
+ // the same step, so an approved receipt for this exact request, marked as their own change, is the outcome.
+ if(result.state==='approved'&&result.ownChange===true&&employeeId===actorId&&result.requestId===command.operationId)return result;
  if(result.state==='approved'||result.state==='rejected'||(result.state==='pending'&&(result.requestId!==command.operationId||result.revision!==1)))return {state:'outcome_unknown',operationId:command.operationId};
  return result;
 }

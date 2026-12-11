@@ -9,6 +9,8 @@ import { readEmployeeNotificationList } from '../../lib/data/employee-notificati
 import { businessDate } from '../../lib/business-time';
 import { mutateEmployeePlanning } from '../../lib/data/employee-planning-write.server';
 import { readEmployeePlanning } from '../../lib/data/employee-planning.server';
+import { openNativeEmployeeNotification } from '../../lib/native-api/notifications.server';
+import { nativeDestination } from '../../lib/native-api/notifications';
 import { createTimeOffRequest, listEmployeeTimeOffRequests, listWorkforceLeave, reviewTimeOffRequest } from '../../lib/data/requests';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
@@ -97,7 +99,13 @@ it('routes a Manager’s own leave to an Owner even if the requester later chang
   expect(await listWorkforceLeave(f.owner, 'PENDING', f.db.executor)).toMatchObject({
     state: 'ready', data: [{ id: command.requestId, ownerReviewRequired: true, submittedByEmployeeId: 'manager' }],
   });
-  await expect(createTimeOffRequest({ ...request(), employeeId: 'owner', proof: f.owner }, f.db.executor)).rejects.toThrow();
+  const own = { ...request(), employeeId: 'owner', proof: f.owner };
+  await createTimeOffRequest(own, f.db.executor);
+  await createTimeOffRequest(own, f.db.executor);
+  expect(await f.q(`SELECT employee_id,status,own_change,reviewed_by,reviewed_at IS NOT NULL AS reviewed
+    FROM time_off_requests WHERE id=$1`, [own.requestId])).toEqual([
+    { employee_id: 'owner', status: 'APPROVED', own_change: true, reviewed_by: 'owner', reviewed: true },
+  ]);
   await f.q(`UPDATE employees SET role='EMPLOYEE' WHERE id='manager';
     INSERT INTO employees(id,first_name,last_name,phone,role,primary_location_id)
       VALUES('second-manager','Second','Manager','555004','MANAGER','loc-1');
@@ -210,6 +218,13 @@ it('shows saved policy revisions and restores the pinned deduction after an edit
   const receipt=cancelled.data.receipt;
   const mark={kind:'MARK_READ' as const,ref:{kind:'TIME_OFF' as const,id:command.requestId,version:receipt.version},
     authority:receipt.authority,operationId:receipt.operationId};
+  expect(await openNativeEmployeeNotification(f.owner, notices[0].id, notices[0].environment, f.db.executor)).toBeNull();
+  const path = await openNativeEmployeeNotification(employee, notices[0].id, notices[0].environment, f.db.executor);
+  expect(path && nativeDestination(path, 'EMPLOYEE')).toEqual({ screen: 'requests', id: `t-${command.requestId}` });
+  expect(await openNativeEmployeeNotification(employee, notices[0].id, notices[0].environment, f.db.executor)).toBe(path);
+  expect(await f.q(`SELECT source_version FROM employee_attention_receipts
+    WHERE employee_id='target' AND source_kind='TIME_OFF' AND source_id=$1`, [command.requestId]))
+    .toEqual([{ source_version: receipt.version }]);
   expect(await recordEmployeeAttentionReceipt(employee,mark,f.db.executor)).toMatchObject({status:'committed'});
   expect(await recordEmployeeAttentionReceipt(employee,mark,f.db.executor)).toMatchObject({status:'committed'});
   expect(await readEmployeeNotificationList(employee,notices[0].environment,f.db.executor)).toMatchObject({

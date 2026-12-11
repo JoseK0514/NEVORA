@@ -1,5 +1,7 @@
 'use client';
 
+import {Drawing} from "../illustrations";
+import {nothingYet} from "../illustrations/art/nothing-yet";
 import Link from 'next/link';
 import { WholeWordHeading } from '@/components/whole-word-heading';
 import {Fragment, useState, type MouseEvent, type ReactNode} from 'react';
@@ -88,7 +90,7 @@ type Shared = {recovery?: ReactNode; returnHref?: string | null; status?: BStatu
 // Phase 9 (spec 3.6): one glyph per concept, the navigation's: CalendarMinus for time off, UserMinus for can't work,
 // Megaphone for Updates. Final review C (row 4): UserCheck for Availability (the navigation's), and a schedule notice that
 // asks you to confirm the week is CalendarCheck, as Home's to-do and Schedule's Confirm this week are.
-const KIND_ICON: Record<NotificationKind, typeof BellIcon> = {SCHEDULE: CalendarBlankIcon, TIME_OFF: CalendarMinusIcon, EXCHANGE: ArrowsLeftRightIcon, CALLOUT: UserMinusIcon,
+const KIND_ICON: Record<NotificationKind, typeof BellIcon> = {STAFF_TASK: BellIcon,SCHEDULE: CalendarBlankIcon, TIME_OFF: CalendarMinusIcon, EXCHANGE: ArrowsLeftRightIcon, CALLOUT: UserMinusIcon,
   AVAILABILITY: UserCheckIcon, SELF_TEST: DeviceMobileIcon, COMMUNICATION: MegaphoneIcon, PAYROLL_STATEMENT: ReceiptIcon};
 /* A notice's lead glyph: approved leads with the done check (green); a declined one keeps its kind's glyph in the grey
  * circle (final review C, row 16: the x read as a dismiss control and is not in the spec's set), so "Time off declined" is
@@ -196,7 +198,7 @@ export function EmployeeNotificationsB({settingsHref, list, recovery, returnHref
           <ul className="b-list" aria-label={t.groupLabel(t.groups[group.name])}>{folds(group.rows).map(fold => fold.items.length === 1 ? notificationRow(fold.items[0], group.name)
             : <Fragment key={fold.key}><FoldRow id={`b-fold-${group.name.toLowerCase()}-${fold.items[0].id}`} items={fold.items} zone={zone} earlier={group.name === 'Earlier'} open={!!opened[fold.key]}
                 onToggle={() => setOpened(current => ({...current, [fold.key]: !current[fold.key]}))}/>{opened[fold.key] ? fold.items.map(item => notificationRow(item, group.name, true)) : null}</Fragment>)}</ul>
-        </BCard>) : <BCard><div className="eb-empty"><BIcon tone="grey"><BellIcon weight="bold" /></BIcon><b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
+        </BCard>) : <BCard><div className="eb-empty" data-art={list.tab !== 'unread' && !list.partial ? nothingYet.name : undefined}>{list.tab !== 'unread' && !list.partial ? <Drawing art={nothingYet}/> : <BIcon tone="grey"><BellIcon weight="bold" /></BIcon>}<b>{list.tab === 'unread' ? (limited ? t.noUnreadHere : t.caughtUp) : list.partial ? t.nothingConfirmed : t.noNotifications}</b>
           <span>{list.tab === 'unread' && !limited ? t.noUnread : list.partial ? t.partialEmpty : payTools ? t.willShow : t.willShowNoPay}{list.more ? t.olderItems : ''}</span></div></BCard>}
       </> : null}
       <Pager pager={pager} />

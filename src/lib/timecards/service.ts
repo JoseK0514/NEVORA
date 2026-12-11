@@ -14,7 +14,7 @@ export type { TimecardsResult } from './read-model';
 
 export type TimecardCommand = Period & { operationId:string;employeeId:string;expectedRevision:number;
   expectedSourceHash:string;action:'APPROVE'|'FINALIZE'|'REOPEN';note?:string };
-export type TimecardMutation = { status:'approved'|'finalized'|'reopened';operationId:string;revision:number } |
+export type TimecardMutation = { status:'approved'|'finalized'|'reopened';operationId:string;revision:number;ownChange?:true } |
   {status:'blocked';reason:'self_review'|'unresolved_time'|'missing_shift_disposition'|'approval_required'|'period_state'|'overlapping_period'|'payroll_approved'} |
   {status:'conflict'|'unavailable'} | {status:'outcome-unknown';operationId:string};
 const object = (v:unknown):v is Record<string,unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -108,7 +108,7 @@ SELECT s.page_index,jsonb_agg(jsonb_build_object(
     WHEN s.action='APPROVE' THEN 'NEEDS_REVIEW' ELSE 'DRAFT' END,
   'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('operationId',h.operation_id,'revision',h.revision,
     'action',h.action,'occurredAt',h.occurred_at::text,'actorName',trim(a.first_name||' '||a.last_name),
-    'note',h.note,'sourceHash',h.source_hash,'snapshot',h.snapshot) ORDER BY h.revision DESC)
+    'note',h.note,'sourceHash',h.source_hash,'snapshot',h.snapshot,'ownChange',h.own_change) ORDER BY h.revision DESC)
     FROM (SELECT * FROM timecard_revisions WHERE workspace_id=$1 AND employee_id=s.id
       AND start_date=$4::date AND end_date=$5::date ORDER BY revision DESC LIMIT ${TIMECARD_HISTORY_PAGE_SIZE}) h
     JOIN employees a ON a.id=h.actor_employee_id),'[]'::jsonb),
@@ -252,7 +252,7 @@ export async function mutateTimecard(proof:SessionMutationProof,input:unknown,ex
       const row=result[statements.findIndex(s=>s.text.includes('nevora_timecard_command'))]?.[0];
       const v=object(row)?row.result:null;
       if(!object(v)||!['approved','finalized','reopened'].includes(String(v.status))||v.operationId!==command.operationId||!Number.isSafeInteger(v.revision)||Number(v.revision)<1)throw new Error('Invalid timecard receipt');
-      return {status:v.status as 'approved'|'finalized'|'reopened',operationId:command.operationId,revision:Number(v.revision)};
+      return {status:v.status as 'approved'|'finalized'|'reopened',operationId:command.operationId,revision:Number(v.revision),...(v.ownChange===true?{ownChange:true as const}:{})};
     }catch(error){
       if(isManagementAuthorizationError(error)||isOperationalAuthorizationError(error))return {status:'unavailable'};
       const message=error instanceof Error?error.message:'';const code=object(error)?String(error.code??''):'';

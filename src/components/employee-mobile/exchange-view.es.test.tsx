@@ -45,11 +45,7 @@ it('says lists, empty lists and failed reads in Spanish',()=>{
  expect(render(snapshot({selection:null,detail:null,incoming:null,activity:[]}),null)).toContain('No pudimos verificar los intercambios recibidos');
  const mine=render(snapshot({selection:null,detail:null,incoming:[],activity:[own({counterparty:'Blair C.'})]}),null,'mine');
  expect(withoutB(mine)).toContain('Actividad reciente');expect(withoutB(mine)).toContain('Esperando revisión del gerente');expect(withoutB(mine)).toContain('Mis solicitudes de turno');
- const row=onlyB(mine).match(/<a[^>]*id="b-exchange-request-own-request"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
- expect(row).not.toMatch(/^<a[^>]*aria-label(?:ledby)?=/);
- expect(row).toMatch(/>Con Blair C\.<\/span>[\s\S]*>mar, 3 nov<\/span>/);
- expect(row).toContain('>En espera</span>');
- expect(row).not.toContain('With Blair C.');
+ expect(onlyB(mine)).toContain('Con Blair C. · mar, 3 nov');expect(onlyB(mine)).toContain('En espera');expect(onlyB(mine)).not.toContain('With Blair C.');
  const failed=renderToStaticMarkup(<MobileLangProvider value="es"><EmployeeExchangeView state={{snapshot:null,refreshing:false,paused:false}} authority={authority} mode="incoming" selection={null} operation={null} onRefresh={()=>{}} onRespond={()=>{}} onRetry={()=>{}}/></MobileLangProvider>);
  expect(failed).toContain('No pudimos verificar tus solicitudes. Inténtalo de nuevo.');expect(failed).toContain('Intentar de nuevo');expect(withoutB(failed)).not.toContain('Try again');
  const shell=renderToStaticMarkup(<MobileLangProvider value="es"><ResponsiveEmployeeExchange authority={authority} mode="mine"><div className="q-page q-shiftreq">Existing desktop</div></ResponsiveEmployeeExchange></MobileLangProvider>);

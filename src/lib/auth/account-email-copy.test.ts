@@ -1,5 +1,5 @@
 import { expect, it } from '@rstest/core';
-import { invitationEmail, passwordChangedEmail, recoveryEmail } from "./account-email-copy";
+import { invitationEmail, maskedEmail, ownerEmailConfirmEmail, passwordChangedEmail, recoveryEmail, signInEmailChangedEmail } from "./account-email-copy";
 
 it('PB-022 renders escaped company-specific HTML and a bilingual text fallback with the actual reset deadline',()=>{
  const context={companyName:'North & <Harbor>',firstName:'Avery <img src=x>',expiresAt:'2030-01-02T12:15:00.000Z',timeZone:'America/Puerto_Rico'};
@@ -52,4 +52,20 @@ it('keeps the recovery fragment, expiry and security warning before role-specifi
 it('accepts valid long supplementary-plane profile names in every account email',()=>{
  const context={companyName:'𐐀'.repeat(110),firstName:'𐐁'.repeat(110)};
  for(const email of [()=>invitationEmail(link,'10482',context),()=>recoveryEmail(link,context),()=>passwordChangedEmail('https://portal.test',context)])expect(email).not.toThrow();
+});
+
+it('Owner sign-in email change (option A): a single-use link to the new address, and a notice to the old one that masks the new',()=>{
+ const context={companyName:'Costa Café',firstName:'Ana',expiresAt:'2030-01-02T12:15:00.000Z',timeZone:'America/Puerto_Rico'};
+ const link=ownerEmailConfirmEmail('https://portal.test/confirm-sign-in-email#proof=FICTIONAL_PROOF',context);
+ expect(link.subject).toBe('Costa Café: Confirm your new sign-in email for NEVORA / Confirma tu nuevo correo para iniciar sesión en NEVORA');
+ expect(link.text).toContain('This link works once.');expect(link.text).toContain('Este enlace funciona una sola vez.');
+ expect(link.text).toContain('you keep signing in with your current email');
+ expect(link.html).toContain('href="https://portal.test/confirm-sign-in-email#proof=FICTIONAL_PROOF"');
+ const notice=signInEmailChangedEmail('https://portal.test/anything',{...context,newEmail:'ana.nueva@example.invalid'});
+ expect(notice.subject).toBe('Costa Café: Your NEVORA sign-in email changed / Cambió tu correo para iniciar sesión en NEVORA');
+ expect(notice.text).toContain('changed to a•••@example.invalid');expect(notice.text).toContain('cambió a a•••@example.invalid');
+ expect(notice.text).not.toContain('ana.nueva');expect(notice.html).not.toContain('ana.nueva');
+ expect(notice.html).toContain('href="https://portal.test/support"');
+ expect(maskedEmail('josé@correo.pr')).toBe('j•••@correo.pr');
+ expect(maskedEmail('nobody')).toBe('•••');
 });

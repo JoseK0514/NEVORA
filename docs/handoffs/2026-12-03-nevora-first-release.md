@@ -1,6 +1,6 @@
 # NEVORA first release
 
-The branch starts at `nevora-release-ready` merge `1fdf2c86cfe20348aed6eb08b8fd6fa545300e72` (PR #68). The web app defaults to the first-release profile. It uses the existing Direction B screens, type, icons, copy and role permissions. A separate environment can set `NEXT_PUBLIC_NEVORA_RELEASE_PROFILE=full` at build time to exercise the parent workflows described in the repository's full web guides.
+The branch starts at `nevora-release-ready` merge `1fdf2c86cfe20348aed6eb08b8fd6fa545300e72` (PR #68). The web app defaults to the first-release profile. It uses the existing Direction B screens, type, icons, copy and role permissions. A separate environment can set `NEXT_PUBLIC_NEVORA_RELEASE_PROFILE=full` at build time to exercise the parent workflows.
 
 ## Customer workflows
 

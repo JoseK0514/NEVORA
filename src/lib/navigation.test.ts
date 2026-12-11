@@ -217,14 +217,13 @@ describe('Rondo AI in the navigation', () => {
   });
 });
 
-// Final fixes K (Nov 23, 2026): every page of the Schedule family lights Schedule on a phone, for every role (an Owner's
-// Availability lights Requests since Dec 5, 2026); Payroll's
+// Final fixes K (Nov 23, 2026): every page of the Schedule family lights Schedule on a phone, for every role; Payroll's
 // exports and settings light Payroll; time off and Things to do stay with Home.
 describe("phone tab for each section's pages", () => {
   const full: PayrollCapabilities = { ...payroll, canConfigure: true, canReview: true, canApprove: true };
   const schedulePages = ["/app/availability", "/app/availability/agreement", "/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/exchange/open-shifts", "/app/schedule/templates", "/app/schedule/settings", "/app/schedule/publish"];
   it.each([["OWNER", full, {}], ["MANAGER", payroll, { operational: company }], ["LEAD", payroll, {}], ["EMPLOYEE", payroll, {}]] as const)("%s", (role, caps, context) => {
-    for (const path of schedulePages) expect([path, activeMobileTab(role, path, caps, context as never)]).toEqual([path, role === "OWNER" && ["/app/exchange", "/app/exchange/swap", "/app/exchange/callout", "/app/availability", "/app/availability/agreement"].includes(path) ? "/app/requests/hub" : "/app/schedule"]);
+    for (const path of schedulePages) expect([path, activeMobileTab(role, path, caps, context as never)]).toEqual([path, role === "OWNER" && ["/app/exchange", "/app/exchange/swap", "/app/exchange/callout"].includes(path) ? "/app/requests/hub" : "/app/schedule"]);
   });
   it("Owner Payroll opens from More, requests from Requests, and Things to do from Home", () => {
     for (const path of ["/app/payroll-export", "/app/payroll-export/paid-time", "/app/settings/payroll"]) expect(activeMobileTab("OWNER", path, full, payToolsOn)).toBe("more");
@@ -247,13 +246,5 @@ describe("the phone tab with the Things to do count", () => {
     for (const role of ["EMPLOYEE", "LEAD"] as const) expect(needsYouTabHref(role, mobileTabsForRole(role))).toBeNull();
     // A Manager's bar without To do (Payroll in its place) is unchanged: no count moves to Home without Jose's say.
     expect(needsYouTabHref("MANAGER", [{ href: "/app" }, { href: "/app/payroll" }])).toBeNull();
-  });
-});
-
-describe("Owner Availability belongs to Requests (Jose, Dec 5, 2026)", () => {
-  it("lights Requests, or Schedule when Schedule's menu opened it", () => {
-    expect(activeMobileTab("OWNER", "/app/availability")).toBe("/app/requests/hub");
-    expect(activeMobileTab("OWNER", "/app/availability?week=2026-12-07&filter=missing")).toBe("/app/requests/hub");
-    expect(activeMobileTab("OWNER", "/app/availability?week=2026-12-07&from=schedule")).toBe("/app/schedule");
   });
 });

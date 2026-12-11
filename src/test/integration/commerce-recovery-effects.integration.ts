@@ -17,7 +17,7 @@ it('unmounts retained shell state and cancels late billing reads/handoffs in nat
  const compiled=await build({entryPoints:['src/test/fixtures/commerce-recovery-component.tsx'],bundle:true,write:false,format:'iife',platform:'browser',outfile:'owned-recovery.js',define:{'process.env':'{"NODE_ENV":"production"}'}});
  const js=compiled.outputFiles.find(file=>file.path.endsWith('.js'))!.text,css=compiled.outputFiles.find(file=>file.path.endsWith('.css'))!.text;
  const tokens=await readFile('src/components/signature/tokens.css','utf8'),checks:string[]=[],errors:string[]=[];
- const status={state:'restricted',operational:false,trialEndsAt:null,paidThrough:null,graceEndsAt:null,plan:'small',employeeLimit:15,activeEmployees:2,reason:'trial_ended',billing:true,export:true,observedAt:new Date().toISOString(),validForMs:15000};
+ const status={state:'restricted',operational:false,trialEndsAt:null,paidThrough:null,graceEndsAt:null,plan:'small',employeeLimit:30,activeEmployees:2,reason:'trial_ended',billing:true,export:true,observedAt:new Date().toISOString(),validForMs:15000};
  const origin='http://127.0.0.1:32199',checkpoint=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),tree=execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim();
  let passed=false;const closed:string[]=[];
  await withOwnedTestResources(async defer=>{

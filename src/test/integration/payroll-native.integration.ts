@@ -716,8 +716,8 @@ it.each(['PDF', 'PUBLISH'])('external mode refuses queued native %s without crea
 
 import {uploadIssuedStatement,listIssuedStatements,issuedStatementDocument,issuedCursor} from '../../lib/payroll/issued-statements';
 import {PDFDocument} from 'pdf-lib';
-it('stores original issued PDFs immutably, replays upload, and enforces current Owner/self download authority', async () => {
- const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams:false}));
+it.each([false,true])('stores original issued PDFs immutably with object streams %s, replays upload, and enforces download authority', async useObjectStreams => {
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save({useObjectStreams}));
  const input={operationId:randomUUID(),employeeId:'c34-a',issuer:'Fictional payroll provider',reference:'F-001',startDate:'2026-10-05',endDate:'2026-10-11',payday:'2026-10-16',pdf:bytes.toString('base64')};
  const [a,b]=await Promise.all([uploadIssuedStatement(proof,input,f.db.executor),uploadIssuedStatement(proof,input,f.db.executor)]);
  expect(a).toEqual(b);

@@ -1,5 +1,6 @@
 "use client";
 
+import { OfflineSendNote, failedOffline, offlineSendCopy, useOnline } from "@/components/offline-send";
 import Link from "next/link";
 import { RequestPolicy } from "@/components/time-off-admin/request-policy";
 import { unstable_rethrow, useRouter } from "next/navigation";
@@ -25,7 +26,8 @@ let unsent: Draft | null = null;
 
 function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string; draftOwner?: string; notice?: ReactNode }) {
   const lang = usePortalLang();
-  const t = REQUESTS_COPY[lang];
+  const t = REQUESTS_COPY[lang], o = offlineSendCopy(lang);
+  const online = useOnline();
   const kept = draftOwner && unsent?.owner === draftOwner ? unsent : null;
   const [partialDay, setPartialDay] = useState(kept?.partialDay ?? false);
   const [startDate, setStartDate] = useState(kept?.startDate ?? "");
@@ -48,10 +50,11 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
   const failures = useRef(0);
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (failed && feedback.current) revealFeedback(feedback.current); }, [failed]);
+  const [offlineFailure, setOfflineFailure] = useState(false);
   async function send(data: FormData) {
-    setFailed(0);
+    setFailed(0); setOfflineFailure(false);
     try { await requestTimeOffAction(data); }
-    catch (error) { unstable_rethrow(error); setFailed(++failures.current); }
+    catch (error) { unstable_rethrow(error); setOfflineFailure(failedOffline()); setFailed(++failures.current); }
   }
   return <div className="tof-sheet">
     <div className="c-sheet-head"><SheetCancel href="/app/requests" className="c-sheet-head__l">{t.cancel}</SheetCancel><h2 id="timeoff-sheet-title">{t.requestTimeOff}</h2><span /></div>
@@ -81,9 +84,11 @@ function TimeOffForm({ requestId, draftOwner = "", notice }: { requestId: string
         <input id="timeoff-note" className="c-in" type="text" name="reason" maxLength={250} autoComplete="off" value={reason} onChange={event => setReason(event.target.value)} /></div>
     </fieldset>
     {partialDay && timesInvalid ? <p className="c-error" id="timeoff-time-error" role="alert">{t.endAfterStart}</p> : null}
-    {failed ? <p ref={feedback} tabIndex={-1} className="c-error" role="alert">{t.notSentBefore}<Link href="/login">{t.signInAgain}</Link>.</p> : null}
+    {failed ? <p ref={feedback} tabIndex={-1} className="c-error" role="alert">{offlineFailure ? o.notSentOffline : <>{t.notSentBefore}<Link href="/login">{t.signInAgain}</Link>.</>}</p> : null}
     <p className="c-note">{t.managerReviews}</p>
-    <EmployeeSubmitButton className="c-btn c-btn--full" pendingText={t.sending} disabled={partialDay && timesInvalid}>{t.sendRequest}</EmployeeSubmitButton>
+    {/* Web catch-up, gap 5: offline, what's typed stays and the button waits for the connection. */}
+    <OfflineSendNote online={online} className="c-note tof-offline" />
+    <EmployeeSubmitButton className="c-btn c-btn--full" pendingText={t.sending} disabled={(partialDay && timesInvalid) || !online}>{online ? t.sendRequest : o.sendWhenBack}</EmployeeSubmitButton>
   </form></div>;
 }
 

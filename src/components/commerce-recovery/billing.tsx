@@ -8,7 +8,7 @@ import type {CommerceStatus} from '@/lib/commerce/status';
 import {parseBillingSnapshot,type BillingSnapshot} from '@/lib/commerce/billing-snapshot';
 import {createPrivateSnapshotController} from '@/lib/private-snapshot-client';
 import type {AuthLang} from '@/lib/auth-copy';
-import {accessNotice,contactLabel,supportEmail,unreachableNotice} from './copy';
+import {accessNotice,contactLabel,planName,supportEmail,unreachableNotice} from './copy';
 import styles from './recovery.module.css';
 const copy={
  en:{title:'Workplace billing',intro:'Review your workplace access and manage your subscription through Velani.',loading:'Checking workplace access…',slow:'Still checking your access. This connection is slow. Your billing details appear when the check finishes.',denied:'Sign in with the current workplace Owner account to manage billing.',status:'Access',plan:'Plan',people:'Active employees',trial:'Trial ends',paid:'Paid through',grace:'Grace period ends',utc:' (UTC)',none:'Not selected',refresh:'Refresh status',billing:'Open billing in Velani',opening:'Opening billing…',failed:'Billing could not be opened. No payment is confirmed. Try again from this page.',back:'Return to workspace',pay:'My pay statements',note:'Velani and Stripe show the payment details before confirmation. Returning here does not confirm a payment.',states:{trial:'Trial',paid:'Active',grace:'Payment needs attention',restricted:'Access paused'}},
@@ -74,7 +74,7 @@ export function BillingRecovery({lang,billingOrigin,payrollEnabled,timeZone}: {l
   <div aria-live="polite" aria-busy={state.phase==='loading'}>
    {state.phase==='loading'?<p className={styles.callout} role="status">{slow?t.slow:t.loading}</p>:state.phase==='denied'?<p className={styles.callout} data-tone="red" role="alert"><WarningCircleIcon className={styles.calloutIcon} weight="bold" aria-hidden="true"/>{t.denied}</p>:state.phase==='unavailable'?<p className={styles.callout} data-tone="amber" role="status"><WarningCircleIcon className={styles.calloutIcon} weight="bold" aria-hidden="true"/>{unreachableNotice(lang)}</p>:null}
    {notice?<p className={styles.callout} data-tone={notice.tone} role="status"><WarningCircleIcon className={styles.calloutIcon} weight="bold" aria-hidden="true"/>{notice.text}</p>:null}
-   {status?<dl className={styles.details}><div><dt>{t.status}</dt><dd>{t.states[status.state]}</dd></div><div><dt>{t.plan}</dt><dd>{status.plan===null?t.none:status.plan==='small'?'Small':'Team'}</dd></div><div><dt>{t.people}</dt><dd>{status.activeEmployees} / {status.employeeLimit}</dd></div>{([[t.trial,status.trialEndsAt],[t.paid,status.paidThrough],[t.grace,status.graceEndsAt]] as const).map(([label,value])=>value?<div key={label}><dt>{label}{suffix}</dt><dd>{date(value)}</dd></div>:null)}</dl>:null}
+   {status?<dl className={styles.details}><div><dt>{t.status}</dt><dd>{t.states[status.state]}</dd></div><div><dt>{t.plan}</dt><dd>{status.plan===null?t.none:planName(status.plan,lang)}</dd></div><div><dt>{t.people}</dt><dd>{status.activeEmployees} / {status.employeeLimit}</dd></div>{([[t.trial,status.trialEndsAt],[t.paid,status.paidThrough],[t.grace,status.graceEndsAt]] as const).map(([label,value])=>value?<div key={label}><dt>{label}{suffix}</dt><dd>{date(value)}</dd></div>:null)}</dl>:null}
   </div>
   {failed?<p className={styles.callout} data-tone="red" role="alert"><WarningCircleIcon className={styles.calloutIcon} weight="bold" aria-hidden="true"/>{t.failed}</p>:null}
   <div className={styles.actions}>

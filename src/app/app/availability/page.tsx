@@ -110,7 +110,6 @@ export default async function AvailabilityPage({
   searchParams: Promise<{
     error?: string;
     saved?: string;
-    deadlineSaved?: string;
     week?: string;
     employeeId?: string;
     location?: string;
@@ -126,7 +125,7 @@ export default async function AvailabilityPage({
   const manager = isManagerRole(session.role);
   const params = await searchParams;
   const currentWeek = weekStartFor(businessDate(new Date(), workspace.timeZone));
-  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule", byPerson: params.by === "person", editDeadline: params.edit === "deadline", deadlineError: params.error, deadlineInput: params.availabilityDeadline, deadlineSaved: params.deadlineSaved, initialFilter: params.filter === "all" || params.filter === "missing" || params.filter === "submitted" ? params.filter : undefined });
+  if (manager) return ManagerAvailability({ timeZone: workspace.timeZone, week: params.week, currentWeek, employeeId: params.employeeId, location: params.location, fromSchedule: params.from === "schedule", byPerson: params.by === "person", editDeadline: params.edit === "deadline", deadlineError: params.error, deadlineInput: params.availabilityDeadline, initialFilter: params.filter === "all" || params.filter === "missing" || params.filter === "submitted" ? params.filter : undefined });
 
   const selectedWeek = params.week;
   const lang = await readPageLang(), t = availabilityCopy(lang).page;

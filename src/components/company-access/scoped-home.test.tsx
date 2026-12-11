@@ -43,11 +43,14 @@ beforeEach(() => {
   reads.actions = center([gap("g2", "loc-2"), gap("g1", "loc-1")]);
 });
 
-it("is the company Manager's Direction B Home: the band names the place, three live figures, Things to do, shortcuts, Today and This week", () => {
+// Web catch-up (Dec 9, 2026; Jose's Owner Home v2): the green Today card says who is clocked in ("1 of 2 clocked in"), so
+// the band no longer repeats a Clocked in figure, and Today's faces replace the On now list with its place names.
+it("is the company Manager's Direction B Home: the band names the place, live figures, Things to do, shortcuts, Today and This week", () => {
   const html = render({ locationId: "loc-2" });
   expect(html).toContain("Good ");
   expect(html).toContain('class="b-date b-place">Condado</span>');
-  for (const label of ["Clocked in", "Not clocked in", "Open shifts", "Things to do", "Find cover", "Add shift", "Review time off", "Today", "This week", "Shifts by day"]) expect(html).toContain(label);
+  expect(html).toContain("1 of 2 clocked in");
+  for (const label of ["Not clocked in", "Open shifts", "Things to do", "Find cover", "Add shift", "Review time off", "Today", "This week", "Shifts by day"]) expect(html).toContain(label);
   // Nothing this Manager can't open or that has no scoped read: payroll, timecard counts, company-wide shortcuts.
   for (const absent of ["Payroll", "payday", "Timecards", "Add employee", "Send update", "company-wide"]) expect(html).not.toContain(absent);
   // Each fact once (Jose, Nov 22, 2026): the band's title has the count and the band's figure the open shifts, so the
@@ -64,18 +67,18 @@ it("keeps only the chosen location's shifts, clock-ins and open shifts", () => {
   const all = render();
   expect(all).toContain("Person C");
   expect(all).toMatch(/Open shifts<\/span>(?: |<span class="b-sr">[ \u00a0]<\/span>)<span class="b-live__v">2</);
-  // With two places on the card, each row says where.
-  expect(all).toContain("Santurce");
+  // Today counts the chosen place's people, or everyone's across this Manager's places.
+  expect(html).toContain("1 of 2 clocked in");
+  expect(all).toContain("2 of 3 clocked in");
 });
 
-it("opens Who's working on the chosen place (gaps G41): See everyone, the faces row and the band's Clocked in keep ?location=", () => {
+it("opens the chosen place's day from Today (gaps G41): the Today card's link keeps ?location=", () => {
   const one = render({ locationId: "loc-2" });
-  expect(one).toContain('href="/app?view=attendance&amp;location=loc-2" class="b-card__a"');
-  expect(one).toContain('<a href="/app?view=attendance&amp;location=loc-2" class="b-live__a">');
-  expect(one).not.toContain('href="/app?view=attendance"');
-  // All of this Manager's places: the company view's link, with no place.
+  expect(one).toContain('href="/app/schedule?week=2026-11-16&amp;day=2026-11-22&amp;location=loc-2" class="ow-today__verdict');
+  expect(one).not.toContain('href="/app/schedule?week=2026-11-16&amp;day=2026-11-22" class="ow-today__verdict');
+  // All of this Manager's places: the day for every place, with no place in the link.
   const all = render();
-  expect(all).toContain('href="/app?view=attendance" class="b-card__a"');
+  expect(all).toContain('href="/app/schedule?week=2026-11-16&amp;day=2026-11-22" class="ow-today__verdict');
   expect(all).not.toContain("location=");
 });
 

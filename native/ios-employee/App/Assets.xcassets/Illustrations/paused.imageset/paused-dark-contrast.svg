@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<!-- NEVORA illustration (dark, Increased Contrast): workspace paused. Original SVG by Claude, Dec 7 2026. -->
+
+
+<path d="M30 170 C90 166 150 171 210 167" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 0 L120 26" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104 40 L136 40 L128 26 L112 26 Z" fill="#3FA89E" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M178 40 C168 46 166 62 176 70 C184 76 196 74 200 66 C190 68 180 62 180 52 C180 46 182 42 178 40 Z" fill="#D5A143" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 128 L120 166 M100 168 L140 168" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="120" cy="124" rx="52" ry="9" fill="#273131" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="94" y="106" width="52" height="9" rx="2" fill="#5C3D37" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M98 106 L92 68 M142 106 L148 68 M108 106 L106 74 M132 106 L134 74" fill="none" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M146 112 L150 152 L158 152 L154 112" fill="#5C3D37" stroke="#DCE3E1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+</svg>

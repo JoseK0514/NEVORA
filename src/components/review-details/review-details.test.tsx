@@ -194,16 +194,15 @@ describe("U03: the item another reviewer approves stays visible in Things to do"
   });
 });
 
-describe("U09: lateness on Home's On now", () => {
+describe("U09: lateness on Home's Today card", () => {
   it("says the server's minutes when present and the words alone when null or absent", () => {
     const shifts = [shift("a", "clocked_in", { firstClockInAt: "2026-10-30T13:12:20Z", late: true, lateMinutes: 12 }), shift("b", "clocked_in", { firstClockInAt: "2026-10-30T13:09:00Z", late: true }),
       shift("c", "clocked_in", { firstClockInAt: "2026-10-30T13:30:00Z", late: true, lateMinutes: null }), shift("d", "clocked_in", { firstClockInAt: "2026-10-30T12:59:00Z", late: false, lateMinutes: 0 })];
     const out = onlyB(home({ today: today(shifts) }));
-    const on = text(out.slice(out.indexOf('id="b-home-on"'), out.indexOf('class="b-home-col b-home-col--b"')));
-    expect(on).toContain("Person a 9:00 AM – 5:00 PM Clocked in late · 12 min");
-    expect(on).toContain("Person b 9:00 AM – 5:00 PM Clocked in late PC Person c");
-    expect(on).toContain("Person c 9:00 AM – 5:00 PM Clocked in late PD Person d");
-    expect(on).toContain("Person d 9:00 AM – 5:00 PM Clocked in"); // Phase 8 (a.md #11): Team's live word
+    const on = out.slice(out.indexOf('id="b-home-on"'), out.indexOf('id="b-home-needs"'));
+    // Web catch-up (Dec 9, 2026): the card's sentence names each person in the iPhone's words, and the alert is the first.
+    expect(on).toMatch(/Person a, 12 min late\. Person b, Late\. Person c, Late\. Person d, Working\./);
+    expect(text(on)).toContain("Person a is 12 min late");
     // Nothing is worked out from the clock here: b arrived 9 minutes late, and no "9 min" appears.
     expect(on).not.toContain("9 min");
   });

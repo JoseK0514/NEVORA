@@ -57,10 +57,12 @@ export function timeOffTransitionLocks(id: string | undefined, actorEmployeeId: 
 /** Non-schedule Time Off writes still guard current recipient access, then commit
  * the mutation, cancellation and intents together. No provider dependency. */
 export async function commitRequestTransition(input: { before?: RequestSnapshot; after: RequestSnapshot; actorEmployeeId: string; mutation: SqlStatement; managementProof?: SessionMutationProof; selfServiceProof?: SessionMutationProof; managedSubmission?: ManagedLeaveAdmission; afterMutation?: SqlStatement; admission?: readonly SqlStatement[] }, executor: SqlExecutor): Promise<boolean> {
-  if (input.after.kind === 'TIME_OFF' && input.after.record.status !== 'PENDING' && !input.managementProof) throw new Error('management_authorization');
-  const submission = input.after.kind === 'TIME_OFF' && input.after.record.status === 'PENDING';
+  const ownApproval = input.after.kind === 'TIME_OFF' && input.after.record.ownChange === true
+    && input.after.record.status === 'APPROVED' && input.after.record.employeeId === input.actorEmployeeId
+    && input.selfServiceProof?.employee.role === 'OWNER' && !input.before;
+  const submission = input.after.kind === 'TIME_OFF' && (input.after.record.status === 'PENDING' || ownApproval);
   const proof = submission ? input.selfServiceProof : input.managementProof;
-  if (input.after.kind === 'TIME_OFF' && input.after.record.status === 'PENDING' && (!proof || (!input.managedSubmission && input.after.record.employeeId !== input.actorEmployeeId))) throw new Error('management_authorization');
+  if (input.after.kind === 'TIME_OFF' && (!proof || (submission && !input.managedSubmission && input.after.record.employeeId !== input.actorEmployeeId))) throw new Error('management_authorization');
   if (proof) assertManagementProof(proof, input.actorEmployeeId);
   const decision = input.after.kind === 'TIME_OFF' && !submission;
   const review = decision && proof ? await admitLeaveReview(proof, input.after.record.id, executor) : null;
@@ -69,7 +71,7 @@ export async function commitRequestTransition(input: { before?: RequestSnapshot;
   const authority = () => proof ? review
     ? [...workforcePermissionStatements(proof, workspace, 'APPROVE_LEAVE', review.locationIds, review.access.authority),
        leaveScopeGuard(input.after.record.id, review)]
-    : input.managedSubmission?.guards ?? managementSessionStatements(proof,input.actorEmployeeId,submission?['EMPLOYEE','LEAD']:['OWNER','MANAGER']) : [];
+    : input.managedSubmission?.guards ?? managementSessionStatements(proof,input.actorEmployeeId,ownApproval?['OWNER']:submission?['EMPLOYEE','LEAD']:['OWNER','MANAGER']) : [];
   const recipients = await executor.query<RecipientAccess>({ text: requestRecipientSql, values: [] });
   try {
     await executor.transaction([

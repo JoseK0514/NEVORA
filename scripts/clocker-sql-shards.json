@@ -5,6 +5,7 @@
       "src/test/integration/clocker-break-upgrade.integration.ts",
       "src/test/integration/clocker-employee-schedule.integration.ts",
       "src/test/integration/clocker-monitor.integration.ts",
+      "src/test/integration/clocker-offline.integration.ts",
       "src/test/integration/clocker-phase-b-reconciliation.integration.ts",
       "src/test/integration/clocker-phase-d-migrations.integration.ts",
       "src/test/integration/clocker-photo-command-link.integration.ts",
@@ -38,6 +39,7 @@
       "src/test/integration/clocker-inherited-transport.integration.ts",
       "src/test/integration/clocker-manager-scope.integration.ts",
       "src/test/integration/clocker-missing-time-supersession.integration.ts",
+      "src/test/integration/clocker-native-setup-contract.integration.ts",
       "src/test/integration/clocker-photo-owner-policy.integration.ts",
       "src/test/integration/clocker-punch-schema.integration.ts",
       "src/test/integration/clocker-schedule-boundaries.integration.ts"

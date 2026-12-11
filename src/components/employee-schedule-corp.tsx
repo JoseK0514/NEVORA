@@ -239,6 +239,7 @@ export function EmployeeScheduleCorp(props: EmployeeMyScheduleProps) {
       list={{ label: listLabel, wholeWeekHref: chosen ? `/app/schedule?week=${weekStart}${keep}` : null,
         // Phase 4: a week that is partly published and has no shift left ahead says so (it said "Schedule not published
         // yet" under seven published shifts).
+        emptyWeek: !listed.length && state === 'published' && !chosen && !shifts.length,
         empty: listed.length ? null : state === 'published' ? (chosen ? (chosen === today ? t.dayOffToday : t.dayOff) : weekStart === currentWeek && shifts.length ? t.noMoreThisWeek : t.dayOffAllWeek)
           : state === 'unpublished' && !chosen && weekStart === currentWeek && shifts.length ? w.noMorePublishedThisWeek : t.emptyLabel(state),
         wide: wideDay && state !== 'unavailable' ? { title: wideDay === today ? w.today : keepWhole(dayFmt(wideDay, { weekday: 'long', month: 'short', day: 'numeric' }, lang)),

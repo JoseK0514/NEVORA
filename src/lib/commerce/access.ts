@@ -1,5 +1,6 @@
 import {readFeatureFlags} from '../feature-flags';
 import {isCommerceRecoveryRequest} from './recovery-routes';
+import {isNativePath,nativeCommerceDenial,nativeCommerceExempt} from '../native-api/commerce-paths';
 
 export type CommerceAuthority = {
   operational: boolean;
@@ -105,7 +106,9 @@ export function clockerContinuationPath(path:string,method:string):boolean {
     :method==='POST'?new RegExp('^/api/clocker/('+key+')/(?:setup|pin|punch)$').exec(path):null;
   return Boolean(match&&match[1].length<=64);
 }
-export function commerceDenial(path:string,method:string,code:'subscription_required'|'billing_status_unavailable',request?:Request):Response {
+export function commerceDenial(path:string,method:string,code:'subscription_required'|'billing_status_unavailable',request?:Request,authority?:CommerceAuthority):Response {
+  // The iPhone app reads its own {apiVersion,state} shape, with the reason and trial end it shows the Owner.
+  if(isNativePath(path))return nativeCommerceDenial(code,authority);
   const appPage=path==='/app'||path.startsWith('/app/');
   const appApi=path==='/app/api'||path.startsWith('/app/api/');
   const accepted=(request?.headers.get('accept')??'').split(',').map(part=>{
@@ -140,6 +143,7 @@ export async function commerceGate(
 ): Promise<Response | null> {
   if (!commerceEnabled()) return null;
   if(isCommerceRecoveryRequest(path,method))return null;
+  if(isNativePath(path)&&nativeCommerceExempt(path,method))return null;
   if(publicOnboardingPath(path))return null;
   if(path===CLOCKER_PAUSED_PATH&&method==='GET')return null;
   if (
@@ -167,7 +171,7 @@ export async function commerceGate(
     const authority=await readCommerceAuthority(fetcher);
     if (authority.operational) return null;
     if(trialContinuationEnd(authority)!==null&&clockerContinuationPath(path,method))return null;
-    return commerceDenial(path,method,'subscription_required',request);
+    return commerceDenial(path,method,'subscription_required',request,authority);
   } catch {
     return commerceDenial(path,method,'billing_status_unavailable',request);
   }

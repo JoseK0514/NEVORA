@@ -14,7 +14,7 @@ const words={
   setup_required:'Workplace setup is not finished. Contact us and we will help you finish it.',
   setup_pending:'Your workplace is still being set up. Check again in a few minutes.',
   limit:(active:number,limit:number)=>`Your team has ${active} active people and your plan covers ${limit}. Upgrade, or deactivate people you no longer need.`,
-  quote:'Teams over 30 need a custom plan. Contact us for a quote.',
+  quote:'Teams over 50 need a custom plan. Contact us for a quote.',
   unreachable:'We can’t check billing right now. Try again in a few minutes.',
   contact:(email:string)=>`Email ${email}`,
  },
@@ -26,7 +26,7 @@ const words={
   setup_required:'La configuración del negocio no está completa. Contáctanos y te ayudamos a terminarla.',
   setup_pending:'Tu negocio todavía se está configurando. Vuelve a consultar en unos minutos.',
   limit:(active:number,limit:number)=>`Tu equipo tiene ${active} personas activas y tu plan cubre ${limit}. Mejora tu plan o desactiva a las personas que ya no necesitas.`,
-  quote:'Los equipos de más de 30 personas necesitan un plan a la medida. Contáctanos para una cotización.',
+  quote:'Los equipos de más de 50 personas necesitan un plan a la medida. Contáctanos para una cotización.',
   unreachable:'No podemos consultar la facturación en este momento. Inténtalo de nuevo en unos minutos.',
   contact:(email:string)=>`Escribir a ${email}`,
  },
@@ -40,6 +40,11 @@ export type AccessNotice={text:string;tone:'red'|'amber';contact:boolean};
 export function accessNotice(lang:RecoveryLang,status:Pick<CommerceStatus,'state'|'reason'|'activeEmployees'|'employeeLimit'>):AccessNotice|null{
  if(status.reason===null)return null;
  const t=words[lang],tone=status.state==='restricted'?'red':'amber';
- if(status.reason==='employee_limit_exceeded')return status.activeEmployees>30?{text:t.quote,tone,contact:true}:{text:t.limit(status.activeEmployees,status.employeeLimit),tone,contact:false};
+ if(status.reason==='employee_limit_exceeded')return status.activeEmployees>50?{text:t.quote,tone,contact:true}:{text:t.limit(status.activeEmployees,status.employeeLimit),tone,contact:false};
  return {text:t[status.reason],tone,contact:status.reason==='setup_required'};
+}
+
+/** Plan names, the same in English and Spanish. */
+export function planName(plan:'small'|'team',_lang:'en'|'es'){
+ return plan==='small'?'Small':'Team';
 }

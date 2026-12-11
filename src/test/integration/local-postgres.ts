@@ -100,6 +100,18 @@ export const CURRENT_MIGRATIONS = [
   '0098_calendar_workspace_time_zone.sql',
   '0099_employee_contact_email_confirmation.sql',
   '0100_missed_clock_in_alert.sql',
+  '0101_workspace_closure.sql',
+  '0102_closure_apple_billing.sql',
+  '0103_plan_limits_30_50.sql',
+  '0104_owner_sign_in_email_change.sql',
+  '0105_invitation_qr.sql',
+  '0106_owner_own_time_changes.sql',
+  '0107_clocker_offline_receipts.sql',
+  '0108_company_team_updates.sql',
+  '0109_offline_clocker_review_and_owner_finalization.sql',
+  '0111_schedule_generation_undo.sql',
+  '0112_staff_task_continuation.sql',
+  '0113_open_shift_claim_notifications.sql',
 ] as const;
 
 /** This adapter deliberately does not use the application's DATABASE_URL. Every

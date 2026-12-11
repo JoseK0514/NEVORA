@@ -29,21 +29,3 @@ it('keeps independent committed redirects verifiable only in their original sess
     expect(await hasScheduleReceipt(proof, hints)).toBe(false);
   } finally { rs.restoreAllMocks(); }
 });
-
-it('confirms a deadline saved from Availability only on Availability, for the same week and place', async () => {
-  const proof = managementProof('owner');
-  const hints = {week:'2026-12-07', location:'east', deadlineSaved:'1'};
-  const destination = '/app/availability?week=2026-12-07&location=east&filter=missing&deadlineSaved=1';
-  expect(await hasScheduleReceipt(proof, hints, '/app/availability')).toBe(false);
-  expect(await rememberScheduleReceipt(proof, destination)).toBe(destination);
-  expect(await hasScheduleReceipt(proof, hints, '/app/availability')).toBe(true);
-  // The same flags on Schedule were never issued there.
-  expect(await hasScheduleReceipt(proof, hints)).toBe(false);
-  expect(await hasScheduleReceipt(proof, {...hints, week:'2026-12-14'}, '/app/availability')).toBe(false);
-  expect(await hasScheduleReceipt(proof, {...hints, location:undefined}, '/app/availability')).toBe(false);
-  expect(await hasScheduleReceipt({...proof, sessionTokenHash:'c'.repeat(64)}, hints, '/app/availability')).toBe(false);
-  // Other pages still get no receipt.
-  store.clear();
-  expect(await rememberScheduleReceipt(proof, '/app/inbox?deadlineSaved=1')).toBe('/app/inbox?deadlineSaved=1');
-  expect(store.size).toBe(0);
-});

@@ -82,4 +82,15 @@
     @keyframes b-done-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
     @keyframes b-done-ring { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
   }
+
+  /* ---------- spot drawings (web catch-up, gap 3, Dec 9, 2026) ---------- */
+  /* A confirmed empty, an offline screen with nothing loaded, or a paused workspace: the adopted drawing (160px; 128px
+   * under 360px; 96px at 200% text, from moment.css) centred over the title, the line and the one action, as the
+   * iPhone's Moment. The drawing's fade and rise live in moment.css, behind reduced motion. */
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; justify-items: center !important; gap: var(--b-space-8) !important; padding: var(--b-space-24) var(--b-inset) var(--b-space-32) !important; text-align: center !important; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] > .b-statecard__art { margin: 0 0 var(--b-space-8) !important; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] > .b-statecard__main { display: grid !important; justify-items: center !important; gap: var(--b-space-8) !important; width: 100% !important; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] .b-statecard__t { margin: 0 !important; font: 700 var(--b-type-title-sm) Inter, "Inter Fallback", -apple-system, sans-serif !important; letter-spacing: -0.01em !important; text-wrap: balance; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] .b-statecard__s { margin: 0 !important; max-width: 36ch !important; text-wrap: pretty; }
+  :is(#c-root, html) body .app-shell[data-nv-b] .b-statecard[data-art] .b-statecard__main > :is(.b-btn, a.b-btn) { margin-top: var(--b-space-8) !important; min-height: var(--b-target) !important; }
 }

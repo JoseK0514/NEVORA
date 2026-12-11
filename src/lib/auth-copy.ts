@@ -54,6 +54,8 @@ const en = {
   password: "Password",
   passwordPlaceholder: "Enter your password",
   showPassword: "Show password",
+  // Web catch-up, gap 4 (Dec 9, 2026): the iPhone's Remember me.
+  rememberMe: "Remember me", rememberMeLine: "Keeps your ID on this device",
   hidePassword: "Hide password",
   showPasswords: "Show passwords",
   hidePasswords: "Hide passwords",
@@ -82,6 +84,7 @@ const en = {
   loginBusy: "Too many attempts. For your safety, sign-in is paused for 15 minutes. If you forgot your password, you can reset it now.",
   loginReplace: "We couldn’t start setting your new password. Try again in a minute.",
   loginDeleting: "This account is being deleted, so it can’t be used to sign in. Email support@thevelani.com with your deletion reference if you have questions.",
+  loginClosed: "This company closed its NEVORA account, so you can’t sign in. Talk to your employer about your schedule, hours and pay. Questions about your information go to support@thevelani.com.",
   /** After "Continue to sign in" on the setup finish (?activated=1): one step, one name ("set up", Phase 8). */
   passwordUpdated: "Password updated. Sign in with your new password.",
   activated: "Your account is set up. Sign in to continue.",
@@ -226,6 +229,7 @@ const es: AuthCopy = {
   password: "Contraseña",
   passwordPlaceholder: "Escribe tu contraseña",
   showPassword: "Mostrar contraseña",
+  rememberMe: "Recordarme", rememberMeLine: "Guarda tu ID en este dispositivo",
   hidePassword: "Ocultar contraseña",
   showPasswords: "Mostrar contraseñas",
   hidePasswords: "Ocultar contraseñas",
@@ -253,6 +257,7 @@ const es: AuthCopy = {
   loginBusy: "Demasiados intentos. Por seguridad, pausamos el inicio de sesión durante 15 minutos. Si olvidaste tu contraseña, puedes restablecerla ahora.",
   loginReplace: "No pudimos empezar a crear tu nueva contraseña. Inténtalo de nuevo en un minuto.",
   loginDeleting: "Esta cuenta se está eliminando, así que no se puede usar para iniciar sesión. Si tienes preguntas, escribe a support@thevelani.com con tu referencia de eliminación.",
+  loginClosed: "Esta empresa cerró su cuenta de NEVORA, así que no puedes iniciar sesión. Habla con tu patrono sobre tu horario, tus horas y tu pago. Si tienes preguntas sobre tu información, escribe a support@thevelani.com.",
   passwordUpdated: "Contraseña actualizada. Inicia sesión con tu contraseña nueva.",
   activated: "Tu cuenta está configurada. Inicia sesión para continuar.",
   sessionEnded: "Cerramos tu sesión para proteger tu cuenta. Inicia sesión para continuar.",

@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import {queryRows} from "@/lib/db";
 import {applicationSql} from "@/lib/data/app-sql";
 import { neonNotificationExecutor } from "./notification-transactions";
-import { commitRequestTransition, requestSnapshot, requestRecipientSql, timeOffTransitionLocks, isRequestTransitionConflict } from "./request-notifications";
+import { commitRequestTransition, guardedRequestMutation, requestSnapshot, requestRecipientSql, timeOffTransitionLocks, isRequestTransitionConflict } from "./request-notifications";
 import type { RecipientAccess, SqlExecutor, SqlStatement } from "../notifications/types";
 import type { RequestStatus } from "@/lib/domain";
 
@@ -41,6 +41,7 @@ export type TimeOffListItem = {
   submittedByEmployeeId?: string;
   enteredBy?: string;
   ownerReviewRequired?: boolean;
+  ownChange?: true;
   /** The manager who decided it; absent for a withdrawal (the employee reviewed it themself). */
   reviewerName?: string;
 };
@@ -65,6 +66,7 @@ function mapRequest(row: unknown): TimeOffListItem {
     createdAt:Temporal.Instant.from(item.created_at instanceof Date?item.created_at.toISOString():String(item.created_at)).toString(),
     ...(item.requested_by_employee_id ? { submittedByEmployeeId: String(item.requested_by_employee_id) } : {}),
     ...(item.entered_by_name ? { enteredBy: String(item.entered_by_name) } : {}),
+    ...(item.own_change === true ? { ownChange: true as const } : {}),
     ...(item.owner_review_required === true ? { ownerReviewRequired: true } : {}),
     ...(item.pto_policy_id ? { ptoPolicyId: String(item.pto_policy_id), ptoMinutes: Number(item.pto_minutes) } : {}),
     ...(item.pto_policy_label ? { ptoPolicyLabel: String(item.pto_policy_label), ptoFullDayMinutes: Number(item.pto_full_day_minutes) } : {}),
@@ -98,7 +100,7 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
        r.reason,
        r.status,
        r.created_at,
-       r.decline_note, r.reviewed_at, r.cancelled_at, r.pto_policy_id, r.pto_minutes,
+       r.decline_note, r.reviewed_at, (to_jsonb(r)->>'own_change')::boolean AS own_change, r.cancelled_at, r.pto_policy_id, r.pto_minutes,
        (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
        canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name,
        policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
@@ -107,7 +109,7 @@ export async function listEmployeeTimeOffRequests(employeeId: string, executor?:
        (to_jsonb(r)->>'owner_review_required')::boolean AS owner_review_required,
        -- Jose, 2026-10-19: the employee's timeline names who decided their own request. A withdrawal is
        -- reviewed by the employee themself, so it carries no reviewer name.
-       CASE WHEN r.reviewed_by IS NOT NULL AND r.reviewed_by <> r.employee_id
+       CASE WHEN r.reviewed_by IS NOT NULL AND (r.reviewed_by <> r.employee_id OR (to_jsonb(r)->>'own_change')::boolean)
          THEN rv.first_name || ' ' || rv.last_name END AS reviewer_name
      FROM time_off_requests r
      JOIN employees e ON e.id = r.employee_id
@@ -156,7 +158,7 @@ export async function listTeamTimeOffRequests(status: "PENDING" | "APPROVED" | "
        e.first_name || ' ' || e.last_name AS employee_name,
        r.start_date, r.end_date, r.start_time, r.end_time,
        r.reason, r.status, r.created_at, r.reviewed_at,
-       CASE WHEN r.reviewed_by IS NOT NULL AND r.reviewed_by <> r.employee_id
+       CASE WHEN r.reviewed_by IS NOT NULL AND (r.reviewed_by <> r.employee_id OR (to_jsonb(r)->>'own_change')::boolean)
          THEN rv.first_name || ' ' || rv.last_name END AS reviewer_name
      FROM time_off_requests r
      JOIN employees e ON e.id = r.employee_id
@@ -198,7 +200,10 @@ export async function listWorkforceLeave(
           LEFT JOIN employees canceller ON canceller.id=r.cancelled_by
           LEFT JOIN employees submitter ON submitter.id=to_jsonb(r)->>'requested_by_employee_id'
           WHERE home.workspace_id=$1 AND (r.status=$2 OR ($2='DECLINED' AND (r.status='DENIED'
-            OR (r.status='CANCELLED' AND r.cancelled_at IS NOT NULL AND r.cancelled_by IS NOT NULL AND r.cancelled_by<>r.employee_id)))) AND r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3
+            OR (r.status='CANCELLED' AND r.cancelled_at IS NOT NULL AND r.cancelled_by IS NOT NULL AND r.cancelled_by<>r.employee_id)))) AND (
+              (r.employee_id<>$3 AND submitter.id IS DISTINCT FROM $3)
+              OR ($4::text[] IS NULL AND COALESCE((to_jsonb(r)->>'own_change')::boolean,false))
+            )
             AND ($4::text[] IS NULL OR NOT COALESCE((to_jsonb(r)->>'owner_review_required')::boolean,false))
             AND ($4::text[] IS NULL OR ($4::text[] @> (${workforceLeaveFootprintSql})))`;
     const result = await executor.transaction([
@@ -207,11 +212,11 @@ export async function listWorkforceLeave(
         text: `SELECT r.*,concat_ws(' ',e.first_name,e.last_name) AS employee_name,
           policy.label AS pto_policy_label, policy.full_day_minutes AS pto_full_day_minutes,
           CASE WHEN submitter.id<>r.employee_id THEN concat_ws(' ',submitter.first_name,submitter.last_name) END AS entered_by_name,
-          CASE WHEN r.reviewed_by<>r.employee_id THEN concat_ws(' ',rv.first_name,rv.last_name) END AS reviewer_name,
+          CASE WHEN r.reviewed_by<>r.employee_id OR (to_jsonb(r)->>'own_change')::boolean THEN concat_ws(' ',rv.first_name,rv.last_name) END AS reviewer_name,
           (${ownLeaveWithdrawalSql}) AS withdrawn_by_employee,
           canceller.first_name || ' ' || canceller.last_name AS cancelled_by_name
           ${visibleRequests}
-          ORDER BY CASE WHEN $2 IN ('DECLINED','DENIED') THEN COALESCE(r.cancelled_at,r.reviewed_at) END DESC NULLS LAST,
+          ORDER BY CASE WHEN $2='DECLINED' THEN COALESCE(r.cancelled_at,r.reviewed_at) END DESC NULLS LAST,
             CASE WHEN $2='CANCELLED' THEN COALESCE(r.cancelled_at,
               CASE WHEN ${ownLeaveWithdrawalSql} THEN r.reviewed_at END) END DESC NULLS LAST,
             CASE WHEN $2='PENDING' THEN r.start_date END,
@@ -261,6 +266,7 @@ export async function createTimeOffRequest(input: {
 }, executor: SqlExecutor = neonNotificationExecutor()) {
   const actor = input.proof.employee.id;
   assertManagementProof(input.proof, actor);
+  const ownChange = actor === input.employeeId && input.proof.employee.role === 'OWNER';
   const managedSubmission = actor !== input.employeeId || input.proof.employee.role === 'MANAGER'
     ? await admitManagedLeaveSubmission(input.proof, input, executor) : undefined;
   const id = input.requestId ?? randomUUID();
@@ -273,10 +279,14 @@ export async function createTimeOffRequest(input: {
   const committed = await commitRequestTransition({
     actorEmployeeId: actor,
     managedSubmission,
-    afterMutation: captureGuard,
+    afterMutation: ownChange ? guardedRequestMutation({
+      text: `UPDATE time_off_requests SET status='APPROVED',own_change=true,reviewed_by=$2,reviewed_at=clock_timestamp()
+        WHERE id=$1 AND employee_id=$2 AND status='PENDING' RETURNING id`,
+      values: [id,actor],
+    }) : captureGuard,
     selfServiceProof: input.proof,
     admission: input.admission,
-    after: requestSnapshot('TIME_OFF', { id, employeeId: input.employeeId, employeeName: '', startDate: input.startDate, endDate: input.endDate, startTime: input.startTime, endTime: input.endTime, reason: input.reason, status: 'PENDING', createdAt }),
+    after: requestSnapshot('TIME_OFF', { id, employeeId: input.employeeId, employeeName: '', startDate: input.startDate, endDate: input.endDate, startTime: input.startTime, endTime: input.endTime, reason: input.reason, status: ownChange ? 'APPROVED' : 'PENDING', createdAt, ...(ownChange ? { ownChange: true as const } : {}) }),
     mutation: {
       text: managedSubmission
         ? `INSERT INTO time_off_requests (id,employee_id,start_date,end_date,start_time,end_time,reason,created_at,pto_policy_id,
@@ -298,7 +308,7 @@ export async function createTimeOffRequest(input: {
     // A retry may acknowledge only the same actor's exact original payload.
     // The conflicting insert rolled back its entire outbox batch.
     const workspace = managedSubmission?.workspace ?? await getWorkspace(executor);
-    const authority = () => managedSubmission?.guards ?? managementSessionStatements(input.proof, actor, ['EMPLOYEE', 'LEAD']);
+    const authority = () => managedSubmission?.guards ?? managementSessionStatements(input.proof, actor, ownChange ? ['OWNER'] : ['EMPLOYEE', 'LEAD']);
     const statements = [
       ...workspaceReadGuard(workspace),
       { text: 'SELECT id FROM employees WHERE id=ANY($1::text[]) ORDER BY id FOR SHARE', values: [[actor, input.employeeId]] },
@@ -314,9 +324,10 @@ export async function createTimeOffRequest(input: {
         AND (to_jsonb(time_off_requests)->>'pto_policy_id') IS NOT DISTINCT FROM $8::text
         AND (to_jsonb(time_off_requests)->>'requested_by_employee_id') IS NOT DISTINCT FROM $9::text
         AND COALESCE((to_jsonb(time_off_requests)->>'owner_review_required')::boolean,false)=$10::boolean
-        AND ($11::text[] IS NULL OR $11::text[] @> approval_location_ids)`,
+        AND ($11::text[] IS NULL OR $11::text[] @> approval_location_ids)
+        AND COALESCE((to_jsonb(time_off_requests)->>'own_change')::boolean,false)=$12::boolean`,
       values: [id,input.employeeId,input.startDate,input.endDate,input.startTime ?? null,input.endTime ?? null,input.reason ?? null,input.ptoPolicyId?.toLowerCase() ?? null,
-        managedSubmission ? actor : null, managedSubmission?.ownerReviewRequired ?? false, managedSubmission?.capturedLocations ?? null],
+        managedSubmission ? actor : null, managedSubmission?.ownerReviewRequired ?? false, managedSubmission?.capturedLocations ?? null, ownChange],
       },
     ];
     const receipts = await executor.transaction([...statements, ...authority()]);

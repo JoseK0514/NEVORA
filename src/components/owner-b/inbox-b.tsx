@@ -1,4 +1,6 @@
 "use client";
+import { allCaughtUp } from "../illustrations/art/all-caught-up";
+import { offline as offlineArt } from "../illustrations/art/offline";
 import { esDate } from "../employee-b/es-format";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -85,7 +87,7 @@ function ReadState({ connection, statusLine, onRefresh, c }: { connection: Actio
     return <BState kind="failed" title={c.failedTitle} line={c.failedLine}
       action={{ label: c.tryAgain, onClick: onRefresh, busy: true, busyLabel: ERROR_SCREENS_COPY[lang].tryingAgain }} />;
   if (connection === "loading" || connection === "reconnecting") return <BState kind="loading" line={statusLine} />;
-  if (connection === "offline") return <BState kind="offline" title={c.offlineTitle} line={c.offlineLine} />;
+  if (connection === "offline") return <BState kind="offline" art={offlineArt} title={c.offlineTitle} line={c.offlineLine} />;
   if (connection === "paused") return <BState kind="paused" title={c.pausedTitle} line={c.pausedLine} />;
   if (connection === "access_lost") return <BState kind="locked" title={c.endedTitle} line={c.endedLine} action={{ label: c.signIn, href: "/login" }} />;
   // QA A3-06 (Nov 21, 2026): signed in, but without access to these tasks. Not a sign-out, so no Sign in button.
@@ -185,6 +187,8 @@ export function InboxB({ ready, families, waiting = [], closed = [], total, exac
           (MG-005, OW-014): no "· waiting" suffix; what isn't open yet is one grey card at the bottom with no count pill. */}
           {filter === "all" || filter === "review" ? <>{waiting.map(group => <GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} w={w} />)}
             {closed.map(group => <GroupCard key={group.id} group={group} items={items} staffing={staffing} checked={checked} quiet w={w} />)}</> : null}</> : checkingClockIns ? <BCard label={c.clockIns}><BState kind="loading" line={checkingClockIns} silent /></BCard>
+          // Web catch-up, gap 3: the whole list confirmed empty is the iPhone's all-caught-up moment; a filter's empty keeps the notice.
+          : exact && filter === "all" ? <BCard label={c.title}><BState kind="empty" art={allCaughtUp} heading title={c.allSet} line={c.nothingLine} /></BCard>
           : exact ? <BCard label={c.title}><div className="b-notice"><BDoneMark still /><span className="b-notice__tx"><span className="b-notice__t">{c.allSet}</span><span className="b-notice__s">{c.nothingLine}</span></span></div></BCard>
           : <BCard label={c.title}><div className="b-notice"><BIcon tone="amber"><BGlyph meaning="unknown" /></BIcon><span className="b-notice__tx"><span className="b-notice__t">{t.nothingListed}</span><span className="b-notice__s">{t.nothingListedLine}</span></span></div></BCard>}
       {ready && uncheckedReviews ? <p className="b-note">{t.correctionsUnchecked(uncheckedReviews)}</p> : null}

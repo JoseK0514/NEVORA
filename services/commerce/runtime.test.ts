@@ -58,3 +58,13 @@ it("opens billing workers without giving them the receiver signing secret", asyn
  const result=createRuntime({...base,...staging,STRIPE_ACCOUNT_ID:'acct_fictional',STRIPE_WEBHOOK_SECRET:undefined},'worker');
  try{expect(result.billing?.options).toMatchObject({live:false});expect(result.billing?.options.webhookSecret).toBeUndefined();await expect(result.billing!.webhook('{}','fixture')).rejects.toThrow('webhook_not_configured');}finally{await result.pool.end();}
 });
+it("reads the Apple bundle and allows Production purchases only in production", () => {
+  expect(runtime().apple).toBeUndefined();
+  expect(runtime({ NEVORA_APPLE_BUNDLE_ID: "com.velani.nevora.employee", NEVORA_APPLE_ENVIRONMENTS: "Sandbox" }).apple)
+    .toEqual({ bundleId: "com.velani.nevora.employee", environments: ["Sandbox"] });
+  for (const env of [{ NEVORA_APPLE_ENVIRONMENTS: "Sandbox" }, { NEVORA_APPLE_BUNDLE_ID: "x", NEVORA_APPLE_ENVIRONMENTS: "Sandbox" },
+    { NEVORA_APPLE_BUNDLE_ID: "com.velani.nevora.employee" }, { NEVORA_APPLE_BUNDLE_ID: "com.velani.nevora.employee", NEVORA_APPLE_ENVIRONMENTS: "Production" },
+    { NEVORA_APPLE_BUNDLE_ID: "com.velani.nevora.employee", NEVORA_APPLE_ENVIRONMENTS: "Xcode" }])
+    if (env.NEVORA_APPLE_BUNDLE_ID) expect(() => runtime(env)).toThrow("apple_configuration_invalid");
+    else expect(runtime(env).apple).toBeUndefined();
+});

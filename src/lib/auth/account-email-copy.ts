@@ -50,3 +50,46 @@ export function contactEmailConfirmEmail(link:string,context?:AccountEmailContex
   `Pediste usar esta dirección como tu correo de contacto en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, tu correo de contacto sigue igual. Los correos para restablecer tu contraseña siguen llegando al correo con el que se creó tu cuenta.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
  ],['Confirm email','Confirmar correo'],context);
 }
+/** Owner sign-in email change (Jose, Dec 6, 2026, option A): sent to the NEW address after the Owner entered their
+ * current password. The sign-in and recovery email changes only when the link is opened. */
+export function ownerEmailConfirmEmail(link:string,context?:AccountEmailContext):AccountEmail{
+ const company=context?textValue(context.companyName,200):'NEVORA';
+ return build(link,['Confirm your new sign-in email for NEVORA','Confirma tu nuevo correo para iniciar sesión en NEVORA'],[
+  `You asked to sign in to your ${company} account with this address. Open the link and confirm to finish. Until you do, you keep signing in with your current email, and password reset emails still go there. This link works once.${deadline(context,'en')}\n\n${link}\n\nIf you didn't ask for this, ignore this email. Nothing changes.`,
+  `Pediste usar esta dirección para iniciar sesión en tu cuenta de ${company}. Abre el enlace y confirma para terminar. Hasta que lo hagas, sigues iniciando sesión con tu correo actual y los correos para restablecer tu contraseña siguen llegando ahí. Este enlace funciona una sola vez.${deadline(context,'es')}\n\n${link}\n\nSi no lo pediste, ignora este correo. No cambia nada.`,
+ ],['Confirm email','Confirmar correo'],context);
+}
+/** "a•••@example.com": enough for the old address's reader to recognise the new one without spelling it out. */
+export function maskedEmail(email:string):string{
+ const at=email.lastIndexOf('@');
+ if(at<1)return '•••';
+ return `${Array.from(email.slice(0,at))[0]}•••${email.slice(at)}`;
+}
+/** Owner sign-in email change: the notice to the OLD address once the new one is confirmed (Jose approved it with
+ * option A). The new address is masked. */
+export function signInEmailChangedEmail(origin:string,context:AccountEmailContext&{newEmail:string}):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200),masked=maskedEmail(textValue(context.newEmail,254));
+ return build(link,['Your NEVORA sign-in email changed','Cambió tu correo para iniciar sesión en NEVORA'],[
+  `The email you use to sign in to your ${company} account changed to ${masked}. Password reset emails now go there, not to this address.\n\nIf you did this, there's nothing else to do. If you didn't, contact NEVORA support right away.\n\n${link}`,
+  `El correo que usas para iniciar sesión en tu cuenta de ${company} cambió a ${masked}. Los correos para restablecer tu contraseña ahora llegan ahí, no a esta dirección.\n\nSi fuiste tú, no tienes que hacer nada más. Si no fuiste tú, comunícate de inmediato con la ayuda de NEVORA.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}
+/** Company closure (Jose, Dec 5, 2026; docs/native/company-closure-contract.md): one notice to each employee after
+ * their workplace closed its NEVORA account. Every session already ended; the link is NEVORA's support page. */
+export function workspaceClosedEmail(origin:string,context:AccountEmailContext&{supportEmail:string}):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200),mail=textValue(context.supportEmail,254);
+ return build(link,[`${company} closed its NEVORA account`,`${company} cerró su cuenta de NEVORA`],[
+  `${company} stopped using NEVORA, so you can't sign in to it anymore. Talk to ${company} about your schedule, hours and pay.\n\nYour records are kept for the periods the law requires, then deleted. To ask about your information, write to ${mail}.\n\n${link}`,
+  `${company} dejó de usar NEVORA, así que ya no puedes iniciar sesión. Habla con ${company} sobre tu horario, tus horas y tu pago.\n\nTus registros se guardan por el tiempo que exige la ley y luego se eliminan. Si tienes preguntas sobre tu información, escribe a ${mail}.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}
+/** Invite by QR code (Jose, Dec 7, 2026, "A, 15-minute QR"): a notice to the person's registered email once their
+ * account was set up from a QR code at their workplace, so a setup they didn't do is visible to them. No link
+ * besides NEVORA's support page. */
+export function qrActivationNoticeEmail(origin:string,context:AccountEmailContext):AccountEmail{
+ const link=safeLink(origin).origin+'/support',company=textValue(context.companyName,200);
+ return build(link,['Your NEVORA account was set up','Se configuró tu cuenta de NEVORA'],[
+  `Your ${company} account in NEVORA was set up from a QR code shown at your workplace, and a password was chosen for it.\n\nIf you did this, there's nothing else to do. If you didn't, tell ${company} and contact NEVORA support right away.\n\n${link}`,
+  `Tu cuenta de ${company} en NEVORA se configuró con un código QR que se mostró en tu trabajo, y se escogió una contraseña para ella.\n\nSi fuiste tú, no tienes que hacer nada más. Si no fuiste tú, avísale a ${company} y comunícate de inmediato con la ayuda de NEVORA.\n\n${link}`,
+ ],['NEVORA support','Ayuda de NEVORA'],context);
+}

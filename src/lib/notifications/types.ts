@@ -11,7 +11,7 @@ import type { WeekSettings } from '../data/week-settings';
 import type { AvailabilitySubmissionListItem } from '../data/availability-submissions';
 
 export type PushEnvironment = 'test' | 'production';
-export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT' | 'MISSED_CLOCK_IN';
+export type SourceKind = 'SCHEDULE' | 'TIME_OFF' | 'EXCHANGE' | 'CALLOUT' | 'AVAILABILITY' | 'MANAGER_SUMMARY' | 'SELF_TEST' | 'COMMUNICATION' | 'PAYROLL_PREPARATION' | 'PAYROLL_STATEMENT' | 'MISSED_CLOCK_IN' | 'STAFF_TASK' | 'OPEN_SHIFT_CLAIM';
 /** SELF_TEST id = internal subscription id, version = verified ownership generation. */
 export type SourceRef = { kind: SourceKind; id: string; version: string };
 /** Durable logical intent, independent of device delivery attempts. dueAt/expiresAt
@@ -36,6 +36,8 @@ export type ScheduleSourceSnapshot = SnapshotBase<'SCHEDULE'> & {
   employeePublications?: Readonly<Record<string, EmployeePublicationProjection>>;
 };
 export type SourceSnapshot =
+  | (SnapshotBase<'STAFF_TASK'> & {kind:'STAFF_TASK';employeeId:string;locationId:string;dueAt:string;reminderAt:string|null;expiresAt:string})
+  | (SnapshotBase<'OPEN_SHIFT_CLAIM'> & {kind:'OPEN_SHIFT_CLAIM';locationId:string;date:string;startsAt:string;employeeName:string})
   | (SnapshotBase<'COMMUNICATION'> & {kind:'COMMUNICATION';recipientIds:readonly string[];missingAcknowledgementRecipientIds?:readonly string[];expiresAt:string|null})
   | ScheduleSourceSnapshot
   | (SnapshotBase<'TIME_OFF'> & { kind: 'TIME_OFF'; record: TimeOffListItem })
@@ -54,7 +56,7 @@ export type SqlStatement = { text: string; values: readonly unknown[] };
 export type SqlExecutor = { mutationTransaction?(statements:readonly SqlStatement[],signal?:AbortSignal):Promise<unknown[][]>; readTransaction?(statements:readonly SqlStatement[],signal?:AbortSignal):Promise<unknown[][]>; query<T>(statement: SqlStatement, signal?: AbortSignal): Promise<T[]>; transaction(statements: readonly SqlStatement[], signal?: AbortSignal): Promise<unknown[][]> };
 export type SourceCheck = { deliverable: boolean; reason: string; effectiveVersion: string; expiresAt: string; destination?: string };
 export type ProviderResult = { kind: 'accepted' } | { kind: 'retry'; errorClass: string; retryAfterSeconds?: number } | { kind: 'invalid_subscription' } | { kind: 'failed'; errorClass: string };
-export type WorkerReport = { maintenance?:import('../data/shift-change-maintenance').MaintenanceReport; missedClockIn?: { stored: number; unavailable?: true }; claimed: number; accepted: number; retried: number; failed: number; expired: number; cancelled: number; noSubscription: number; disabled: boolean };
+export type WorkerReport = { checklists?:import('../staff-tasks/maintenance.server').ChecklistMaintenanceReport; maintenance?:import('../data/shift-change-maintenance').MaintenanceReport; missedClockIn?: { stored: number; unavailable?: true }; claimed: number; accepted: number; retried: number; failed: number; expired: number; cancelled: number; noSubscription: number; disabled: boolean };
 export type NotificationPolicy = {
   timeZone: string; quietStartHour: 21; quietEndHour: 7;
   availabilityLeadHours: 24; acknowledgementDelayHours: 24; managerCollectionMinutes: 5; urgentLeadHours: 12;

@@ -46,7 +46,10 @@ const breakIcon=(category:string):ClockerIconName=>category==='REST'?'rest':cate
  * Same name hash as faceTint, so a person keeps one colour on the kiosk. */
 const KIOSK_TINTS=FACE_TINTS.filter((_,index)=>index!==3&&index!==4);
 function kioskTint(name:string){let hash=0;for(const ch of name)hash=(hash*31+ch.charCodeAt(0))>>>0;return KIOSK_TINTS[hash%KIOSK_TINTS.length];}
-export function ClockerPunchPanel({locationKey,timeZone,onDone,resume,onContinuationChange,screenExpiresAt,screenMonotonicExpiresAt}:{screenMonotonicExpiresAt?:number;screenExpiresAt?:number;locationKey:string;timeZone:string;onDone:()=>void;resume?:ClockContinuation|null;onContinuationChange?:(draft:ClockContinuation|null)=>void}) {
+export function ClockerPunchPanel({locationKey,timeZone,onDone,resume,onContinuationChange,screenExpiresAt,screenMonotonicExpiresAt,onReadyFor}:{
+ /** Offline Clocker (Dec 8, 2026): the person's screen loaded, or a punch was recorded, so the gate can refresh the copy
+  * of their PIN this tablet keeps for an outage (its grant carries their latest clock state). Never called for a saved punch. */
+ onReadyFor?:(subject:string)=>void;screenMonotonicExpiresAt?:number;screenExpiresAt?:number;locationKey:string;timeZone:string;onDone:()=>void;resume?:ClockContinuation|null;onContinuationChange?:(draft:ClockContinuation|null)=>void}) {
  const t=useClockerCopy(),keep=useClockerKeepNames(),locale=useClockerIntlLocale(),{locale:language}=useClockerPresentation();
  const online=useClockerOnline();
  const [view,setView]=useState<ClockView|null>(null),[pending,setPending]=useState<PendingPunch|null>(null);
@@ -61,6 +64,8 @@ export function ClockerPunchPanel({locationKey,timeZone,onDone,resume,onContinua
  function recoveryJournal(){return journal.current??(journal.current=openClockerJournal());}
  const busy=useRef(false),alive=useRef(false),heading=useRef<HTMLHeadingElement>(null);
  const [now,setNow]=useState(()=>Date.now());
+ // The latest offline-copy callback, read by the state load without making it reload (the gate's callback is stable).
+ const readyFor=useRef(onReadyFor);useEffect(()=>{readyFor.current=onReadyFor;});
  // Other people's saved punches on this tablet: a count only, for the saved-punch help (NV-185).
  const [otherCount,setOtherCount]=useState(0);
  // Presentation only: when the person pressed the action on this tablet, for "Your clock in at 9:02 AM is not confirmed yet."
@@ -92,7 +97,7 @@ export function ClockerPunchPanel({locationKey,timeZone,onDone,resume,onContinua
     if(!current)return;
     try{const store=await recoveryJournal();saved=await store.read(locationKey,fresh.subject);const {references:refs,otherCount:others}=await store.references(locationKey,fresh.subject);if(!current)return;setReferences(refs);setOtherCount(others);}
     catch{if(!current)return;setMode('storage');setMessage(STORAGE_READ);return;}
-    setView(fresh);setPending(saved);setMode(saved?'recovery':resumeContinuation(resume,fresh));
+    setView(fresh);setPending(saved);setMode(saved?'recovery':resumeContinuation(resume,fresh));if(!saved)readyFor.current?.(fresh.subject);
    }catch(error){if(current){setPending(saved);failed(error,Boolean(saved));}}
   };
   // Cleanup owns the old connection; the next state load must open a fresh one.
@@ -125,7 +130,7 @@ export function ClockerPunchPanel({locationKey,timeZone,onDone,resume,onContinua
   let storageWarning:string|null=null;
   try{const store=await recoveryJournal();await store.resolveExact(locationKey,saved,'recorded');if(!alive.current)return;setPending(null);const kept=await store.references(locationKey,saved.subject);setReferences(kept.references);setOtherCount(kept.otherCount);}
   catch{storageWarning='Your time is recorded. This tablet could not clear its saved copy; ask a manager to check the tablet.';}
-  if(alive.current){setReceipt(result);setMessage(storageWarning);setMode('success');}
+  if(alive.current){setReceipt(result);setMessage(storageWarning);setMode('success');readyFor.current?.(saved.subject);}
  }
  async function send(saved:PendingPunch,current:ClockView){
   if(busy.current||saved.subject!==current.subject)return;

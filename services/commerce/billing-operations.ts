@@ -1,12 +1,12 @@
 import {createHmac} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import {CommerceStore,type Business} from './store';
-import {CommerceError} from './model';
+import {CommerceError,isSalePlan,type PlanKey} from './model';
 import {seal,unseal} from './security';
 
 export type BillingOperationContext={actor:string;assertCurrent(client?:PoolClient):Promise<void>;bindCustomer?(customerId:string):void};
 export type BillingAction='checkout'|'portal'|'plan-change';
-type Input={business:Business;operation:string;action:BillingAction;request:{lang:'en'|'es'|null;plan?:'small'|'team'};context:BillingOperationContext;scope?:string};
+type Input={business:Business;operation:string;action:BillingAction;request:{lang:'en'|'es'|null;plan?:PlanKey};context:BillingOperationContext;scope?:string};
 type Row={business_id:string;operation:string;action:BillingAction;actor_hash:string;request_hash:string;binding_hash:string;expires_at:Date;result_secret:string|null};
 type Stage={params_secret:string;issued_at:Date|null;result_secret:string|null};
 type Outcome<T>={state:'complete';value:T}|{state:'refused';code:string;status:number};
@@ -33,7 +33,7 @@ export class BillingOperation {
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(input.operation)||
    !['checkout','portal','plan-change'].includes(input.action)||!/^[a-f0-9]{64}$/.test(input.context.actor)||
    !(input.request.lang==='en'||input.request.lang==='es'||(input.action==='portal'&&input.request.lang===null))||Object.keys(input.request).some(k=>k!=='lang'&&k!=='plan')||
-   (input.action==='plan-change'?!['small','team'].includes(input.request.plan??''):input.request.plan!==undefined)||
+   (input.action==='plan-change'?!isSalePlan(input.request.plan):input.request.plan!==undefined)||
    (input.scope!==undefined&&!/^[a-f0-9]{64}$/.test(input.scope)))
    throw new CommerceError('invalid_billing_operation',400);
   this.operation=input.operation.toLowerCase();

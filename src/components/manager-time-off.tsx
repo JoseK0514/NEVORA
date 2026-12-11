@@ -39,9 +39,7 @@ import { CalendarMinusIcon } from "@phosphor-icons/react/dist/ssr/CalendarMinus"
 const tabs = [
   { id: "pending", status: "PENDING" },
   { id: "approved", status: "APPROVED" },
-  // Jose (Dec 5, 2026): Declined lists only requests a reviewer declined. An approval cancelled later is not a decline;
-  // it lives with the withdrawn requests under "Withdrawn and cancelled requests" (tab=closed).
-  { id: "declined", status: "DENIED" },
+  { id: "declined", status: "DECLINED" },
 ] as const;
 
 

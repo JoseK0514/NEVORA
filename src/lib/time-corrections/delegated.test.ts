@@ -25,3 +25,18 @@ it('preserves only a bounded shift context from the authorized correction snapsh
  expect(parseDelegatedTimeCorrections(snapshot,'E1',scope)).toMatchObject({shiftContext:context});
  for(const shiftContext of [{...context,locationId:'foreign'},{...context,blocked:'override'},{...context,requestId:'missing'},{...context,date:'not-a-date'}])expect(()=>parseDelegatedTimeCorrections({...snapshot,shiftContext},'E1',scope)).toThrow();
 });
+// Owner's own time changes (Codex contract, Dec 8, 2026): the Owner's fix to their own hours comes back approved and
+// marked as their own change; that receipt, for this exact request, is the outcome. Anyone else's approved receipt isn't.
+const approvedOwn={state:'approved',operationId:command.operationId,requestId:command.operationId,revision:2,adjustmentId:'33333333-3333-4333-8333-333333333333',ownChange:true};
+it('accepts the Owner’s own approved fix for the same request',async()=>{
+ rs.stubGlobal('fetch',rs.fn().mockResolvedValue(Response.json(approvedOwn)));
+ expect(await submitDelegatedTimeCorrection('OWNER',command,'OWNER',ready.authority,new AbortController().signal)).toEqual(approvedOwn);
+});
+it.each([
+ ['someone else’s hours','E1',approvedOwn],
+ ['no own-change mark','OWNER',{...approvedOwn,ownChange:undefined}],
+ ['another request','OWNER',{...approvedOwn,requestId:'22222222-2222-4222-8222-222222222222'}],
+])('keeps an approved receipt unconfirmed with %s',async(_,employeeId,body)=>{
+ rs.stubGlobal('fetch',rs.fn().mockResolvedValue(Response.json(body)));
+ expect(await submitDelegatedTimeCorrection(employeeId,command,'OWNER',ready.authority,new AbortController().signal)).toEqual({state:'outcome_unknown',operationId:command.operationId});
+});

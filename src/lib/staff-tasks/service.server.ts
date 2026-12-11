@@ -7,6 +7,9 @@ import type {SqlExecutor,SqlStatement} from '../notifications/types';
 import {neonNotificationExecutor} from '../data/notification-transactions';
 import {employeeReadLimits} from '../data/employee-profile.server';
 import {getWorkspace,workspaceReadGuard} from '../data/workspaces';
+import {heldShiftEditSql} from '../data/held-edits-sql';
+import {currentCalloutReleaseSql} from '../data/shift-change-release';
+import {businessDate} from '../business-time';
 import {assertManagementProof,managementSessionStatements} from '../data/management-session';
 import {assertOperationalAccess,operationalScopeStatements} from '../company-access/operational-scope.server';
 import {parseStaffTaskCommand,parseTaskQuery,parseTaskHistoryQuery,parseTaskContextQuery,planTaskOccurrences} from './model';
@@ -61,7 +64,7 @@ async function fence(proof:SessionMutationProof,a:Access,ex:SqlExecutor,taskIds:
 }
 function observation(row:unknown,start:number){const r=row as {observedAt:string;validForMs:number}|undefined;if(!r)throw Error('staff_task_denied');const validForMs=Math.max(0,Math.min(15000,r.validForMs)-Math.ceil(performance.now()-start));if(validForMs<=0)throw Error('staff_task_denied');return {observedAt:new Date(r.observedAt).toISOString(),validForMs};}
 const taskProjection=`i.id,i.template_id AS "templateId",i.business_date::text AS "businessDate",i.location_id AS "locationId",i.assignee_id AS "assigneeId",i.snapshot->>'title' AS title,i.snapshot->>'description' AS description,i.snapshot->'checklist' AS checklist,i.checked_item_ids AS "checkedItemIds",i.due_at::text AS "dueAt",i.revision,i.status,i.completed_by AS "completedBy",i.completed_at::text AS "completedAt",EXISTS(SELECT 1 FROM employees e JOIN locations home ON home.id=e.primary_location_id WHERE e.id=i.assignee_id AND e.active AND home.workspace_id=i.workspace_id) AS "assigneeActive",
- CASE WHEN i.status IN('OPEN','IN_PROGRESS') AND i.reminder_at<=clock_timestamp() AND EXISTS(SELECT 1 FROM employees e JOIN locations home ON home.id=e.primary_location_id WHERE e.id=i.assignee_id AND e.active AND home.workspace_id=i.workspace_id AND(e.primary_location_id=i.location_id OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=i.location_id))) THEN jsonb_build_object('id',i.id::text||':'||i.reminder_generation::text,'dueAt',i.reminder_at,'unread',NOT EXISTS(SELECT 1 FROM staff_task_reminder_acks ack WHERE ack.workspace_id=i.workspace_id AND ack.task_id=i.id AND ack.generation=i.reminder_generation AND ack.employee_id=i.assignee_id)) ELSE NULL END AS reminder`;
+ CASE WHEN i.status IN('OPEN','IN_PROGRESS') AND COALESCE(i.reminder_at,i.due_at)<=clock_timestamp() AND EXISTS(SELECT 1 FROM employees e JOIN locations home ON home.id=e.primary_location_id WHERE e.id=i.assignee_id AND e.active AND home.workspace_id=i.workspace_id AND(e.primary_location_id=i.location_id OR EXISTS(SELECT 1 FROM employee_location_eligibility el WHERE el.employee_id=e.id AND el.location_id=i.location_id))) THEN jsonb_build_object('id',i.id::text||':'||i.reminder_generation::text,'dueAt',COALESCE(i.reminder_at,i.due_at),'unread',NOT EXISTS(SELECT 1 FROM staff_task_reminder_acks ack WHERE ack.workspace_id=i.workspace_id AND ack.task_id=i.id AND ack.generation=i.reminder_generation AND ack.employee_id=i.assignee_id)) ELSE NULL END AS reminder`;
 const publicTask=(task:StaffTask):StaffTask=>({...task,dueAt:new Date(task.dueAt).toISOString(),completedAt:task.completedAt?new Date(task.completedAt).toISOString():null,reminder:task.reminder?{...task.reminder,dueAt:new Date(task.reminder.dueAt).toISOString()}:null});
 const templateProjection=`t.id,t.revision,t.draft,t.archived,t.next_date::text AS "nextDate"`;
 const visibility=`workspace_id=$1 AND location_id=ANY($2::text[]) AND($3::boolean OR assignee_id=$4)`;
@@ -83,11 +86,33 @@ export async function listStaffTasks(proof:SessionMutationProof,input:TaskQuery,
  const start=performance.now();ex=boundedExecutor(ex);try{const a=await access(proof,ex);if(query.view==='TEAM'&&!a.management)throw Error('staff_task_denied');if(query.locationId&&!a.locations.includes(query.locationId))throw Error('staff_task_denied');
  const prefix=[...locks(proof,a),...authority(proof,a)],p=params(proof,a,query.view==='TEAM');
  const rows=await ex.transaction([...prefix,
- sql(`SELECT ${taskProjection} FROM staff_task_instances i WHERE ${visibility} AND business_date BETWEEN $5::date AND $6::date AND($7::text IS NULL OR location_id=$7) AND($8::date IS NULL OR (business_date,id)>($8::date,$9::uuid)) ORDER BY business_date,id LIMIT ${PAGE_SIZE+1}`,[...p,query.fromDate,query.toDate,query.locationId,query.taskCursor?.businessDate??null,query.taskCursor?.id??null]),
+ sql(`SELECT ${taskProjection} FROM staff_task_instances i WHERE ${visibility} AND NOT i.superseded AND business_date BETWEEN $5::date AND $6::date AND($7::text IS NULL OR location_id=$7) AND($8::date IS NULL OR (business_date,id)>($8::date,$9::uuid)) ORDER BY business_date,id LIMIT ${PAGE_SIZE+1}`,[...p,query.fromDate,query.toDate,query.locationId,query.taskCursor?.businessDate??null,query.taskCursor?.id??null]),
  sql(`SELECT ${templateProjection} FROM staff_task_templates t WHERE ${visibility} AND($5::text IS NULL OR location_id=$5) AND($6::uuid IS NULL OR id>$6::uuid) ORDER BY id LIMIT ${PAGE_SIZE+1}`,[...p,query.locationId,query.templateCursor??null]),lifetime(proof),...authority(proof,a)]);
  const tasks=rows[prefix.length] as StaffTask[],templates=rows[prefix.length+1] as TaskTemplate[];
  await fence(proof,a,ex,tasks.map(t=>t.id),templates.map(t=>t.id));
  return {state:'ready',tasks:tasks.slice(0,PAGE_SIZE).map(publicTask),templates:templates.slice(0,PAGE_SIZE),hasMore:tasks.length>PAGE_SIZE||templates.length>PAGE_SIZE,nextTaskCursor:tasks.length>PAGE_SIZE?{businessDate:tasks[PAGE_SIZE-1].businessDate,id:tasks[PAGE_SIZE-1].id}:null,nextTemplateCursor:templates.length>PAGE_SIZE?templates[PAGE_SIZE-1].id:null,timeZone:a.workspace.timeZone,authority:staffTaskAuthority(proof),...observation(rows[prefix.length+2][0],start)};
+ }catch(error){return {state:denied(error)?'blocked':'unavailable',reason:'tasks_unavailable'};}
+}
+export async function listTodayStaffTasks(proof: SessionMutationProof, afterTaskId: string | null, executor: SqlExecutor = neonNotificationExecutor()): Promise<TaskListResult> {
+ const started=performance.now(),ex=boundedExecutor(executor);
+ if(afterTaskId!==null&&!uuid(afterTaskId))return {state:'invalid',reason:'invalid_query'};
+ try{
+  const a=await access(proof,ex);
+  if(a.management)throw Error('staff_task_denied');
+  const date=businessDate(new Date(),a.workspace.timeZone),prefix=[...locks(proof,a),...authority(proof,a)];
+  const rows=await ex.transaction([...prefix,sql(`SELECT ${taskProjection}
+   FROM staff_task_instances i WHERE ${visibility}
+   AND NOT i.superseded AND i.business_date=$5::date AND ($6::uuid IS NULL OR i.id>$6::uuid)
+   AND EXISTS(SELECT 1 FROM shifts sh JOIN schedules s ON s.id=sh.schedule_id
+    WHERE sh.employee_id=i.assignee_id AND sh.date=i.business_date
+    AND s.location_id=i.location_id AND s.status='PUBLISHED' AND NOT ${heldShiftEditSql()}
+    AND NOT EXISTS(SELECT 1 FROM shift_callouts c WHERE ${currentCalloutReleaseSql()}))
+   ORDER BY i.id LIMIT ${PAGE_SIZE+1}`,[...params(proof,a,false),date,afterTaskId]),lifetime(proof),...authority(proof,a)]);
+  const tasks=rows[prefix.length] as StaffTask[],hasMore=tasks.length>PAGE_SIZE;
+  await fence(proof,a,ex,tasks.map(task=>task.id));
+  return {state:'ready',tasks:tasks.slice(0,PAGE_SIZE).map(publicTask),templates:[],hasMore,
+   nextTaskCursor:hasMore?{businessDate:date,id:tasks[PAGE_SIZE-1].id}:null,nextTemplateCursor:null,
+   timeZone:a.workspace.timeZone,authority:staffTaskAuthority(proof),...observation(rows[prefix.length+1][0],started)};
  }catch(error){return {state:denied(error)?'blocked':'unavailable',reason:'tasks_unavailable'};}
 }
 export async function readStaffTask(proof:SessionMutationProof,taskId:string,ex:SqlExecutor=neonNotificationExecutor(),beforeCursor:TaskHistoryCursor|null=null):Promise<TaskDetailResult>{
@@ -120,10 +145,11 @@ export async function executeStaffTaskCommand(proof:SessionMutationProof,input:S
   if(locs.some(l=>!a!.locations.includes(l)))throw Error('staff_task_denied');
   const ids=[proof.employee.id,basis?.assigneeId,...('draft'in c?[c.draft.assigneeId]:[]),...('assigneeId'in c?[c.assigneeId]:[])].filter((v):v is string=>!!v);
   let plan:TaskOccurrencePlan|null=null;
-  if(c.kind==='SYNC_TEMPLATE'){
+  if(c.kind==='SYNC_TEMPLATE'||c.kind==='REVISE_TEMPLATE'){
    const [clock]=await ex.query<{today:string}>(sql('SELECT (clock_timestamp() AT TIME ZONE $1)::date::text AS today',[a.workspace.timeZone]));
    const horizon=Temporal.PlainDate.from(clock.today).add({days:30}).toString();
-   plan=basis!.nextDate?planTaskOccurrences(basis!.draft!,basis!.nextDate,horizon,a.workspace.timeZone):{occurrences:[],nextDate:null,more:false};
+   if(c.kind==='REVISE_TEMPLATE')plan=planTaskOccurrences(c.draft,Temporal.PlainDate.from(clock.today).add({days:1}).toString(),horizon,a.workspace.timeZone);
+   else plan=basis!.nextDate?planTaskOccurrences(basis!.draft!,basis!.nextDate,horizon,a.workspace.timeZone):{occurrences:[],nextDate:null,more:false};
   }
   const prefix:SqlStatement[]=[
    sql('SELECT id FROM workspaces WHERE singleton ORDER BY id FOR NO KEY UPDATE'),...workspaceReadGuard(a.workspace).slice(1),

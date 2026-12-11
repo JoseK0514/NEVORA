@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import type Stripe from "stripe";
 import type { PoolClient } from "pg";
-import { CommerceError, type PlanKey } from "./model";
+import { CommerceError, MAX_EMPLOYEES, PLANS, type PlanKey } from "./model";
 import type { CommerceStore, Business } from "./store";
 import type { BillingOwner } from "./owner-authority";
 import { billingPage, type CommerceLanguage } from "./language";
@@ -14,8 +14,8 @@ export type PlanChangePorts = {
   store: CommerceStore;
   stripe: Stripe;
   origin: string;
-  prices: Record<PlanKey, string>;
-  portalConfigurations?: Record<PlanKey, string>;
+  prices: Partial<Record<PlanKey, string>>;
+  portalConfigurations?: Partial<Record<PlanKey, string>>;
   live: boolean;
   now: () => number;
   headcount: (business: Business, client: PoolClient) => Promise<number>;
@@ -25,7 +25,7 @@ export type PreparedPlanChange={params:Stripe.BillingPortal.SessionCreateParams;
 
 function validPrice(price: Stripe.Price, plan: PlanKey, live: boolean) {
   return price.livemode === live && price.currency === "usd" &&
-    price.unit_amount === (plan === "small" ? 1900 : 2900) &&
+    price.unit_amount === PLANS[plan].amount &&
     price.recurring?.interval === "month" && price.recurring.interval_count === 1;
 }
 
@@ -69,10 +69,12 @@ export async function preparePlanChange(
       throw new CommerceError("payment_required", 409);
     const count = await ports.headcount(business, client);
     await ports.assertCurrent?.(client);
-    if (!Number.isSafeInteger(count) || count < 0 || count > 30)
+    if (!Number.isSafeInteger(count) || count < 0 || count > MAX_EMPLOYEES)
       throw new CommerceError("assisted_quote_required", 409);
-    if (plan === "small" && count > 15) throw new CommerceError("plan_employee_limit", 409);
-    const price = await stripe.prices.retrieve(ports.prices[plan]);
+    if (count > PLANS[plan].employees) throw new CommerceError("plan_employee_limit", 409);
+    const priceId = ports.prices[plan];
+    if (!priceId) throw new CommerceError("plan_changes_unavailable", 503);
+    const price = await stripe.prices.retrieve(priceId);
     if (!price.active || !validPrice(price, plan, ports.live) ||
         stripeObjectId(price.product) !== stripeObjectId(item.price.product))
       throw new CommerceError("invalid_billing_price", 503);
@@ -92,7 +94,8 @@ export async function preparePlanChange(
       .update(`plan-portal-return:${business.id}:${operation}`).digest("base64url");
     await store.handoff(business.id, proof, ports.now(), client, 3600000, owner);
     const returnUrl = `${ports.origin}${billingPage(lang, 'billing')}#handoff=${proof}`;
-    return {customerId:business.customerId,subscriptionId:subscription.id,plan,effective:plan==='team'?'after_payment':'period_end',params:{
+    return {customerId:business.customerId,subscriptionId:subscription.id,plan,// The portal applies a cheaper price at the period end (decreasing_item_amount) and a dearer one at once, invoiced.
+    effective:PLANS[plan].amount<PLANS[currentPlan].amount?'period_end':'after_payment',params:{
         customer: business.customerId, configuration: configurationId, locale: lang, return_url: returnUrl,
         flow_data: {
           type: "subscription_update_confirm",

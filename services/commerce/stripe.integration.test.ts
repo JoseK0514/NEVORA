@@ -636,7 +636,7 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   });
   it('rejects a malformed durable reconciliation position',async()=>{await pool.query("INSERT INTO commerce.rate_limits(key,count,expires_at) VALUES('reconcile-cursor:',1,clock_timestamp()+interval '1 day')");await expect(billing.reconcile({limit:1})).rejects.toThrow('invalid_reconcile_position');});
   it("restricts operational access when a downgrade is below actual active headcount", async () => {
-    provider.counts.set(id, 30);
+    provider.counts.set(id, 50);
     const { subscription } = await subscribed();
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
@@ -679,6 +679,17 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     expect((await pool.query('SELECT result_secret,resolved_at FROM commerce.billing_operations WHERE operation=$1',[operation])).rows).toEqual([{result_secret:null,resolved_at:null}]);
     expect(provider.requests.filter(r=>r.method==='POST')).toHaveLength(0);
   });
+  it('refuses web Checkout while an Apple subscription is live, and keeps it when an old web subscription ends',async()=>{
+    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='team',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
+    await expect(billing.checkout(await store.business(id),randomUUID())).rejects.toMatchObject({code:'billed_by_apple',status:409});
+    expect(provider.requests.filter(r=>r.method==='POST')).toHaveLength(0);
+  });
+  it('lets a lapsed web subscription change nothing for a company Apple now bills',async()=>{
+    const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
+    await pool.query("UPDATE commerce.businesses SET billing_source='apple',apple_original_transaction_id='2000000000000001',plan_key='team',paid_through=$2,subscription_status='active' WHERE id=$1",[id,new Date(now+20*86400000)]);
+    subscription.status='canceled';await billing.syncJob({subscriptionId:subscription.id});
+    expect(await store.business(id)).toMatchObject({billingSource:'apple',planKey:'team',subscriptionStatus:'active'});
+  });
   it('creates a target-only upgrade confirmation and reuses its exact provider operation',async()=>{
     enablePlanChanges();const {subscription}=await subscribed(),before=await store.business(id),operation=randomUUID();
     const first=await billing.planChange(before,operation,'team',null,'es');
@@ -697,8 +708,8 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     expect(form.get('flow_data[after_completion][redirect][return_url]')).toBe(returned.href);
     const after=await store.business(id);expect(after.planKey).toBe(before.planKey);expect(after.paidThrough).toBe(before.paidThrough);expect(after.trialEnd).toBe(before.trialEnd);
   });
-  it.each([0,15])('offers the Small renewal flow only when current headcount fits and preserves paid Team coverage: %s',async count=>{
-    enablePlanChanges();provider.counts.set(id,16);const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
+  it.each([0,30])('offers the Small renewal flow only when current headcount fits and preserves paid Team coverage: %s',async count=>{
+    enablePlanChanges();provider.counts.set(id,31);const {subscription}=await subscribed();provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
     await expect(billing.planChange(await store.business(id),randomUUID(),'small')).rejects.toMatchObject({code:'plan_employee_limit',status:409});
     provider.counts.set(id,count);expect(await billing.planChange(await store.business(id),randomUUID(),'small')).toMatchObject({plan:'small',effective:'period_end'});
     expect(provider.requests.find(r=>r.path==='/v1/billing_portal/sessions')!.form.get('configuration')).toBe('bpc_small');
@@ -706,17 +717,17 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
   });
   it('rechecks actual headcount after an accepted downgrade when the team grows before renewal', async () => {
     enablePlanChanges();
-    provider.counts.set(id, 16);
+    provider.counts.set(id, 31);
     const { subscription } = await subscribed();
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
-    provider.counts.set(id, 15);
+    provider.counts.set(id, 30);
     expect(await billing.planChange(await store.business(id), randomUUID(), 'small')).toMatchObject({ plan: 'small', effective: 'period_end' });
     expect((await store.business(id)).planKey).toBe('team');
 
     // The old commerce snapshot still fits; the workforce count changes after the offer.
-    await pool.query('UPDATE commerce.businesses SET employee_count=15 WHERE id=$1', [id]);
-    provider.counts.set(id, 16);
+    await pool.query('UPDATE commerce.businesses SET employee_count=30 WHERE id=$1', [id]);
+    provider.counts.set(id, 31);
     subscription.items.data[0].price = provider.prices.get('price_small')!;
     provider.markPaid(subscription.id);
     await billing.syncJob({ subscriptionId: subscription.id });
@@ -746,14 +757,14 @@ describe.skipIf(!enabled)("Stripe lifecycle with real catalog and SDK", () => {
     const policy=rs.fn(async()=>{});Object.assign(billing.options,{policy});
     subscription.items.data[0].price=provider.prices.get('price_team')!;
     await billing.syncJob({subscriptionId:subscription.id});
-    expect((await store.business(id)).planKey).toBe('small');expect(policy).toHaveBeenLastCalledWith(expect.anything(),15);
+    expect((await store.business(id)).planKey).toBe('small');expect(policy).toHaveBeenLastCalledWith(expect.anything(),30);
     expect((await store.business(id)).trialEnd).toBe(before.trialEnd);
     provider.markPaid(subscription.id);await billing.syncJob({subscriptionId:subscription.id});
-    expect((await store.business(id)).planKey).toBe('team');expect(policy).toHaveBeenLastCalledWith(expect.anything(),30);
+    expect((await store.business(id)).planKey).toBe('team');expect(policy).toHaveBeenLastCalledWith(expect.anything(),50);
     expect((await store.business(id)).trialEnd).toBe(before.trialEnd);
   });
   it('keeps legitimate initial Team trial assignment when there is no earlier plan',async()=>{
-    provider.counts.set(id,16);const {subscription}=await subscribed();
+    provider.counts.set(id,31);const {subscription}=await subscribed();
     const initial=await store.business(id);expect(initial.planKey).toBe('team');expect(initial.paidThrough).toBeNull();expect(subscription.status).toBe('trialing');expect(provider.payments.get(subscription.id)).toBeUndefined();
   });
   it('rejects changed confirmation parameters on the same operation rather than silently selecting a different language',async()=>{

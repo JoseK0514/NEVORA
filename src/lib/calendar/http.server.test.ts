@@ -42,3 +42,27 @@ it('HEAD checks the same reader and omits body for ready and refused feeds',asyn
 it('unsupported methods deny and successful GET is a replacement calendar',async()=>{
  const handler=createCalendarFeedHandler(async()=>({state:'ready',observedAt:'2026-10-08T12:00:00Z',events:[]}));expect((await handler(request('POST'),context)).status).toBe(405);const response=await handler(request(),context);expect(response.status).toBe(200);expect(response.headers.get('Content-Type')).toBe('text/calendar; charset=utf-8');expect(await response.text()).toContain('BEGIN:VCALENDAR');
 });
+
+it('challenges header-authenticated feeds and refuses credentials in the query',async()=>{
+ const token='nvc1_'+'a'.repeat(43);
+ const authorization='Basic '+Buffer.from('nevora:'+token).toString('base64');
+ const read=rs.fn(async (candidate:string):Promise<CalendarFeedRead>=>candidate===token
+  ?{state:'ready',observedAt:'2026-10-08T12:00:00Z',events:[]}
+  :{state:'unauthorized',reason:'revoked'});
+ const feed=createCalendarFeedHandler(read,true);
+ const url='https://fixture.invalid/api/calendar/schedule.ics';
+ const missing=await feed(new Request(url),context);
+ expect(missing.status).toBe(401);
+ expect(missing.headers.get('WWW-Authenticate')).toContain('Basic realm=');
+ expect(missing.headers.get('Cache-Control')).toBe('no-store, private');
+ expect((await feed(new Request(url+'?token='+token,{headers:{authorization}}),context)).status).toBe(404);
+ expect(read).not.toHaveBeenCalled();
+ const get=await feed(new Request(url,{headers:{authorization}}),context);
+ expect(get.status).toBe(200);
+ expect(await get.text()).toContain('BEGIN:VCALENDAR');
+ expect(read).toHaveBeenCalledWith(token);
+ const head=await feed(new Request(url,{method:'HEAD',headers:{authorization:'Bearer '+token}}),context);
+ expect(head.status).toBe(200);
+ expect(await head.text()).toBe('');
+ expect((await feed(new Request(url,{headers:{authorization:'Bearer '+'b'.repeat(48)}}),context)).status).toBe(401);
+});

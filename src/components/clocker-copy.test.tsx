@@ -25,7 +25,7 @@ it('carries the approved recorded and recording lines in English and Spanish',()
 // Every literal the kiosk passes to t() has its Spanish line, so a Spanish tablet never falls back to the generic sentence.
 it('has a Spanish line for every phrase the kiosk screens translate',async()=>{
  const {readFile}=await import('node:fs/promises');
- const files=['clocker-shell.tsx','clocker-setup.tsx','clocker-pin-gate.tsx','clocker-punch-panel.tsx','clocker-recovery.tsx','clocker-receipt.tsx','clocker-fallback.tsx','clocker-paused.tsx','clocker-photo/punch-photo-flow.tsx','clocker-photo/photo-notice.tsx'];
+ const files=['clocker-shell.tsx','clocker-setup.tsx','clocker-pin-gate.tsx','clocker-punch-panel.tsx','clocker-recovery.tsx','clocker-receipt.tsx','clocker-fallback.tsx','clocker-paused.tsx','clocker-photo/punch-photo-flow.tsx','clocker-photo/photo-notice.tsx','clocker-offline-panel.tsx'];
  const missing:string[]=[];
  for(const file of files){const source=await readFile(new URL('./'+file,import.meta.url),'utf8');for(const m of source.matchAll(/\bt\((['"])((?:(?!\1).)+)\1/g))if(!(m[2] in CLOCKER_COPY))missing.push(file+': '+m[2]);}
  expect(missing).toEqual([]);

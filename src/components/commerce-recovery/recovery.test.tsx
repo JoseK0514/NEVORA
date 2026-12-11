@@ -66,7 +66,7 @@ it('titles the tab by what the page returns',async()=>{
  expect((await generateMetadata()).title).toBe('Workplace billing');state.lang='es';expect((await generateMetadata()).title).toBe('Facturación del negocio');
  rs.stubEnv('NEVORA_COMMERCE_ENABLED','false');expect(await generateMetadata()).toEqual({title:'Página no encontrada',robots:{index:false,follow:false},referrer:'no-referrer'});
 });
-const paused={state:'restricted',reason:null,activeEmployees:4,employeeLimit:15} as const;
+const paused={state:'restricted',reason:null,activeEmployees:4,employeeLimit:30} as const;
 it('gives one sentence per reason access is paused, in both languages',()=>{
  expect(accessNotice('en',paused)).toBeNull();
  expect(accessNotice('en',{...paused,reason:'trial_ended'})).toEqual({text:'Your free trial ended. Choose a plan to keep using NEVORA.',tone:'red',contact:false});
@@ -78,12 +78,12 @@ it('gives one sentence per reason access is paused, in both languages',()=>{
  for(const reason of ['payment_required','setup_required','setup_pending'] as const)for(const lang of ['en','es'] as const)expect(accessNotice(lang,{...paused,reason})?.text).toMatch(/\.$/);
  expect(accessNotice('en',{...paused,reason:'setup_required'})?.contact).toBe(true);
 });
-it('explains the bare headcount: upgrade or deactivate up to 30 people, a quote with the support address above 30',()=>{
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:17})).toEqual({text:'Your team has 17 active people and your plan covers 15. Upgrade, or deactivate people you no longer need.',tone:'red',contact:false});
- expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:17})?.text).toBe('Tu equipo tiene 17 personas activas y tu plan cubre 15. Mejora tu plan o desactiva a las personas que ya no necesitas.');
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:30})?.contact).toBe(false);
- expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:31,employeeLimit:30})).toEqual({text:'Teams over 30 need a custom plan. Contact us for a quote.',tone:'red',contact:true});
- expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:31})?.text).toBe('Los equipos de más de 30 personas necesitan un plan a la medida. Contáctanos para una cotización.');
+it('explains the bare headcount: upgrade or deactivate up to 50 people, a quote with the support address above 50',()=>{
+ expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:31})).toEqual({text:'Your team has 31 active people and your plan covers 30. Upgrade, or deactivate people you no longer need.',tone:'red',contact:false});
+ expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:31})?.text).toBe('Tu equipo tiene 31 personas activas y tu plan cubre 30. Mejora tu plan o desactiva a las personas que ya no necesitas.');
+ expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:50})?.contact).toBe(false);
+ expect(accessNotice('en',{...paused,reason:'employee_limit_exceeded',activeEmployees:51,employeeLimit:50})).toEqual({text:'Teams over 50 need a custom plan. Contact us for a quote.',tone:'red',contact:true});
+ expect(accessNotice('es',{...paused,reason:'employee_limit_exceeded',activeEmployees:51})?.text).toBe('Los equipos de más de 50 personas necesitan un plan a la medida. Contáctanos para una cotización.');
  expect(contactLabel('en')).toBe('Email support@thevelani.com');expect(contactLabel('es')).toBe('Escribir a support@thevelani.com');
 });
 

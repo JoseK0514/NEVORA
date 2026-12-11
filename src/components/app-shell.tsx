@@ -2,7 +2,7 @@
 
 import {useEmployeeNavigationLayout} from './employee-mobile/navigation-layout';
 import {useEmployeeMobile} from './employee-mobile/use-mobile';
-import {NavigationLink as Link, OFFLINE_LINK_EVENT} from './navigation-link';
+import {NavigationLink as Link, OFFLINE_LINK_EVENT, opensAnotherPage} from './navigation-link';
 import {useLinkStatus} from 'next/link';
 import {EmployeeMessageProvider,EmployeeMessageReturn} from './employee-mobile/message-session';
 import {AppNavigationProvider,useIdentityReload} from './app-navigation';
@@ -191,6 +191,19 @@ function blockOfflineActions(event: Event) {
   }
 }
 
+/** Offline clicks (gap picks section 9, Dec 8, 2026): offline, any link that would open another page of NEVORA (the
+ * sidebar, the tab bar, breadcrumbs, rows, menus) stays on this page, and the shell's offline line asks the user to
+ * reconnect and open it again, instead of the browser's own offline page taking over the tab. It runs first (capture on
+ * the document), so the link's own handlers see the press as handled. A new tab (a modifier, another target) and a
+ * download are left to the browser. Needs no service worker, so it works without device alerts. */
+function holdOfflineLinks(event: MouseEvent) {
+  if (navigator.onLine || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  if (!link || !opensAnotherPage(link, window.location.href)) return;
+  event.preventDefault();
+  window.dispatchEvent(new CustomEvent(OFFLINE_LINK_EVENT));
+}
+
 /**
  * Client shell for server-projected identity/capabilities. Remount navigation
  * coordination when identity or role changes so pending attempts cannot leak
@@ -282,7 +295,7 @@ function AppShellView({
   const activeTool = teamTools.find(tool => tool.href === pathname || (toolView && tool.href === `/app?view=${toolView}`));
   // Release 1 ("don't overwhelm"): the team tools have no sidebar group; the entry that holds each one lights instead.
   const toolHolder = activeTool ? teamToolHolder(activeTool.href) : undefined;
-  const sidebarActive = toolHolder ?? sidebarActiveHref(user.role, (employee && pathname === "/app/exchange") || (user.role === "OWNER" && pathname === "/app/availability") ? location : pathname, sidebarItems, payrollCapabilities, context);
+  const sidebarActive = toolHolder ?? sidebarActiveHref(user.role, employee && pathname === "/app/exchange" ? location : pathname, sidebarItems, payrollCapabilities, context);
   const navGroups = employee ? employeeNavigationGroups(sidebarItems) : managementNavigationGroups(sidebarItems, [], user.role);
   // Top-bar location (D1): section, then page. The page links back when you are deeper in it.
   const activeGroup = navGroups.find(group => group.items.some(item => item.href === sidebarActive));
@@ -435,9 +448,14 @@ function AppShellView({
   const offlinePill = useExitValue(offlineLine !== null, offlineLine);
   useEffect(() => {
     if (online) return;
+    document.addEventListener("click", holdOfflineLinks, true);
     document.addEventListener("click", blockOfflineActions, true);
     document.addEventListener("submit", blockOfflineActions, true);
-    return () => { document.removeEventListener("click", blockOfflineActions, true); document.removeEventListener("submit", blockOfflineActions, true); };
+    return () => {
+      document.removeEventListener("click", holdOfflineLinks, true);
+      document.removeEventListener("click", blockOfflineActions, true);
+      document.removeEventListener("submit", blockOfflineActions, true);
+    };
   }, [online]);
 
   // Arrow keys move between rows of dense lists that opt in (D6).

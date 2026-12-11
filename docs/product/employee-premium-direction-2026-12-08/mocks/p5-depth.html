@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>P5 · Beyond the plain white canvas</title>
+<link rel="stylesheet" href="kit.css"><script src="icons.js"></script><script src="dial.js"></script>
+<style>
+.facts td { padding: 2px 0; font-size: 13.5px; color: var(--grey); }
+.facts .big td { color: var(--ink); font-weight: 700; font-size: 20px; padding-bottom: 6px; }
+.who { display: flex; justify-content: space-between; font-size: 14.5px; padding: 7px 0; }
+.who + .who { border-top: 1px solid var(--line); }
+.qa { display: flex; justify-content: space-between; margin-top: 12px; }
+.qa div { width: 70px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; text-align: center; }
+.qa i { width: 48px; height: 48px; border-radius: 24px; background: var(--teal50); display: grid; place-items: center; }
+/* B: the band follows the time of day (MeshGradient on iOS 18). Same teal family; only the light moves. */
+.sky-morning { background:
+  radial-gradient(85% 62% at 92% 4%, rgba(255,190,150,.72) 0%, rgba(255,140,110,.26) 40%, transparent 72%),
+  radial-gradient(60% 50% at 8% 100%, rgba(4,52,50,.85) 0%, transparent 70%),
+  linear-gradient(165deg, #138079 0%, #0B6E69 45%, #07524E 100%); }
+.sky-day { background: radial-gradient(70% 55% at 90% 0%, rgba(255,255,255,.18), transparent 65%), var(--band); }
+.sky-night { background:
+  radial-gradient(55% 45% at 85% 8%, rgba(127,224,214,.30) 0%, transparent 70%),
+  linear-gradient(165deg, #0A4A47 0%, #073B39 50%, #04292A 100%); }
+.swatch { width: 118px; height: 74px; border-radius: 14px; position: relative; overflow: hidden; color: #fff; font-size: 12px; font-weight: 600; padding: 8px 10px; }
+/* C: one feature card per screen, on deep teal */
+.feature { border-radius: 24px; padding: 18px; color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(90% 60% at 100% 0%, rgba(127,224,214,.20), transparent 60%), linear-gradient(170deg, #0A4744 0%, #073A38 55%, #052E2D 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(127,224,214,.16), 0 -2px 18px rgba(0,0,0,.18), 0 20px 40px rgba(5,46,45,.40); }
+.feature .meta, .feature .facts td { color: rgba(255,255,255,.86); }
+.feature .facts .big td { color: #fff; }
+.feature .who + .who { border-top-color: rgba(255,255,255,.14); }
+.feature .hair { background: rgba(255,255,255,.14); }
+.gbtn { flex: 1; height: 44px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; font-size: 14.5px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff; }
+/* A: the band's light carries down the canvas, and the dial's ring sits in the band as a watermark */
+.canvas-wash { position: absolute; inset: 0; background: linear-gradient(180deg, #DCEBE8 0%, #E8F1EF 38%, #F2F5F4 70%); }
+</style></head>
+<body>
+<div class="sheet-title">P5 · Beyond the plain white canvas</div>
+<div class="sheet-sub">Jose, Dec 8: “it is clean, but…”. Today every screen is teal band, then white cards on flat pale grey, so nothing on the
+page has depth or a focal point. Three ways to add atmosphere without losing the calm: each uses only Direction B colours (teal, the coral
+glow, ink) and keeps text contrast at AA. Same Home, same fictional data, in each.</div>
+<div class="row" id="frames"></div>
+<div class="row" style="margin-top:30px;gap:14px;align-items:center" id="sw"></div>
+<div class="note">B and C combine well (frame 5). A is the quietest and could sit under either. None of these adds an illustration to Home
+(approved rule) or glass to content (glass stays on chrome). Reduce Transparency and Increased Contrast: the band drops its glows to the flat
+teal ramp, the feature card becomes solid <code>#0A4744</code>. The dark mode session's adaptive tokens carry over: in dark mode the canvas is already
+deep, so B's night band and C's card are the natural dark styles. Effort: B is S (one MeshGradient in <code>HeroBackground</code>), C is S–M
+(one <code>FeatureCard</code> surface in <code>App/Design</code>), A is S.</div>
+<script>
+const st = `<div class="status"><span>6:45</span><span class="sys">${ico('position',16,'#fff')}</span></div><div class="island"></div>`;
+const tabs = `<div class="tabbar">${[['house','Home'],['calendar','Schedule'],['clock','Time'],['requests','Requests'],['more','More']]
+  .map(([i, n]) => `<div class="tab ${n === 'Home' ? 'on' : ''}">${ico(i + (n === 'Home' ? '.fill' : ''), 24, n === 'Home' ? '#0B6E69' : '#111517')}<span>${n}</span></div>`).join('')}</div><div class="home-ind"></div>`;
+const ring = (op) => `<svg width="300" height="300" viewBox="0 0 300 300" style="position:absolute;right:-70px;top:30px;z-index:1;opacity:${op}" aria-hidden="true">
+  <circle cx="150" cy="150" r="128" fill="none" stroke="#fff" stroke-width="22"/>
+  ${Array.from({length:24},(_,h)=>{const a=h/24*2*Math.PI-Math.PI/2,r1=100,r2=h%6?92:84;return `<line x1="${150+r1*Math.cos(a)}" y1="${150+r1*Math.sin(a)}" x2="${150+r2*Math.cos(a)}" y2="${150+r2*Math.sin(a)}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`}).join('')}</svg>`;
+function band(cls, extra = '') {
+  return `<div class="${cls}" style="padding:62px 18px 70px;color:#fff;position:relative;overflow:hidden">${extra}
+  <div style="display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2"><span class="wordmark">NEVORA</span>
+  <span style="display:flex;gap:10px"><span class="glassbtn">${ico('notifications',19,'#fff')}</span><span class="glassbtn">LO</span></span></div>
+  <div style="position:relative;z-index:2;margin-top:22px"><div class="eyebrow">Tuesday, Dec 8</div><div class="hero">Hi, Luis</div>
+  <div class="strip" style="margin-top:16px"><div><div class="k">Scheduled this week</div><div class="v">32 h</div></div><div><div class="k">Shifts left this week</div><div class="v">4</div></div></div></div></div>`;
+}
+function shiftBody(dark) {
+  const d = dark ? dial({size:124,start:9,end:15,now:6.75,width:11,ticks:true,track:'rgba(255,255,255,.14)',arcColor:'#7FE0D6',tickColor:'rgba(255,255,255,.35)',nowRing:'#0A4A47',
+      label:'<div><div style="font-size:11.5px;font-weight:600;color:rgba(255,255,255,.8)">Starts in</div><div style="font-size:20px;font-weight:700;letter-spacing:-.02em;color:#fff">2 h 15 min</div></div>'})
+    : dial({size:124,start:9,end:15,now:6.75,width:11,ticks:true,label:'<div><div style="font-size:11.5px;font-weight:600;color:#6A7176">Starts in</div><div style="font-size:20px;font-weight:700;letter-spacing:-.02em;color:#0B6E69">2 h 15 min</div></div>'});
+  return `<div class="ch">Next shift<span class="t" style="${dark ? 'color:#9FE7DF' : ''}">Today</span></div>
+  <div style="display:flex;gap:18px;align-items:center;margin-top:12px">${d}
+  <table class="facts"><tr><td>Starts</td></tr><tr class="big"><td>9:00 AM</td></tr><tr><td>Ends</td></tr><tr class="big"><td>3:00 PM</td></tr></table></div>
+  <div class="meta" style="margin-top:10px">6 h · Barista · Calle Loíza</div><div class="hair" style="margin:12px 0 6px"></div>
+  <div class="who"><span>Sofía M.</span><span class="meta">8:00 AM – 2:00 PM</span></div><div class="who"><span>Javier C.</span><span class="meta">11:00 AM – 5:00 PM</span></div>`;
+}
+const lightCard = `<div class="card" style="margin:0 14px">${shiftBody(false)}<div class="hair"></div><div style="display:flex;gap:10px"><div class="btn secondary" style="flex:1;height:44px">Add to Calendar</div><div class="btn secondary" style="flex:1;height:44px">View schedule</div></div></div>`;
+const darkCard = `<div class="feature" style="margin:0 14px">${shiftBody(true)}<div class="hair"></div><div style="display:flex;gap:10px"><div class="gbtn">Add to Calendar</div><div class="gbtn">View schedule</div></div></div>`;
+const rest = `<div class="card" style="margin:12px 14px 0"><div class="ch">Quick actions</div><div class="qa">
+  ${[['timeOff','Time off'],['cantWork','Can’t work'],['swap','Swap shift'],['fixTime','Change my hours']].map(([i,n]) => `<div><i>${ico(i,22,'#0B6E69')}</i>${n}</div>`).join('')}</div></div>`;
+function phone(bandHtml, card, canvas = '') {
+  return `<div class="phone">${canvas}${st}<div style="position:relative">${bandHtml}</div><div style="position:relative;margin-top:-52px;z-index:3">${card}${rest}</div>${tabs}</div>`;
+}
+const frames = [
+  ['<b>Now:</b> teal band, white cards on flat grey. Clean, but nothing pulls the eye and the page has no depth.', phone(band('band'), lightCard)],
+  ['<b>A · Atmosphere:</b> the band’s light carries down the canvas, and the dial’s ring sits in the band as a quiet watermark.', phone(band('band', ring(.07)), lightCard, '<div class="canvas-wash"></div>')],
+  ['<b>B · The band follows the day:</b> morning shown. A warm glow at dawn, plain teal by day, deep teal with a cool glow at night.', phone(band('sky-morning'), lightCard)],
+  ['<b>C · One feature card:</b> the next shift sits on deep teal with a glowing dial. One focal point per screen; the rest stays white.', phone(band('band'), darkCard)],
+  ['<b>B + C (recommended):</b> morning band and the feature card together. Depth from colour and light, not decoration.', phone(band('sky-morning'), darkCard, '<div class="canvas-wash"></div>')],
+];
+document.getElementById('frames').innerHTML = frames.map(([c, p]) => `<div class="col">${p}<div class="cap">${c}</div></div>`).join('');
+document.getElementById('sw').innerHTML = `<div class="cap" style="text-align:left;max-width:180px"><b>B’s three lights</b>, chosen by the phone’s clock at the work location:</div>` +
+  [['sky-morning','Morning · 5 to 11 AM'],['sky-day','Day · 11 AM to 5 PM'],['sky-night','Evening and night']].map(([c,n]) => `<div class="swatch ${c}">${n}</div>`).join('');
+</script>
+</body></html>

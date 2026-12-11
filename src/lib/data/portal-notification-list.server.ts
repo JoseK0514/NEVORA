@@ -17,7 +17,7 @@ import {faceAlertCandidatesSql,faceAlertId,faceAlertScope,faceAlertWorkspace} fr
 import {FACE_ALERT_EVENT,FACE_ALERT_TITLE} from '../clocker/face-verification/contracts';
 
 const LIMIT=25,MAX_BYTES=1_000_000;
-const labels:Record<SourceKind,string>={SCHEDULE:'Schedule update',TIME_OFF:'Time-off update',EXCHANGE:'Shift request update',CALLOUT:'Can’t-work update',AVAILABILITY:'Availability update',MANAGER_SUMMARY:'Operations need review',SELF_TEST:'Device notification test',COMMUNICATION:'Team update',PAYROLL_PREPARATION:'Payroll preparation update',PAYROLL_STATEMENT:'Pay statement update',MISSED_CLOCK_IN:'Someone hasn’t clocked in'};
+const labels:Record<SourceKind,string>={STAFF_TASK:'Checklist reminder',SCHEDULE:'Schedule update',TIME_OFF:'Time-off update',EXCHANGE:'Shift request update',CALLOUT:'Can’t-work update',AVAILABILITY:'Availability update',MANAGER_SUMMARY:'Operations need review',SELF_TEST:'Device notification test',COMMUNICATION:'Team update',PAYROLL_PREPARATION:'Payroll preparation update',PAYROLL_STATEMENT:'Pay statement update',MISSED_CLOCK_IN:'Someone hasn’t clocked in',OPEN_SHIFT_CLAIM:'Open shift claimed'};
 const candidatesSql=(actor='$1',environment='$2',includeFace=false)=>{
  const ordinary=`SELECT id,created_at::text AS at,read_at::text AS read${includeFace?',false AS face,NULL::text AS "expiresAt"':''}
    FROM notifications n WHERE employee_id=${actor} AND environment=${environment} AND ${notificationVisibleCandidateSql()} AND ${notificationOperationalAllowedSql()}`;
@@ -137,11 +137,33 @@ export async function readPortalNotificationList(proof:SessionMutationProof,envi
  * observation before/after the actual UPDATE. The only normalized intent field
  * is read_at, the timestamp this command itself changes. */
 export async function markManagementNotificationRead(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<boolean>{
- if(!['OWNER','MANAGER'].includes(proof.employee.role)||!/^[a-f0-9]{64}$/.test(proof.sessionTokenHash)||!id||id.length>100||(environment!=='test'&&environment!=='production'))return false;
+ if(!['OWNER','MANAGER'].includes(proof.employee.role))return false;
+ return (await openNotification(proof,id,environment,executor))!==null;
+}
+
+/** Look up the same authorized destination as openNotification without recording a read. */
+export async function previewNotificationDestination(proof:SessionMutationProof,id:string,environment:unknown):Promise<string|null>{
+ return (await notificationDestination(proof,id,environment,neonNotificationExecutor(),false))?.destination??null;
+}
+
+/** Opens the person's own item. Owners and Managers: also marks it read. Employees: no write. */
+export async function openNotification(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<string|null>{
+ return (await notificationDestination(proof,id,environment,executor,true))?.destination??null;
+}
+
+/** The mobile client uses the authorized source to record read receipts for decision alerts. */
+export function openEmployeeNotification(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor=neonNotificationExecutor()){
+ if(proof.employee.role!=='EMPLOYEE')return Promise.resolve(null);
+ return notificationDestination(proof,id,environment,executor,false);
+}
+
+async function notificationDestination(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor,markRead:boolean){
+ const management=['OWNER','MANAGER'].includes(proof.employee.role);
+ if(!(management||proof.employee.role==='EMPLOYEE')||!/^[a-f0-9]{64}$/.test(proof.sessionTokenHash)||!id||id.length>100||(environment!=='test'&&environment!=='production'))return null;
  const signal=AbortSignal.timeout(8000),bounded=boundedExecutor(executor,signal),workspace=await getWorkspace(bounded),guards=employeeViewGuards(proof,workspace,false);
  try{
   await bounded.transaction(guards);
-  const manifest=notificationReadManifest(true),cache=new Map<string,Record<string,unknown>[]>();let bytes=0;
+  const manifest=notificationReadManifest(management),cache=new Map<string,Record<string,unknown>[]>();let bytes=0;
   const collecting:SqlExecutor={transaction:async()=>{throw Error('Unexpected notification read transaction');},query:async<T>(statement:SqlStatement)=>{
    signal.throwIfAborted();const entry=manifest.identify(statement);
    if(!cache.has(entry.key)){
@@ -151,10 +173,11 @@ export async function markManagementNotificationRead(proof:SessionMutationProof,
    return structuredClone(cache.get(entry.key)!) as T[];
   }};
   const state=sqlNotificationStateRepository(collecting,workspace),intent=await state.findIntent(id),now=new Date();
-  if(!intent||intent.employeeId!==proof.employee.id||intent.environment!==environment||Date.parse(intent.dueAt)>now.getTime()||Date.parse(intent.expiresAt)<=now.getTime())return false;
+  if(!intent||intent.employeeId!==proof.employee.id||intent.environment!==environment||Date.parse(intent.dueAt)>now.getTime()||Date.parse(intent.expiresAt)<=now.getTime())return null;
   const check=await state.check(intent,proof.employee.id,now,'open');
   if(check.reason==='workspace_unavailable'||check.reason==='payroll_source_unavailable')throw Error('Notification source unavailable');
-  if(!check.deliverable||check.effectiveVersion!==intent.effectiveVersion||!safeReturnTo(check.destination)||Date.parse(check.expiresAt)<=now.getTime())return false;
+  const destination=safeReturnTo(check.destination);
+  if(!check.deliverable||check.effectiveVersion!==intent.effectiveVersion||!destination||Date.parse(check.expiresAt)<=now.getTime())return null;
   const entries=[...manifest.entries.values()],values:unknown[]=[];
   const normalized=entries.map(entry=>(cache.get(entry.key)??[]).map(row=>{
    const copy={...row};if(entry.template.clockField)delete copy[entry.template.clockField];if(entry.template.name==='intent')delete copy.read_at;return copy;
@@ -167,13 +190,17 @@ export async function markManagementNotificationRead(proof:SessionMutationProof,
   values.push(JSON.stringify(normalized));const expected=`$${values.length}`;values.push(check.expiresAt);const until=`$${values.length}`;
   const current:SqlStatement={text:`SELECT(CASE WHEN jsonb_build_array(${reads.join(',')})=${expected}::jsonb AND clock_timestamp()<${until}::timestamptz THEN '1' ELSE 'notification_read_conflict' END)::integer`,values};
   const update:SqlStatement={text:`UPDATE notifications SET read_at=COALESCE(read_at,clock_timestamp()) WHERE id=$1 AND employee_id=$2 AND environment=$3 AND cancelled_at IS NULL AND expires_at>clock_timestamp() AND due_at<=clock_timestamp() AND ${notificationOperationalAllowedSql('notifications')} RETURNING id`,values:[id,proof.employee.id,environment]};
+  // An Employee's read state lives on the screen behind the item (a receipt for the exact version they saw), so
+  // opening only checks access and leads there, as the web's open link does.
+  const opened={destination,source:intent.source};
+  if(!management||!markRead){await bounded.transaction([...guards,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);return opened;}
   const prefix=[...guards,current],result=await bounded.transaction([...prefix,update,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);
-  if(result[prefix.length]?.length!==1)return false;
+  if(result[prefix.length]?.length!==1)return null;
   // Post-await loss suppresses acknowledgement without rewriting known history.
   await bounded.transaction([...guards,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);
-  return true;
+  return opened;
  }catch(error){
-  if(isManagementAuthorizationError(error)||isNotificationOperationalAuthorizationError(error)||error&&typeof error==='object'&&'code'in error&&error.code==='22P02'&&'message'in error&&error.message==='invalid input syntax for type integer: "notification_read_conflict"')return false;
+  if(isManagementAuthorizationError(error)||isNotificationOperationalAuthorizationError(error)||error&&typeof error==='object'&&'code'in error&&error.code==='22P02'&&'message'in error&&error.message==='invalid input syntax for type integer: "notification_read_conflict"')return null;
   throw error;
  }
 }

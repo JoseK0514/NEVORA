@@ -15,7 +15,8 @@ export type NativeRegistrationConfig = Readonly<{
  * Owned loopback execution requires its separate reviewed test context. */
 export function readNativeRegistrationConfig(env: Record<string, string | undefined>): NativeRegistrationConfig | null {
   try {
-    if (firstReleaseEnabled() || env.NATIVE_PUSH_REGISTRATION_ENABLED !== 'true') return null;
+    if (env.NATIVE_PUSH_REGISTRATION_ENABLED !== 'true' ||
+        (firstReleaseEnabled() && env.NATIVE_PUSH_FIRST_RELEASE_ENABLED !== 'true')) return null;
     const environment = env.NATIVE_PUSH_ENVIRONMENT;
     if (environment !== 'test' && environment !== 'production') return null;
     if (environment === 'production' && (process.env.NODE_ENV !== 'production' || env.NODE_ENV !== 'production'

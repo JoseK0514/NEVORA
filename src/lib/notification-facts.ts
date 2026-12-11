@@ -12,6 +12,7 @@ type Facts=Pick<EmployeeNotificationItem,'label'|'eventType'|'outcome'|'names'|'
  * otherwise from its exact current or legacy label, as before. */
 export function notificationKindFor(item:Pick<Facts,'label'|'eventType'>):NotificationKind|null{
  const event=item.eventType??'';
+ if(['CHECKLIST_DUE','CHECKLIST_LATE'].includes(event))return 'STAFF_TASK';
  if(/^SCHEDULE_/.test(event))return 'SCHEDULE';
  if(/^TIME_OFF_/.test(event))return 'TIME_OFF';
  if(/^CALLOUT_/.test(event))return 'CALLOUT';

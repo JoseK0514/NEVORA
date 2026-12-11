@@ -17,7 +17,7 @@ export type TodayShift = {
 export type TodayCounts = { scheduled: number; clockedIn: number; late: number; notClockedIn: number };
 export type SetupProgress={teamSize:number;publishedSchedule:boolean;registeredClocks:number;peopleWithPins:number;paySchedule:boolean};
 export type Today =
-  | { state: "ready"; observedAt: string; validForMs: number; timeZone: string; today: string; clockerRegistered?:boolean;setupProgress?:SetupProgress; counts: TodayCounts; shifts: TodayShift[]; missed: TodayShift[] }
+  | { state: "ready"; observedAt: string; validForMs: number; timeZone: string; today: string; clockerRegistered?:boolean;pendingOpenShiftClaims?:number;setupProgress?:SetupProgress; counts: TodayCounts; shifts: TodayShift[]; missed: TodayShift[] }
   | { state: "unavailable"; reason: "access_denied" | "read_failed" | "schema_missing" };
 
 export type RawShift = { id: string; employeeId: string; employeeName: string; locationId: string; locationName: string; positionName: string | null; positionId?: string | null; date: string; startAt: string; endAt: string };
@@ -146,7 +146,8 @@ export function projectToday(source: unknown): Today {
   const setup=source.setupProgress;
   if(setup!==undefined&&(!object(setup)||!count(setup.teamSize)||!count(setup.registeredClocks)||!count(setup.peopleWithPins)||typeof setup.publishedSchedule!=='boolean'||typeof setup.paySchedule!=='boolean'))return fail();
   if(source.clockerRegistered!==undefined&&typeof source.clockerRegistered!=='boolean')return fail();
-  return { ...(setup?{setupProgress:setup as SetupProgress}:{}),...(source.clockerRegistered===undefined?{}:{clockerRegistered:source.clockerRegistered as boolean}),state: "ready", observedAt: new Date(now).toISOString(), validForMs, timeZone: source.timeZone, today: source.today, counts, shifts, missed };
+  if(source.pendingOpenShiftClaims!==undefined&&!count(source.pendingOpenShiftClaims))return fail();
+  return { ...(source.pendingOpenShiftClaims===undefined?{}:{pendingOpenShiftClaims:source.pendingOpenShiftClaims as number}),...(setup?{setupProgress:setup as SetupProgress}:{}),...(source.clockerRegistered===undefined?{}:{clockerRegistered:source.clockerRegistered as boolean}),state: "ready", observedAt: new Date(now).toISOString(), validForMs, timeZone: source.timeZone, today: source.today, counts, shifts, missed };
 }
 
 export const STATUS_TEXT: Record<TodayShiftStatus, string> = {
@@ -174,5 +175,6 @@ export function parseToday(value: unknown): Today {
   const setup=value.setupProgress;
   if(setup!==undefined&&(!object(setup)||!count(setup.teamSize)||!count(setup.registeredClocks)||!count(setup.peopleWithPins)||typeof setup.publishedSchedule!=='boolean'||typeof setup.paySchedule!=='boolean'))return fail();
   if(value.clockerRegistered!==undefined&&typeof value.clockerRegistered!=='boolean')return fail();
+  if(value.pendingOpenShiftClaims!==undefined&&!count(value.pendingOpenShiftClaims))return fail();
   return value as Today;
 }

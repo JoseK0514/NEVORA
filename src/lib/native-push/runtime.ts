@@ -17,7 +17,7 @@ import {runNativeWorker, type NativeWorkerDeps} from './worker';
 
 /** Factory starts no IO. Tests supply their disposable SQL executor and fake
  * transport; real providers require independent explicit registration/delivery
- * configuration and a manual CLI invocation. No schedule is installed here. */
+ * configuration. Scheduling and request admission are handled outside this factory. */
 export function createNativeWorkerDeps({notification, registration, providers, executor = neonNotificationExecutor(), transport, clock = () => new Date()}: {
   notification: NotificationConfig; registration: NativeRegistrationConfig; providers: NativeProviderConfig;
   executor?: SqlExecutor; transport?: NativeTransport; clock?(): Date;

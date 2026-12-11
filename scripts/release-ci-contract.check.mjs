@@ -297,7 +297,7 @@ test('runtime installers prefer the existing official mirror before every apt de
 test('feature candidates run through PRs without a duplicate branch-push execution',()=>{
  assert.deepEqual(workflow.on.push.branches,['development','main','claude-codex-collab-nevora','nevora-release-ready']);
  assert.deepEqual(workflow.on.push.tags,['candidate/backend-completion/**']);
- for(const target of ['development','main','nevora-first-release','codex/verify-preview-33'])assert(workflow.on.pull_request.branches.includes(target));
+ for(const target of ['development','main','codex/verify-preview-33'])assert(workflow.on.pull_request.branches.includes(target));
  assert.equal(workflow.concurrency['cancel-in-progress'],"${{ github.event_name == 'pull_request' }}");
 });
 test('all triggered candidate branches receive mandatory SQL and browser gates',()=>{

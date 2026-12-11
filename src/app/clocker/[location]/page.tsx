@@ -1,7 +1,7 @@
 import {readFeatureFlags} from '../../../lib/feature-flags';
 import type {Metadata} from 'next';
 import {clockerLaunchMetadata} from '@/lib/clocker/installation';
-import { readPinKey } from '@/lib/clocker/pin-crypto.server';
+import { ClockerPinConfigurationError, readPinKey } from '@/lib/clocker/pin-crypto.server';
 import { notFound } from "next/navigation";
 import { ClockerSetup } from "@/components/clocker-setup";
 import { cookies } from "next/headers";
@@ -27,11 +27,17 @@ export default async function ClockerPage({
 }) {
   const { location: key } = await params;
   const location = await findActiveLocationByClockerKey(key);
-  if (!location) notFound();
+  if (!location) notFound(); // Uses this route’s localized not-found.tsx and preserves the HTTP 404.
+  // A failed workspace read goes to the kiosk’s retry screen in this route’s error.tsx.
   const workspace = await getWorkspace();
 
   let pinEnabled = false;
-  try { readPinKey(); pinEnabled = true; } catch { /* PIN setup stays unavailable until configured. */ }
+  try {
+    readPinKey();
+    pinEnabled = true;
+  } catch (error) {
+    if (!(error instanceof ClockerPinConfigurationError)) throw error;
+  }
   const brand = await currentBrand();
   // Direction B is the only Clocker presentation (Nov 8, 2026); the UI v2 flag is no longer read. Punch availability is
   // read through the central feature flags (development, Nov 15).
@@ -40,7 +46,19 @@ export default async function ClockerPage({
   // The sign-in layout hint ('picker' | 'id', a path-scoped cookie the kiosk writes): presentation only, so the first
   // paint of a tablet already in use has the sign-in card's shape. Outside a request there is none.
   const layoutHint = await readLayoutHint();
-  return <ClockerSetup layoutHint={layoutHint} initialLocale={await readAuthLang()} workspaceName={workspace.name} brand={{ style: clockerBrandStyle(brand.tokens), logoUrl: brand.logoUrl }} punchEnabled={readFeatureFlags(process.env).clockerPunch} pinEnabled={pinEnabled} locationKey={key} locationLabel={location.name} timeZone={workspace.timeZone} />;
+  const flags = readFeatureFlags(process.env);
+  return <ClockerSetup
+    layoutHint={layoutHint}
+    initialLocale={await readAuthLang()}
+    workspaceName={workspace.name}
+    brand={{ style: clockerBrandStyle(brand.tokens), logoUrl: brand.logoUrl }}
+    punchEnabled={flags.clockerPunch}
+    offlineEnabled={flags.clockerOffline}
+    pinEnabled={pinEnabled}
+    locationKey={key}
+    locationLabel={location.name}
+    timeZone={workspace.timeZone}
+  />;
 }
 
 async function readLayoutHint() {

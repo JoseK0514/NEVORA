@@ -1,0 +1,566 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
+    "%@ on break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ en descanso"
+          }
+        }
+      }
+    },
+    "%@ · since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · desde %@"
+          }
+        }
+      }
+    },
+    "%@ – %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ – %@"
+          }
+        }
+      }
+    },
+    "%@, of %lld scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, de %lld en el horario"
+          }
+        }
+      }
+    },
+    "%lld not clocked in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld no han ponchado entrada"
+          }
+        }
+      }
+    },
+    "%lld on break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en descanso"
+          }
+        }
+      }
+    },
+    "%lld people are clocked in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld personas están en turno"
+          }
+        }
+      }
+    },
+    "%lld requests waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld solicitudes pendientes"
+          }
+        }
+      }
+    },
+    "%lld shift changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cambios de turno"
+          }
+        }
+      }
+    },
+    "%lld time fixes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld correcciones de tiempo"
+          }
+        }
+      }
+    },
+    "%lld time-off requests": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld solicitudes de días libres"
+          }
+        }
+      }
+    },
+    "+%lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld más"
+          }
+        }
+      }
+    },
+    "1 not clocked in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 no ha ponchado entrada"
+          }
+        }
+      }
+    },
+    "1 person is clocked in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 persona está en turno"
+          }
+        }
+      }
+    },
+    "1 request waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 solicitud pendiente"
+          }
+        }
+      }
+    },
+    "1 shift change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 cambio de turno"
+          }
+        }
+      }
+    },
+    "1 time fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 corrección de tiempo"
+          }
+        }
+      }
+    },
+    "1 time-off request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 solicitud de días libres"
+          }
+        }
+      }
+    },
+    "Clocked out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponchaste salida"
+          }
+        }
+      }
+    },
+    "Clocked out at %@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponchaste salida a las %@ en %@"
+          }
+        }
+      }
+    },
+    "Couldn’t check every request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos verificar todas las solicitudes"
+          }
+        }
+      }
+    },
+    "For Owners": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para dueños"
+          }
+        }
+      }
+    },
+    "For employees": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para empleados"
+          }
+        }
+      }
+    },
+    "Left, until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltan, hasta %@"
+          }
+        }
+      }
+    },
+    "Needs you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te necesita"
+          }
+        }
+      }
+    },
+    "Next shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno"
+          }
+        }
+      }
+    },
+    "Next shift %@, %@ to %@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno %@, de %@ a %@ en %@"
+          }
+        }
+      }
+    },
+    "Next shift · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximo turno · %@"
+          }
+        }
+      }
+    },
+    "No shifts scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes turnos programados"
+          }
+        }
+      }
+    },
+    "Nothing else scheduled": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada más en el horario"
+          }
+        }
+      }
+    },
+    "Nothing waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada pendiente"
+          }
+        }
+      }
+    },
+    "On break": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En descanso"
+          }
+        }
+      }
+    },
+    "On break at %@. On shift since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En descanso en %@. En turno desde %@"
+          }
+        }
+      }
+    },
+    "On break · since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En descanso · desde %@"
+          }
+        }
+      }
+    },
+    "On now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno ahora"
+          }
+        }
+      }
+    },
+    "On shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno"
+          }
+        }
+      }
+    },
+    "On shift at %@ since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno en %@ desde %@"
+          }
+        }
+      }
+    },
+    "On shift until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno hasta %@"
+          }
+        }
+      }
+    },
+    "On shift until %@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En turno hasta %@ en %@"
+          }
+        }
+      }
+    },
+    "Open NEVORA to see what needs you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA para ver tus pendientes."
+          }
+        }
+      }
+    },
+    "Open NEVORA to see who’s on now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA para ver quién está en turno."
+          }
+        }
+      }
+    },
+    "Open NEVORA to see your next shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA para ver tu próximo turno."
+          }
+        }
+      }
+    },
+    "Open NEVORA to update": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA para actualizar"
+          }
+        }
+      }
+    },
+    "Open NEVORA to update your next shift.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre NEVORA para actualizar tu próximo turno."
+          }
+        }
+      }
+    },
+    "Requests waiting for your decision.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitudes que esperan tu decisión."
+          }
+        }
+      }
+    },
+    "Since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde las %@"
+          }
+        }
+      }
+    },
+    "Still on shift since %@. Open NEVORA for your hours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigues en turno desde %@. Abre NEVORA para ver tus horas."
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoy"
+          }
+        }
+      }
+    },
+    "Tomorrow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mañana"
+          }
+        }
+      }
+    },
+    "Until %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta %@"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado %@"
+          }
+        }
+      }
+    },
+    "When and where you work next.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo y dónde es tu próximo turno."
+          }
+        }
+      }
+    },
+    "Who is clocked in at your company.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién está en turno en tu empresa."
+          }
+        }
+      }
+    },
+    "of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de %lld"
+          }
+        }
+      }
+    },
+    "on now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en turno"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

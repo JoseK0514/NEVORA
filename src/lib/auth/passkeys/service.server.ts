@@ -22,7 +22,7 @@ export class PasskeyService {
     try { return await work(); }
     catch (error) {
       if (error instanceof PasskeyError) throw error;
-      if (error instanceof Error && /passkey_not_found|session_login_changed/.test(error.message)) throw new PasskeyError("not_found");
+      if (error instanceof Error && /passkey_not_found|session_login_changed|session_workspace_closed/.test(error.message)) throw new PasskeyError("not_found");
       throw new PasskeyError("unavailable");
     }
   }

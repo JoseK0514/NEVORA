@@ -3,7 +3,7 @@ import { isWorkforceUuid } from './workforce/contracts';
 import {isValidIsoDate,isValidWeekStart} from './date-utils';
 export type PlanningView='timeoff'|'availability';
 export type PlanningHours={dayOfWeek:number;startTime:string;endTime:string};
-export type PlanningRequest={id:string;startDate:string;endDate:string;startTime:string|null;endTime:string|null;note:string|null;status:'PENDING'|'APPROVED'|'DENIED'|'CANCELLED';createdAt:string;reviewedAt:string|null;reviewer:string|null;declineNote?:string;ptoPolicyId?:string;ptoMinutes?:number;ptoPolicyLabel?:string;ptoFullDayMinutes?:number;cancelledAt?:string;cancelledByName?:string;withdrawnByEmployee?:true;enteredBy?:string};
+export type PlanningRequest={id:string;startDate:string;endDate:string;startTime:string|null;endTime:string|null;note:string|null;status:'PENDING'|'APPROVED'|'DENIED'|'CANCELLED';createdAt:string;reviewedAt:string|null;reviewer:string|null;declineNote?:string;ptoPolicyId?:string;ptoMinutes?:number;ptoPolicyLabel?:string;ptoFullDayMinutes?:number;cancelledAt?:string;cancelledByName?:string;withdrawnByEmployee?:true;enteredBy?:string;ownChange?:true};
 type Lifetime={state:'ready';kind:'planning';authority:string;observedAt:string;validForMs:number;timeZone:string;enabled:boolean;selection:string};
 export type TimeOffPlanning=Lifetime&{view:'timeoff';data:{requests:PlanningRequest[];receipt?:OutcomeReadReceipt}};
 export type AvailabilityPlanning=Lifetime&{view:'availability';data:{basis:string;windows:PlanningHours[];deadline:string|null;submitted:boolean;locked:boolean;nextWeek:string}};

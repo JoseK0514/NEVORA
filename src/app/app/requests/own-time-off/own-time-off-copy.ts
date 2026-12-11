@@ -1,0 +1,58 @@
+/* The Owner's own time off on the web (Codex contract, Dec 8, 2026; the iPhone's "Your time off"). English as written and
+ * Puerto Rico Spanish (docs/design/voice.md: tú, dueño, días libres). */
+const en = {
+  title: 'Your time off', requests: 'Requests',
+  lead: 'It’s approved when you save it. No one else needs to decide it.',
+  add: 'Add time off', cancel: 'Cancel', formLabel: 'Add your time off',
+  allDay: 'All day', partOfDay: 'Part of day', howLong: 'How long',
+  from: 'First day', to: 'Last day', date: 'Date', start: 'Start', end: 'End',
+  note: 'Note', optional: 'Optional',
+  save: 'Save time off', saving: 'Saving time off…', saveLine: 'It’s approved when you save it.',
+  savedTitle: 'Time off saved and approved', savedLine: (dates: string) => `${dates} is on your schedule as time off.`,
+  saved: 'Saved time off', approved: 'Approved', ownChange: 'Own change', cancelled: 'Cancelled', allDayRow: 'All day',
+  emptyTitle: 'No time off saved', emptyLine: 'Time off you add for yourself shows here.',
+  failedTitle: 'Your time off didn’t load', failedLine: 'Try again in a moment.', tryAgain: 'Try again',
+  turnedOff: 'Time off is turned off for your company.', turnedOffLine: 'Turn it on in Settings to add your own.',
+  errors: {
+    chooseStart: 'Choose the first day.', chooseEnd: 'Choose the last day.', endAfterStart: 'The last day can’t be before the first day.',
+    chooseDate: 'Choose the date.', endTime: 'The end time has to be after the start time.',
+    pto_overlap: 'You already have approved time off on these days.',
+    pto_balance: 'There isn’t enough paid time off for these days.',
+    pto_policy: 'The paid time off policy changed. Check it and save again.',
+    conflict: 'These days changed while you were saving. Check them and save again.',
+    invalid: 'Check the dates and times, then save again.',
+    disabled: 'Time off is turned off for your company.',
+    denied: 'Only an Owner can add their own time off here.',
+    unknown: 'We couldn’t confirm it. Save again: it won’t be saved twice.',
+    offline: 'You’re offline. Save again when you’re back online: it won’t be saved twice.',
+  },
+};
+const es: typeof en = {
+  title: 'Tus días libres', requests: 'Solicitudes',
+  lead: 'Se aprueban cuando los guardas. Nadie más tiene que decidirlos.',
+  add: 'Añadir días libres', cancel: 'Cancelar', formLabel: 'Añadir tus días libres',
+  allDay: 'Todo el día', partOfDay: 'Parte del día', howLong: 'Duración',
+  from: 'Primer día', to: 'Último día', date: 'Fecha', start: 'Inicio', end: 'Fin',
+  note: 'Nota', optional: 'Opcional',
+  save: 'Guardar días libres', saving: 'Guardando días libres…', saveLine: 'Se aprueban cuando los guardas.',
+  savedTitle: 'Días libres guardados y aprobados', savedLine: (dates: string) => `${dates} aparece en tu horario como días libres.`,
+  saved: 'Días libres guardados', approved: 'Aprobado', ownChange: 'Cambio propio', cancelled: 'Cancelado', allDayRow: 'Todo el día',
+  emptyTitle: 'No hay días libres guardados', emptyLine: 'Los días libres que añades para ti aparecen aquí.',
+  failedTitle: 'Tus días libres no cargaron', failedLine: 'Vuelve a intentarlo en un momento.', tryAgain: 'Intentar de nuevo',
+  turnedOff: 'Los días libres están desactivados para tu compañía.', turnedOffLine: 'Actívalos en Configuración para añadir los tuyos.',
+  errors: {
+    chooseStart: 'Elige el primer día.', chooseEnd: 'Elige el último día.', endAfterStart: 'El último día no puede ser antes del primero.',
+    chooseDate: 'Elige la fecha.', endTime: 'La hora de fin tiene que ser después de la de inicio.',
+    pto_overlap: 'Ya tienes días libres aprobados en estas fechas.',
+    pto_balance: 'No hay suficiente tiempo libre pagado para estas fechas.',
+    pto_policy: 'La política de tiempo libre pagado cambió. Revísala y guarda de nuevo.',
+    conflict: 'Estas fechas cambiaron mientras guardabas. Revísalas y guarda de nuevo.',
+    invalid: 'Revisa las fechas y las horas y guarda de nuevo.',
+    disabled: 'Los días libres están desactivados para tu compañía.',
+    denied: 'Solo un dueño puede añadir sus propios días libres aquí.',
+    unknown: 'No pudimos confirmarlo. Guarda de nuevo: no se guardará dos veces.',
+    offline: 'No tienes conexión. Guarda de nuevo cuando vuelvas a tenerla: no se guardará dos veces.',
+  },
+};
+export const OWN_TIME_OFF_COPY = { en, es };
+export type OwnTimeOffCopy = typeof en;

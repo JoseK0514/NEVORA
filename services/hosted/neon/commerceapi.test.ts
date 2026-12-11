@@ -37,3 +37,12 @@ it('refuses sharing the service authentication key with catalog encryption',asyn
 
 it.each([{NEVORA_COMMERCE_ALLOWED_ORIGINS:ui+',https://foreign.invalid'},{NEVORA_COMMERCE_UI_ORIGIN:origin,NEVORA_COMMERCE_ALLOWED_ORIGINS:origin}])('rejects native browser configuration outside the one protected UI before original work: %j',async patch=>{let calls=0;const r=await createCommerceApiHandler({...env,...patch},async()=>{calls++;return Response.json({});})(new Request(origin+'/v1/checkout',{method:'POST',headers:{origin:patch.NEVORA_COMMERCE_UI_ORIGIN??'https://foreign.invalid','content-type':'application/json'},body:'{}'}));expect(r.status).toBe(503);expect(calls).toBe(0);});
 it.each([undefined,'e'.repeat(40)])('rejects missing or wrong built source before original work: %s',async sha=>{let calls=0;const r=await createCommerceApiHandler({...env,NEVORA_NEON_SOURCE_SHA:sha},async()=>{calls++;return Response.json({});})(new Request(origin+'/v1/status',{headers:{origin:ui}}));expect(r.status).toBe(503);expect(calls).toBe(0);});
+
+it('passes App Store notifications without a browser origin and admits signed payloads up to 64 KiB', async () => {
+ let calls = 0;const body = JSON.stringify({ signedPayload: 'a'.repeat(30000) });
+ const response = await createCommerceApiHandler(env, async request => { calls++; expect(await request.text()).toBe(body); return Response.json({ received: true }); })(
+  new Request(origin + '/v1/apple/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body }));
+ expect(response.status).toBe(200);expect(calls).toBe(1);
+ const plans = await createCommerceApiHandler(env, async () => Response.json({}))(new Request(origin + '/internal/plans', { method: 'POST' }));
+ expect(plans.status).toBe(404);
+});

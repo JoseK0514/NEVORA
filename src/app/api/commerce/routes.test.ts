@@ -83,9 +83,11 @@ it("rejects invalid capacity values and a business outside the installation bind
       headers: { authorization: `Bearer ${secret}` },
       body: JSON.stringify({ businessId, employeeLimit }),
     });
-  expect((await policy(req(id, 999))).status).toBe(400);
+  // Only Small's 30 and Team's 50 (the trial's too) reach a company; the old Small limit of 15 is refused.
+  for (const limit of [999, 15, 31, 51]) expect((await policy(req(id, limit))).status).toBe(400);
   deps.query.mockResolvedValue([]);
-  expect((await policy(req(id, 15))).status).toBe(503);
+  expect((await policy(req(id, 30))).status).toBe(503);
+  expect((await policy(req(id, 50))).status).toBe(503);
 });
 it("requires a current Owner and same-origin request for the Velani billing handoff", async () => {
   deps.session.mockResolvedValue({ id: "EMP-1", role: "EMPLOYEE" });

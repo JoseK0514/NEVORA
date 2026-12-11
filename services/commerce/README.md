@@ -115,7 +115,7 @@ product, fixed quantity, unchanged billing anchor, `always_invoice`,
 existing shared-product catalog without altering the default management portal.
 The runtime key additionally needs Customer Portal configuration read access.
 
-Small downgrades require at most 15 current active non-Owners; 16–30 uses Team.
+Small downgrades require at most 30 current active non-Owners; 31–50 uses Team (Dec 6, 2026). 51 or more gets a quote.
 Unpaid/open invoices, pending updates, an existing subscription schedule or
 scheduled cancellation block another plan change. Resolve those through billing
 support/Stripe management first. If headcount grows past Small before renewal,

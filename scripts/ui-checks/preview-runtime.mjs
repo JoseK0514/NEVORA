@@ -16,6 +16,8 @@ import {publishScheduleWithRevision} from '../../src/test/integration/management
 // Shared NEVORA preview for parallel sessions. PREVIEW_OUT = your own scratch folder (required).
 // Source: PREVIEW_SOURCE, or this repository (it must have no uncommitted changes). Later edits reach the running mirror with sync.sh.
 if(!process.env.PREVIEW_OUT)throw Error('Set PREVIEW_OUT to a folder in your own scratchpad');
+// PREVIEW_RELEASE_PROFILE=first serves the shipping first-release scope (src/lib/first-release.ts); default full.
+const releaseProfile=process.env.PREVIEW_RELEASE_PROFILE==='first'?'first':'full';
 const root=resolve(process.env.PREVIEW_OUT),source=resolve(process.env.PREVIEW_SOURCE??resolve(import.meta.dirname,'../..')),evidence=join(root,'evidence-'+new Date().toISOString().replace(/[:.]/g,'-'));
 await mkdir(root,{recursive:true});
 process.chdir(source);
@@ -33,7 +35,7 @@ await writeFile(join(cluster,'owner'),marker,{mode:0o600});
 const pg=(name,args)=>{const r=spawnSync(join(pgBin,name),args,{encoding:'utf8',timeout:45000});if(r.error||r.status!==0)throw Error(name+': '+(r.error?.message??r.stderr));};
 const port=await new Promise((res,rej)=>{const s=createServer();s.once('error',rej);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p));});});
 const report={checkpoint,tree:execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim(),startedAt:new Date().toISOString(),screens:[],errors:[],checks:[],limitations:['Owned local Next/PostgreSQL with fictional data; only DB adapter and generated development type references substituted.','Viewport emulation is not physical iPhone/iPad testing.','Automated axe and keyboard checks do not certify a screen-reader audit.','Route visual inspection is not complete business workflow regression or production verification.']};
-let app,started=false;const browsers=[];
+let app,smtp=null,started=false;const browsers=[];
 let saveChain=Promise.resolve();
 const save=()=>{const snapshot=JSON.stringify(report,null,2);saveChain=saveChain.then(()=>writeFile(join(evidence,'audit.json'),snapshot));return saveChain;};
 const q=(text,values=[])=>app.database.executor.query({text,values});
@@ -67,7 +69,11 @@ try{
  delete process.env.DATABASE_URL;
  process.env.FUEL_TEST_DATABASE_URL=`postgresql://nevora_audit@127.0.0.1:${port}/nevora_exchange_test_audit_${marker.slice(0,12)}`;
  process.env.FUEL_TEST_ALLOW_DESTRUCTIVE_TEARDOWN='yes';process.env.NEVORA_PAYROLL_ENABLED='true';
- app=await createOwnedNextApp(evidence,{payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true});
+ // Opt-in (PREVIEW_RECOVERY_CAPTURE=1): recovery emails go to an in-process loopback SMTP sink and are written to
+ // <evidence>/recovery-mail/ as .eml files, so a native or browser reset can be tested end to end. Nothing leaves this machine.
+ if(process.env.PREVIEW_RECOVERY_CAPTURE==='1'){const {createOwnedSmtp}=await import('../../src/test/integration/owned-smtp.ts');const mail=join(evidence,'recovery-mail');await mkdir(mail,{recursive:true});let count=0;
+  smtp=await createOwnedSmtp(body=>{count+=1;void writeFile(join(mail,String(count).padStart(3,'0')+'.eml'),body,{mode:0o600});});report.recoveryCapture=mail;}
+ app=await createOwnedNextApp(evidence,{releaseProfile,payrollEnabled:true,pinDevTypeReferences:true,clockerPinKey:randomBytes(32).toString('hex'),clockerPunchEnabled:true,...(smtp?{recoverySmtpPort:smtp.port}:{})});
  report.sourceManifest=join(app.root,'source-manifest.json');await writeFile(join(evidence,'runtime.json'),JSON.stringify({url:app.url,root:app.root,checkpoint:report.checkpoint},null,2));console.log('READY '+app.url);
  await seedOwnedApp(app.database.executor,{adoptCompanyAccess:false});
  const password=await hashPassword(TEST_PASSWORD);
@@ -103,7 +109,8 @@ try{
  await q(await readFile(join(source,'db/migrations/0031_native_payroll.sql'),'utf8'));
  const [native]=await q("SELECT to_regclass('native_payroll_ledger') IS NOT NULL AS present");
  assert.equal(native?.present,true,'Native payroll schema must be present for full-chain parity');report.nativePayrollSchema=true;
- const boot=await pw.chromium.launch({headless:true});browsers.push(boot);const bc=await context(boot,1440);await login(bc,'QAOWNER');const bp=await bc.newPage();
+ // The first-release profile turns Company Updates off, so its preview has no Update to publish.
+ if(releaseProfile==='full'){const boot=await pw.chromium.launch({headless:true});browsers.push(boot);const bc=await context(boot,1440);await login(bc,'QAOWNER');const bp=await bc.newPage();
  const updateTitle='This week’s team schedule',updateBody='Please review your upcoming shifts and contact your manager if you need a change. This is fictional audit content.';
  await bp.goto(app.url+'/app/updates/compose');await bp.getByLabel('Title',{exact:true}).fill(updateTitle);await bp.getByRole('textbox',{name:'Message',exact:true}).fill(updateBody);await bp.getByRole('switch',{name:'Ask them to confirm',exact:true}).check();await bp.getByRole('button',{name:'Next',exact:true}).click();
  const publication=bp.waitForResponse(r=>new URL(r.url()).pathname==='/api/manager/communications'&&r.request().method()==='POST');await bp.getByRole('button',{name:'Publish update',exact:true}).click();const publicationResponse=await publication;const publicationResult=await publicationResponse.json();report.publicationAttempt={httpStatus:publicationResponse.status(),status:publicationResult.status,reason:publicationResult.reason};
@@ -112,6 +119,7 @@ try{
  const updateId=new URL(bp.url()).pathname.split('/').at(-1);
  report.checks.push({name:'Real publication through browser form',passed:true,notificationRows:(await q('SELECT id FROM notifications WHERE source_id=$1',[updateId])).length,acknowledgementRows:(await q('SELECT * FROM communication_receipts')).length});
  await bc.close();await boot.close();
+ }else report.checks.push({name:'Company Updates deferred in the first-release profile',passed:true});
  report.demoAccounts={owner:'QAOWNER',manager:'AUDIT-M',lead:'AUDIT-LEAD',employee:'AUDIT-E',payrollOwner:payroll.ids.owner,payrollEmployee:payroll.ids.a};
  const demoPassword=process.env.PREVIEW_PASSWORD||('Review-'+randomBytes(9).toString('base64url')+'!');
  const demoHash=await hashPassword(demoPassword);
@@ -122,5 +130,5 @@ try{
  await new Promise(resolveStop=>{process.once('SIGTERM',resolveStop);process.once('SIGINT',resolveStop);});
  report.completedAt=new Date().toISOString();
 }catch(e){report.errors.push(e.stack);console.error('AUDIT ERROR '+e.stack);process.exitCode=1;}
-finally{for(const b of browsers)await b.close().catch(()=>{});if(app){try{await app.close();report.sourceAndMirrorVerified=true;}catch(e){report.errors.push('Close: '+e.message);}}if(started){pg('pg_ctl',['-D',data,'-m','fast','-w','stop']);report.postgresStopped=true;await writeFile(join(evidence,'postgres.log'),await readFile(join(cluster,'postgres.log')));}await save();}
+finally{for(const b of browsers)await b.close().catch(()=>{});if(smtp)await smtp.close().catch(()=>{});if(app){try{await app.close();report.sourceAndMirrorVerified=true;}catch(e){report.errors.push('Close: '+e.message);}}if(started){pg('pg_ctl',['-D',data,'-m','fast','-w','stop']);report.postgresStopped=true;await writeFile(join(evidence,'postgres.log'),await readFile(join(cluster,'postgres.log')));}await save();}
 

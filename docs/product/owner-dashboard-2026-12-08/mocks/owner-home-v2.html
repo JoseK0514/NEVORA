@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner Home, round 2: two directions (Dec 8, 2026)</title>
+<link rel="stylesheet" href="../../employee-premium-direction-2026-12-08/mocks/kit.css">
+<script src="../../employee-premium-direction-2026-12-08/mocks/icons.js"></script>
+<style>
+  .scroll { position: absolute; inset: 0; overflow: hidden; }
+  .bandtop { padding: 54px 18px 64px; }
+  .topbar { display: flex; align-items: center; gap: 4px; height: 48px; }
+  .topbar .sp { flex: 1; }
+  .gb { width: 44px; height: 44px; display: grid; place-items: center; position: relative; }
+  .gb .glassbtn { width: 36px; height: 36px; }
+  .gb .badge { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 5px; background: var(--coral); border: 1.5px solid #0B6E69; }
+  .wm { position: relative; width: 104px; height: 13px; display: inline-block; }
+  .wm i, .wm img { position: absolute; inset: 0; width: 104px; height: 13px; }
+  .wm i { background: #fff; -webkit-mask: url("../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkInk.imageset/WordmarkInk.png") center / contain no-repeat; }
+  .stack { padding: 0 14px 120px; margin-top: -40px; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Today: the feature card (Depth.swift FeatureSurface). */
+  .feature { border-radius: 22px; color: #fff; position: relative; overflow: hidden;
+    background: radial-gradient(260px 260px at 100% 0%, rgba(127,224,214,.16), transparent 70%), linear-gradient(170deg, #0A4744 0%, #073A38 55%, #052E2D 100%);
+    box-shadow: 0 -1px 10px rgba(0,0,0,.16), 0 14px 18px rgba(5,46,45,.35); border: 1px solid rgba(255,255,255,.18); }
+  .fh { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 4px; font-size: 17px; font-weight: 700; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #E2E9E9; }
+  .live i { width: 7px; height: 7px; border-radius: 4px; background: #8FE0B0; box-shadow: 0 0 0 4px rgba(143,224,176,.22); }
+  .big { display: flex; align-items: flex-end; justify-content: space-between; padding: 8px 18px 16px; }
+  .num { font-size: 48px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .num span { font-size: 24px; font-weight: 600; color: #C4D3D2; letter-spacing: -0.02em; }
+  .numl { font-size: 14.5px; color: #E2E9E9; margin-top: 6px; line-height: 1.4; white-space: nowrap; }
+  .faces { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
+  .face { width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: #fff;
+    background: #0B4F4B; position: relative; margin-left: 6px; box-shadow: inset 0 0 0 2px var(--r); }
+  .facesl { font-size: 12.5px; color: #C4D3D2; margin-top: 7px; text-align: right; }
+  .fl { height: 1px; background: rgba(255,255,255,.14); }
+  .alert { display: flex; gap: 12px; align-items: center; padding: 13px 18px; }
+  .alert .dot { width: 8px; height: 8px; border-radius: 4px; background: #F5C27A; flex: none; }
+  .alert .t { font-size: 15.5px; font-weight: 600; }
+  .alert .d { font-size: 13.5px; color: #C4D3D2; margin-top: 2px; }
+  .foot { margin: 0 8px 8px; height: 50px; display: grid; place-items: center; background: #05312F; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  .link { font-size: 14.5px; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+
+  /* White cards. */
+  .wc { background: #fff; border-radius: 22px; box-shadow: 0 1px 1px rgba(16,40,38,.06), 0 12px 28px rgba(16,40,38,.10); border: 1px solid rgba(16,40,38,.05); }
+  .wh { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 18px 8px; font-size: 17px; font-weight: 700; }
+  .wh .m { font-size: 13.5px; font-weight: 500; color: var(--grey); }
+  .tiles { display: flex; padding: 2px 0 16px; }
+  .tile { flex: 1; padding: 4px 18px; }
+  .tile + .tile { border-left: 1px solid var(--line); }
+  .tile .n { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+  .tile .l { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.3; }
+  .tile .w { font-size: 12.5px; font-weight: 600; color: var(--amber); margin-top: 6px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 18px; min-height: 64px; }
+  .srow .t { font-size: 15.5px; font-weight: 600; }
+  .srow .d { font-size: 13.5px; color: var(--grey); margin-top: 2px; }
+  .hl { height: 1px; background: var(--line); margin: 0 18px; }
+  .sbtn { height: 36px; padding: 0 14px; border-radius: 10px; display: grid; place-items: center; font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+  .sbtn.p { background: var(--teal); color: #fff; box-shadow: 0 4px 8px rgba(11,110,105,.25); }
+  .sbtn.s { background: #fff; color: var(--ink); border: 1px solid rgba(16,40,38,.16); }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+  .st i { width: 6px; height: 6px; border-radius: 3px; }
+  .figs { display: flex; padding: 2px 0 0; }
+  .figs > div { flex: 1; padding: 0 18px; }
+  .figs > div + div { border-left: 1px solid var(--line); }
+  .fk { font-size: 12.5px; font-weight: 600; color: var(--grey); }
+  .fv { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; margin-top: 2px; }
+  .fv small { font-size: 14.5px; font-weight: 600; color: var(--ink2); margin-left: 3px; letter-spacing: 0; }
+  .track { height: 6px; border-radius: 3px; background: var(--quiet); margin: 14px 18px 16px; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 3px; background: var(--teal); }
+  /* Direction B: one ordered list. */
+  .task { display: flex; align-items: center; gap: 14px; padding: 12px 18px; min-height: 62px; }
+  .task .bar { width: 3px; align-self: stretch; border-radius: 2px; }
+  .task .t { font-size: 15.5px; font-weight: 600; }
+  .task .d { font-size: 13.5px; color: var(--grey); margin-top: 2px; }
+  .count { min-width: 26px; height: 24px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .count.w { background: var(--amber50); color: var(--amber); }
+  .count.i { background: var(--teal50); color: var(--teal-press); }
+  .chev { color: var(--chev); display: inline-flex; }
+  .strip3 { display: flex; }
+  .strip3 > div { flex: 1; padding: 14px 18px; }
+  .strip3 > div + div { border-left: 1px solid var(--line); }
+  .strip3 .v { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .strip3 .k { font-size: 12.5px; color: var(--grey); margin-top: 2px; }
+  .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--teal); text-transform: uppercase; }
+  .legend { font-size: 13.5px; color: var(--ink2); line-height: 1.5; max-width: 400px; }
+  .legend b { color: var(--ink); }
+  .legend p + p { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="sheet-title">Owner Home, round 2: two cleaner directions</div>
+<div class="sheet-sub">The bar chart is gone. Each direction has three or four blocks, and each block answers one question: Is today covered? What needs me? Is the schedule ready? Where are hours? Both open with the same Today card, on Employee's deep teal. Fictional data (Costa Café), light mode, iPhone 16 Pro.</div>
+
+<div class="row">
+  <!-- Direction A -->
+  <div class="col">
+    <div class="tag">Direction A · Figures</div>
+    <div class="phone"><div class="island"></div>
+      <div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll">
+        <div class="band bandtop">
+          <div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+            <div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+          <div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8 · Costa Café</div><div class="hero" style="margin-top:3px">Hi, Ana</div></div>
+        </div>
+        <div class="stack">
+          <div class="feature" data-today></div>
+          <div class="wc">
+            <div class="wh">Waiting on you <span class="m">3</span></div>
+            <div class="tiles">
+              <div class="tile"><div class="n">2</div><div class="l">Time off<br>requests</div></div>
+              <div class="tile"><div class="n">1</div><div class="l">Time fix<br>to review</div><div class="w">Waiting 1 day</div></div>
+              <div class="tile"><div class="n">0</div><div class="l" style="color:var(--grey)">Swaps and<br>can’t work</div></div>
+            </div>
+          </div>
+          <div class="wc">
+            <div class="srow"><div style="flex:1"><div class="t">This week</div><div class="d">Dec 7 – 13 · 2 shifts not published</div></div><div class="sbtn p">Publish</div></div>
+            <div class="hl"></div>
+            <div class="srow"><div style="flex:1"><div class="t">Next week</div><div class="d">Dec 14 – 20 · Not started</div></div><div class="sbtn s">Build</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+        <div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+        <div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div>
+      </div><div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>A. Figures.</b> Decisions show as three numbers side by side, and each opens its list. The schedule is one card with two rows, This week and Next week, each with its single action. Hours (below the fold) shows the same way: Scheduled and Worked, a thin bar, then Approve timecards.</div>
+  </div>
+
+  <!-- Direction B -->
+  <div class="col">
+    <div class="tag">Direction B · One list for the day</div>
+    <div class="phone"><div class="island"></div>
+      <div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll">
+        <div class="band bandtop">
+          <div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+            <div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+          <div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8 · Costa Café</div><div class="hero" style="margin-top:3px">Hi, Ana</div></div>
+        </div>
+        <div class="stack">
+          <div class="feature" data-today></div>
+          <div class="wc" style="padding-bottom:4px">
+            <div class="wh">For you today <span class="m">4 things</span></div>
+            <div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Answer time off</div><div class="d">Luis Ortiz, Pedro Santiago</div></div><div class="count w">2</div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+            <div class="hl" style="margin-left:35px"></div>
+            <div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Review a time fix</div><div class="d">Sofía Marrero · since yesterday</div></div><div class="count w">1</div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+            <div class="hl" style="margin-left:35px"></div>
+            <div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Publish this week</div><div class="d">2 shifts people can’t see yet</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+            <div class="hl" style="margin-left:35px"></div>
+            <div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Approve timecards</div><div class="d">Last week · 3 ready</div></div><div class="count i">3</div><span class="chev" data-i="caretRight" data-s="14"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+        <div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+        <div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div>
+      </div><div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>B. One list for the day.</b> Everything that needs Ana sits in one ordered list: people waiting first (amber), then her own jobs (teal). Done items leave. Below the fold, one strip gives the week in three figures: 56 h scheduled, 31.5 h worked, 4 people.</div>
+  </div>
+
+  <!-- Below the fold, both directions -->
+  <div class="col">
+    <div class="tag">Below the fold</div>
+    <div class="phone" style="height:852px"><div class="island"></div>
+      <div class="status" style="background:#0B6E69"><span>10:24</span><span class="sys">●●● ▮</span></div>
+      <div class="scroll"><div class="stack" style="margin-top:66px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--grey);padding:0 4px">A · HOURS</div>
+        <div class="wc">
+          <div class="wh">Hours this week <span class="m">Dec 7 – 13</span></div>
+          <div class="figs"><div><div class="fk">Scheduled</div><div class="fv">56<small>h</small></div></div><div><div class="fk">Worked so far</div><div class="fv">31.5<small>h</small></div></div></div>
+          <div class="track"><i style="width:56%"></i></div>
+          <div class="hl"></div>
+          <div class="srow"><div style="flex:1"><div class="t">Timecards</div><div class="d">3 ready to approve</div></div><div class="sbtn s">Approve</div></div>
+        </div>
+        <div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--grey);padding:12px 4px 0">B · THE WEEK</div>
+        <div class="wc">
+          <div class="wh">This week <span class="m">Dec 7 – 13</span></div>
+          <div class="strip3" style="padding-bottom:4px">
+            <div><div class="v">56 h</div><div class="k">Scheduled</div></div>
+            <div><div class="v">31.5 h</div><div class="k">Worked</div></div>
+            <div><div class="v">4</div><div class="k">People</div></div>
+          </div>
+          <div class="hl"></div>
+          <div class="srow" style="min-height:54px"><div style="flex:1"><div class="d" style="margin:0;color:var(--ink2)">Next week, Dec 14 – 20, isn’t started.</div></div><span class="link" style="color:var(--teal)">Build it <span data-i="caretRight" data-s="13"></span></span></div>
+        </div>
+        <div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--grey);padding:12px 4px 0">BOTH · A QUIET DAY</div>
+        <div class="feature">
+          <div class="fh">Today</div>
+          <div style="padding:6px 18px 18px"><div style="font-size:22px;font-weight:700;letter-spacing:-.01em">No shifts today</div><div style="font-size:14.5px;color:#E2E9E9;margin-top:4px">Next shifts: Wednesday, December 9.</div></div>
+          <div class="fl"></div>
+          <div class="foot"><span class="link">Open the schedule <span data-i="caretRight" data-s="13" style="color:#9FE7DF"></span></span></div>
+        </div>
+        <div class="wc"><div class="srow"><div style="flex:1"><div class="t">You’re all caught up</div><div class="d">Requests and time fixes show up here.</div></div><span style="color:var(--green)" data-i="checkCircle" data-s="22"></span></div></div>
+      </div></div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="cap"><b>Shared states.</b> A quiet day keeps the green card and says when the next shifts are. When nothing waits, the decisions block becomes one line. Loading and errors keep the card's shape and colour, as in the first mock.</div>
+  </div>
+
+  <div class="legend" style="align-self:center">
+    <p><b>Today, in both.</b> One verdict in large type: 2 of 4 in. The faces of who's scheduled, ringed green (in), amber (not in yet) or plain (later). Then only the problem worth a look: "Pedro Santiago isn't in yet". The full list is one tap away, on Schedule's day view.</p>
+    <p><b>What's gone.</b> The bar chart, the icon circles on every row, the people list inside the card, and the "Next for you" band, because the decisions block right under it does that job.</p>
+    <p><b>My pick: B.</b> It answers "what do I do now?" in one ordered place, with one rhythm and nothing repeated. A is stronger when the owner checks numbers more than tasks.</p>
+  </div>
+</div>
+
+<template id="today">
+  <div class="fh">Today <span class="live"><i></i>Now</span></div>
+  <div class="big">
+    <div><div class="num">2<span> / 4</span></div><div class="numl">clocked in<br><span style="color:#C4D3D2">Next starts at 2:00 PM</span></div></div>
+    <div><div class="faces">
+      <div class="face" style="--r:rgba(255,255,255,.28)">JC</div>
+      <div class="face" style="--r:#F5C27A">PS</div>
+      <div class="face" style="--r:#8FE0B0">SM</div>
+      <div class="face" style="--r:#8FE0B0">LO</div>
+    </div><div class="facesl">Sofía on break</div></div>
+  </div>
+  <div class="fl" style="margin:0 18px"></div>
+  <div class="alert"><span class="dot"></span><div style="flex:1"><div class="t">Pedro Santiago isn’t in yet</div><div class="d">Shift started 9:00 AM · Plaza Las Américas</div></div></div>
+  <div class="fl"></div>
+  <div class="foot"><span class="link">See today on Schedule <span data-i="caretRight" data-s="13" style="color:#9FE7DF"></span></span></div>
+</template>
+
+<script>
+  document.querySelectorAll("[data-today]").forEach(e => e.innerHTML = document.getElementById("today").innerHTML);
+  document.querySelectorAll("[data-i]").forEach(e => { e.innerHTML = ico(e.dataset.i, +(e.dataset.s || 18)) + e.innerHTML; });
+</script>
+</body>
+</html>

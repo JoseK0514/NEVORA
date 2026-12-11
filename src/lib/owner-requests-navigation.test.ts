@@ -25,12 +25,7 @@ describe('Owner Requests entry points', () => {
       expect(sidebarActiveHref('OWNER', path, items, payroll)).toBe(hub);
       expect(activeMobileTab('OWNER', path, payroll)).toBe(hub);
     }
-    // Jose (Dec 5, 2026): an Owner reaches Availability from Requests; opened from Schedule's menu it stays with Schedule.
-    for (const path of ['/app/availability', '/app/availability/agreement', '/app/availability?week=2026-12-07&filter=missing']) {
-      expect(sidebarActiveHref('OWNER', path, items, payroll)).toBe(hub);
-      expect(activeMobileTab('OWNER', path, payroll)).toBe(hub);
-    }
-    for (const path of ['/app/availability?week=2026-12-07&from=schedule', '/app/exchange/open-shifts']) {
+    for (const path of ['/app/availability', '/app/availability/agreement', '/app/exchange/open-shifts']) {
       expect(sidebarActiveHref('OWNER', path, items, payroll)).toBe('/app/schedule');
       expect(activeMobileTab('OWNER', path, payroll)).toBe('/app/schedule');
     }

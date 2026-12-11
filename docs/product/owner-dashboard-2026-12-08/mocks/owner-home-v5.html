@@ -1,0 +1,156 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Owner Home, round 5 (Dec 8, 2026)</title>
+<link rel="stylesheet" href="../../employee-premium-direction-2026-12-08/mocks/kit.css">
+<script src="../../employee-premium-direction-2026-12-08/mocks/icons.js"></script>
+<style>
+  .scroll { position: absolute; inset: 0; overflow: hidden; }
+  .bandtop { padding: 54px 18px 64px; }
+  .topbar { display: flex; align-items: center; gap: 4px; height: 48px; }
+  .topbar .sp { flex: 1; }
+  .gb { width: 44px; height: 44px; display: grid; place-items: center; position: relative; }
+  .gb .glassbtn { width: 36px; height: 36px; }
+  .gb .badge { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 5px; background: var(--coral); border: 1.5px solid #0B6E69; }
+  .wm { position: relative; width: 104px; height: 13px; display: inline-block; }
+  .wm i, .wm img { position: absolute; inset: 0; width: 104px; height: 13px; }
+  .wm i { background: #fff; -webkit-mask: url("../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkInk.imageset/WordmarkInk.png") center / contain no-repeat; }
+  .stack { padding: 0 14px 120px; margin-top: -40px; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Today: the feature card (Depth.swift FeatureSurface). */
+  .feature { border-radius: 22px; color: #fff; position: relative; overflow: hidden;
+    background: radial-gradient(260px 260px at 100% 0%, rgba(127,224,214,.16), transparent 70%), linear-gradient(170deg, #0A4744 0%, #073A38 55%, #052E2D 100%);
+    box-shadow: 0 -1px 10px rgba(0,0,0,.16), 0 14px 18px rgba(5,46,45,.35); border: 1px solid rgba(255,255,255,.18); }
+  .fh { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 4px; font-size: 17px; font-weight: 700; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #E2E9E9; }
+  .live i { width: 7px; height: 7px; border-radius: 4px; background: #8FE0B0; box-shadow: 0 0 0 4px rgba(143,224,176,.22); }
+  .big { display: flex; align-items: flex-end; justify-content: space-between; padding: 8px 18px 16px; }
+  .num { font-size: 48px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .num span { font-size: 24px; font-weight: 600; color: #C4D3D2; letter-spacing: -0.02em; }
+  .numl { font-size: 14.5px; color: #E2E9E9; margin-top: 6px; line-height: 1.4; white-space: nowrap; }
+  .faces { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
+  .face { width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: #fff;
+    background: #0B4F4B; position: relative; margin-left: 6px; box-shadow: inset 0 0 0 2px var(--r); }
+  .facesl { font-size: 12.5px; color: #C4D3D2; margin-top: 7px; text-align: right; }
+  .fl { height: 1px; background: rgba(255,255,255,.14); }
+  .alert { display: flex; gap: 12px; align-items: center; padding: 13px 18px; }
+  .alert .dot { width: 8px; height: 8px; border-radius: 4px; background: #F5C27A; flex: none; }
+  .alert .t { font-size: 15.5px; font-weight: 600; }
+  .alert .d { font-size: 13.5px; color: #C4D3D2; margin-top: 2px; }
+  .foot { margin: 0 8px 8px; height: 50px; display: grid; place-items: center; background: #05312F; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  .link { font-size: 14.5px; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+
+  /* White cards. */
+  .wc { background: #fff; border-radius: 22px; box-shadow: 0 1px 1px rgba(16,40,38,.06), 0 12px 28px rgba(16,40,38,.10); border: 1px solid rgba(16,40,38,.05); }
+  .wh { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 18px 8px; font-size: 17px; font-weight: 700; }
+  .wh .m { font-size: 13.5px; font-weight: 500; color: var(--grey); }
+  .tiles { display: flex; padding: 2px 0 16px; }
+  .tile { flex: 1; padding: 4px 18px; }
+  .tile + .tile { border-left: 1px solid var(--line); }
+  .tile .n { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+  .tile .l { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.3; }
+  .tile .w { font-size: 12.5px; font-weight: 600; color: var(--amber); margin-top: 6px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 18px; min-height: 64px; }
+  .srow .t { font-size: 15.5px; font-weight: 600; }
+  .srow .d { font-size: 13.5px; color: var(--grey); margin-top: 2px; }
+  .hl { height: 1px; background: var(--line); margin: 0 18px; }
+  .sbtn { height: 36px; padding: 0 14px; border-radius: 10px; display: grid; place-items: center; font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+  .sbtn.p { background: var(--teal); color: #fff; box-shadow: 0 4px 8px rgba(11,110,105,.25); }
+  .sbtn.s { background: #fff; color: var(--ink); border: 1px solid rgba(16,40,38,.16); }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+  .st i { width: 6px; height: 6px; border-radius: 3px; }
+  .figs { display: flex; padding: 2px 0 0; }
+  .figs > div { flex: 1; padding: 0 18px; }
+  .figs > div + div { border-left: 1px solid var(--line); }
+  .fk { font-size: 12.5px; font-weight: 600; color: var(--grey); }
+  .fv { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; margin-top: 2px; }
+  .fv small { font-size: 14.5px; font-weight: 600; color: var(--ink2); margin-left: 3px; letter-spacing: 0; }
+  .track { height: 6px; border-radius: 3px; background: var(--quiet); margin: 14px 18px 16px; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 3px; background: var(--teal); }
+  /* Direction B: one ordered list. */
+  .task { display: flex; align-items: center; gap: 14px; padding: 12px 18px; min-height: 62px; }
+  .task .bar { width: 3px; align-self: stretch; border-radius: 2px; }
+  .task .t { font-size: 15.5px; font-weight: 600; }
+  .task .d { font-size: 13.5px; color: var(--grey); margin-top: 2px; }
+  .count { min-width: 26px; height: 24px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .count.w { background: var(--amber50); color: var(--amber); }
+  .count.i { background: var(--teal50); color: var(--teal-press); }
+  .chev { color: var(--chev); display: inline-flex; }
+  .strip3 { display: flex; }
+  .strip3 > div { flex: 1; padding: 14px 18px; }
+  .strip3 > div + div { border-left: 1px solid var(--line); }
+  .strip3 .v { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .strip3 .k { font-size: 12.5px; color: var(--grey); margin-top: 2px; }
+  .tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--teal); text-transform: uppercase; }
+  .legend { font-size: 13.5px; color: var(--ink2); line-height: 1.5; max-width: 400px; }
+  .legend b { color: var(--ink); }
+  .legend p + p { margin-top: 10px; }
+
+  .rn-h { display:flex; justify-content:space-between; align-items:center; padding:16px 18px 2px; font-size:17px; font-weight:700; }
+  .issue { padding: 10px 18px 16px; }
+  .issue .t { font-size: 21px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; display:flex; gap:10px; align-items:center; }
+  .issue .t i { width: 9px; height: 9px; border-radius: 5px; background:#F5C27A; flex:none; }
+  .issue .d { font-size: 14px; color: #C4D3D2; margin-top: 5px; padding-left: 19px; line-height:1.4; }
+  .acts { display:flex; gap:10px; margin-top:14px; padding-left: 19px; }
+  .dbtn { height: 40px; padding: 0 16px; border-radius: 10px; display:grid; place-items:center; font-size: 14.5px; font-weight: 600; white-space:nowrap; }
+  .dbtn.p { background:#E7F7F4; color:#073A38; }
+  .dbtn.s { background:#05312F; color:#fff; border:1px solid rgba(255,255,255,.18); }
+  .who { padding: 4px 0 6px; }
+  .who .k { font-size: 12.5px; font-weight: 600; color:#C4D3D2; padding: 10px 18px 4px; }
+  .wr { display:flex; align-items:center; justify-content:space-between; padding: 9px 18px; font-size: 15px; }
+  .wr .n { font-weight:600; }
+  .wr .s { font-size: 13.5px; color:#E2E9E9; display:inline-flex; align-items:center; gap:7px; }
+  .wr .s i { width:7px; height:7px; border-radius:4px; }
+  .grp { display:flex; align-items:baseline; justify-content:space-between; padding: 12px 18px 2px; }
+  .grp .g { font-size: 13px; font-weight: 700; display:inline-flex; gap:8px; align-items:center; }
+  .grp .g i { width:8px; height:8px; border-radius:4px; }
+  .grp .c { font-size: 13px; color:#C4D3D2; }
+  .pp { padding: 2px 18px 10px 34px; font-size: 15px; line-height: 1.55; }
+  .pp span { color:#C4D3D2; font-size: 13.5px; }
+  .mini { width: 393px; }
+</style><style>
+.sec { font-size: 17px; font-weight: 700; padding: 6px 6px 0; display:flex; justify-content:space-between; align-items:baseline; }
+.sec .m { font-size: 14px; font-weight: 600; color: var(--teal); }
+.people { display:flex; gap:10px; overflow:hidden; margin: 0 -14px; padding: 2px 14px 6px; }
+.pc { flex:none; width: 112px; background:#fff; border-radius: 18px; padding: 14px 12px 12px; box-shadow: 0 1px 1px rgba(16,40,38,.06), 0 8px 20px rgba(16,40,38,.08); border:1px solid rgba(16,40,38,.05); }
+.av { width: 44px; height: 44px; border-radius: 22px; display:grid; place-items:center; font-size: 15px; font-weight: 700; }
+.pc .n { font-size: 14.5px; font-weight: 600; margin-top: 10px; white-space:nowrap; }
+.pc .w { font-size: 12.5px; color: var(--grey); margin-top: 1px; white-space:nowrap; }
+.chip { display:inline-flex; align-items:center; gap:5px; margin-top: 8px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 700; white-space:nowrap; }
+.chip i { width:6px; height:6px; border-radius:3px; }
+.qa { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.q { background:#fff; border-radius: 18px; padding: 14px 6px 12px; display:flex; flex-direction:column; align-items:center; gap: 8px; font-size: 12.5px; font-weight: 600; text-align:center; box-shadow: 0 1px 1px rgba(16,40,38,.06), 0 8px 20px rgba(16,40,38,.08); border:1px solid rgba(16,40,38,.05); }
+.q span:first-child { color: var(--teal); }
+</style></head><body><div class="sheet-title">Owner Home, round 5: three things to add</div>
+<div class="sheet-sub">Round 4 was too bare. Each option keeps “For you today” and adds one centrepiece that gives Home weight and still answers an owner question. No green status card and no charts. Fictional data (Costa Café).</div>
+<div class="row"><div class="col"><div class="tag">A · Waiting on you, then your jobs</div>
+<div class="phone"><div class="island"></div><div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+<div class="scroll"><div class="band bandtop">
+<div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+<div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+<div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8 · Costa Café</div><div class="hero" style="margin-top:3px">Hi, Ana</div></div></div>
+<div class="stack"><div class="wc"><div class="wh">Waiting on you <span class="m">3</span></div><div class="tiles">
+<div class="tile"><div class="n">2</div><div class="l">Time off<br>requests</div></div>
+<div class="tile"><div class="n">1</div><div class="l">Time fix<br>to review</div><div class="w">Waiting 1 day</div></div>
+<div class="tile"><div class="n" style="color:var(--grey)">0</div><div class="l" style="color:var(--grey)">Swaps and<br>can’t work</div></div></div></div><div class="wc" style="padding-bottom:4px"><div class="wh">For you today <span class="m">3 things</span></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Pedro Santiago isn’t in yet</div><div class="d">Shift started 9:00 AM · Plaza Las Américas</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Publish this week</div><div class="d">2 shifts people can’t see yet</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Approve timecards</div><div class="d">Last week · 3 ready · 112 h</div></div><div class="count i">3</div><span class="chev" data-i="caretRight" data-s="14"></span></div></div></div></div>
+<div class="tabbar"><div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+<div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+<div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div></div><div class="home-ind"></div></div>
+<div class="cap"><b>A. Numbers first.</b> The three tiles you liked show who’s waiting on an answer. Each tile opens its list. “For you today” keeps what only you can do: the person not in yet, publish, timecards.</div></div><div class="col"><div class="tag">B · Who’s on today (my pick)</div>
+<div class="phone"><div class="island"></div><div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+<div class="scroll"><div class="band bandtop">
+<div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+<div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+<div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8 · Costa Café</div><div class="hero" style="margin-top:3px">Hi, Ana</div></div></div>
+<div class="stack"><div class="sec" style="color:#fff">On today · 4 <span class="m" style="color:#fff">Schedule ›</span></div><div class="people"><div class="pc"><div class="av" style="background:#FDF3E4;color:#8A4B00">PS</div><div class="n">Pedro S.</div><div class="w">Shift at 9:00 AM</div><div class="chip" style="background:#FDF3E4;color:#8A4B00"><i style="background:#C47A12"></i>Not in yet</div></div><div class="pc"><div class="av" style="background:#E8F3F1;color:#095E5A">LO</div><div class="n">Luis O.</div><div class="w">Since 8:58 AM</div><div class="chip" style="background:#E7F4EC;color:#1D6B45"><i style="background:#1D6B45"></i>Working</div></div><div class="pc"><div class="av" style="background:#E8F3F1;color:#095E5A">SM</div><div class="n">Sofía M.</div><div class="w">Since 9:30 AM</div><div class="chip" style="background:#F0F2F3;color:#3F464B"><i style="background:#6A7176"></i>On break</div></div><div class="pc"><div class="av" style="background:#F0F2F3;color:#3F464B">JC</div><div class="n">Jorge C.</div><div class="w">2:00 – 10:00 PM</div><div class="chip" style="background:#F0F2F3;color:#3F464B"><i style="background:#B5BBBF"></i>Later</div></div></div><div class="wc" style="padding-bottom:4px"><div class="wh">For you today <span class="m">5 things</span></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Pedro Santiago isn’t in yet</div><div class="d">Shift started 9:00 AM · Plaza Las Américas</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Answer time off</div><div class="d">Luis Ortiz, Pedro Santiago</div></div><div class="count w">2</div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Review a time fix</div><div class="d">Sofía Marrero · since yesterday</div></div><div class="count w">1</div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Publish this week</div><div class="d">2 shifts people can’t see yet</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Approve timecards</div><div class="d">Last week · 3 ready · 112 h</div></div><div class="count i">3</div><span class="chev" data-i="caretRight" data-s="14"></span></div></div></div></div>
+<div class="tabbar"><div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+<div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+<div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div></div><div class="home-ind"></div></div>
+<div class="cap"><b>B. The team, as people.</b> A row of white cards, one per person on today, with their hours and where they stand: Not in yet, Working, On break, Later. It scrolls sideways and opens the day on Schedule. Words, not bars.</div></div><div class="col"><div class="tag">C · Quick actions</div>
+<div class="phone"><div class="island"></div><div class="status"><span>10:24</span><span class="sys">●●● ▮</span></div>
+<div class="scroll"><div class="band bandtop">
+<div class="topbar"><span class="wm"><i></i><img src="../../../../native/ios-employee/App/Assets.xcassets/Brand/WordmarkAccent.imageset/WordmarkAccent.png"></span><span class="sp"></span>
+<div class="gb"><div class="glassbtn" data-i="help"></div></div><div class="gb"><div class="glassbtn" data-i="notifications"></div><span class="badge"></span></div><div class="gb"><div class="glassbtn">AC</div></div></div>
+<div style="margin-top:14px"><div class="eyebrow" style="opacity:.92">Tuesday, December 8 · Costa Café</div><div class="hero" style="margin-top:3px">Hi, Ana</div></div></div>
+<div class="stack"><div class="qa"><div class="q"><span data-i="plus" data-s="24"></span><span>Add shift</span></div><div class="q"><span data-i="team" data-s="24"></span><span>Add person</span></div><div class="q"><span data-i="fillWeek" data-s="24"></span><span>Fill the week</span></div><div class="q"><span data-i="clock" data-s="24"></span><span>Timecards</span></div></div><div class="wc" style="padding-bottom:4px"><div class="wh">For you today <span class="m">5 things</span></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Pedro Santiago isn’t in yet</div><div class="d">Shift started 9:00 AM · Plaza Las Américas</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Answer time off</div><div class="d">Luis Ortiz, Pedro Santiago</div></div><div class="count w">2</div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--amber)"></div><div style="flex:1"><div class="t">Review a time fix</div><div class="d">Sofía Marrero · since yesterday</div></div><div class="count w">1</div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Publish this week</div><div class="d">2 shifts people can’t see yet</div></div><span class="chev" data-i="caretRight" data-s="14"></span></div><div class="hl" style="margin-left:35px"></div><div class="task"><div class="bar" style="background:var(--teal)"></div><div style="flex:1"><div class="t">Approve timecards</div><div class="d">Last week · 3 ready · 112 h</div></div><div class="count i">3</div><span class="chev" data-i="caretRight" data-s="14"></span></div></div></div></div>
+<div class="tabbar"><div class="tab on"><span data-i="house.fill" data-s="22"></span>Home</div><div class="tab"><span data-i="calendar" data-s="22"></span>Schedule</div>
+<div class="tab" style="position:relative"><span data-i="requests" data-s="22"></span>Requests<b style="position:absolute;top:0;right:12px;background:#E5483D;color:#fff;font-size:11px;border-radius:9px;padding:1px 6px">3</b></div>
+<div class="tab"><span data-i="team" data-s="22"></span>Team</div><div class="tab"><span data-i="more" data-s="22"></span>More</div></div><div class="home-ind"></div></div>
+<div class="cap"><b>C. Shortcuts.</b> Four jobs an owner starts from anywhere: Add shift, Add person, Fill the week and Timecards. Then the list. Faster, but it says nothing about today.</div></div></div><script>document.querySelectorAll("[data-i]").forEach(e => { e.innerHTML = ico(e.dataset.i, +(e.dataset.s || 18)) + e.innerHTML; });</script></body></html>

@@ -4,6 +4,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/ssr/CalendarCheck";
 import { firstReleasePathAvailable } from "@/lib/first-release";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
+import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { CorpCard, CorpNav, CorpPage, CorpRow, CorpRows, CorpSection, CorpTitle } from "@/components/corp/corp";
 import type { EnabledModules } from "@/lib/workspace-presentation/modules";
 import type { PortalLang } from "@/lib/i18n/portal-lang";
@@ -25,6 +26,12 @@ export function OwnerRequestHub({ modules, lang }: { modules: EnabledModules; la
         <li><CorpRow href="/app/timecards/corrections" title={t.corrections} detail={t.correctionsDetail} icon={<PencilSimpleIcon weight="bold" />} chevron /></li>
       </CorpRows></CorpCard>
     </CorpSection>
+    {/* Owner's own time changes (Dec 8, 2026): the Owner's own time off, saved approved (the iPhone's Requests → Your time off). */}
+    {modules.timeOff ? <CorpSection id="owner-request-yours" label={t.yours}>
+      <CorpCard><CorpRows label={t.yours}>
+        <li><CorpRow href="/app/requests/own-time-off" title={t.yourTimeOff} detail={t.yourTimeOffDetail} icon={<UserIcon weight="bold" />} chevron /></li>
+      </CorpRows></CorpCard>
+    </CorpSection> : null}
     <CorpSection id="owner-request-history" label={t.history}>
       <CorpCard><CorpRows label={t.history}>
         <li><CorpRow href="/app/requests?tab=approved" title={t.approved} chevron /></li>

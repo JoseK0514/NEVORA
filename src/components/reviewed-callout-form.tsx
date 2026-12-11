@@ -1,5 +1,6 @@
 "use client";
 
+import { OfflineSendNote, useOnline } from "./offline-send";
 import { useEffect, useId, useRef, useState } from "react";
 import { useCalloutSent } from "./wave-a/callout-sent";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,8 @@ export function ReviewedCalloutForm({
   error?: string;
 }) {
   const t = REVIEWED_FORMS_COPY[usePortalLang()];
+  // Web catch-up, gap 5: offline, the report stays as typed and Send waits for the connection.
+  const online = useOnline();
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const router = useRouter();
@@ -54,8 +57,9 @@ export function ReviewedCalloutForm({
   return (
     <ShiftChangeForm fields={fields ?? {}} className="shift-change-form q-scform" resolvedHref="/app/exchange?tab=requests">
       <div ref={body}>
-        <div className="q-nav"><SheetCancel href="/app/exchange?tab=my" /><h1 className="q-nav__t">{t.cantWorkTitle}</h1><PendingButton pending={t.sending} disabled={!fields} className="q-nav__r q-nav__r--b" label={t.sendReport}>{t.send}</PendingButton></div>
+        <div className="q-nav"><SheetCancel href="/app/exchange?tab=my" /><h1 className="q-nav__t">{t.cantWorkTitle}</h1><PendingButton pending={t.sending} disabled={!fields || !online} className="q-nav__r q-nav__r--b" label={t.sendReport}>{t.send}</PendingButton></div>
         {error ? <p className="q-help q-help--alert" role="alert">{t.notSent(error)}</p> : null}
+        <OfflineSendNote online={online} className="q-help" />
         {shift ? <><div className="q-grp q-grp--m"><h2>{t.shift}</h2></div><QuietList><SwapShiftRow shift={shift} /></QuietList></> : null}
         <fieldset className="q-fieldset" aria-describedby={`${reasonId}-hint`}>
           <legend className="q-grp">{t.reason}</legend>

@@ -38,9 +38,7 @@ it("draws Review and publish in Puerto Rico Spanish, with the language set on th
   expect(html).toContain('aria-label="Localidades esta semana"');
   const out = text(html);
   for (const words of ["Revisar y publicar", "Esta semana", "7–13 dic", "2 borradores",
-    "2 turnos", "1 turno", "Nada programado", "Publicado", "Borrador",
-    "Tu equipo puede ver el horario después de publicarlo. Los avisos pueden demorarse durante las horas de silencio.",
-    "Publicar 2 borradores", "Cancelar"])
+    "2 turnos", "1 turno", "Nada programado", "Publicado", "Borrador", "Tu equipo recibe un aviso cuando publicas.", "Publicar 2 borradores", "Cancelar"])
     expect(out).toContain(words);
   // Schedule simplification (Nov 29, 2026): Fill the week builds, copies and uses saved weeks; Publish only publishes.
   for (const gone of ["Empezar desde", "Copiar la semana pasada", "Usar una plantilla"]) expect(out).not.toContain(gone);

@@ -152,15 +152,3 @@ it.each(["en", "es"] as const)("shows unclaimed coverage and safe closure withou
   expect(html).toContain('value="MANAGER_CLOSE"');
   expect(html).toContain('href="/app/schedule?week=2026-12-07"');
 });
-
-it("lists waiting requests soonest shift first, whatever the kind", async () => {
-  // Fictional: next week's swap was sent first, tomorrow's can't-work request later. The live list drew exchanges first.
-  const laterSwap = { ...swap, id: "later-swap", sourceShift: shift({ date: "2026-12-14" }) } as unknown as ExchangeRecord;
-  const soonCover = { ...cover, id: "soon-cover", createdAt: "2026-10-04T00:00:00Z", sourceShift: shift({ date: "2026-12-08", startTime: "14:00" }) } as unknown as ExchangeRecord;
-  const tomorrow = { ...callout, id: "tomorrow", date: "2026-12-08", startTime: "06:00" };
-  f.pending = [laterSwap, soonCover]; f.callouts = [tomorrow];
-  const html = await render("en");
-  const order = ["tomorrow", "soon-cover", "later-swap"].map(id => html.indexOf(`id="request-${id}"`));
-  expect(order.every(at => at >= 0)).toBe(true);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
-});

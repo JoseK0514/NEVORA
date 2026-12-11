@@ -26,6 +26,7 @@ import { LoginSubmit } from "./login-submit";
 import { readKeptLoginId } from "./kept-id";
 import "./auth-premium.css";
 import "./auth-signature.css";
+import { RememberId } from "./remember-id";
 
 /* Phase 9 (Nov 18, 2026): the notes at the top of the form are the kit's callout (BCallout): red stops you (WarningCircle,
  * the glyph the field errors use too), amber waits (HourglassMedium), green is done (Check), teal informs (Info). A short
@@ -53,7 +54,7 @@ export default async function LoginPage({
   // Review B4 (Nov 10, 2026, NV-189): a wrong ID or password marks both fields red (it never says which one). Too many
   // attempts is a wait (amber) and a deleting account is not a field problem, so neither marks the fields.
   // A temporary password that was right but couldn't start its replacement ("replace") isn't a field problem either.
-  const fieldsInvalid = params.error && params.error !== "busy" && params.error !== "deleting" && params.error !== "replace" ? true : undefined;
+  const fieldsInvalid = params.error && params.error !== "busy" && params.error !== "deleting" && params.error !== "closed" && params.error !== "replace" ? true : undefined;
   const wait = params.error === "busy";
   // Inspection Nov 14, 2026. PB-006: after an error the Employee ID comes back as typed and only the password is retyped.
   // RA-5: a session that ended says so, calmly (teal, not red), and sign-in returns to the page the person was on.
@@ -61,7 +62,7 @@ export default async function LoginPage({
   const passwordUpdated = params.passwordUpdated === "1" && !params.error && !params.activated &&
     (await cookies()).get(PASSWORD_UPDATED_COOKIE)?.value === "1" ? noteParts(t.passwordUpdated) : null;
   const ended = params.ended === "1" && !params.error && !params.activated && !passwordUpdated;
-  const error = params.error ? noteParts(params.error === "deleting" ? t.loginDeleting : params.error === "replace" ? t.loginReplace : wait ? t.loginBusy : t.loginError) : null;
+  const error = params.error ? noteParts(params.error === "deleting" ? t.loginDeleting : params.error === "closed" ? t.loginClosed : params.error === "replace" ? t.loginReplace : wait ? t.loginBusy : t.loginError) : null;
   const activated = params.activated ? noteParts(t.activated) : null;
   const endedNote = ended ? noteParts(returnTo ? t.sessionEndedReturn : t.sessionEnded) : null;
   // Phase 5 (Nov 17, 2026, PB-036): straight from activation the greeting is "Welcome", not "Welcome back".
@@ -119,6 +120,7 @@ export default async function LoginPage({
             <FieldInvalid id="login-password" />
             {mobile ? <Link className="ma-forgot ma-only" href="/forgot-access">{t.forgotAccess}</Link> : null}
           </div>
+          <RememberId label={t.rememberMe} line={t.rememberMeLine} idInput="login-employee-id" passwordInput="login-password" />
           <LoginSubmit idle={t.signIn} busy={t.signingIn} className="q-btn" focusPassword={Boolean(params.error || params.activated)}
             passwordUpdatedMessage={passwordUpdated ? t.passwordUpdated : undefined} />
         </form>

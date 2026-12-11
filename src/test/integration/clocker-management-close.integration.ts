@@ -88,9 +88,21 @@ it('replays two simultaneous identical operations with one mutation',async()=>{
   expect(results[0].status).toBe('closed');expect(results[1]).toEqual(results[0]);
   expect(await f.q('SELECT count(*)::int AS n FROM management_time_closes')).toEqual([{n:1}]);
 });
-it('denies self-review and a Manager whose scope misses the current primary location',async()=>{
+it('records an Owner’s own close with an auditable receipt and denies a Manager self-close',async()=>{
   await f.q("UPDATE time_entries SET employee_id='c34-owner' WHERE id='management-open'");
-  const self=await command();expect(await closeManagedTimeEntry(owner,self.input,self.view.authority,f.db.executor)).toEqual({status:'blocked',reason:'self_review'});
+  const self=await command();
+  const closed=await closeManagedTimeEntry(owner,self.input,self.view.authority,f.db.executor);
+  expect(closed).toMatchObject({status:'closed',ownChange:true});
+  expect(await closeManagedTimeEntry(owner,self.input,self.view.authority,f.db.executor)).toEqual(closed);
+  expect(await f.q('SELECT employee_id,actor_employee_id,own_change FROM management_time_closes'))
+    .toEqual([{employee_id:'c34-owner',actor_employee_id:'c34-owner',own_change:true}]);
+});
+
+it('denies a Manager self-close and a Manager whose scope misses the current primary location',async()=>{
+  await grant('COMPANY');
+  await f.q("UPDATE time_entries SET employee_id='close-manager' WHERE id='management-open'");
+  const self=await command(manager);
+  expect(await closeManagedTimeEntry(manager,self.input,self.view.authority,f.db.executor)).toEqual({status:'blocked',reason:'self_review'});
   await f.q("UPDATE time_entries SET employee_id='c34-a' WHERE id='management-open';UPDATE employees SET primary_location_id='loc-2' WHERE id='c34-a'");
   await grant('LOCATIONS',['loc-1']);expect(await readManagementCloseContext(manager,'management-open',f.db.executor)).toMatchObject({state:'unavailable',reason:'access_denied'});
 });

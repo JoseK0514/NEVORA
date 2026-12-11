@@ -356,3 +356,4 @@ html:not(.nv-any-lang) .c-ehome #b-home-week .b-card__a { position: relative; z-
 html:not(.nv-any-lang):is([data-text-step="150"], [data-text-step="200"]) .eb-dots__p {
   overflow-wrap: normal;
 }
+:is(#c-root, html) .app-shell[data-nv-b] .b-screen .eb-empty[data-art] > .nv-drawing { margin-bottom: var(--b-space-8); } /* Web catch-up, gap 3: a confirmed empty with its spot drawing. */

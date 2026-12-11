@@ -1,4 +1,5 @@
 import { esTime } from '../employee-b/es-format';
+import { Drawing, type DrawingArt } from "../illustrations";
 import "./owner-b.css";
 import { OfflineGlyph } from "./b-glyphs";
 import Link from "next/link";
@@ -24,7 +25,6 @@ import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { faceTint } from "@/lib/face-tint";
 import { keepWhole } from "@/lib/keep-whole";
 import { joinTimeRange } from "@/lib/date-utils";
-import { BackFit } from "./back-fit";
 
 /* Direction B (Jose approved Nov 5, 2026; mock "NEVORA mobile, Direction B"): the Owner and Manager phone screens. Each page
  * renders one `BScreen` as the first child of its CorpPage; on a phone under the shell's data-nv-b it replaces the page's
@@ -32,7 +32,7 @@ import { BackFit } from "./back-fit";
  * pass the same authorized, formatted data and the same links and actions as the page around it. */
 
 export function BScreen({ children, ink, back, backBelowTools }: { children: ReactNode; ink?: boolean; back?: boolean; backBelowTools?: boolean }) {
-  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}${backBelowTools ? " b-screen--back-below-tools" : ""}`}>{children}{backBelowTools ? null : <BackFit />}</div>;
+  return <div className={`b-screen${ink ? " b-screen--ink" : ""}${back ? " b-screen--back" : ""}${backBelowTools ? " b-screen--back-below-tools" : ""}`}>{children}</div>;
 }
 
 /** The brand hero: the shell's header floats over its top; the title, one white action and live figures sit on it. */
@@ -468,7 +468,7 @@ export function BStateScreen({ title, titleId, sub, back, children, after, offli
   </div>;
 }
 
-export function BState({ kind, title, line, action, children, icon, alert, silent, size, titleRef, heading, quiet, extra }: { kind: BStateKind; title?: ReactNode; line?: ReactNode;
+export function BState({ kind, title, line, action, children, icon, alert, silent, size, titleRef, heading, quiet, extra, art: artIn }: { kind: BStateKind; title?: ReactNode; line?: ReactNode;
   /** `busy`: the retry is running; the button keeps its place and shows the spinner with `busyLabel` ("Checking…" when none is given). */
   /** `retry` (English flag A6, Nov 26, 2026): the action is a "Try again"; it shows "Trying again…" while its onClick runs
    * (until a returned promise settles, and at least 600 ms) and ignores a second press. Not used with `busy`. */
@@ -488,12 +488,16 @@ export function BState({ kind, title, line, action, children, icon, alert, silen
   /** A second way on that the screen already had ("Make another request"): a quiet text button or link, never a pill. */
   quiet?: ReactNode;
   /** Inside the done mark: the gated `Celebration` and nothing else. */
-  extra?: ReactNode }) {
+  extra?: ReactNode;
+  /** Web catch-up, gap 3 (Dec 9, 2026): an adopted spot drawing in place of the icon, for a confirmed empty or an offline
+   * screen with nothing loaded (kinds "empty", "offline" and "paused" only). The card centres it over the title. */
+  art?: DrawingArt }) {
   const look = STATE_LOOK[kind], done = kind === "done", finish = done && size === "finish";
+  const art = artIn && (kind === "empty" || kind === "offline" || kind === "paused") ? artIn : undefined;
   const Title = heading ? "h2" : "p";
   const go: BtnKind = done && !finish ? "ghost" : "teal";
-  return <div className="b-statecard" data-kind={kind} data-size={done ? (finish ? "finish" : "inline") : undefined} role={silent || titleRef ? undefined : alert ? "alert" : "status"} aria-busy={kind === "loading" || action?.busy || undefined}>
-    {done && !icon ? <BDoneMark>{extra}</BDoneMark> : <BIcon tone={look.tone}>{icon ?? look.icon}</BIcon>}
+  return <div className="b-statecard" data-kind={kind} data-size={done ? (finish ? "finish" : "inline") : undefined} role={silent || titleRef ? undefined : alert ? "alert" : "status"} aria-busy={kind === "loading" || action?.busy || undefined} data-art={art?.name}>
+    {art ? <Drawing art={art} className="b-statecard__art" /> : done && !icon ? <BDoneMark>{extra}</BDoneMark> : <BIcon tone={look.tone}>{icon ?? look.icon}</BIcon>}
     <div className="b-statecard__main">
       {title ? <Title className="b-statecard__t" ref={titleRef as Ref<HTMLHeadingElement & HTMLParagraphElement>} tabIndex={titleRef ? -1 : undefined}>{title}</Title> : null}
       {line ? <p className="b-statecard__s">{line}</p> : null}

@@ -5,7 +5,7 @@
  * an update an "aviso" (masculine), so their row states agree with each noun. */
 type Kind = 'notifications' | 'updates';
 const en = {
-  actions: {SCHEDULE: 'Review schedule', AVAILABILITY: 'View availability', PAYROLL_STATEMENT: 'View statement', COMMUNICATION: 'Read update'} as Record<string, string>,
+  actions: {STAFF_TASK: 'View checklists', SCHEDULE: 'Review schedule', AVAILABILITY: 'View availability', PAYROLL_STATEMENT: 'View statement', COMMUNICATION: 'Read update'} as Record<string, string>,
   viewDetails: 'View details', readUpdate: 'Read update',
   noticeStatus: {confirmed: 'Confirmed', read: 'Read', unread: 'Unread', unknown: 'Status unavailable'},
   updateStatus: {acknowledged: 'Acknowledged', read: 'Read', unread: 'Unread'},
@@ -46,7 +46,7 @@ const en = {
   },
 };
 const es: typeof en = {
-  actions: {SCHEDULE: 'Revisar horario', AVAILABILITY: 'Ver disponibilidad', PAYROLL_STATEMENT: 'Ver comprobante', COMMUNICATION: 'Leer aviso'},
+  actions: {STAFF_TASK: 'Ver listas', SCHEDULE: 'Revisar horario', AVAILABILITY: 'Ver disponibilidad', PAYROLL_STATEMENT: 'Ver comprobante', COMMUNICATION: 'Leer aviso'},
   viewDetails: 'Ver detalles', readUpdate: 'Leer aviso',
   noticeStatus: {confirmed: 'Confirmada', read: 'Leída', unread: 'Sin leer', unknown: 'Estado no disponible'},
   updateStatus: {acknowledged: 'Confirmado', read: 'Leído', unread: 'Sin leer'},

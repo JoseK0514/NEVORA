@@ -10,6 +10,7 @@ import { publishScheduleChanges, publishScheduleWithRevision } from '../../lib/d
 import { readManagerTimeCorrections } from '../../lib/data/time-corrections.server';
 import { applyWorkforceCommand, readPtoAccount } from '../../lib/workforce/settings.server';
 import { submitTimeCorrection, reviewTimeCorrection, submitDelegatedTimeCorrection } from '../../lib/time-corrections/service';
+import { readOwnManagedLeave, submitManagedLeave } from '../../lib/workforce/leave.server';
 import { withdrawalIdentity } from '../../lib/time-off-withdrawal';
 import type { SqlExecutor } from '../../lib/notifications/types';
 import type { SessionMutationProof } from '../../lib/shift-changes/types';
@@ -285,4 +286,52 @@ it('scopes time exceptions independently, rejects a delegated requester, and rec
   const decideDelegation = {operationId:randomUUID(),requestId:delegated.requestId,expectedRevision:1,decision:'APPROVE'} as const;
   expect(await reviewTimeCorrection(f.owner,decideDelegation,f.db.executor)).toEqual({status:'blocked',reason:'self_review'});
   expect(await reviewTimeCorrection(f.manager,decideDelegation,f.db.executor)).toMatchObject({status:'approved'});
+});
+
+it('applies a solo Owner’s own time off and records it for both Owners after a second is added', async () => {
+  const command = {
+    kind:'request', requestId:randomUUID(), startDate:'2030-10-07', endDate:'2030-10-07',
+    startTime:null, endTime:null, note:'Fictional own leave.',
+  };
+  const add = () => submitManagedLeave(f.owner,command,f.db.executor);
+  const approved = { state:'saved', requestId:command.requestId, status:'APPROVED', ownChange:true };
+  expect(await Promise.all([add(), add()])).toEqual([approved, approved]);
+  await expect(submitManagedLeave(f.owner,{...command,note:'Changed.'},f.db.executor)).rejects.toThrow('Time off request changed');
+  expect(await f.q(`SELECT status, own_change, reviewed_by, reviewed_at IS NOT NULL AS reviewed
+    FROM time_off_requests WHERE id=$1`,[command.requestId])).toEqual([
+    { status:'APPROVED', own_change:true, reviewed_by:f.owner.employee.id, reviewed:true },
+  ]);
+  expect(await readOwnManagedLeave(f.owner,f.db.executor)).toMatchObject([{ id:command.requestId, ownChange:true, reviewerName:'Owner QA' }]);
+  await f.q(`UPDATE employees SET role='OWNER' WHERE id=$1`,[f.manager.employee.id]);
+  const second: SessionMutationProof = { ...f.manager, employee:{ ...f.manager.employee, role:'OWNER' } };
+  expect(await listWorkforceLeave(second,'APPROVED',f.db.executor)).toMatchObject({
+    state:'ready', data:[{ id:command.requestId, ownChange:true, reviewerName:'Owner QA' }],
+  });
+});
+
+it('deducts an Owner’s approved PTO once and rolls back an approval without enough balance', async () => {
+  const policy = await applyWorkforceCommand(f.owner,{
+    operationId:randomUUID(),kind:'PTO_POLICY',code:'VACATION',label:'Vacation',enabled:true,
+    fullDayMinutes:480,earnedMinutesPer100Hours:120,carryoverCapMinutes:480,expectedRevision:0,
+  },f.db.executor);
+  if (policy.state !== 'saved' || !policy.receipt.policyId) throw Error('Missing fictional policy');
+  const today = businessDate(new Date(),'America/Puerto_Rico');
+  expect(await applyWorkforceCommand(f.owner,{
+    kind:'PTO_POST',operationId:randomUUID(),employeeId:f.owner.employee.id,policyCode:'VACATION',
+    expectedPolicyRevision:1,effectiveDate:today,note:'Fictional balance.',
+    entryKind:'OPENING',quantity:480,sourceReference:null,
+  },f.db.executor)).toMatchObject({state:'saved'});
+  const command = {
+    kind:'request',requestId:randomUUID(),startDate:'2030-10-07',endDate:'2030-10-07',
+    startTime:null,endTime:null,note:'',ptoPolicyId:policy.receipt.policyId,
+  };
+  const add = () => submitManagedLeave(f.owner,command,f.db.executor);
+  const saved = await add();
+  expect(saved).toMatchObject({state:'saved',status:'APPROVED',ownChange:true});
+  expect(await add()).toEqual(saved);
+  expect(await f.q('SELECT kind,minutes,actor_employee_id FROM pto_ledger WHERE request_id=$1',[command.requestId]))
+    .toEqual([{kind:'USAGE',minutes:-480,actor_employee_id:f.owner.employee.id}]);
+  const overflow = {...command,requestId:randomUUID(),startDate:'2030-10-08',endDate:'2030-10-08'};
+  await expect(submitManagedLeave(f.owner,overflow,f.db.executor)).rejects.toThrow('pto_insufficient_balance');
+  expect(await f.q('SELECT id FROM time_off_requests WHERE id=$1',[overflow.requestId])).toEqual([]);
 });

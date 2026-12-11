@@ -5,10 +5,12 @@ import { readCommerceConfig } from "./config";
 import { CommerceStore } from "./store";
 import { StripeBilling } from "./stripe";
 import { readStripeConfig } from "./stripe-config";
+import { readAppleConfig } from "./apple";
 import type { MailDelivery } from "./worker";
 export function createRuntime(env: NodeJS.ProcessEnv = process.env,usage:'application'|'worker'='application') {
   const config = readCommerceConfig(env);
   const stripeConfig = readStripeConfig(env, config.environment,usage);
+  const apple = readAppleConfig(env, config.environment);
   if (
     config.environment === "production" &&
     env.NEVORA_COMMERCE_SIGNUP_ENABLED === "true" &&
@@ -78,5 +80,5 @@ export function createRuntime(env: NodeJS.ProcessEnv = process.env,usage:'applic
       });
     };
   }
-  return { config, pool, store, billing, sendMail };
+  return { config, pool, store, billing, sendMail, apple };
 }

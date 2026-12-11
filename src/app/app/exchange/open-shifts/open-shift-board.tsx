@@ -1,6 +1,9 @@
 'use client';
 
+import { noOpenShifts } from "@/components/illustrations/art/no-open-shifts";
 import { useActionState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { weekStartFor } from '@/lib/date-utils';
 import { useFormStatus } from 'react-dom';
 import { CorpCard, CorpRow, CorpRows } from '@/components/corp/corp';
 import { BBusyLabel, BCallout, BSegs, BState } from '@/components/owner-b/b-kit';
@@ -65,6 +68,9 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
     const done = state.result && ['posted', 'claimed', 'withdrawn'].includes(state.result.state);
     // An empty native date or time field shows its format in grey, like a placeholder (data-empty; b-foundation.css).
     const mark = (event: FormEvent<HTMLInputElement>) => event.currentTarget.toggleAttribute('data-empty', !event.currentTarget.value);
+    // Dec 8, 2026: a claim waiting for the Owner gets its own card first, with who took it and the week to publish.
+    const waiting = shifts.filter(shift => shift.pendingOwnerConfirmation);
+    const postings = shifts.filter(shift => !shift.pendingOwnerConfirmation);
     return <>
       {state.result ? <CorpCard ariaLabel={t.result}><div className={styles.note}>
         <BCallout tone={done ? 'green' : 'amber'} icon={done ? undefined : state.result.state === 'outcome_unknown' ? 'unknown' : 'check'} role="status"
@@ -102,10 +108,20 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           <div className={styles.foot}><PostingButton className="b-btn b-btn--teal rs-act" label={t.postShift} working={t.posting} locked={pending} /></div>
         </form>
       </CorpCard></details> : <CorpCard ariaLabel={t.postOpenShift}><div className={styles.note}><BCallout tone="grey">{!intakeOpen ? t.postingClosed : locations.length ? t.addPosition : t.needsPublishing}</BCallout></div></CorpCard>}
-      {shifts.length ? <CorpCard id="open-shift-postings" label={t.postings} count={shifts.length}>
-        <CorpRows label={t.postings}>{shifts.map(shift => {
+      {waiting.length ? <CorpCard id="open-shift-waiting" label={t.waitingForYou} count={waiting.length}>
+        <p className={`b-note ${styles.intro}`}>{t.waitingIntro}</p>
+        <CorpRows label={t.waitingForYou}>{waiting.map(shift => {
           const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;
-          return <li key={shift.id}><CorpRow title={title} detail={<BSegs parts={[shift.locationName, shift.positionName, shift.pendingOwnerConfirmation ? t.claimPendingOwner : stateLabels[shift.state]]} />}
+          const name = shift.claimant?.name ?? t.someone;
+          return <li key={shift.id}><CorpRow title={name} detail={<BSegs parts={[title, shift.locationName, shift.positionName]} />}
+            trail={<Link className="b-btn b-btn--quiet b-rowact b-rowact--quiet" href={`/app/schedule/publish?week=${encodeURIComponent(weekStartFor(shift.date))}`}
+              aria-label={t.reviewAria(name, title)}>{t.reviewAndPublish}</Link>} /></li>;
+        })}</CorpRows>
+      </CorpCard> : null}
+      {postings.length ? <CorpCard id="open-shift-postings" label={t.postings} count={postings.length}>
+        <CorpRows label={t.postings}>{postings.map(shift => {
+          const title = `${exchangeDay(shift.date, lang)} · ${exchangeTime(shift.startTime, lang)} – ${exchangeTime(shift.endTime, lang)}`;
+          return <li key={shift.id}><CorpRow title={title} detail={<BSegs parts={[shift.locationName, shift.positionName, shift.state === 'filled' && shift.claimant ? t.takenBy(shift.claimant.name) : stateLabels[shift.state]]} />}
             trail={shift.state === 'open' ? <form action={action}>
               <input type="hidden" name="kind" value="withdraw" />
               <input type="hidden" name="id" value={shift.id} />
@@ -113,7 +129,7 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
               <PostingButton className="b-btn b-btn--quiet b-rowact b-rowact--quiet" label={t.withdraw} working={t.withdrawing} locked={pending} description={t.withdrawAria(shift.positionName, title) + " · " + shift.locationName} />
             </form> : undefined} /></li>;
         })}</CorpRows>
-      </CorpCard> : <CorpCard ariaLabel={t.postings}><div className={styles.note}><BCallout tone="grey" icon="empty">{t.noPostings}</BCallout></div></CorpCard>}
+      </CorpCard> : waiting.length ? null : <CorpCard ariaLabel={t.postings}><div className={styles.note}><BCallout tone="grey" icon="empty">{t.noPostings}</BCallout></div></CorpCard>}
     </>;
   }
 
@@ -149,7 +165,8 @@ export function OpenShiftBoard({ actorId, management, intakeOpen = true, postId,
           </form> : undefined} /></li>;
       })}</CorpRows>
     </CorpCard> : <CorpCard as="div">
-      <BState kind="empty" title={t.noneToClaim} />
+      {/* The drawing only when the whole screen is empty: never under the reserved list or a result (review, Dec 9). */}
+      <BState kind="empty" art={reserved.length || state.result ? undefined : noOpenShifts} title={t.noneToClaim} />
     </CorpCard>}
   </>;
 }
