@@ -136,6 +136,13 @@ final class OwnerScheduleUITests: XCTestCase {
                 found.lines.append("\(name) (hero wordmark, hidden on purpose): \(issue.compactDescription)")
                 return true
             }
+            // A day in the hero's sideways day strip, partly scrolled past the screen's side at the largest text: the
+            // audit samples the part outside the screen. A narrow item only, so a row wider than the screen still counts.
+            if issue.auditType == .contrast, let element = issue.element, element.frame.width < 120,
+               element.frame.minX < -1 || element.frame.maxX > app.windows.firstMatch.frame.maxX + 1 {
+                found.lines.append("\(name) (partly scrolled past the screen's side, open): \(issue.compactDescription) · \(element.label) at \(NSCoder.string(for: element.frame))")
+                return true
+            }
             let element = issue.element
             // A contrast reading on an element: hold it for the contrast-only recheck below.
             if issue.auditType == .contrast, let element {
@@ -211,7 +218,7 @@ final class OwnerScheduleUITests: XCTestCase {
         let app = launch()
         try signIn(app)
         openSchedule(app)
-        XCTAssertTrue(el(app, "owner.schedule.copy").exists, "Empty week offers Copy last week")
+        XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 15), "Empty week after a week of shifts offers Copy last week")
         snapshot("schedule-01-empty-week")
         try audit(app, "Empty week", into: found)
 
@@ -305,6 +312,7 @@ final class OwnerScheduleUITests: XCTestCase {
         try signIn(app)
         openSchedule(app)
 
+        XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 15), "Copy last week once last week has read")
         el(app, "owner.schedule.copy").tap()
         let figures = el(app, "owner.schedule.copy.figures")
         XCTAssertTrue(figures.waitForExistence(timeout: 15))
@@ -398,6 +406,47 @@ final class OwnerScheduleUITests: XCTestCase {
         report(found, "schedule-states-audit")
     }
 
+    /// A new workplace's first week, nothing to copy: Add a shift is the main button, Fill the week sits under it, and
+    /// Copy last week isn't offered. At the largest accessibility text the buttons stack, full width, nothing clipped
+    /// (Codex review, Dec 11, 2026).
+    func test6FirstWeekLargestText() throws {
+        try firstWeek(language: "(en)", locale: "en_US", add: "Add a shift")
+    }
+
+    /// The same in Puerto Rico Spanish at the largest accessibility text size.
+    func test7FirstWeekSpanishLargestText() throws {
+        try firstWeek(language: "(es)", locale: "es_PR", add: "Añadir un turno")
+    }
+
+    private func firstWeek(language: String, locale: String, add: String) throws {
+        let found = Found()
+        mode("firstweek")
+        let app = launch(["-AppleLanguages", language, "-AppleLocale", locale,
+                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try signIn(app)
+        openSchedule(app)
+        let addFirst = el(app, "owner.schedule.addEmpty")
+        XCTAssertTrue(addFirst.waitForExistence(timeout: 15), "Add a shift on the first week")
+        sleep(3) // Last week has been read by now.
+        XCTAssertEqual(addFirst.label, add)
+        XCTAssertFalse(el(app, "owner.schedule.copy").exists, "Nothing to copy, so no Copy last week")
+        let fill = el(app, "owner.schedule.fill")
+        XCTAssertTrue(fill.exists, "Fill the week stays")
+        XCTAssertLessThan(addFirst.frame.minY, fill.frame.minY, "Add a shift comes first")
+        let screen = app.windows.firstMatch.frame
+        for button in [addFirst, fill] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(button.identifier) keeps a 44 pt target")
+            XCTAssertLessThanOrEqual(button.frame.maxX, screen.maxX, "\(button.identifier) within the screen")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, screen.minX)
+        }
+        snapshot("first-week-xxxl-\(locale)")
+        try audit(app, "First week XXXL \(locale)", into: found)
+        for _ in 0..<4 where !fill.isHittable { app.swipeUp() }
+        snapshot("first-week-xxxl-\(locale)-buttons")
+        try audit(app, "First week XXXL \(locale), buttons", into: found)
+        report(found, "schedule-first-week-\(locale)-audit")
+    }
+
     /// Puerto Rico Spanish at the largest accessibility text size: the screens and sheets as screenshots, and the
     /// audit on each.
     func test5SpanishLargestText() throws {
@@ -408,6 +457,7 @@ final class OwnerScheduleUITests: XCTestCase {
         openSchedule(app)
         snapshot("xxxl-es-01-empty-week")
         try audit(app, "ES XXXL empty week", into: found)
+        XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 15), "Copy last week once last week has read")
         el(app, "owner.schedule.copy").tap()
         XCTAssertTrue(el(app, "owner.schedule.copy.figures").waitForExistence(timeout: 15))
         snapshot("xxxl-es-02-copy-preview")

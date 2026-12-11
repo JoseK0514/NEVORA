@@ -110,9 +110,25 @@ struct OwnerHomeView: View {
     /// A failed refresh counts even when earlier requests still show (Codex RC audit, Dec 10, 2026: old counts sat under a
     /// green "Updated").
     private var homePartial: Bool {
-        if store.requests.error != nil || timecardsFailed { return true }
+        if store.requests.error != nil || timecardsFailed || checklistsFailed { return true }
         guard let requests = store.requests.value else { return false }
         return requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable
+    }
+    /// Today's checklists didn't load (a workplace without checklists, or one this Owner can't open, isn't a failure).
+    private var checklistsFailed: Bool {
+        guard let error = checklists.day.error else { return false }
+        return !checklists.unsupported && error != .denied
+    }
+
+    /// Reads again only what failed: requests, last week's timecards, today's checklists.
+    private func retryMissing() async {
+        let today = OwnerChecklistsStore.today(in: owner.profile.timeZone)
+        let (requests, cards, lists) = (store.requests.error != nil || store.requests.value.map { $0.timeOff == .unavailable || $0.shiftChanges == .unavailable || $0.timeFixes == .unavailable } == true,
+                                        timecardsFailed, checklistsFailed)
+        async let r: Void = requests ? store.loadRequests() : ()
+        async let t: Void = cards ? loadTimecards() : ()
+        async let c: Void = lists ? checklists.load(date: today) : ()
+        _ = await (r, t, c)
     }
     private var nextWeek: OwnerWeek? { nextMonday.flatMap { schedule.week($0).value } }
 
@@ -222,13 +238,12 @@ struct OwnerHomeView: View {
             // A section that didn't load is never "all caught up" (Codex inspection, Dec 10).
             OwnerForYouCard(todos: todos(requests),
                             missing: .init(requests: requests.timeOff == .unavailable || requests.shiftChanges == .unavailable || requests.timeFixes == .unavailable,
-                                           timecards: timecardsFailed, stale: store.requests.error != nil)) { pushed = $0 }
+                                           timecards: timecardsFailed, stale: store.requests.error != nil, checklists: checklistsFailed),
+                            retry: { await retryMissing() }) { pushed = $0 }
         } else if let error = store.requests.error, store.today.value != nil {
             // Both reads failed on a cold start: both are named (Codex RC audit, Dec 10, 2026).
             LoadProblem(error: error, failed: timecardsFailed ? Text("Requests and last week’s timecards didn’t load.") : Text("Requests didn’t load.")) {
-                async let requests: Void = store.loadRequests()
-                async let cards: Void = loadTimecards()
-                _ = await (requests, cards)
+                await retryMissing()
             }
             .accessibilityIdentifier("owner.needs.failed")
         } else if store.today.error == nil {

@@ -11,6 +11,8 @@ struct SignupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The email's link, when tapping it in Mail opened the app.
+    var arrived: String? = nil
 
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
@@ -38,6 +40,7 @@ struct SignupView: View {
         .motion(Motion.arrive, value: signup.problem)
         .feedback(.refused, trigger: signup.problem) { _, now in now != nil }
         .interactiveDismissDisabled(signup.working)
+        .task(id: arrived) { if let arrived { await signup.open(link: arrived) } }
     }
 
     private var language: String { locale.language.languageCode?.identifier == "es" ? "es" : "en" }

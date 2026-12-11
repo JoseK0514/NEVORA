@@ -418,7 +418,7 @@ enum TimeOffText {
     /// "3 days", "All day" or "9:00 AM – 1:00 PM", then the paid time off label.
     static func span(_ r: TimeOffRequest) -> String {
         let when: String
-        if let s = r.startTime, let e = r.endTime { when = Format.timeRange(s, e) }
+        if let s = r.startTime, let e = r.endTime { when = Format.shiftRange(s, e) }
         else if r.days == 1 { when = String(localized: "All day") }
         else { when = String(localized: "\(r.days) days") }
         return Dotted.join([when, r.paidTimeOff?.label])

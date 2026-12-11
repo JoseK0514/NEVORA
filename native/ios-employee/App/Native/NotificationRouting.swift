@@ -11,6 +11,8 @@ final class LinkInbox {
     var pending: GlanceLink?
     /// An invitation link from the setup email (usability P1): sign-in opens the setup sheet with it, at the password step.
     var invitation: InvitationLink?
+    /// The sign-up email's link, tapped in Mail: the sign-up sheet opens and confirms the email with it (Dec 11, 2026).
+    var signupLink: String?
 
     init() {
         #if DEBUG
@@ -18,6 +20,9 @@ final class LinkInbox {
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-nevora-open-invitation"), arguments.indices.contains(index + 1) {
             invitation = Self.invitation(URL(string: arguments[index + 1]))
+        }
+        if let index = arguments.firstIndex(of: "-nevora-open-signup-link"), arguments.indices.contains(index + 1) {
+            signupLink = Self.signupVerification(URL(string: arguments[index + 1]))
         }
         #endif
     }
@@ -32,6 +37,17 @@ final class LinkInbox {
         guard scheme == "https" else { return nil }
         #endif
         return InvitationLink(url.absoluteString)
+    }
+
+    /// The sign-up email's link, `https://<sign-up site>/onboarding/verify?lang=xx#proof=…`, checked like an invitation.
+    static func signupVerification(_ url: URL?) -> String? {
+        guard let url, let scheme = url.scheme?.lowercased() else { return nil }
+        #if DEBUG
+        guard scheme == "https" || scheme == "http" else { return nil }
+        #else
+        guard scheme == "https" else { return nil }
+        #endif
+        return SignupStore.verificationLink(url)
     }
 
     /// An intent that opened the app left its link in defaults.

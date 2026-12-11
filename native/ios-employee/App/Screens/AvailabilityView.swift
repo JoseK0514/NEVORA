@@ -87,8 +87,10 @@ struct AvailabilityView: View {
         // The switch and the week arrows swap the draft in the same tap (modeChoice, go(to:)); this catches any other
         // week change, such as a reminder opening a week.
         .onChange(of: selection) { _, _ in if draftFor != selection { swap() }; Task { await load() } }
-        // Leaving with Back keeps unsaved edits for the session; opening Availability again brings them back.
+        // Leaving with Back keeps unsaved edits; opening Availability again brings them back. Each edit is kept as it's
+        // made, so closing the app or a restart doesn't lose it either (Codex review, Dec 11, 2026).
         .onDisappear { hold() }
+        .onChange(of: draft) { _, _ in hold() }
     }
 
     /// One week / Usual week. The other selection's saved hours go into the draft in the same update as the switch, so
@@ -158,12 +160,13 @@ struct AvailabilityView: View {
     private func takeCached() {
         message = nil
         guard let read else { draftFor = nil; return }
-        if let selection, let kept = store.drafts.removeValue(forKey: selection) {
+        if let selection, let kept = store.drafts[selection] {
             if kept.basis == read.basis {
                 draft = kept.windows; loadedBasis = kept.basis; draftFor = selection
                 if changed { message = (.info, "Your changes aren’t saved yet.") }
                 return
             }
+            store.drafts[selection] = nil
             message = (.warning, "Your saved hours changed somewhere else. Check them and save again.")
         }
         draft = read.windows; loadedBasis = read.basis; draftFor = selection
@@ -230,6 +233,7 @@ struct AvailabilityView: View {
             withMotion(Motion.arrive) { phase = .done }
             saves += 1
             message = (.success, "Saved. Your manager sees these hours.")
+            store.drafts[selection] = nil
             if let read { draft = read.windows; loadedBasis = read.basis }
             try? await Task.sleep(for: .milliseconds(700))
         case .success(.changed):

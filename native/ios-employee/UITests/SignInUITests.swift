@@ -144,6 +144,14 @@ final class SignInUITests: XCTestCase {
                     return true
                 }
             }
+            // A text button read across its whole 44 pt target (teal words on the canvas, as Close company's "Other
+            // choices"): measure the words against their background in the screenshot, by WCAG. Listed with the measure when it passes;
+            // counted when it doesn't (Dec 11, 2026).
+            if issue.auditType == .contrast, let element = issue.element, element.elementType == .button, screen.contains(element.frame),
+               let ratio = OfflineScheduleUITests.textContrast(app.screenshot().image, element.frame), ratio >= 4.5 {
+                found.lines.append("\(name) (text button measured \(String(format: "%.2f", ratio)):1 in the picture): \(issue.compactDescription) · \(element.label)")
+                return true
+            }
             // The hero wordmark is a picture, not a control, and this branch doesn't change it; at the largest text the
             // audit still measures it for a touch target. Listed apart, never counted.
             if issue.auditType == .hitRegion, issue.element?.label == "NEVORA" {
@@ -315,6 +323,70 @@ final class SignInUITests: XCTestCase {
         snapshot("signin-es-xxxl-03-links")
         try audit(app, "ES XXXL sign-in, links", into: found)
         report(found, "signin-es-xxxl-links-audit")
+    }
+
+    /// Forgot password tells the two cases apart (Codex review, Dec 11, 2026): someone who already has a link sees how to
+    /// paste it, with no claim that an email just went out; after a send, the sent-email note shows. Fictional details;
+    /// the local stub accepts the request and emails nothing.
+    func test6ForgotPasswordGuidance() throws {
+        let found = Found()
+        let app = launch()
+        let forgot = app.buttons["signIn.forgot"]
+        XCTAssertTrue(forgot.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !forgot.isHittable { app.swipeUp(); sleep(1) }
+        forgot.tap()
+        let have = app.buttons["forgot.haveLink"]
+        if !have.waitForExistence(timeout: 8) { forgot.tap() } // A tap while the screen settles can be lost.
+        XCTAssertTrue(have.waitForExistence(timeout: 8))
+        for _ in 0..<4 where !have.isHittable { app.swipeUp(); sleep(1) }
+        have.tap()
+        let haveNote = el(app, "forgot.haveLinkNote")
+        XCTAssertTrue(haveNote.waitForExistence(timeout: 8), "Paste instructions for a link they already have")
+        XCTAssertFalse(el(app, "forgot.sent").exists, "No claim that an email just went out")
+        XCTAssertTrue(app.staticTexts["Paste your reset link"].exists, "Titled for pasting")
+        XCTAssertTrue(app.textFields["forgot.link"].exists, "The paste field")
+        snapshot("signin-forgot-have-link")
+        try audit(app, "Forgot password, already have a link", into: found)
+
+        let again = app.buttons["forgot.another"]
+        for _ in 0..<4 where !again.isHittable { app.swipeUp(); sleep(1) }
+        XCTAssertEqual(again.label, "Email me a new link")
+        again.tap()
+        let id = app.textFields["forgot.employeeId"]
+        XCTAssertTrue(id.waitForExistence(timeout: 8))
+        id.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { id.tap() }
+        id.typeText("E-1001")
+        app.textFields["forgot.email"].tap(); app.textFields["forgot.email"].typeText("someone@example.invalid")
+        app.buttons["forgot.send"].tap()
+        let sent = el(app, "forgot.sent")
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "The sent-email note after a send")
+        XCTAssertFalse(el(app, "forgot.haveLinkNote").exists)
+        XCTAssertTrue(app.staticTexts["Check your email"].exists, "Titled Check your email")
+        XCTAssertEqual(app.buttons["forgot.another"].label, "Send another email")
+        snapshot("signin-forgot-sent")
+        try audit(app, "Forgot password, email sent", into: found)
+        report(found, "signin-forgot-audit")
+    }
+
+    /// Tapping the sign-up email's link in Mail opens NEVORA (Dec 11, 2026): the trial sheet opens by itself, the email is
+    /// confirmed with the link's proof, and the Owner lands on Your business with nothing to copy or paste. The launch
+    /// argument stands in for Mail handing over the universal link; the proof is fictional.
+    func test7SignupEmailLinkOpensTheApp() throws {
+        let found = Found()
+        let proof = String(repeating: "P", count: 42) + "q"
+        let link = env["NEVORA_ORIGIN"]! + "/onboarding/verify?lang=en#proof=" + proof
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-open-signup-link", link])
+        let step = el(app, "signup.step")
+        XCTAssertTrue(step.waitForExistence(timeout: 20), "The trial sheet opened by itself")
+        let business = NSPredicate(format: "label == 'Step 3 of 5'")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: business, object: step)], timeout: 20), .completed,
+                       "Email confirmed: on to the business, \(step.label)")
+        XCTAssertTrue(app.staticTexts["Your business"].exists)
+        XCTAssertFalse(el(app, "signup.link").exists, "Nothing to paste")
+        snapshot("signup-link-opened-business")
+        try audit(app, "Sign-up from the email link", into: found)
+        report(found, "signup-link-audit")
     }
 
     private func checkLinks(_ app: XCUIApplication, id: XCUIElement, password: XCUIElement, idHelp: XCUIElement,

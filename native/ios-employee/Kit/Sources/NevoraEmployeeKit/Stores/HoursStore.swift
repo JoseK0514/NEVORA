@@ -119,14 +119,38 @@ public final class AvailabilityStore {
     public private(set) var saving = false
     /// The week a notice asked to open (an availability reminder names it). Availability takes it once, on opening.
     public var requestedWeek: String?
-    /// Unsaved edits per selection ("normal" or a week), kept for the session while the person switches weeks or leaves
-    /// the screen, so Back never throws them away (Codex RC audit, Dec 10, 2026). Each names the read it was made on.
-    public var drafts: [String: AvailabilityDraft] = [:]
+    /// Unsaved edits per selection ("normal" or a week), kept while the person switches weeks or leaves the screen, so
+    /// Back never throws them away (Codex RC audit, Dec 10, 2026), and on this phone across a restart for the same person
+    /// at the same workplace (Codex review, Dec 11, 2026). Each names the read it was made on.
+    public var drafts: [String: AvailabilityDraft] = [:] { didSet { keep() } }
     /// Usual week was showing when the person left, so Availability reopens there.
-    public var showingUsual = false
+    public var showingUsual = false { didSet { keep() } }
     let app: AppModel
+    private var restoring = false
 
-    public init(app: AppModel) { self.app = app }
+    public init(app: AppModel, now: Date = .now) {
+        self.app = app
+        restore(now: now)
+    }
+
+    /// Brings back what this person left unsaved here. Anyone else's edits on this phone are deleted, never shown.
+    private func restore(now: Date) {
+        guard let person = app.me?.employee.id else { return }
+        restoring = true
+        defer { restoring = false }
+        if let saved = app.availabilityDrafts.read(for: person, workplace: app.offlineWorkplace, now: now) {
+            drafts = saved.drafts
+            showingUsual = saved.showingUsual
+        } else if app.availabilityDrafts.read() != nil {
+            app.availabilityDrafts.clear()
+        }
+    }
+
+    private func keep() {
+        guard !restoring, let person = app.me?.employee.id else { return }
+        try? app.availabilityDrafts.save(SavedAvailabilityDrafts(employeeId: person, workplace: app.offlineWorkplace, savedAt: .now,
+                                                                  drafts: drafts, showingUsual: showingUsual))
+    }
 
     public func read(_ selection: String) -> Loadable<Availability> { reads[selection] ?? .idle }
 
@@ -154,7 +178,7 @@ public final class AvailabilityStore {
 }
 
 /// Availability edits not saved yet, and the read (basis) they were made on.
-public struct AvailabilityDraft: Equatable, Sendable {
+public struct AvailabilityDraft: Codable, Equatable, Sendable {
     public let windows: [AvailabilityWindow]
     public let basis: String?
     public init(windows: [AvailabilityWindow], basis: String?) { self.windows = windows; self.basis = basis }

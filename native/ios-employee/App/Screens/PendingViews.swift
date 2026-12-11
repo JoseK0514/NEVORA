@@ -107,7 +107,7 @@ struct PendingRow: View {
         case .timeOff:
             let days = Format.dateRange(request.date, request.endDate ?? request.date)
             guard let a = request.startTime, let b = request.endTime else { return days }
-            return "\(days), \(Format.timeRange(a, b))"
+            return "\(days), \(Format.shiftRange(a, b))"
         case .callout:
             let day = Format.dateRange(request.date, request.date)
             guard let a = request.startTime, let b = request.endTime else { return day }

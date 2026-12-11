@@ -96,8 +96,11 @@ struct RootView: View {
     }
 
     /// An invitation is for someone setting up a new account: on a phone where someone is signed in, it does nothing.
+    /// A web link Mail handed over: the sign-up email's, or a company's setup invitation. Signed in, neither applies.
     private func invited(_ url: URL?) {
-        guard app.signedInId == nil, let invitation = LinkInbox.invitation(url) else { return }
+        guard app.signedInId == nil else { return }
+        if let signup = LinkInbox.signupVerification(url) { links.signupLink = signup; return }
+        guard let invitation = LinkInbox.invitation(url) else { return }
         links.invitation = invitation
     }
 

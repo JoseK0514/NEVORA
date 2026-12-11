@@ -17,7 +17,7 @@ enum OpenShiftWords {
 
     /// The Employee rows lead with the hours, like Schedule and the swap sheet, and put the day with the place beneath:
     /// "Wednesday, Dec 16 · 9:00 AM – 3:00 PM" as one title broke after its dot on a phone.
-    static func hours(_ shift: OpenShift) -> String { Format.timeRange(shift.startTime, shift.endTime) }
+    static func hours(_ shift: OpenShift) -> String { Format.shiftRange(shift.startTime, shift.endTime) }
     static func dayAndPlace(_ shift: OpenShift) -> String {
         Dotted.join([Format.unbroken(Format.longDay(shift.date)), shift.positionName, shift.locationName])
     }

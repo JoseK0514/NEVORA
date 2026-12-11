@@ -26427,6 +26427,196 @@
           }
         }
       }
+    },
+    "Today’s checklists didn’t load, so a late one may be missing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas de hoy no cargaron, así que puede faltar una atrasada."
+          }
+        }
+      }
+    },
+    "Today’s checklists didn’t load either. Try again, or open Requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas de hoy tampoco cargaron. Inténtalo de nuevo, o abre Solicitudes."
+          }
+        }
+      }
+    },
+    "Try again, or open Requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo de nuevo, o abre Solicitudes."
+          }
+        }
+      }
+    },
+    "Today’s checklists didn’t load either. Try again, or open Timecards in More.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las listas de tareas de hoy tampoco cargaron. Inténtalo de nuevo, o abre Tarjetas de tiempo en Más."
+          }
+        }
+      }
+    },
+    "Try again, or open Timecards in More.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo de nuevo, o abre Tarjetas de tiempo en Más."
+          }
+        }
+      }
+    },
+    "Try again, or open Checklists in More.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo de nuevo, o abre Listas de tareas en Más."
+          }
+        }
+      }
+    },
+    "See all": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todas"
+          }
+        }
+      }
+    },
+    "See all checklists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todas las listas de tareas"
+          }
+        }
+      }
+    },
+    "To do %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por hacer %lld"
+          }
+        }
+      }
+    },
+    "All %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas %lld"
+          }
+        }
+      }
+    },
+    "Everything’s done for today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo está hecho por hoy."
+          }
+        }
+      }
+    },
+    "More checklists may still be on the way. Load them above.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que falten más listas. Cárgalas arriba."
+          }
+        }
+      }
+    },
+    "%lld loaded so far. There are more for today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cargadas hasta ahora. Hay más para hoy."
+          }
+        }
+      }
+    },
+    "Paste your reset link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega tu enlace para restablecer"
+          }
+        }
+      }
+    },
+    "Use the link from your reset email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el enlace del correo para restablecer."
+          }
+        }
+      }
+    },
+    "A link works for 15 minutes after it was sent. If yours is older, ask for a new one below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un enlace funciona 15 minutos después de enviado. Si el tuyo es más viejo, pide uno nuevo abajo."
+          }
+        }
+      }
+    },
+    "Email me a new link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviarme un enlace nuevo"
+          }
+        }
+      }
+    },
+    "Add a shift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un turno"
+          }
+        }
+      }
+    },
+    "Add your first shift, or let NEVORA draft the week from your staffing needs.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade tu primer turno, o deja que NEVORA prepare la semana según el personal que necesitas."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -52,6 +52,27 @@ struct SignupTests {
         t.on("GET", "/api/mobile/v1/owner/me", 200, Fixtures.ownerMe.replacingOccurrences(of: #""release":"first"}"#, with: #""release":"first","access":{"state":"trial","trialEndsAt":"2027-01-04T04:00:00.000Z"}}"#))
     }
 
+    /// Tapping the email's link in Mail (Dec 11, 2026): only the sign-up site's verify page with a usable proof counts,
+    /// it confirms the email even on a phone that didn't start the sign-up, and once confirmed it changes nothing.
+    @Test func theTappedEmailLinkConfirmsTheEmailOnce() async throws {
+        #expect(SignupStore.verificationLink(URL(string: link)) == link)
+        #expect(SignupStore.verificationLink(URL(string: "https://signup.example.invalid/onboarding/verify/?lang=es#proof=\(proof)")) != nil)
+        #expect(SignupStore.verificationLink(URL(string: "https://company.example.invalid/activate#proof=\(proof)")) == nil, "An invitation isn't a sign-up link")
+        #expect(SignupStore.verificationLink(URL(string: "https://signup.example.invalid/onboarding/verify?lang=en")) == nil, "No proof")
+        #expect(SignupStore.verificationLink(URL(string: "https://signup.example.invalid/onboarding/verify#proof=short")) == nil)
+
+        let r = rig()
+        open(r.transport)
+        #expect(r.store.progress.step == .email)
+        #expect(await r.store.open(link: link), "A fresh phone: the link alone confirms the email")
+        #expect(r.store.progress.step == .business)
+        #expect(r.transport.calls("/api/mobile/v1/signup/verification").first?.json["proof"] as? String == proof)
+
+        #expect(await r.store.open(link: link) == false, "Spent once confirmed")
+        #expect(r.transport.calls("/api/mobile/v1/signup/verification").count == 1)
+        #expect(r.store.progress.step == .business)
+    }
+
     @Test func createsTheCompanyAndLandsTheOwnerOnHomeAtTheirOwnCompany() async throws {
         let r = rig()
         open(r.transport); company(r.transport); signedInOwner(r.transport)

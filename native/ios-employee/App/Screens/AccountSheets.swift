@@ -18,6 +18,9 @@ struct ForgotPasswordView: View {
     @State private var showPassword = false
     @State private var working = false
     @State private var problem: String?
+    /// An email went out from this sheet. Someone who arrives with a link they already have sees how to paste it, not a
+    /// note that one was just sent (Codex review, Dec 11, 2026).
+    @State private var sent = false
     @FocusState private var focus: Field?
 
     enum Step: Hashable { case ask, paste, password, done }
@@ -48,7 +51,7 @@ struct ForgotPasswordView: View {
     private var title: Text {
         switch step {
         case .ask: Text("Reset your password")
-        case .paste: Text("Check your email")
+        case .paste: sent ? Text("Check your email") : Text("Paste your reset link")
         case .password: Text("New password")
         case .done: Text(verbatim: "")
         }
@@ -80,8 +83,14 @@ struct ForgotPasswordView: View {
                 StillWorking(busy: working)
             }
             .card(padding: 18)
-            Button("I already have a link") { problem = nil; step = .paste }
-                .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
+            // The whole 44 pt row is the target, not just the words.
+            Button { problem = nil; sent = false; step = .paste } label: {
+                Text("I already have a link").foregroundStyle(NV.Color.teal)
+                    .padding(.horizontal, 12).frame(minHeight: NV.target).contentShape(Rectangle())
+            }
+            .font(NV.Font.bodySmallStrong)
+            .accessibilityIdentifier("forgot.haveLink")
+            .frame(maxWidth: .infinity)
             Text("Can’t use that email? Ask your manager or Owner to reset your password.")
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
@@ -95,6 +104,7 @@ struct ForgotPasswordView: View {
         defer { working = false }
         do {
             try await app.client.requestRecovery(employeeId: trimmedId, email: trimmedEmail)
+            sent = true
             step = .paste
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Check your email"))
         } catch APIError.offline {
@@ -108,8 +118,17 @@ struct ForgotPasswordView: View {
 
     private var paste: some View {
         VStack(alignment: .leading, spacing: 16) {
-            InsetNote(icon: "mail", title: Text("If the details match an active account, we’ve sent a link."),
-                      detail: Text("The link works for 15 minutes. Check your spam folder too.")).card(padding: 0)
+            if sent {
+                InsetNote(icon: "mail", title: Text("If the details match an active account, we’ve sent a link."),
+                          detail: Text("The link works for 15 minutes. Check your spam folder too.")).card(padding: 0)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("forgot.sent")
+            } else {
+                InsetNote(icon: "mail", title: Text("Use the link from your reset email."),
+                          detail: Text("A link works for 15 minutes after it was sent. If yours is older, ask for a new one below.")).card(padding: 0)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("forgot.haveLinkNote")
+            }
             VStack(alignment: .leading, spacing: 14) {
                 Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
                     .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
@@ -119,14 +138,20 @@ struct ForgotPasswordView: View {
                         .focused($focus, equals: .link).submitLabel(.next).onSubmit { useLink(link) }
                         .accessibilityLabel(Text("Reset link")).accessibilityIdentifier("forgot.link")
                 }
+                // Always on: an empty or wrong paste says what to do, rather than a greyed button that says nothing.
                 Button { useLink(link) } label: { Text("Continue") }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("forgot.continue")
             }
             .card(padding: 18)
-            Button("Send another email") { problem = nil; step = .ask }
-                .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
+            Button { problem = nil; step = .ask } label: {
+                Group { if sent { Text("Send another email") } else { Text("Email me a new link") } }
+                    .foregroundStyle(NV.Color.teal)
+                    .padding(.horizontal, 12).frame(minHeight: NV.target).contentShape(Rectangle())
+            }
+            .font(NV.Font.bodySmallStrong)
+            .accessibilityIdentifier("forgot.another")
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -204,7 +229,7 @@ struct ForgotPasswordView: View {
             case .invalid(let reason?) where reason == "too_long":
                 show(String(localized: "That password is too long. Use a shorter one."))
             case .invalid:
-                self.code = nil; step = .paste
+                self.code = nil; sent = false; step = .paste
                 show(String(localized: "This link expired, was already used, or can’t be checked. Ask for a new email."))
             case .unavailable:
                 show(String(localized: "We couldn’t confirm the change. Try signing in with your new password before asking for another link."))

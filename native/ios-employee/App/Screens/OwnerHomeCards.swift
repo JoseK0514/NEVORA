@@ -40,21 +40,46 @@ struct OwnerForYouCard: View {
         var timecards = false
         /// The requests read failed on a refresh: the list shows the last ones that loaded, which may be out of date.
         var stale = false
-        var any: Bool { requests || timecards || stale }
+        /// Today's checklists didn't load, so a late one may be missing from the list (Codex review, Dec 11, 2026).
+        var checklists = false
+        var any: Bool { requests || timecards || stale || checklists }
     }
     let todos: [OwnerTodo]
     var missing = Missing()
+    /// Reads again what didn't load.
+    var retry: (() async -> Void)? = nil
     let push: (OwnerHomePush) -> Void
+    @State private var retrying = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var incomplete: Bool { missing.any }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NV.Space.cardGap) {
             if incomplete {
-                InsetNote(icon: "warning", tone: .warning, title: missingTitle, detail: missingDetail)
-                    .card(padding: 0)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("owner.needs.incomplete")
-                    .transition(.inPlace)
+                VStack(alignment: .leading, spacing: 0) {
+                    InsetNote(icon: "warning", tone: .warning, title: missingTitle, detail: missingDetail)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("owner.needs.incomplete")
+                    if let retry {
+                        Button {
+                            retrying = true
+                            Task { await retry(); retrying = false }
+                        } label: {
+                            ZStack {
+                                Text("Try again").opacity(retrying ? 0 : 1)
+                                if retrying { ProgressView().controlSize(.small).tint(NV.Color.ink) }
+                            }
+                        }
+                        .buttonStyle(SurfaceButtonStyle(compact: true))
+                        .disabled(retrying)
+                        .padding(.leading, typeSize.isAccessibilitySize ? 14 : 48) // Under the words, as in StatePanel.
+                        .padding(.bottom, 14)
+                        .accessibilityLabel(Text("Try again"))
+                        .accessibilityIdentifier("owner.needs.retry")
+                    }
+                }
+                .card(padding: 0)
+                .transition(.inPlace)
             }
             list
         }
@@ -69,12 +94,24 @@ struct OwnerForYouCard: View {
         return switch (missing.requests, missing.timecards) {
         case (true, true): Text("Some requests and last week’s timecards didn’t load.")
         case (false, true): Text("Last week’s timecards didn’t load.")
-        default: Text("Some requests didn’t load.")
+        case (true, false): Text("Some requests didn’t load.")
+        case (false, false): Text("Today’s checklists didn’t load, so a late one may be missing.")
         }
     }
 
+    /// With a Try again button under it, the line says where else to look. Checklists that failed alongside something
+    /// else get their own sentence, so no failure goes unnamed.
     private var missingDetail: Text {
-        missing.requests || missing.stale ? Text("Pull down to try again, or open Requests.") : Text("Pull down to try again, or open Timecards in More.")
+        let others = missing.requests || missing.stale || missing.timecards
+        let alsoChecklists = missing.checklists && others
+        if missing.requests || missing.stale {
+            return alsoChecklists ? Text("Today’s checklists didn’t load either. Try again, or open Requests.") : Text("Try again, or open Requests.")
+        }
+        if missing.timecards {
+            return alsoChecklists ? Text("Today’s checklists didn’t load either. Try again, or open Timecards in More.")
+                                  : Text("Try again, or open Timecards in More.")
+        }
+        return Text("Try again, or open Checklists in More.")
     }
 
     @ViewBuilder private var list: some View {

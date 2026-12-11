@@ -32,9 +32,9 @@ final class TimeUITests: XCTestCase {
         wait(for: [done], timeout: 10)
     }
 
-    private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]) -> XCUIApplication {
+    private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"], reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!, "-nevora-reset-session"] + extra
+        app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (reset ? ["-nevora-reset-session"] : []) + extra
         app.launch()
         return app
     }
@@ -845,6 +845,52 @@ final class TimeUITests: XCTestCase {
         snapshot("availability-back-kept-edit")
     }
 
+    /// Unsaved Availability edits survive closing the app (Codex review, Dec 11, 2026): the same person opens it again
+    /// on the Usual week with the edit back and Save on. Signing out deletes them.
+    func test13AvailabilityKeepsEditsAfterRestart() throws {
+        var app = launch()
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        var open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        var monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20), "Availability loaded")
+        el(app, "availability.mode").buttons["Usual week"].tap(); sleep(2)
+        let before = monday.value as? String
+        monday.tap(); sleep(1)
+        let edited = monday.value as? String
+        XCTAssertNotEqual(before, edited, "Monday changed")
+        app.terminate()
+
+        app = launch(reset: false)
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        open = app.buttons["more.availability"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        monday = app.switches["availability.day.1"]
+        XCTAssertTrue(monday.waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertFalse(el(app, "availability.previous").exists, "Opens on Usual week, where the edit was")
+        XCTAssertEqual(monday.value as? String, edited, "The edit came back after a restart")
+        XCTAssertTrue(el(app, "availability.save").isEnabled, "Save is on")
+        XCTAssertTrue(app.staticTexts["Your changes aren’t saved yet."].exists, "Says nothing is saved yet")
+        snapshot("availability-restart-kept-edit")
+
+        // Back to the saved hours: nothing is left on the phone, so the next launch opens clean.
+        monday.tap(); sleep(1)
+        XCTAssertEqual(monday.value as? String, before)
+        app.terminate()
+        app = launch(reset: false)
+        try signIn(app)
+        app.tabBars.buttons["More"].tap()
+        app.buttons["more.availability"].tap()
+        XCTAssertTrue(app.switches["availability.day.1"].waitForExistence(timeout: 20))
+        sleep(2)
+        XCTAssertFalse(app.staticTexts["Your changes aren’t saved yet."].exists, "Nothing kept once the edit was undone")
+    }
+
     /// A closed week can't open the time picker (Codex RC audit, Dec 10, 2026): its hours show, read only.
     func test11AvailabilityClosedWeekIsReadOnly() throws {
         stub("/__mode", ["mode": "availlocked"])
@@ -881,13 +927,24 @@ final class TimeUITests: XCTestCase {
         stub("/__mode", ["mode": "checklists-many"])
         let retry = failed.buttons["Try again"].exists ? failed.buttons["Try again"] : app.buttons["Try again"].firstMatch
         retry.tap()
-        let more = el(app, "home.checklists.more")
-        XCTAssertTrue(more.waitForExistence(timeout: 30), "Show more after 21 pages")
-        for _ in 0..<30 where !more.isHittable { app.swipeUp() }
-        snapshot("home-checklists-more")
+        // Home keeps the five most urgent; See all sits by the heading, and the list puts Show more at its top
+        // (Codex review, Dec 11, 2026).
+        let all = el(app, "home.checklists.all")
+        XCTAssertTrue(all.waitForExistence(timeout: 30), "See all beside the heading")
+        XCTAssertFalse(el(app, "home.checklist.5").exists, "Home shows five")
+        for _ in 0..<6 where !all.isHittable { app.swipeUp() }
+        snapshot("home-checklists-see-all")
+        all.tap()
+        let more = el(app, "checklists.more")
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "Show more at the top of the list")
+        XCTAssertTrue(more.isHittable, "Reachable without scrolling")
+        XCTAssertTrue(el(app, "checklists.filter").exists, "To do and All filter")
+        snapshot("checklists-list-more")
         more.tap()
-        XCTAssertTrue(until(more, "exists == false", 30), "Everything loaded")
-        XCTAssertTrue(checklistRow(app, "Zone check 24").exists, "The last of today's checklists")
+        XCTAssertTrue(until(more, "exists == false", 60), "Everything loaded")
+        let last = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'checklists.row.' AND label CONTAINS 'Zone check 24'")).firstMatch
+        for _ in 0..<12 where !last.exists || !last.isHittable { app.swipeUp() }
+        XCTAssertTrue(last.exists, "The last of today's checklists")
     }
 
 }

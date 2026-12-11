@@ -11,6 +11,7 @@ struct SignInView: View {
     @State private var workplaceAddress = ""
     @State private var changingWorkplace = false
     @State private var trial = false
+    @State private var arrivedSignupLink: String?
     @State private var employeeId = ""
     @State private var password = ""
     @State private var showPassword = false
@@ -134,7 +135,14 @@ struct SignInView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $trial, onDismiss: pickUpSignup) { SignupView() }
+        // Tapping the sign-up email's link opens the trial with it, and the email is confirmed without copy and paste.
+        .onChange(of: inbox.signupLink, initial: true) { _, link in
+            guard let link else { return }
+            inbox.signupLink = nil
+            arrivedSignupLink = link
+            trial = true
+        }
+        .fullScreenCover(isPresented: $trial, onDismiss: { arrivedSignupLink = nil; pickUpSignup() }) { SignupView(arrived: arrivedSignupLink) }
         .onAppear(perform: pickUpSignup)
     }
 

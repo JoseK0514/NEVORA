@@ -36,7 +36,7 @@ public final class AppModel {
                 offlineSchedule.clear(); savedSchedule = nil; pending = []
                 // Requests still waiting stay only when the server ended the session or the person changed their
                 // password: they go out when the same person signs in again. Any other way out deletes them.
-                if reason != .sessionEnded && reason != .passwordChanged { pendingStore.clear() }
+                if reason != .sessionEnded && reason != .passwordChanged { pendingStore.clear(); availabilityDrafts.clear() }
             }
             if phase != .unreachable { savedSchedule = nil }
             // Requests left waiting on this phone come back for the same person only.
@@ -66,14 +66,18 @@ public final class AppModel {
     public internal(set) var pendingDelivered = 0
     let pendingStore: PendingRequestStore
     var sendingPending = false
+    /// Unsaved Availability edits, kept across a restart for the same person at the same workplace.
+    public let availabilityDrafts: AvailabilityDraftStore
 
     public init(client: APIClient, signInMemory: SignInMemory = MemorySignInMemory(),
                 offlineSchedule: OfflineScheduleStore = MemoryOfflineScheduleStore(),
-                pendingRequests: PendingRequestStore = MemoryPendingRequestStore()) {
+                pendingRequests: PendingRequestStore = MemoryPendingRequestStore(),
+                availabilityDrafts: AvailabilityDraftStore = MemoryAvailabilityDraftStore()) {
         self.client = client
         self.signInMemory = signInMemory
         self.offlineSchedule = offlineSchedule
         self.pendingStore = pendingRequests
+        self.availabilityDrafts = availabilityDrafts
     }
 
     /// The workplace key the saved schedule is filed under: the company address when NEVORA hosts several, else nil.

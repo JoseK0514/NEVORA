@@ -234,21 +234,50 @@ struct OwnerScheduleView: View {
     @ViewBuilder private func statusCard(_ value: OwnerWeek) -> some View {
         let busy = store.writing != nil
         if value.isEmpty {
+            // Copying only helps once last week has shifts. Before that (a new workplace's first week) the first step is
+            // adding a shift, so it leads (Codex review, Dec 11, 2026). Last week is read in the background to decide.
+            let lastWeek = CalendarMath.addWeeks(-1, to: value.weekStart).flatMap { store.week($0).value }
+            let canCopy = lastWeek.map { !$0.shifts.isEmpty } ?? false
+            let nothingToCopy = lastWeek?.shifts.isEmpty == true
             VStack(alignment: .leading, spacing: 14) {
-                Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
-                     detail: Text("Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time."))
-                VStack(spacing: 10) {
-                    Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(busy)
-                        .accessibilityIdentifier("owner.schedule.copy")
-                    PairOrStack { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
+                if canCopy {
+                    Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
+                         detail: Text("Start from last week’s shifts, let NEVORA draft the week from your staffing needs, or add shifts one at a time."))
+                } else {
+                    Note(tone: .info, glyph: "calendar", title: Text("Nothing is scheduled this week"),
+                         detail: Text("Add your first shift, or let NEVORA draft the week from your staffing needs."))
                 }
+                VStack(spacing: 10) {
+                    if canCopy {
+                        Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(busy)
+                            .accessibilityIdentifier("owner.schedule.copy")
+                        PairOrStack { fillButton(busy: busy, size: 18); addEmptyButton(value, busy: busy) }
+                    } else {
+                        addEmptyButton(value, busy: busy, primary: true)
+                        if nothingToCopy {
+                            fillButton(busy: busy, size: 18)
+                        } else {
+                            PairOrStack {
+                                fillButton(busy: busy, size: 18)
+                                Button { copying = true } label: { HStack(spacing: 8) { Icon("swap", size: 18); Text("Copy last week") } }
+                                    .buttonStyle(SecondaryButtonStyle())
+                                    .disabled(busy)
+                                    .accessibilityIdentifier("owner.schedule.copy")
+                            }
+                        }
+                    }
+                }
+                .motion(Motion.settle, value: canCopy)
             }
             .card(padding: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("owner.schedule.status")
             .transition(.inPlace)
+            .task(id: value.weekStart) {
+                if let previous = CalendarMath.addWeeks(-1, to: value.weekStart), store.week(previous).value == nil { await store.load(previous) }
+            }
         } else if value.publish.needed {
             let held = value.publish.heldChanges
             VStack(alignment: .leading, spacing: 14) {
@@ -291,11 +320,13 @@ struct OwnerScheduleView: View {
             .accessibilityIdentifier("owner.schedule.fill")
     }
 
-    private func addEmptyButton(_ value: OwnerWeek, busy: Bool) -> some View {
-        Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
-            HStack(spacing: 8) { Icon("plus", size: 18); Text("Add shift") }
+    @ViewBuilder private func addEmptyButton(_ value: OwnerWeek, busy: Bool, primary: Bool = false) -> some View {
+        let button = Button { editor = EditorRequest(.add(date: mode == .day ? selectedDay(value) : nil, locationId: locationId)) } label: {
+            HStack(spacing: 8) { Icon("plus", size: 18); primary ? Text("Add a shift") : Text("Add shift") }
         }
-        .buttonStyle(SecondaryButtonStyle())
+        Group {
+            if primary { button.buttonStyle(PrimaryButtonStyle()) } else { button.buttonStyle(SecondaryButtonStyle()) }
+        }
         .disabled(busy)
         .accessibilityIdentifier("owner.schedule.addEmpty")
     }

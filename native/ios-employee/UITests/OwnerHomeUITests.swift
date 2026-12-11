@@ -692,6 +692,29 @@ final class OwnerHomeUITests: XCTestCase {
         snapshot("home-16-both-failed")
     }
 
+    /// Today's checklists didn't load: Home says the refresh was partial, names the checklists, and its Try again reads
+    /// them again; once they answer, the note goes (Codex review, Dec 11, 2026).
+    func test14ChecklistsFail() throws {
+        let found = Found()
+        let app = launch()
+        try signIn(app)
+        let note = el(app, "owner.needs.incomplete")
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Says something didn't load")
+        XCTAssertTrue(note.label.contains("Today’s checklists didn’t load"), "Names the checklists: \(note.label)")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Partly updated'")).firstMatch.exists, "Amber, partly updated")
+        XCTAssertFalse(el(app, "owner.needs.none").exists, "Never all caught up while checklists are unknown")
+        let retry = el(app, "owner.needs.retry")
+        XCTAssertTrue(retry.exists, "Try again beside the note")
+        scrollTo(app, retry)
+        snapshot("home-17-checklists-failed")
+        try audit(app, "Home, checklists failed", into: found)
+        report(found, "home-checklists-failed-audit")
+        scenario("busy")
+        retry.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: note)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "The note goes once checklists answer")
+    }
+
     /// Dark mode, busy day: Home reads in dark, audited, then light again.
     func test7DarkMode() throws {
         let found = Found()

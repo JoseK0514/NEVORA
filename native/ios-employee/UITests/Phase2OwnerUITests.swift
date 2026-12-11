@@ -1228,7 +1228,7 @@ final class Phase2OwnerUITests: XCTestCase {
         tab(app, 1)
         let fill = el(app, "owner.schedule.fill")
         XCTAssertTrue(fill.waitForExistence(timeout: 20), "Fill the week on the empty week")
-        XCTAssertTrue(el(app, "owner.schedule.copy").exists && el(app, "owner.schedule.addEmpty").exists)
+        XCTAssertTrue(el(app, "owner.schedule.addEmpty").exists, "Add a shift on the empty week")
         snapshot("fw-01-empty-week")
         try audit(app, "Empty week with Fill the week", into: found)
 
@@ -1351,7 +1351,7 @@ final class Phase2OwnerUITests: XCTestCase {
         XCTAssertEqual(el(app, "owner.fill.done").label, "Volver al horario", "Nothing was drafted, so the button doesn't offer a draft")
         tapInView(app, el(app, "owner.fill.done"), "Volver al horario")
         XCTAssertTrue(until(result, "exists == false", 10))
-        XCTAssertTrue(el(app, "owner.schedule.copy").waitForExistence(timeout: 10), "Still an empty week: nothing changed, nothing reported")
+        XCTAssertTrue(el(app, "owner.schedule.addEmpty").waitForExistence(timeout: 10), "Still an empty week: nothing changed, nothing reported")
         XCTAssertFalse(el(app, "owner.schedule.outcome").exists)
         report(found, "fill-week-es-xxxl-audit")
     }

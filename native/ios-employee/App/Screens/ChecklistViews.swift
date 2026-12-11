@@ -8,6 +8,17 @@ import NevoraEmployeeKit
 // MARK: - Shared words
 
 enum ChecklistWords {
+    /// Late first, then still to do by when it's due, then done or skipped; the server's order within each.
+    static func byUrgency(_ tasks: [StaffTask], now: Date = .now) -> [StaffTask] {
+        let rank: (StaffTask) -> Int = { $0.isClosed ? 2 : $0.isOverdue(now: now) ? 0 : 1 }
+        return tasks.enumerated().sorted { a, b in
+            let (ra, rb) = (rank(a.element), rank(b.element))
+            if ra != rb { return ra < rb }
+            if ra == 1, a.element.dueAt != b.element.dueAt { return a.element.dueAt < b.element.dueAt }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
     /// "Due by 9:00 AM", in the company's zone.
     static func due(_ task: StaffTask, timeZone: String) -> String {
         String(localized: "Due by \(Format.clock(task.dueAt, timeZone: timeZone))")
@@ -142,18 +153,31 @@ struct ChecklistsCard: View {
                 StaleNote(error: error, stale: Text("Your checklists didn’t refresh.")) { await store.load() }
                     .accessibilityIdentifier("home.checklists.stale")
             }
+            let shown = Array(ChecklistWords.byUrgency(tasks).prefix(Self.onHome))
+            let overflow = tasks.count > shown.count || store.hasMore
             VStack(alignment: .leading, spacing: 0) {
+                // The way to the rest sits beside the heading, not under a long list (Codex review, Dec 11, 2026).
                 CardHeader(title: Text("Checklists"), stacksTrailing: true) {
-                    let open = tasks.filter { !$0.isClosed }.count
-                    if open > 0 { CountPill(count: open) }
+                    HStack(spacing: 12) {
+                        let open = tasks.filter { !$0.isClosed }.count
+                        if open > 0 { CountPill(count: open) }
+                        if overflow {
+                            NavigationLink { ChecklistsListView(store: store) } label: {
+                                Text("See all").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
+                                    .frame(minWidth: NV.target, minHeight: NV.target).contentShape(Rectangle())
+                            }
+                            .buttonStyle(BareButtonStyle())
+                            .accessibilityLabel(Text("See all checklists"))
+                            .accessibilityIdentifier("home.checklists.all")
+                        }
+                    }
                 }
-                ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, task in
                     if index > 0 { RowDivider(inset: NV.Space.rowText) }
-                    NavigationLink { ChecklistView(store: store, taskId: task.id) } label: { row(task) }
+                    NavigationLink { ChecklistView(store: store, taskId: task.id) } label: { ChecklistRow(store: store, task: task) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("home.checklist.\(index)")
                 }
-                if store.hasMore { more }
                 Spacer().frame(height: 6)
             }
             .card(padding: 0)
@@ -162,24 +186,15 @@ struct ChecklistsCard: View {
         }
     }
 
-    /// The rest of today's checklists, past the first 525.
-    private var more: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            RowDivider(inset: NV.Space.rowText)
-            if store.moreFailed != nil {
-                Text("More checklists didn’t load. Try again.").font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
-                    .padding(.horizontal, NV.Space.inset).padding(.top, 6)
-                    .accessibilityIdentifier("home.checklists.moreFailed")
-            }
-            Button { Task { await store.loadMore() } } label: {
-                CommandLabel(phase: store.loadingMore ? .busy : .idle, tint: NV.Color.teal, busyLabel: "Loading") { Text("Show more checklists") }
-            }
-            .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal)
-            .frame(maxWidth: .infinity, minHeight: NV.target)
-            .disabled(store.loadingMore)
-            .accessibilityIdentifier("home.checklists.more")
-        }
-    }
+    /// Home shows the most urgent few; See all opens the whole day.
+    static let onHome = 5
+}
+
+/// One of today's checklists as a row: its ring, title, and where it stands.
+struct ChecklistRow: View {
+    let store: ChecklistsStore
+    let task: StaffTask
+    var body: some View { row(task) }
 
     private func row(_ task: StaffTask) -> some View {
         let checked = store.checkedCount(task)
@@ -194,6 +209,74 @@ struct ChecklistsCard: View {
                        title: Text(verbatim: task.title), detail: Text(verbatim: detail)) {
             Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron)
         }
+    }
+}
+
+// MARK: - Employee, all of today's checklists
+
+/// Every checklist for today, past the few on Home. A filter and the way to load more sit at the top, by the heading, so
+/// someone with a long day reaches the rest without scrolling to the end (Codex review, Dec 11, 2026).
+struct ChecklistsListView: View {
+    let store: ChecklistsStore
+    enum Filter: Hashable { case toDo, all }
+    @State private var filter: Filter = .toDo
+
+    var body: some View {
+        let tasks = ChecklistWords.byUrgency(store.tasks)
+        let open = tasks.filter { !$0.isClosed }
+        let shown = filter == .toDo ? open : tasks
+        ScrollView {
+            VStack(alignment: .leading, spacing: NV.Space.cardGap) {
+                SegmentedChoice(label: Text("Show"), selection: $filter, options: [
+                    .init(value: .toDo, title: Text("To do \(open.count)")),
+                    .init(value: .all, title: Text("All \(tasks.count)")),
+                ], id: "checklists.filter")
+                if store.hasMore || store.moreFailed != nil { more(loaded: tasks.count) }
+                if shown.isEmpty {
+                    StatePanel(tone: .success, icon: "checkCircle", title: Text("Everything’s done for today."),
+                               message: store.hasMore ? Text("More checklists may still be on the way. Load them above.") : nil)
+                        .accessibilityIdentifier("checklists.allDone")
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, task in
+                            if index > 0 { RowDivider(inset: NV.Space.rowText) }
+                            NavigationLink { ChecklistView(store: store, taskId: task.id) } label: { ChecklistRow(store: store, task: task) }
+                                .buttonStyle(RowPressStyle())
+                                .accessibilityIdentifier("checklists.row.\(index)")
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .card(padding: 0)
+                }
+            }
+            .padding(.horizontal, NV.Space.gutter).padding(.top, 8).padding(.bottom, 24)
+            .motion(Motion.settle, value: filter)
+        }
+        .background(NV.Color.canvas.ignoresSafeArea())
+        .navigationTitle(Text("Today’s checklists"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .refreshable { await Task { await store.load() }.value } // Not cancelled by a redraw (see HeroScreen).
+        .accessibilityIdentifier("checklists.list")
+    }
+
+    /// How many have loaded so far, and the way to the rest.
+    private func more(loaded: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(store.moreFailed != nil ? "More checklists didn’t load. Try again." : "\(loaded) loaded so far. There are more for today.")
+                .font(NV.Font.meta).foregroundStyle(NV.Color.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(store.moreFailed != nil ? "checklists.moreFailed" : "checklists.loaded")
+            Button { Task { await store.loadMore() } } label: {
+                CommandLabel(phase: store.loadingMore ? .busy : .idle, tint: NV.Color.ink, busyLabel: "Loading") { Text("Show more checklists") }
+            }
+            .buttonStyle(SurfaceButtonStyle(compact: true))
+            .disabled(store.loadingMore)
+            .accessibilityIdentifier("checklists.more")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 16)
+        .transition(.inPlace)
     }
 }
 

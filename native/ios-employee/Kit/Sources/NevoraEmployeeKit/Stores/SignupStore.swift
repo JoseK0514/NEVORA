@@ -313,6 +313,25 @@ public final class SignupStore {
     }
 
     /// The proof from the emailed link (`…/onboarding/verify#proof=…`), or the proof itself.
+    /// The verification email's link when Mail hands it to the app (a universal link once the sign-up site vouches for
+    /// it): `…/onboarding/verify?lang=xx#proof=…`. Nil for any other address, or one without a usable proof. The scheme is
+    /// the app's to check.
+    public static func verificationLink(_ url: URL?) -> String? {
+        guard let url else { return nil }
+        let path = url.path.count > 1 && url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path
+        guard path == "/onboarding/verify", proof(fromLink: url.absoluteString) != nil else { return nil }
+        return url.absoluteString
+    }
+
+    /// The emailed link, tapped in Mail, opened the app (Dec 11, 2026). Until the email is confirmed it confirms it, as
+    /// pasting it would, even on a phone that didn't start the sign-up. Once confirmed the link is spent: it changes
+    /// nothing and the sign-up stays where it is.
+    @discardableResult
+    public func open(link: String) async -> Bool {
+        guard progress.step == .email || progress.step == .checkEmail else { return false }
+        return await verify(link: link)
+    }
+
     public static func proof(fromLink text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidate: String
