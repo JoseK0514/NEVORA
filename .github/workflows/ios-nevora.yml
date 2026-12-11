@@ -116,8 +116,13 @@ jobs:
       - name: Install PostgreSQL test runtime
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-16
+          # PostgreSQL comes from Ubuntu. A third-party runner repository
+          # returning an error must not stop the Ubuntu index refresh.
+          apt_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -r "$apt_sources"
+          apt_args=(-o "Dir::Etc::SourceList=$apt_sources" -o Dir::Etc::SourceParts=-)
+          sudo apt-get "${apt_args[@]}" update
+          sudo apt-get "${apt_args[@]}" install --yes postgresql-16
           PG_BIN=/usr/lib/postgresql/16/bin
           test -x "$PG_BIN/initdb" && test -x "$PG_BIN/pg_ctl"
           echo "NEVORA_TEST_PG_BIN=$PG_BIN" >> "$GITHUB_ENV"
