@@ -12,6 +12,11 @@ struct SignupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(LinkInbox.self) private var inbox
+    @State private var openedProof: String?
+
+    private var showingVerification: Bool { openedProof != nil && signup.progress.step == .email }
+
     var body: some View {
         SheetScaffold(title: title, close: { dismiss() }) {
             if let number = stepNumber {
@@ -22,7 +27,9 @@ struct SignupView: View {
             }
             Group {
                 switch signup.progress.step {
+                case .email where showingVerification: verificationFromMail.stepIn()
                 case .email: EmailStep(locale: language).stepIn()
+                case .checkEmail where openedProof != nil: verificationFromMail.stepIn()
                 case .checkEmail: CheckEmailStep(locale: language).stepIn()
                 case .business: BusinessStep().stepIn()
                 case .settingUp: SettingUpStep().stepIn()
@@ -38,12 +45,45 @@ struct SignupView: View {
         .motion(Motion.arrive, value: signup.problem)
         .feedback(.refused, trigger: signup.problem) { _, now in now != nil }
         .interactiveDismissDisabled(signup.working)
+        .onChange(of: inbox.account, initial: true) { _, _ in takeVerificationLink() }
+        .onChange(of: signup.working) { _, busy in if !busy { takeVerificationLink() } }
+    }
+
+    private func takeVerificationLink() {
+        guard case .verifySignup(let proof)? = inbox.account, !signup.working else { return }
+        inbox.account = nil
+        guard signup.progress.step == .email || signup.progress.step == .checkEmail else { return }
+        signup.editedText("LINK")
+        openedProof = proof
+    }
+
+    private var verificationFromMail: some View {
+        VStack(spacing: 10) {
+            Button {
+                guard let proof = openedProof else { return }
+                Task {
+                    if await signup.verify(link: proof) { openedProof = nil }
+                }
+            } label: {
+                CommandLabel(phase: signup.working ? .busy : .idle) { Text("Continue") }
+            }
+            .buttonStyle(PrimaryButtonStyle(busy: signup.working))
+            .disabled(signup.working)
+            .accessibilityIdentifier("signup.verify")
+            StillWorking(busy: signup.working)
+            Button("Use a different email") { openedProof = nil; signup.changeEmail() }
+                .font(NV.Font.bodySmallStrong)
+                .frame(minHeight: NV.target)
+                .disabled(signup.working)
+        }
+        .card(padding: 18)
     }
 
     private var language: String { locale.language.languageCode?.identifier == "es" ? "es" : "en" }
 
     private var title: Text {
         switch signup.progress.step {
+        case .email where showingVerification: Text("Check your email")
         case .email: Text("Start your free trial")
         case .checkEmail: Text("Check your email")
         case .business: Text("Your business")
@@ -55,6 +95,7 @@ struct SignupView: View {
 
     private var stepNumber: Int? {
         switch signup.progress.step {
+        case .email where showingVerification: 2
         case .email: 1
         case .checkEmail: 2
         case .business: 3

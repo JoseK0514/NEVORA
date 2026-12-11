@@ -1,0 +1,6 @@
+// The fictional, multi-workplace QA environment used for the iPhone release candidate.
+// Supply DEVELOPMENT_TEAM when signing. This file does not upload the app.
+NEVORA_APP_BUNDLE_ID = com.velani.nevora
+NEVORA_SIGNUP_HOST = signup-ios-qa.nevora.team
+NEVORA_BACKEND_ORIGIN = https:/$()/$(NEVORA_SIGNUP_HOST)
+NEVORA_PORTAL_DOMAIN = portal-ios-qa.nevora.team

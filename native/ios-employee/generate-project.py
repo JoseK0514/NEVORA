@@ -13,8 +13,8 @@ root = Path(__file__).resolve().parent
 objects = {}
 BUNDLE = 'com.velani.nevora.employee.development'
 # Phase 3: the App Group the widgets read, and the keychain group the notification service reads (entitlements below).
-APP_GROUP = 'group.' + BUNDLE
-SHARED_KEYCHAIN = '$(AppIdentifierPrefix)' + BUNDLE + '.shared'
+APP_GROUP = 'group.$(NEVORA_APP_BUNDLE_ID)'
+SHARED_KEYCHAIN = '$(AppIdentifierPrefix)$(NEVORA_APP_BUNDLE_ID).shared'
 TEAM = ''  # Signing team is chosen at build time: DEVELOPMENT_TEAM=XXXXXXXXXX (never committed).
 
 
@@ -53,11 +53,11 @@ common = dict(
     LOCALIZATION_PREFERS_STRING_CATALOGS='YES', SWIFT_EMIT_LOC_STRINGS='YES',
 )
 app_settings = dict(
-    common, PRODUCT_NAME='NEVORA', PRODUCT_MODULE_NAME='NevoraEmployee', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE,
+    common, PRODUCT_NAME='NEVORA', PRODUCT_MODULE_NAME='NevoraEmployee', PRODUCT_BUNDLE_IDENTIFIER='$(NEVORA_APP_BUNDLE_ID)',
     ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon', GENERATE_INFOPLIST_FILE='NO',
     CODE_SIGN_ENTITLEMENTS='Configuration/NevoraEmployee.entitlements',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks',
-    NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='', ENABLE_PREVIEWS='YES',
+    ENABLE_PREVIEWS='YES',
 )
 ui_settings = dict(
     common, PRODUCT_NAME='NevoraEmployeeUITests', PRODUCT_MODULE_NAME='NevoraEmployeeUITests',
@@ -77,7 +77,8 @@ app = add('PBXNativeTarget', name='NEVORA', productName='NEVORA', productReferen
           productType='com.apple.product-type.application',
           buildConfigurationList=configurations(app_settings,
                                                 debug_only=dict(INFOPLIST_FILE='Configuration/Debug-Info.plist'),
-                                                release_only=dict(INFOPLIST_FILE='Configuration/Release-Info.plist')),
+                                                release_only=dict(INFOPLIST_FILE='Configuration/Release-Info.plist',
+                                                                  CODE_SIGN_ENTITLEMENTS='Configuration/NevoraRelease.entitlements')),
           buildPhases=phases([kit_product]), buildRules=[], dependencies=[],
           fileSystemSynchronizedGroups=[app_folder], packageProductDependencies=[kit_product])
 ui = add('PBXNativeTarget', name='NevoraEmployeeUITests', productName='NevoraEmployeeUITests', productReference=ui_product,
@@ -88,7 +89,8 @@ project = add('PBXProject',
                           'TargetAttributes': {app: {'CreatedOnToolsVersion': '27.0'},
                                                ui: {'CreatedOnToolsVersion': '27.0', 'TestTargetID': app}}},
               buildConfigurationList=configurations(dict(CLANG_ENABLE_MODULES='YES', CLANG_ENABLE_OBJC_ARC='YES'),
-                                                     debug_only=dict(ONLY_ACTIVE_ARCH='YES', DEBUG_INFORMATION_FORMAT='dwarf'),
+                                                     debug_only=dict(ONLY_ACTIVE_ARCH='YES', DEBUG_INFORMATION_FORMAT='dwarf', NEVORA_APP_BUNDLE_ID=BUNDLE,
+                                                                     NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN=''),
                                                      release_only=dict(DEBUG_INFORMATION_FORMAT='dwarf-with-dsym', VALIDATE_PRODUCT='YES')),
               developmentRegion='en', hasScannedForEncodings=0, knownRegions=['en', 'es', 'Base'],
               mainGroup=main_group, minimizedProjectReferenceProxies=1, preferredProjectObjectVersion=77,
@@ -109,7 +111,7 @@ widgets_product = add('PBXFileReference', explicitFileType='wrapper.app-extensio
 objects[products]['children'].append(widgets_product)
 objects[main_group]['children'][2:2] = [shared_folder, widgets_folder]
 widgets_settings = dict(
-    common, PRODUCT_NAME='NevoraWidgets', PRODUCT_MODULE_NAME='NevoraWidgets', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.widgets',
+    common, PRODUCT_NAME='NevoraWidgets', PRODUCT_MODULE_NAME='NevoraWidgets', PRODUCT_BUNDLE_IDENTIFIER='$(NEVORA_APP_BUNDLE_ID).widgets',
     GENERATE_INFOPLIST_FILE='NO', INFOPLIST_FILE='Configuration/Widgets-Info.plist', SKIP_INSTALL='YES',
     CODE_SIGN_ENTITLEMENTS='Configuration/NevoraWidgets.entitlements',
     APPLICATION_EXTENSION_API_ONLY='YES', ENABLE_PREVIEWS='YES',
@@ -141,8 +143,8 @@ objects[products]['children'].append(service_product)
 objects[main_group]['children'][4:4] = [banner_folder, service_folder]
 service_settings = dict(
     common, PRODUCT_NAME='NevoraNotificationService', PRODUCT_MODULE_NAME='NevoraNotificationService',
-    PRODUCT_BUNDLE_IDENTIFIER=BUNDLE + '.notification-service', GENERATE_INFOPLIST_FILE='NO', SKIP_INSTALL='YES',
-    APPLICATION_EXTENSION_API_ONLY='YES', NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='',
+    PRODUCT_BUNDLE_IDENTIFIER='$(NEVORA_APP_BUNDLE_ID).notification-service', GENERATE_INFOPLIST_FILE='NO', SKIP_INSTALL='YES',
+    APPLICATION_EXTENSION_API_ONLY='YES',
     CODE_SIGN_ENTITLEMENTS='Configuration/NevoraNotificationService.entitlements',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks',
 )
@@ -159,6 +161,13 @@ service_proxy = add('PBXContainerItemProxy', containerPortal=project, proxyType=
 objects[app]['dependencies'].append(add('PBXTargetDependency', target=service, targetProxy=service_proxy))
 objects[project]['targets'].append(service)
 objects[project]['attributes']['TargetAttributes'][service] = {'CreatedOnToolsVersion': '27.0'}
+
+# The current Release candidate is packaged against fictional QA. Signing identity is supplied at build time.
+qa_config = add('PBXFileReference', lastKnownFileType='text.xcconfig',
+                path='Configuration/ReleaseQA.xcconfig', sourceTree='<group>')
+objects[main_group]['children'].append(qa_config)
+release_configuration = objects[objects[project]['buildConfigurationList']]['buildConfigurations'][1]
+objects[release_configuration]['baseConfigurationReference'] = qa_config
 
 
 def encode(value, level=0):
@@ -233,8 +242,27 @@ for name in ['Debug', 'Release']:
 # without a group (the session, push keys) stay where they were; the shared group holds only the Owner's session copy for
 # the notification service, and is named per bundle so a development build never reads a release build's session.
 entitlements = {
-    'NevoraEmployee': {'aps-environment': 'development', 'com.apple.security.application-groups': [APP_GROUP],
-                       'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN]},
+    'NevoraEmployee': {
+        'aps-environment': 'development',
+        'com.apple.developer.associated-domains': [
+            'applinks:nevora-ios-development-20261207.onrender.com',
+            'applinks:signup-ios-qa.nevora.team',
+            'applinks:company-a.portal-ios-qa.nevora.team',
+            'applinks:company-b.portal-ios-qa.nevora.team',
+        ],
+        'com.apple.security.application-groups': [APP_GROUP],
+        'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN],
+    },
+    'NevoraRelease': {
+        'aps-environment': 'production',
+        'com.apple.developer.associated-domains': [
+            'applinks:$(NEVORA_SIGNUP_HOST)',
+            'applinks:company-a.$(NEVORA_PORTAL_DOMAIN)',
+            'applinks:company-b.$(NEVORA_PORTAL_DOMAIN)',
+        ],
+        'com.apple.security.application-groups': [APP_GROUP],
+        'keychain-access-groups': ['$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)', SHARED_KEYCHAIN],
+    },
     'NevoraWidgets': {'com.apple.security.application-groups': [APP_GROUP]},
     'NevoraNotificationService': {'keychain-access-groups': [SHARED_KEYCHAIN]},
 }

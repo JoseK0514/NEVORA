@@ -6,6 +6,7 @@ import NevoraEmployeeKit
 /// first step the same way whether or not the details match, so this page never says whether an account exists.
 struct ForgotPasswordView: View {
     var employeeId: String = ""
+    var openedReset: PasswordResetLink? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var step: Step = .ask
@@ -13,6 +14,7 @@ struct ForgotPasswordView: View {
     @State private var email = ""
     @State private var link = ""
     @State private var code: String?
+    @State private var resetCompany: BackendOrigin?
     @State private var password = ""
     @State private var again = ""
     @State private var showPassword = false
@@ -43,6 +45,9 @@ struct ForgotPasswordView: View {
         .feedback(.refused, trigger: problem) { _, now in now != nil }
         .interactiveDismissDisabled(working)
         .onAppear { if id.isEmpty { id = employeeId } }
+        .onChange(of: openedReset, initial: true) { _, reset in
+            if let reset, !working { preparePassword(proof: reset.proof, company: reset.company) }
+        }
     }
 
     private var title: Text {
@@ -138,18 +143,25 @@ struct ForgotPasswordView: View {
     }
 
     private func useLink(_ text: String) {
-        guard let found = Self.code(in: text) else { return show(String(localized: "That isn’t the reset link. Copy the link from the email and try again.")) }
-        problem = nil; code = found; link = ""; step = .password; focus = .password
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if PasswordResetLink.isValidProof(value) {
+            preparePassword(proof: value, company: nil)
+        } else if let url = URL(string: value), case .resetPassword(let reset)? = app.client.accountLink(url) {
+            preparePassword(proof: reset.proof, company: reset.company)
+        } else {
+            show(String(localized: "That isn’t the reset link. Copy the link from the email and try again."))
+        }
     }
 
-    /// The proof from "…/reset-access#proof=<code>", or a bare code. Syntax only, like the web page; the server decides.
-    static func code(in text: String) -> String? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candidate = trimmed.range(of: "#proof=").map { String(trimmed[$0.upperBound...]) } ?? trimmed
-        let token = candidate.components(separatedBy: CharacterSet(charactersIn: "& \n")).first ?? ""
-        let bare = token.range(of: #"^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"#, options: .regularExpression) != nil
-        let envelope = token.count <= 4096 && token.range(of: #"^nw1_v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{1,3000}\.[A-Za-z0-9_-]{22}$"#, options: .regularExpression) != nil
-        return bare || envelope ? token : nil
+    private func preparePassword(proof: String, company: BackendOrigin?) {
+        problem = nil
+        code = proof
+        resetCompany = company
+        link = ""
+        password = ""
+        again = ""
+        step = .password
+        focus = .password
     }
 
     // MARK: Step 3
@@ -195,7 +207,7 @@ struct ForgotPasswordView: View {
         problem = nil; focus = nil; working = true
         defer { working = false }
         do {
-            switch try await app.client.resetPassword(code: code, password: password) {
+            switch try await app.client.resetPassword(code: code, password: password, company: resetCompany) {
             case .reset:
                 password = ""; again = ""
                 step = .done
