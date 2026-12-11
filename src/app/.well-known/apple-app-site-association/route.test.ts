@@ -35,20 +35,21 @@ describe("Apple account-link association", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/json");
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
-    expect(await response.json()).toEqual({
+    const activationOnly = {
       applinks: { details: [{ appIDs: [developmentId], components: [{ "/": "/activate" }] }] },
-    });
+    };
+    expect(await response.json()).toEqual(activationOnly);
+    expect(await get(signup).json()).toEqual(activationOnly);
   });
 
-  it("offers verification on the QA platform and activation and reset on the workplace", async () => {
+  it("offers verification to both builds on the signup origin and keeps workplace links", async () => {
     setIdentities(developmentId, releaseId);
-    const existing = { appIDs: [developmentId], components: [{ "/": "/activate" }] };
     expect(await get(signup).json()).toEqual({ applinks: { details: [
-      existing,
+      { appIDs: [developmentId], components: [{ "/": "/activate" }, { "/": "/onboarding/verify" }] },
       { appIDs: [releaseId], components: [{ "/": "/onboarding/verify" }] },
     ] } });
     expect(await get(workplace).json()).toEqual({ applinks: { details: [
-      existing,
+      { appIDs: [developmentId], components: [{ "/": "/activate" }] },
       { appIDs: [releaseId], components: [{ "/": "/activate" }, { "/": "/reset-access" }] },
     ] } });
   });

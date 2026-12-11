@@ -16,12 +16,15 @@ export function GET(request: Request) {
   const host = request.headers.get("host") ?? new URL(request.url).host;
   const onSignupOrigin = signupOrigin !== null && new URL(signupOrigin).host === host.toLowerCase();
   const details = ids.map(id => {
-    // Retain activation for the installed invitations build. Expand only to a build that knows the new paths.
+    // The account-link configuration opts the signup host into native verification.
     const components = id === accountLinkId && onSignupOrigin
       ? [{ "/": "/onboarding/verify" }]
       : [{ "/": "/activate" }];
     if (id === accountLinkId && !onSignupOrigin) components.push({ "/": "/reset-access" });
     if (id === invitationId && id === accountLinkId && onSignupOrigin) components.push({ "/": "/activate" });
+    if (id === invitationId && id !== accountLinkId && accountLinkId && onSignupOrigin) {
+      components.push({ "/": "/onboarding/verify" });
+    }
     return { appIDs: [id], components };
   });
 
