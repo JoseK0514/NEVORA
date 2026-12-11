@@ -142,12 +142,35 @@ it('integrates frozen mobile Access with real sessions, activation, recovery and
    await join.getByRole('heading',{name:'Password updated',exact:true,level:1}).waitFor();
    const protectedRead=await employee.request.get(origin+'/app',{maxRedirects:0});expect([303,307,308]).toContain(protectedRead.status());expect(protectedRead.headers().location).toMatch(/^\/login/);
    expect((await employee.request.post(origin+'/api/auth/reset-access',{headers:{Origin:origin,'x-nevora-recovery':'1'},data:{proof:resetProof,password:nextPassword}})).status()).toBe(400);
-   await join.locator('a.q-btn[href="/login"]').click();await join.locator('#login-employee-id').fill('MA-'+engine);await join.locator('#login-password').fill(nextPassword);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});
+   await join.locator('a.q-btn[href="/login"]').click();
+   const rememberId = join.locator('#login-remember');
+   const signInId = join.locator('#login-employee-id');
+   const signInPassword = join.locator('#login-password');
+   const readRememberedId = () => join.evaluate(() => JSON.parse(localStorage.getItem('nv-remember-id') ?? 'null'));
+   await rememberId.uncheck();
+   await expect.poll(readRememberedId).toEqual({on:false});
+   await signInId.fill('MA-'+engine);await signInPassword.fill(nextPassword);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});
    checks.push(engine+': real recovery mail, editable receipt, identity correction, full-proof locale/resize custody, atomic reset/session revocation/single use and new-password sign-in');
-   step=engine+': logout and account switch';await openOwnProfile('Employee');await join.locator('.b-back[href="/app/more"]:visible').click();await join.waitForURL('**/app/more');await join.getByRole('button',{name:'Sign out',exact:true}).click();await join.waitForURL('**/login');expect(await join.locator('#login-employee-id').inputValue()).toBe('');
-   await join.locator('#login-employee-id').fill('MA-MANAGER');await join.locator('#login-password').fill(TEST_PASSWORD);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});expect(await join.locator('.ma-onboarding').count()).toBe(0);/* Manager Home polls its reads, so the network may never idle on a slow runner; wait for the loaded page and its heading instead. */await join.waitForLoadState('load');await join.locator('main h1').first().waitFor();expect(await join.locator('.ma-onboarding').count()).toBe(0);
-   await openOwnProfile('Manager');await join.locator('.q-nav__l[href="/app/more"]:visible, .c-nav__back[href="/app/more"]:visible').first().click();await join.waitForURL('**/app/more');await join.getByRole('button',{name:'Sign out',exact:true}).click();await join.waitForURL('**/login');expect(await join.locator('#login-employee-id').inputValue()).toBe('');await join.locator('#login-employee-id').fill('MA-'+engine);await join.locator('#login-password').fill(nextPassword);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});/* Upscale M7: the Quick guide shows only in the session right after activation; a returning Employee's Home has none (its "Coming up" takes the place). */await join.locator('[data-home-state="ready"],[data-home-state="partial"]').waitFor({state:'attached'});await join.locator('#b-home-shift:visible').waitFor();expect(await join.locator('.c-ehome:visible').count()).toBe(1);expect(await join.locator('.ma-onboarding').count()).toBe(0);expect(await join.locator('.ma-onboarding-intro').count()).toBe(0);
-   checks.push(engine+': real logout clears ID; different-role sign-in has no Employee guide; the Quick guide and activation intro do not return after account switch');
+   step=engine+': Employee logout with Remember me off';
+   await openOwnProfile('Employee');await join.locator('.b-back[href="/app/more"]:visible').click();await join.waitForURL('**/app/more');await join.getByRole('button',{name:'Sign out',exact:true}).click();await join.waitForURL('**/login');
+   await expect.poll(()=>rememberId.isChecked()).toBe(false);
+   expect(await signInId.inputValue()).toBe('');
+   expect(await signInPassword.inputValue()).toBe('');
+
+   step=engine+': Manager sign-in with Remember me on';
+   await rememberId.check();
+   await expect.poll(readRememberedId).toEqual({on:true,id:null});
+   await signInId.fill('MA-MANAGER');await signInPassword.fill(TEST_PASSWORD);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});expect(await join.locator('.ma-onboarding').count()).toBe(0);/* Manager Home polls its reads, so the network may never idle on a slow runner; wait for the loaded page and its heading instead. */await join.waitForLoadState('load');await join.locator('main h1').first().waitFor();expect(await join.locator('.ma-onboarding').count()).toBe(0);
+
+   step=engine+': Manager logout with Remember me on and account switch';
+   await openOwnProfile('Manager');await join.locator('.q-nav__l[href="/app/more"]:visible, .c-nav__back[href="/app/more"]:visible').first().click();await join.waitForURL('**/app/more');await join.getByRole('button',{name:'Sign out',exact:true}).click();await join.waitForURL('**/login');
+   await expect.poll(()=>signInId.inputValue()).toBe('MA-MANAGER');
+   expect(await signInPassword.inputValue()).toBe('');
+   const signedOutManager = await employee.request.get(origin+'/app',{maxRedirects:0});
+   expect([303,307,308]).toContain(signedOutManager.status());
+   expect(signedOutManager.headers().location).toMatch(/^\/login/);
+   await signInId.fill('MA-'+engine);await signInPassword.fill(nextPassword);await join.locator('button[type="submit"]').click();await join.waitForURL('**/app',{timeout:45000});/* Upscale M7: the Quick guide shows only in the session right after activation; a returning Employee's Home has none (its "Coming up" takes the place). */await join.locator('[data-home-state="ready"],[data-home-state="partial"]').waitFor({state:'attached'});await join.locator('#b-home-shift:visible').waitFor();expect(await join.locator('.c-ehome:visible').count()).toBe(1);expect(await join.locator('.ma-onboarding').count()).toBe(0);expect(await join.locator('.ma-onboarding-intro').count()).toBe(0);
+   checks.push(engine+': logout revokes the session; Remember me retains only the ID when on and clears it when off; the Employee guide and activation intro stay retired after account switch');
    await employee.close();
    // Keep the Owner setup session isolated from this independent Manager permission check.
    const managerContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
