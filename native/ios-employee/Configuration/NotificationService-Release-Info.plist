@@ -32,7 +32,7 @@
 	<key>NEVORAPortalDomain</key>
 	<string>$(NEVORA_PORTAL_DOMAIN)</string>
 	<key>NEVORASharedKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)com.velani.nevora.employee.development.shared</string>
+	<string>$(AppIdentifierPrefix)$(NEVORA_APPLICATION_BUNDLE_ID).shared</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

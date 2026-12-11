@@ -1,6 +1,6 @@
 import 'server-only';
 import { isOperationalAuthorizationError } from '@/lib/company-access/operational-scope.server';
-import { readScopedCoverageWeek } from '@/lib/data/coverage-repair.server';
+import { readOwnerCoverageWeek } from '@/lib/data/coverage-repair.server';
 import { isManagementAuthorizationError } from '@/lib/data/management-session';
 import { neonNotificationExecutor } from '@/lib/data/notification-transactions';
 import type { SqlExecutor } from '@/lib/notifications/types';
@@ -14,7 +14,7 @@ export async function readOwnerCoverage(proof: SessionMutationProof, weekStart: 
   if (proof.employee.role !== 'OWNER') return { status: 403, body: { state: 'denied' } };
   if (!isCoverageWeek(weekStart)) return { status: 400, body: { state: 'invalid' } };
   try {
-    const read = await readScopedCoverageWeek(proof, weekStart, ex);
+    const read = await readOwnerCoverageWeek(proof, weekStart, ex, now);
     if (read.state !== 'ready') {
       if (read.reason === 'access_denied') return { status: 403, body: { state: 'denied' } };
       return { status: 503, body: { state: 'unavailable' } };
