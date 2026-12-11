@@ -57,7 +57,8 @@ common = dict(
 app_settings = dict(
     common, PRODUCT_NAME='NEVORA', PRODUCT_MODULE_NAME='NevoraEmployee', PRODUCT_BUNDLE_IDENTIFIER=BUNDLE,
     ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon', GENERATE_INFOPLIST_FILE='NO',
-    CODE_SIGN_ENTITLEMENTS='Configuration/NevoraEmployee.entitlements',
+    CODE_SIGN_ENTITLEMENTS='$(NEVORA_MAIN_ENTITLEMENTS)',
+    NEVORA_MAIN_ENTITLEMENTS='Configuration/NevoraEmployee.entitlements',
     LD_RUNPATH_SEARCH_PATHS='$(inherited) @executable_path/Frameworks',
     NEVORA_BACKEND_ORIGIN='', NEVORA_PORTAL_DOMAIN='', ENABLE_PREVIEWS='YES',
 )
@@ -259,6 +260,14 @@ entitlements = {
                            'applinks:company-a.portal-ios-qa.nevora.team', 'applinks:company-b.portal-ios-qa.nevora.team']},
     'NevoraWidgets': {'com.apple.security.application-groups': [APP_GROUP]},
     'NevoraNotificationService': {'keychain-access-groups': [SHARED_KEYCHAIN]},
+}
+entitlements['NevoraEmployee-AppStore'] = {
+    **entitlements['NevoraEmployee'],
+    'com.apple.developer.associated-domains': [
+        'applinks:signup.nevora.team',
+        'applinks:portal.nevora.team',
+        'applinks:*.portal.nevora.team',
+    ],
 }
 for name, value in entitlements.items():
     (configuration / f'{name}.entitlements').write_bytes(plistlib.dumps(value, sort_keys=True))

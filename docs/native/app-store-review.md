@@ -38,6 +38,16 @@ diagnostics, crash data.
 | 4.8 Login services | No third-party or social sign-in, so Sign in with Apple isn't required. |
 | 2.1 Completeness | Demo accounts below. Before submitting, open every external link on the build under review. |
 
+## Signing the public distribution build
+
+For a public archive, set `NEVORA_MAIN_ENTITLEMENTS=Configuration/NevoraEmployee-AppStore.entitlements`,
+`NEVORA_BACKEND_ORIGIN=https://signup.nevora.team`, `NEVORA_PORTAL_DOMAIN=portal.nevora.team`,
+`NEVORA_APPLICATION_BUNDLE_ID=com.velani.nevora`, and `NEVORA_APS_ENVIRONMENT=production`.
+Use the same entitlement file if signing a locally built unsigned archive.
+After export, inspect the main app with `codesign -d --xml --entitlements - NEVORA.app`.
+The associated domains should be `signup.nevora.team`, `portal.nevora.team`, and `*.portal.nevora.team`.
+The default setting selects the Development and QA domains.
+
 ## Review notes (draft for App Store Connect)
 
 > NEVORA schedules hourly teams. Two roles use this app: the Owner, who runs the company, and Employees, who see their
