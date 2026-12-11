@@ -88,6 +88,7 @@ jobs:
           - native-owner-schedule
           - native-owner-sign-in
           - native-owner-timecards
+          - staff-tasks-integration
           - native-calendar
           - native-coworkers
           - native-inbox
