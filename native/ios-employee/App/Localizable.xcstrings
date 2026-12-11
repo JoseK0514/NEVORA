@@ -6522,16 +6522,6 @@
         }
       }
     },
-    "In the email, press and hold the link, choose Copy Link, then come back and paste it here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En el correo, mantén presionado el enlace, elige Copiar enlace y vuelve para pegarlo aquí."
-          }
-        }
-      }
-    },
     "In your calendar": {
       "localizations": {
         "es": {
@@ -9288,16 +9278,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opcional"
-          }
-        }
-      }
-    },
-    "Or paste the link here": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O pega el enlace aquí"
           }
         }
       }
@@ -26614,6 +26594,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añade tu primer turno, o deja que NEVORA prepare la semana según el personal que necesitas."
+          }
+        }
+      }
+    },
+    "Open the email from NEVORA.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el correo de NEVORA."
+          }
+        }
+      }
+    },
+    "Press and hold the link, then choose Copy Link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén presionado el enlace y elige Copiar enlace."
+          }
+        }
+      }
+    },
+    "Come back here and tap Paste.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve aquí y toca Pegar."
+          }
+        }
+      }
+    },
+    "Enter the link instead": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir el enlace"
+          }
+        }
+      }
+    },
+    "Step %lld: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paso %lld: "
           }
         }
       }

@@ -117,41 +117,21 @@ struct ForgotPasswordView: View {
     // MARK: Step 2
 
     private var paste: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if sent {
-                InsetNote(icon: "mail", title: Text("If the details match an active account, we’ve sent a link."),
-                          detail: Text("The link works for 15 minutes. Check your spam folder too.")).card(padding: 0)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("forgot.sent")
-            } else {
-                InsetNote(icon: "mail", title: Text("Use the link from your reset email."),
-                          detail: Text("A link works for 15 minutes after it was sent. If yours is older, ask for a new one below.")).card(padding: 0)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("forgot.haveLinkNote")
-            }
-            VStack(alignment: .leading, spacing: 14) {
-                Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
-                    .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                PasteLinkButton(identifier: "forgot.paste") { texts in Task { await pasted(texts) } }
-                FieldBox(label: "Or paste the link here") {
-                    TextField("", text: $link, axis: .vertical).lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($focus, equals: .link).submitLabel(.next).onSubmit { useLink(link) }
-                        .accessibilityLabel(Text("Reset link")).accessibilityIdentifier("forgot.link")
-                }
-                // Always on: an empty or wrong paste says what to do, rather than a greyed button that says nothing.
-                Button { useLink(link) } label: { Text("Continue") }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("forgot.continue")
-            }
-            .card(padding: 18)
+        LinkFromEmail(
+            lead: sent ? Text("If the details match an active account, we’ve sent a link.") : Text("Use the link from your reset email."),
+            detail: sent ? Text("The link works for 15 minutes. Check your spam folder too.")
+                         : Text("A link works for 15 minutes after it was sent. If yours is older, ask for a new one below."),
+            leadId: sent ? "forgot.sent" : "forgot.haveLinkNote",
+            ids: .init(paste: "forgot.paste", type: "forgot.typeLink", field: "forgot.link", submit: "forgot.continue"),
+            fieldName: Text("Reset link"), link: $link,
+            pasted: { texts in Task { await pasted(texts) } }, submit: { useLink(link) }
+        ) {
             Button { problem = nil; step = .ask } label: {
                 Group { if sent { Text("Send another email") } else { Text("Email me a new link") } }
                     .foregroundStyle(NV.Color.teal)
                     .padding(.horizontal, 12).frame(minHeight: NV.target).contentShape(Rectangle())
             }
-            .font(NV.Font.bodySmallStrong)
             .accessibilityIdentifier("forgot.another")
-            .frame(maxWidth: .infinity)
         }
     }
 

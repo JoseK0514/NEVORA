@@ -36,6 +36,16 @@ final class SignInUITests: XCTestCase {
         wait(for: [done], timeout: 10)
     }
 
+    private func stubMode(_ name: String) {
+        var request = URLRequest(url: URL(string: env["NEVORA_ORIGIN"]! + "/__mode")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["mode": name])
+        let done = expectation(description: name)
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
     private func launch(_ extra: [String] = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"], reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-nevora-debug-origin", env["NEVORA_ORIGIN"]!] + (reset ? ["-nevora-reset-session"] : []) + extra
@@ -344,7 +354,8 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(haveNote.waitForExistence(timeout: 8), "Paste instructions for a link they already have")
         XCTAssertFalse(el(app, "forgot.sent").exists, "No claim that an email just went out")
         XCTAssertTrue(app.staticTexts["Paste your reset link"].exists, "Titled for pasting")
-        XCTAssertTrue(app.textFields["forgot.link"].exists, "The paste field")
+        XCTAssertFalse(app.textFields["forgot.link"].exists, "Typing the link waits until asked")
+        XCTAssertTrue(app.buttons["forgot.typeLink"].exists, "A quiet way to type the link")
         snapshot("signin-forgot-have-link")
         try audit(app, "Forgot password, already have a link", into: found)
 
@@ -366,6 +377,14 @@ final class SignInUITests: XCTestCase {
         XCTAssertEqual(app.buttons["forgot.another"].label, "Send another email")
         snapshot("signin-forgot-sent")
         try audit(app, "Forgot password, email sent", into: found)
+        app.buttons["forgot.typeLink"].tap()
+        let field = app.textFields["forgot.link"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "The link field opens")
+        XCTAssertTrue(app.buttons["forgot.continue"].exists)
+        XCTAssertFalse(app.buttons["forgot.typeLink"].exists)
+        app.buttons["forgot.continue"].tap()
+        XCTAssertTrue(field.exists, "An empty field stays, with the cursor")
+        snapshot("signin-forgot-typing")
         report(found, "signin-forgot-audit")
     }
 
@@ -387,6 +406,75 @@ final class SignInUITests: XCTestCase {
         snapshot("signup-link-opened-business")
         try audit(app, "Sign-up from the email link", into: found)
         report(found, "signup-link-audit")
+    }
+
+    /// The email-link screens at the largest text in Spanish (Dec 11, 2026): one card, three numbered steps, Paste the
+    /// only solid button, typing the link on request. Reset link first, then the invitation.
+    func test8EmailLinkSpanishLargestText() throws {
+        let found = Found()
+        var app = launch(Self.spanish)
+        let forgot = app.buttons["signIn.forgot"]
+        XCTAssertTrue(forgot.waitForExistence(timeout: 20))
+        for _ in 0..<6 where !forgot.isHittable { app.swipeUp(); sleep(1) }
+        forgot.tap()
+        let have = app.buttons["forgot.haveLink"]
+        if !have.waitForExistence(timeout: 8) { forgot.tap() }
+        for _ in 0..<6 where !have.isHittable { app.swipeUp(); sleep(1) }
+        have.tap()
+        XCTAssertTrue(el(app, "forgot.haveLinkNote").waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Abre el correo de NEVORA."].exists, "Step 1 in Spanish")
+        sleep(1)
+        snapshot("forgot-es-xxxl-have-link")
+        try audit(app, "ES XXXL reset link", into: found)
+        let type = app.buttons["forgot.typeLink"]
+        for _ in 0..<6 where !type.isHittable { app.swipeUp(); sleep(1) }
+        XCTAssertEqual(type.label, "Escribir el enlace")
+        type.tap()
+        XCTAssertTrue(app.textFields["forgot.link"].waitForExistence(timeout: 8))
+        sleep(1)
+        snapshot("forgot-es-xxxl-typing")
+        try audit(app, "ES XXXL reset link, typing", into: found)
+        app.terminate()
+
+        app = launch(Self.spanish)
+        let setUp = el(app, "signIn.setUp")
+        XCTAssertTrue(setUp.waitForExistence(timeout: 20))
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<8 where !(setUp.frame.minY > screen.minY + 40 && setUp.frame.maxY < screen.maxY - 40) { app.swipeUp() }
+        setUp.tap()
+        XCTAssertTrue(el(app, "setup.paste").waitForExistence(timeout: 10))
+        sleep(1)
+        snapshot("setup-es-xxxl-paste")
+        try audit(app, "ES XXXL invitation link", into: found)
+        report(found, "email-link-es-xxxl-audit")
+    }
+
+    /// Sign-up's Check your email uses the same screen (Dec 11, 2026). The stand-in opens sign-up for this test only.
+    func test9SignupCheckEmail() throws {
+        let found = Found()
+        stubMode("signupopen")
+        defer { stubMode("none") }
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-open-trial"])
+        let email = app.textFields["signup.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20), "Sign-up opened")
+        email.tap()
+        for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { email.tap() }
+        email.typeText("owner@example.invalid\n")
+        let consent = el(app, "signup.consent")
+        for _ in 0..<4 where !consent.isHittable { app.swipeUp(); sleep(1) }
+        consent.tap()
+        let send = app.buttons["signup.send"]
+        for _ in 0..<4 where !send.isHittable { app.swipeUp(); sleep(1) }
+        send.tap()
+        let lead = el(app, "signup.sentTo")
+        XCTAssertTrue(lead.waitForExistence(timeout: 15), "Check your email")
+        XCTAssertTrue(lead.label.contains("owner@example.invalid"), lead.label)
+        XCTAssertTrue(el(app, "signup.paste").exists)
+        XCTAssertFalse(app.textFields["signup.link"].exists, "Typing the link waits until asked")
+        sleep(1)
+        snapshot("signup-check-email")
+        try audit(app, "Sign-up, check your email", into: found)
+        report(found, "signup-check-email-audit")
     }
 
     private func checkLinks(_ app: XCUIApplication, id: XCUIElement, password: XCUIElement, idHelp: XCUIElement,

@@ -177,47 +177,32 @@ private struct CheckEmailStep: View {
     @State private var link = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            InsetNote(icon: "mail", title: Text("We sent a link to \(signup.progress.email)"),
-                      detail: Text("Check your spam folder if it isn’t there."))
-                .card(padding: 0)
-            VStack(alignment: .leading, spacing: 14) {
-                Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
-                    .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                PasteLinkButton(identifier: "signup.paste") { texts in Task { await pasted(texts) } }
-                FieldBox(label: "Or paste the link here") {
-                    TextField("", text: $link, axis: .vertical).lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.go).onSubmit { Task { await signup.verify(link: link) } }
-                        .onChange(of: link) { signup.editedText("LINK") }
-                        .accessibilityLabel(Text("Link from the email")).accessibilityIdentifier("signup.link")
+        LinkFromEmail(
+            lead: Text("We sent a link to \(signup.progress.email)"),
+            detail: Text("Check your spam folder if it isn’t there."),
+            leadId: "signup.sentTo",
+            ids: .init(paste: "signup.paste", type: "signup.typeLink", field: "signup.link", submit: "signup.verify"),
+            fieldName: Text("Link from the email"), link: $link, busy: signup.working,
+            pasted: { texts in Task { await pasted(texts) } }, submit: { Task { await signup.verify(link: link) } }
+        ) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let wait = max(0, Int(ceil((signup.resendAvailableAt ?? .distantPast).timeIntervalSince(context.date))))
+                Button { Task { await signup.resend(locale: locale) } } label: {
+                    // While it counts down the words stay readable grey, not the faded disabled tint.
+                    Group { if wait > 0 { Text("Send another email in \(wait)s").monospacedDigit() } else { Text("Send another email") } }
+                        .foregroundStyle(wait > 0 ? NV.Color.grey : NV.Color.teal)
+                        .padding(.horizontal, 12).frame(minHeight: NV.target).contentShape(Rectangle())
                 }
-                Button { Task { await signup.verify(link: link) } } label: {
-                    CommandLabel(phase: signup.working ? .busy : .idle) { Text("Continue") }
-                }
-                .buttonStyle(PrimaryButtonStyle(busy: signup.working))
-                .disabled(signup.working || link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("signup.verify")
-                StillWorking(busy: signup.working)
+                .disabled(wait > 0 || signup.working)
+                .accessibilityIdentifier("signup.resend")
             }
-            .card(padding: 18)
-            VStack(spacing: 0) {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let wait = max(0, Int(ceil((signup.resendAvailableAt ?? .distantPast).timeIntervalSince(context.date))))
-                    Button { Task { await signup.resend(locale: locale) } } label: {
-                        if wait > 0 { Text("Send another email in \(wait)s").monospacedDigit() } else { Text("Send another email") }
-                    }
-                    .frame(minHeight: 44)
-                    .disabled(wait > 0 || signup.working)
-                    .accessibilityIdentifier("signup.resend")
-                }
-                Button("Use a different email") { signup.changeEmail() }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("signup.changeEmail")
+            Button { signup.changeEmail() } label: {
+                Text("Use a different email").foregroundStyle(NV.Color.teal).padding(.horizontal, 12).frame(minHeight: NV.target).contentShape(Rectangle())
             }
-            .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity)
-            .buttonStyle(.borderless)
-            .frame(minHeight: NV.target)
+            .accessibilityIdentifier("signup.changeEmail")
         }
+        .buttonStyle(.borderless)
+        .onChange(of: link) { signup.editedText("LINK") }
     }
 
     private func pasted(_ texts: [String]) async {

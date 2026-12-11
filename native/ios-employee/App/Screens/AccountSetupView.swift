@@ -16,7 +16,6 @@ struct SetUpAccountView: View {
     @State private var working = false
     @State private var problem: String?
     @State private var employeeId: String?
-    @FocusState private var linkFocused: Bool
 
     enum Step: Hashable { case paste, password, signIn }
 
@@ -59,25 +58,14 @@ struct SetUpAccountView: View {
     }
 
     private var paste: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            InsetNote(icon: "mail", title: Text("Your Owner sends the invitation by email."),
-                      detail: Text("It works for a limited time. If it expired, ask your Owner to send a new one.")).card(padding: 0)
-            VStack(alignment: .leading, spacing: 14) {
-                Text("In the email, press and hold the link, choose Copy Link, then come back and paste it here.")
-                    .font(NV.Font.body).foregroundStyle(NV.Color.ink).fixedSize(horizontal: false, vertical: true)
-                PasteLinkButton(identifier: "setup.paste") { texts in Task { await pasted(texts) } }
-                FieldBox(label: "Or paste the link here") {
-                    TextField("", text: $linkText, axis: .vertical).lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($linkFocused).submitLabel(.next).onSubmit { use(linkText) }
-                        .accessibilityLabel(Text("Invitation link")).accessibilityIdentifier("setup.link")
-                }
-                Button { use(linkText) } label: { Text("Continue") }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("setup.continue")
-            }
-            .card(padding: 18)
-        }
+        LinkFromEmail(
+            lead: Text("Your Owner sends the invitation by email."),
+            detail: Text("It works for a limited time. If it expired, ask your Owner to send a new one."),
+            leadId: "setup.lead",
+            ids: .init(paste: "setup.paste", type: "setup.typeLink", field: "setup.link", submit: "setup.continue"),
+            fieldName: Text("Invitation link"), link: $linkText,
+            pasted: { texts in Task { await pasted(texts) } }, submit: { use(linkText) }
+        ) { EmptyView() }
     }
 
     private var signInNote: some View {

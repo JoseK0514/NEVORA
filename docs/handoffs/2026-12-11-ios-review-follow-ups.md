@@ -48,3 +48,16 @@ The app now handles the link; the association file still lists only `/activate`.
 ## Still with Codex (backend)
 
 Unchanged from `2026-12-10-ios-release-candidate-audit-response.md`: the Employee inbox read state for decisions and weeks, notification destinations, the Coverage overnight date filter, signup and AASA files, pay stub PDFs, the Owner PTO self-request, web manuals, and the production origin.
+
+## Follow-up: cleaner email-link screens (Dec 11, 2026)
+
+Jose asked for Check your email and Paste your reset link to be cleaner and more premium. All three paste screens (reset link, sign-up, invitation) now share one component, `App/Design/LinkFromEmail.swift`:
+
+- What was sent sits as plain text under the title, without the icon note card.
+- One card holds three numbered steps (open the email, copy the link, tap Paste) and Paste, the only solid button.
+- The link field and Continue stay hidden until someone taps "Enter the link instead". An empty Continue puts the cursor in the field.
+- Sign-up's resend countdown reads in grey instead of the faded disabled tint.
+
+UI only; no server route changed. A debug-only launch switch, `-nevora-open-trial`, opens sign-up in UI tests on the single-host stand-in.
+
+Tests, iPhone 17 Simulator, fictional stand-ins: Forgot password guidance, the sign-up email link, the sign-in links, sign-up's Check your email (new), and the reset and invitation screens in Spanish at the largest text (new) all pass. `FirstFlowUITests` (live Development with its mail folder) was updated for the extra tap but not run here.

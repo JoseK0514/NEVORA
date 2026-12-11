@@ -352,9 +352,11 @@ final class FirstFlowUITests: XCTestCase {
         app.textFields["forgot.email"].tap(); app.textFields["forgot.email"].typeText(email)
         snapshot("12a-forgot")
         app.buttons["forgot.send"].tap()
-        let link = app.textFields["forgot.link"]
-        XCTAssertTrue(link.waitForExistence(timeout: 20), "Check your email step")
+        XCTAssertTrue(app.buttons["forgot.typeLink"].waitForExistence(timeout: 20), "Check your email step")
         snapshot("12b-check-email")
+        app.buttons["forgot.typeLink"].tap()
+        let link = app.textFields["forgot.link"]
+        XCTAssertTrue(link.waitForExistence(timeout: 8), "The link field, on request")
 
         var proofLink: String?
         for _ in 0..<30 where proofLink == nil {

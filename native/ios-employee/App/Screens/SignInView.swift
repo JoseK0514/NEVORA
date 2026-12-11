@@ -142,6 +142,10 @@ struct SignInView: View {
             arrivedSignupLink = link
             trial = true
         }
+        #if DEBUG
+        // UI tests on a single-host stand-in, where the trial row is hidden: open sign-up as the row would.
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-nevora-open-trial") { trial = true } }
+        #endif
         .fullScreenCover(isPresented: $trial, onDismiss: { arrivedSignupLink = nil; pickUpSignup() }) { SignupView(arrived: arrivedSignupLink) }
         .onAppear(perform: pickUpSignup)
     }
