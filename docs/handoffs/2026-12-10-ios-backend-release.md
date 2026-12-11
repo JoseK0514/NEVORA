@@ -11,9 +11,13 @@ The iPhone work starts at `5673e2600c182cdc0e19fa3491ede3768d1376c7`. The shared
 | Manuals | The six guides on each topic branch are regenerated from that branch's web application source and verified with the repository qualifier. |
 | Account links and Release | Existing hosted signup routes still depend on the signup admission configuration. Source now contains the per-host Apple association and the native destinations for signup verification, employee activation and password reset. A Release build fails without an explicit HTTPS backend and succeeds with the fictional QA origin. |
 
-## Hosted acceptance
+## Hosted QA
 
-The signup QA host and both fictional company hosts served only the legacy Development activation entry when checked on December 10. Signup returned `closed`. Keep the approved admission and mail-sink restrictions while rehearsing signup. The association needs `NEVORA_IOS_ACCOUNT_LINK_APP_ID` set to the application identifier of the signed build, `NEVORA_SIGNUP_ORIGIN` set on the signup host, and the existing Development application's invitation association. Check Apple's CDN and all three Mail taps on the same signed iPhone build.
+The signup QA host and both fictional company hosts now serve Vercel deployment `dpl_2fsSNvc5WcmPw2fkMW3mEw94r35m` from commit `4f80b7f4d7aec422ec8c9a1559e495a753ad0f6e` in the isolated `ios-qa` environment. All three origins and Apple's association CDN returned the expected Release paths and retained legacy Development activation. The public application ID is configured only in `ios-qa` for subsequent deployments. [Deployment receipt](https://vercel.com/josekarlo-5933s-projects/nevora-ios-signup-qa-20261207/2fsSNvc5WcmPw2fkMW3mEw94r35m)
+
+Company A workplace discovery returned its expected QA origin. Its Owner preview endpoint returned the private `401 signed_out` response when called without an account. Company B's protected routes returned `503 billing_unavailable`; its public association succeeded. Signup admission was confirmed closed. The source contains no migration changes from the previous QA deployment. The preceding deployment `dpl_BtEhtL4Tqq5reMMgeWbXz8dVhrh3` is the rollback point for the three QA aliases.
+
+Physical iPhone Mail acceptance still requires a signed QA build that matches the public application identifier in the association. Use approved fictional accounts and a mail sink. Signup completion also requires its separately controlled admission flow.
 
 The standalone iPhone Development Render service is manually pinned to `6e338c57bf17c147af6e485080bc10b4931cde6e` in the build command. A new deployment must explicitly change that pin and confirm the checkout in the build log, with the previous deployment available for rollback. It is a single-company service. Signup acceptance uses the separate multi-company QA service.
 
