@@ -69,7 +69,8 @@ export function projectInbox(snapshot: EmployeeViewSnapshot): NativeInbox {
 }
 
 export type NativeDestination =
-  | { screen: 'home' | 'requests' | 'pay' | 'none' }
+  | { screen: 'home' | 'pay' | 'none' }
+  | { screen: 'requests'; id?: string }
   | { screen: 'updates'; id: string | null }
   | { screen: 'schedule' | 'availability'; week: string };
 
@@ -84,6 +85,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function nativeDestination(path: string, role: 'OWNER' | 'EMPLOYEE'): NativeDestination {
   let url: URL;
   try { url = new URL(path, 'https://nevora.invalid'); } catch { return { screen: 'none' }; }
+  if (url.origin !== 'https://nevora.invalid') return { screen: 'none' };
   const week = url.searchParams.get('week');
   // A team update, on either side: the Employee reads and confirms it, the Owner sees who confirmed. The screen still
   // reads it through the guarded Updates route, so naming the id here grants nothing.
@@ -97,8 +99,11 @@ export function nativeDestination(path: string, role: 'OWNER' | 'EMPLOYEE'): Nat
     case '/app/exchange/open-shifts':
       return role==='OWNER'?{screen:'home'}:{screen:'none'};
     case '/app/requests':
-    case '/app/exchange':
-      return { screen: 'requests' };
+    case '/app/exchange': {
+      const id = url.searchParams.get('requestId');
+      if (!id) return { screen: 'requests' };
+      return { screen: 'requests', id: `${url.pathname === '/app/requests' ? 't' : 'c'}-${id}` };
+    }
     case '/app/schedule':
       // Owners get a schedule in the app in Phase 1.
       return role === 'EMPLOYEE' && week && ISO_DAY.test(week) ? { screen: 'schedule', week } : { screen: 'none' };

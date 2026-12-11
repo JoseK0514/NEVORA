@@ -141,9 +141,23 @@ export async function markManagementNotificationRead(proof:SessionMutationProof,
  return (await openNotification(proof,id,environment,executor))!==null;
 }
 
-/** Opens the person's own item under the same checks as the web's open link and returns where it leads (a validated
- * local web path); null when it is gone or not theirs. Owners and Managers: also marks it read. Employees: no write. */
+/** Look up the same authorized destination as openNotification without recording a read. */
+export async function previewNotificationDestination(proof:SessionMutationProof,id:string,environment:unknown):Promise<string|null>{
+ return (await notificationDestination(proof,id,environment,neonNotificationExecutor(),false))?.destination??null;
+}
+
+/** Opens the person's own item. Owners and Managers: also marks it read. Employees: no write. */
 export async function openNotification(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor=neonNotificationExecutor()):Promise<string|null>{
+ return (await notificationDestination(proof,id,environment,executor,true))?.destination??null;
+}
+
+/** The mobile client uses the authorized source to record read receipts for decision alerts. */
+export function openEmployeeNotification(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor=neonNotificationExecutor()){
+ if(proof.employee.role!=='EMPLOYEE')return Promise.resolve(null);
+ return notificationDestination(proof,id,environment,executor,false);
+}
+
+async function notificationDestination(proof:SessionMutationProof,id:string,environment:unknown,executor:SqlExecutor,markRead:boolean){
  const management=['OWNER','MANAGER'].includes(proof.employee.role);
  if(!(management||proof.employee.role==='EMPLOYEE')||!/^[a-f0-9]{64}$/.test(proof.sessionTokenHash)||!id||id.length>100||(environment!=='test'&&environment!=='production'))return null;
  const signal=AbortSignal.timeout(8000),bounded=boundedExecutor(executor,signal),workspace=await getWorkspace(bounded),guards=employeeViewGuards(proof,workspace,false);
@@ -178,12 +192,13 @@ export async function openNotification(proof:SessionMutationProof,id:string,envi
   const update:SqlStatement={text:`UPDATE notifications SET read_at=COALESCE(read_at,clock_timestamp()) WHERE id=$1 AND employee_id=$2 AND environment=$3 AND cancelled_at IS NULL AND expires_at>clock_timestamp() AND due_at<=clock_timestamp() AND ${notificationOperationalAllowedSql('notifications')} RETURNING id`,values:[id,proof.employee.id,environment]};
   // An Employee's read state lives on the screen behind the item (a receipt for the exact version they saw), so
   // opening only checks access and leads there, as the web's open link does.
-  if(!management){await bounded.transaction([...guards,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);return destination;}
+  const opened={destination,source:intent.source};
+  if(!management||!markRead){await bounded.transaction([...guards,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);return opened;}
   const prefix=[...guards,current],result=await bounded.transaction([...prefix,update,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);
   if(result[prefix.length]?.length!==1)return null;
   // Post-await loss suppresses acknowledgement without rewriting known history.
   await bounded.transaction([...guards,current,...managementSessionStatements(proof,proof.employee.id,[proof.employee.role])]);
-  return destination;
+  return opened;
  }catch(error){
   if(isManagementAuthorizationError(error)||isNotificationOperationalAuthorizationError(error)||error&&typeof error==='object'&&'code'in error&&error.code==='22P02'&&'message'in error&&error.message==='invalid input syntax for type integer: "notification_read_conflict"')return null;
   throw error;

@@ -94,15 +94,18 @@ struct RequestsView: View {
             if store.list.value?.enabled ?? false { composing = true }
             askTimeOff.wrappedValue = false
         }
-        // Home's Needs you opens the request itself, once the lists it lives in are here.
+        // Home and notification links open the named request. Refresh the record that the link refers to.
         .task(id: openItem.wrappedValue) {
             guard let id = openItem.wrappedValue else { return }
-            if store.list == .idle || shifts.list == .idle { await reload() }
+            if id.hasPrefix("t-") { await store.load() }
+            if id.hasPrefix("c-") { await shifts.load() }
+            guard !Task.isCancelled, openItem.wrappedValue == id else { return }
             if id.hasPrefix("t-"), let request = store.list.value.flatMap({ find(String(id.dropFirst(2)), in: $0) }) {
                 filter = request.status == .pending ? .waiting : .decided
                 opened = request
             } else if id.hasPrefix("c-"), let changes = shifts.list.value,
                       let change = (changes.incoming + changes.activity).first(where: { $0.id == String(id.dropFirst(2)) }) {
+                filter = change.isWaiting ? .waiting : .decided
                 openedChange = change
             }
             openItem.wrappedValue = nil
