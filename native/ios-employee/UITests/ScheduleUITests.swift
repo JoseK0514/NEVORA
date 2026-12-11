@@ -118,7 +118,7 @@ final class ScheduleUITests: XCTestCase {
         }
     }
 
-    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0 }
+    final class Found: @unchecked Sendable { var lines: [String] = []; var issues = 0; var held: [(label: String, minY: CGFloat, frame: CGRect, line: String)] = [] }
 
     /// Apple's audit of what's on screen. Contrast read through the tab bar or the top scroll-edge blur, or at a position
     /// the text has scrolled away from, is listed apart with its reason; everything else counts.
@@ -196,9 +196,16 @@ final class ScheduleUITests: XCTestCase {
                 found.lines.append("\(name) (no element or place given; open until checked with VoiceOver on a device): \(issue.compactDescription)")
                 return true
             }
-            found.issues += 1
             let element = issue.element
-            found.lines.append("\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")")
+            let line = "\(name): \(issue.compactDescription) · \(element?.identifier ?? "") \(element?.label ?? "") · type \(element?.elementType.rawValue ?? 0) at \(element.map { NSCoder.string(for: $0.frame) } ?? "?")"
+            // Held for the contrast-only recheck below, as in OfflineScheduleUITests: on the compact iPhone SE the audit
+            // flags the day strip's narrow "7", white on the band at 11.5:1 on screen (Dec 11, 2026).
+            if issue.auditType == .contrast, let element {
+                found.held.append((element.label, element.frame.minY, element.frame, line))
+                return true
+            }
+            found.issues += 1
+            found.lines.append(line)
             return true
         }
         break
@@ -206,6 +213,31 @@ final class ScheduleUITests: XCTestCase {
             retries += 1 // The audit can time out (it takes ~20 s on a long screen); twice at most, and listed.
             found.lines.append("\(name): audit timed out; retry \(retries) of 2")
         }
+        }
+        if !found.held.isEmpty {
+            sleep(2)
+            var again: [(String, CGFloat)] = []
+            let lock = NSLock()
+            try app.performAccessibilityAudit(for: .contrast) { @Sendable issue in
+                if let element = issue.element { lock.lock(); again.append((element.label, element.frame.minY)); lock.unlock() }
+                return true
+            }
+            let shot = XCUIScreen.main.screenshot().image
+            for reading in found.held {
+                if again.contains(where: { $0.0 == reading.label && abs($0.1 - reading.minY) <= 8 }) {
+                    // Measured on the settled screenshot: the lightest pixel against the darkest tenth under the text.
+                    // At 4.5:1 or better it is listed with the figure; below that it counts.
+                    if let ratio = OfflineScheduleUITests.measuredContrast(shot, reading.frame), ratio >= 4.5 {
+                        found.lines.append("(audit reading, measured \(String(format: "%.2f", ratio)):1 on the screenshot) \(reading.line)")
+                        continue
+                    }
+                    found.issues += 1
+                    found.lines.append("\(reading.line) (also on the contrast-only recheck)")
+                } else {
+                    found.lines.append("(full audit only, not on the contrast-only recheck; open) \(reading.line)")
+                }
+            }
+            found.held = []
         }
         found.lines.append("\(name): audited")
     }

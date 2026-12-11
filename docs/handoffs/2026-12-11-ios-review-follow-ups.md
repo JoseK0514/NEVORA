@@ -76,7 +76,7 @@ Results, fictional stand-ins, Simulator, iOS 27:
 
 - iPhone 18 Pro Max: Plan test3 (light), test9 (dark) and test6 (Spanish, largest) pass. Offline test1 and test2 pass.
 - iPhone SE (3rd generation): offline test1 and test2 pass. ScheduleUITests test0 (Spanish, largest) passes.
-- `ScheduleUITests` test1 and test2 fail on the SE with one reading, the white "7" in the day strip on the band. The unchanged `cdf54c2e2` build fails the same way on the same Simulator, so the fault predates this change and appears only on the compact phone. Open.
+- `ScheduleUITests` test1 and test2 failed on the SE with one reading, the white "7" in the day strip on the band. The unchanged `cdf54c2e2` build fails the same way, so it predates this change. On the settled screenshot the "7" is white on #083E3C, 11.5:1; on the 2x SE the audit's 11 pt box around the narrow numeral misreads it. The Schedule suite now rechecks contrast alone and measures the screenshot, as the offline suite does: 4.5:1 or better is listed with its figure, anything lower still counts. Closed in the follow-up commit; all three Schedule tests pass on the SE and the Pro Max.
 - Rams: 92/100, no critical findings. Its four notes were checked against the code and left as they are: disabled rows stay in VoiceOver as dimmed, the combined rows already read their status words, and the strikethrough and 11.5 pt weekday are older patterns.
 - VoiceOver on a phone: pending. These are Simulator and audit results only.
 
