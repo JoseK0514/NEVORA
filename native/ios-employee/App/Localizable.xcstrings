@@ -461,16 +461,6 @@
         }
       }
     },
-    "%@ · Your team has %lld people": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · Tu equipo tiene %2$lld personas"
-          }
-        }
-      }
-    },
     "%@, not clocked out": {
       "localizations": {
         "es": {
@@ -26644,6 +26634,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paso %lld: "
+          }
+        }
+      }
+    },
+    "%@\n%@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@\n%2$@"
+          }
+        }
+      }
+    },
+    "Your team has %lld people, more than this plan covers.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu equipo tiene %lld personas, más de las que cubre este plan."
           }
         }
       }

@@ -271,6 +271,7 @@ struct DayList: View {
     var open: ((Shift) -> Void)? = nil
     /// Shifts added or changed since the person last looked, by shift ID.
     var changes: [String: ShiftChange] = [:]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let today = Format.today(in: week.timeZone)
@@ -280,11 +281,12 @@ struct DayList: View {
                 let shifts = week.shifts.filter { $0.date == day }
                 if index > 0 { RowDivider() }
                 if shifts.isEmpty {
-                    HStack(spacing: 14) {
-                        DayKey(day: day, today: day == today, muted: true)
+                    // Day above the words at accessibility sizes, as on a shift row.
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))) {
+                        DayKey(day: day, today: day == today, muted: true, inline: typeSize.isAccessibilitySize)
                         Text("Day off").font(NV.Font.body).foregroundStyle(NV.Color.grey)
-                        Spacer()
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, NV.Space.inset).padding(.vertical, 10).frame(minHeight: 60)
                     .accessibilityElement(children: .combine)
                 } else {
@@ -306,14 +308,16 @@ struct DayList: View {
     }
 }
 
-/// "MON" over "30"; today in teal (mock `.dayk`).
+/// "MON" over "30"; today in teal (mock `.dayk`). Inline, "MON 30" on one line, flush left: the header a row puts above
+/// its shift at accessibility sizes.
 struct DayKey: View {
     let day: String
     let today: Bool
     var muted = false
+    var inline = false
     @ScaledMetric(relativeTo: .title3) private var width: CGFloat = 40
     var body: some View {
-        VStack(spacing: 1) {
+        (inline ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8)) : AnyLayout(VStackLayout(spacing: 1))) {
             Text(verbatim: Format.weekday(day, style: .abbreviated).uppercased())
                 .font(NV.Font.inter(11.5, .semibold, relativeTo: .caption))
                 .foregroundStyle(today ? NV.Color.teal : NV.Color.grey)
@@ -321,7 +325,7 @@ struct DayKey: View {
                 .foregroundStyle(today ? NV.Color.teal : muted ? NV.Color.grey : NV.Color.ink)
         }
         .fixedSize()
-        .frame(minWidth: width)
+        .frame(minWidth: inline ? nil : width)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: Format.longDay(day)))
         .accessibilityValue(today ? Text("Today") : Text(verbatim: ""))
@@ -341,20 +345,26 @@ struct ShiftRow: View {
 
     var body: some View {
         let callout = shift.calloutApproved == true
+        let large = typeSize.isAccessibilitySize
         HStack(spacing: 14) {
-            if first { DayKey(day: day, today: today) } else { DayKey(day: day, today: today).hidden() }
-            VStack(alignment: .leading, spacing: 2) {
-                // The time is laid out first, so "Today" or "Tomorrow" beside it never cuts it short; at accessibility
-                // sizes the word moves under the time.
-                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))) {
-                    time.layoutPriority(1)
-                    if !callout { marker }
+            // At accessibility sizes the day sits above the shift, as in CardRow, so the time gets the row's full width and
+            // "9:00 a. m. –" breaks only after the dash (audit, Dec 11, 2026: on a compact iPhone in Spanish at the largest
+            // size the day kept a third of the row and the time broke inside "a. m."). A second shift that day adds no gap.
+            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))) {
+                if first { DayKey(day: day, today: today, inline: large) } else if !large { DayKey(day: day, today: today).hidden() }
+                VStack(alignment: .leading, spacing: 2) {
+                    // The time is laid out first, so "Today" or "Tomorrow" beside it never cuts it short; at accessibility
+                    // sizes the word moves under the time.
+                    (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))) {
+                        time.layoutPriority(1)
+                        if !callout { marker }
+                    }
+                    Text(verbatim: Dotted.join([shift.positionName, shift.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
+                    if callout { StatusChip(text: "Can’t work approved", tone: .done).padding(.top, 4) }
+                    if let change { ChangeLine(change: change, shift: shift).padding(.top, 4) }
                 }
-                Text(verbatim: Dotted.join([shift.positionName, shift.locationName])).font(NV.Font.meta).foregroundStyle(NV.Color.grey)
-                if callout { StatusChip(text: "Can’t work approved", tone: .done).padding(.top, 4) }
-                if let change { ChangeLine(change: change, shift: shift).padding(.top, 4) }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             if openable { Icon("caretRight", size: 14).foregroundStyle(NV.Color.chevron) }
         }
         .contentShape(Rectangle())
