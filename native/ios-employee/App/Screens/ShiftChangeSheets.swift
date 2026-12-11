@@ -166,6 +166,11 @@ struct CalloutForm: View {
                 .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                 .onChange(of: note) { _, _ in operationId = UUID() }
+            // Who reads it, and that health details aren't needed: NEVORA keeps no more than the request needs (Dec 10,
+            // 2026, with the Health entry in PrivacyInfo.xcprivacy).
+            Text("Your manager sees this. You don’t need to share medical details.")
+                .font(NV.Font.meta).foregroundStyle(NV.Color.ink2).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("callout.privacy")
         }
 
         if let problem { StatePanel(tone: .warning, title: Text(verbatim: problem)).dropIn() }

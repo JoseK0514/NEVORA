@@ -26317,6 +26317,16 @@
           }
         }
       }
+    },
+    "Your manager sees this. You don’t need to share medical details.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu gerente ve esto. No tienes que dar detalles médicos."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

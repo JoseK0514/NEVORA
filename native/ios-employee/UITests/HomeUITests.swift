@@ -582,6 +582,35 @@ final class HomeUITests: XCTestCase {
     }
 
     /// P2: one list of shifts to pick up, the same from Requests and from Schedule: teammates' offers, then open shifts.
+    // MARK: Can't work: who reads the details (Dec 10, 2026)
+
+    /// Illness and its details go to the manager under the person's name (declared as Health in PrivacyInfo.xcprivacy).
+    /// The form says who reads the details and that medical details aren't needed.
+    func test21CantWorkSaysWhoReads() throws { try cantWork(spanish: false) }
+
+    func test22CantWorkSaysWhoReadsSpanishLargest() throws { try cantWork(spanish: true) }
+
+    private func cantWork(spanish: Bool) throws {
+        mode("callout")
+        let found = Found()
+        let app = launch(spanish ? Self.spanish : [])
+        try signIn(app)
+        waitFor(el(app, "home.shiftDetails"), "Home")
+        reveal(app, el(app, "home.quick.1"), spanish ? "No puedo trabajar" : "Can’t work").tap()
+        let tomorrow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'picker.shift.' AND isEnabled == true")).firstMatch
+        waitFor(tomorrow, "Tomorrow's shift in the picker")
+        tomorrow.tap()
+        let illness = app.buttons["callout.reason.ILLNESS"]
+        waitFor(illness, "Reasons")
+        reveal(app, illness, "Illness").tap()
+        let note = el(app, "callout.privacy")
+        _ = reveal(app, note, "Who reads the details")
+        XCTAssertTrue(note.label.hasPrefix(spanish ? "Tu gerente ve esto." : "Your manager sees this."), note.label)
+        snapshot(spanish ? "cant-work-es-xxxl-privacy" : "cant-work-en-privacy")
+        try audit(app, spanish ? "es-xxxl-cant-work" : "en-cant-work", into: found)
+        report(found, "cant-work-audit")
+    }
+
     func test12OnePickUpList() throws {
         mode("overnight")
         let found = Found()

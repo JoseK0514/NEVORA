@@ -28,6 +28,7 @@ Nothing here went to main, development, TestFlight or the App Store.
 | P3: the closed-workspace sign-in message addressed the Owner as an employee | "Signing in to it is no longer possible. If you work there, ask your employer about your schedule, hours and pay." Spanish: "Ya no es posible iniciar sesión en ella. Si trabajas allí, pregúntale a tu patrono sobre tu horario, tus horas y tu pago." | `SignInView.swift` |
 | Transfer sheet: a 20 pt password field | The field is a 44 pt target. | `CloseCompanyViews.swift` (`PasswordAgain`) |
 | Employee Time: SwiftUI environment warning from nested button styles | Every NEVORA button style now reads enabled, Reduce Motion and the surface ink in the view it returns, not in the style. A style built inside another style (HoldStyle, QuietButtonStyle, ActionStyle, AnyButtonStyle) used to read only defaults, so a disabled button inside one could look enabled. | `Theme.swift`, `AccountSheets.swift` (`DangerButtonStyle`), `HomeView.swift` (`RowPressStyle`) |
+| Can't work: illness details (follow-up to the Health decision) | The note under Details says who reads it and that medical details aren't needed. The "Optional" tag beside Details now uses ink2: in grey, the audit read it just under 4.5:1. That tag appears on every form with a field header. | `ShiftChangeSheets.swift`, `Components.swift` (`FieldHeader`) |
 | Old claim test stopped at a retired identifier | The test now uses `owner.needs.claims` and the current wording ("Confirm an open shift claim", "Confirma un turno tomado"). | `UITests/OwnerHomeUITests.swift` |
 
 ## Tests
@@ -41,9 +42,11 @@ Simulator, iPhone 17 (iOS 26), one Simulator at a time, fictional stand-ins:
 - **Batch 2, 8 of 8 passed:** the Policies and Setup stepper screens, Spanish largest-text Setup (password paste included), the Spanish largest-text QR invite and Time test 1. The Spanish Setup and QR failures in Codex's run didn't reproduce on a quiet Simulator.
 - **Batches 3 and 4, 6 of 6 passed:** the final stepper layout (break length, full day, staffing, Spanish largest text). The pictures show − value + at full width, the label beside it, and "7.75 h" clear of both buttons.
 
+- **Batch 5, Can't work:** new `HomeUITests` test21 (English) and test22 (Spanish, largest text) open the form for tomorrow's shift, choose Illness and check the note. The first run failed only on the "Optional" contrast; after the fix all 3 passed, including `test13PinnedSendSpanishLargestText`. `test8` and `test12` passed against the changed stand-in.
+
 Pictures of each changed screen were checked by eye before sending.
 
-The new stand-in behaviour lives in Claude's local harness, not in `scripts/ui-checks/`: the Owner Home `cardsfail` scenario (timecard reads answer 503), the checklist stand-in answering 400 to any query string, and the Owner setup stand-in's window from 12:00 to 12:15 AM. A Codex rerun of `OwnerHomeUITests/test11TimecardsFail` and `OwnerSetupUITests/test2OpenSpots` needs the same fixture behaviour.
+The new stand-in behaviour lives in Claude's local harness, not in `scripts/ui-checks/`: the Owner Home `cardsfail` scenario (timecard reads answer 503), the Employee profile stand-in's `callout` mode (a shift tomorrow and `GET /employee/shifts/{id}/callout`), the checklist stand-in answering 400 to any query string, and the Owner setup stand-in's window from 12:00 to 12:15 AM. A Codex rerun of `OwnerHomeUITests/test11TimecardsFail` and `OwnerSetupUITests/test2OpenSpots` needs the same fixture behaviour.
 
 ## Backend items for Codex
 
@@ -53,7 +56,9 @@ These need server or hosting work. The app doesn't change for them.
 2. **Notification destinations and read receipts.** As described in the verification.
 3. **Pay stub PDFs with compressed object streams.** The PDF check refuses them.
 4. **Build 9 host.** Signup is turned off there, and the Mail associations file lists only `/activate`.
-5. **Privacy manifest and the Illness field.** The manifest has no Health category. Whether to declare one is an App Store disclosure decision for Jose and Codex.
+5. **Privacy manifest and the Illness field: decided and done in the app.** Jose approved declaring it on Dec 10, 2026. `App/Resources/PrivacyInfo.xcprivacy` now lists `NSPrivacyCollectedDataTypeHealth`, linked to the person, not tracking, for app functionality. Can't work sends the reason "Illness" and up to 300 characters of details to the manager under the person's name. The form now says, under Details, "Your manager sees this. You don't need to share medical details." ("Tu gerente ve esto. No tienes que dar detalles médicos.").
+   - **Codex:** set the App Store Connect privacy label to match (Health and Fitness, under Data linked to you, for app functionality). Confirm that only the managers who handle a callout can read its reason and note, and that they follow the same retention as other request data.
+   - **Jose:** check that the privacy policy mentions absence reasons, including illness. That's legal copy; Claude didn't change it.
 6. **Manual-publication hash test, the Owner self-request test contract and the SQL gaps** from the verification.
 
 ## Gaps

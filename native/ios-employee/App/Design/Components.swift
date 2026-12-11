@@ -462,7 +462,8 @@ struct FieldHeader: View {
     }
 
     private var titleText: some View { title.font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink) }
-    @ViewBuilder private var tagText: some View { if let tag { tag.font(NV.Font.meta).foregroundStyle(NV.Color.grey) } }
+    // ink2, not grey: grey on the canvas is about 4.6:1 and the audit reads "Optional" just under 4.5 (Dec 10, 2026).
+    @ViewBuilder private var tagText: some View { if let tag { tag.font(NV.Font.meta).foregroundStyle(NV.Color.ink2) } }
     private var counter: some View {
         Text(verbatim: "\(count)/\(limit)").font(NV.Font.meta).monospacedDigit()
             .foregroundStyle(count > limit ? NV.Color.red : NV.Color.grey)
