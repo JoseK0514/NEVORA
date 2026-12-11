@@ -53,24 +53,24 @@ it('unmounts retained shell state and cancels late billing reads/handoffs in nat
    await expect.poll(()=>page.evaluate(()=>(window.recoveryReceipt.aborted))).toContain('/api/commerce/status');
    if(!held.status)throw Error('Held status request missing');
    await held.status.fulfill({contentType:'application/json',body:JSON.stringify(status)}).catch(()=>undefined);
-   expect(await page.getByText('2 / 15',{exact:true}).count()).toBe(0);
+   expect(await page.getByText('2 / 30',{exact:true}).count()).toBe(0);
    holdStatus=false;await page.getByRole('button',{name:'Enter recovery'}).click();await page.getByText('Access paused',{exact:true}).waitFor();
    // Playwright1.62.1 forces focused state in both engines. Test the actual
    // production event wiring explicitly; this is not physical tab-focus proof.
    holdStatus=true;delete held.status;await page.getByRole('button',{name:'Refresh status',exact:true}).click();await expect.poll(()=>Boolean(held.status)).toBe(true);
    const abortsBefore=await page.evaluate(()=>window.recoveryReceipt.aborted.filter(path=>path==='/api/commerce/status').length);await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await expect.poll(()=>page.evaluate(()=>window.recoveryReceipt.aborted.filter(path=>path==='/api/commerce/status').length)).toBe(abortsBefore+1);
-   const foregroundStatus=readStatus(held);if(!foregroundStatus)throw Error('Held foreground read missing');await foregroundStatus.fulfill({contentType:'application/json',body:JSON.stringify(status)}).catch(()=>undefined);expect(await page.getByText('2 / 15',{exact:true}).count()).toBe(0);
+   const foregroundStatus=readStatus(held);if(!foregroundStatus)throw Error('Held foreground read missing');await foregroundStatus.fulfill({contentType:'application/json',body:JSON.stringify(status)}).catch(()=>undefined);expect(await page.getByText('2 / 30',{exact:true}).count()).toBe(0);
    holdStatus=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByText('Access paused',{exact:true}).waitFor();
    // The original disclosure deadline must also cancel an already pending
    // handoff; a late billing reply cannot navigate from retired presentation.
-   responseLifetime=1000;await page.getByRole('button',{name:'Refresh status',exact:true}).click();await page.getByText('2 / 15',{exact:true}).waitFor();delete held.handoff;
+   responseLifetime=1000;await page.getByRole('button',{name:'Refresh status',exact:true}).click();await page.getByText('2 / 30',{exact:true}).waitFor();delete held.handoff;
    const handoffAbortsBefore=await page.evaluate(()=>window.recoveryReceipt.aborted.filter(path=>path==='/api/commerce/handoff').length);
    await page.getByRole('button',{name:'Open billing in Velani'}).click();await expect.poll(()=>Boolean(held.handoff)).toBe(true);
    await page.getByText('We can’t check billing right now. Try again in a few minutes.',{exact:true}).waitFor();
    await expect.poll(()=>page.evaluate(()=>window.recoveryReceipt.aborted.filter(path=>path==='/api/commerce/handoff').length)).toBe(handoffAbortsBefore+1);
    const expiredHandoff=readHandoff(held);if(!expiredHandoff)throw Error('Expired held handoff missing');
    await expiredHandoff.fulfill({contentType:'application/json',body:JSON.stringify({url:'https://www.thevelani.com/pages/plans#handoff='+'a'.repeat(43)})}).catch(()=>undefined);
-   expect(await page.getByText('2 / 15',{exact:true}).count()).toBe(0);expect(externalRequests).toEqual([]);expect(navigations).toEqual([origin+'/fixture']);
+   expect(await page.getByText('2 / 30',{exact:true}).count()).toBe(0);expect(externalRequests).toEqual([]);expect(navigations).toEqual([origin+'/fixture']);
    responseLifetime=15000;await page.getByRole('button',{name:'Refresh status',exact:true}).click();await page.getByText('Access paused',{exact:true}).waitFor();delete held.handoff;
    await page.getByRole('button',{name:'Open billing in Velani'}).click();await page.getByRole('button',{name:'Opening billing…',exact:true}).waitFor();
    await expect.poll(()=>Boolean(held.handoff)).toBe(true);
@@ -79,7 +79,7 @@ it('unmounts retained shell state and cancels late billing reads/handoffs in nat
    const unmountedHandoff=readHandoff(held);if(!unmountedHandoff)throw Error('Held handoff request missing');
    await unmountedHandoff.fulfill({contentType:'application/json',body:JSON.stringify({url:'https://www.thevelani.com/pages/plans#handoff='+'a'.repeat(43)})}).catch(()=>undefined);
    await page.getByText('Operational pollers and parallel sheet',{exact:true}).waitFor();
-   expect(navigations).toEqual([origin+'/fixture']);expect(externalRequests).toEqual([]);expect(await page.getByText('2 / 15',{exact:true}).count()).toBe(0);
+   expect(navigations).toEqual([origin+'/fixture']);expect(externalRequests).toEqual([]);expect(await page.getByText('2 / 30',{exact:true}).count()).toBe(0);
    await page.getByRole('button',{name:'Enter recovery'}).click();await page.getByText('Access paused',{exact:true}).waitFor();delete held.handoff;
    await page.getByRole('button',{name:'Open billing in Velani'}).click();await expect.poll(()=>Boolean(held.handoff)).toBe(true);
    expect(await page.getByRole('button',{name:'Opening billing…'}).isDisabled()).toBe(true);
