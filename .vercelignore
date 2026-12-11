@@ -1,0 +1,15 @@
+# The hosted QA app needs the published guides, not audit evidence or native project assets.
+docs/*
+!docs/guides/
+native/
+outputs/
+work/
+.omo/
+.codex/
+.claude/
+.agents/
+.superpowers/
+.github/
+.next/
+.vercel/
+node_modules/
