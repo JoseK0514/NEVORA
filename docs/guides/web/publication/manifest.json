@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "date": "2026-12-06",
+  "date": "2026-12-11",
   "scope": "Development web source only. Module availability and hosted services require separate acceptance. Native and production deployment are separate.",
-  "sourceSha": "a7e730ce942195c8d5b1b12f50bce828617eeeea",
-  "applicationHash": "31848bfea9eff930b057bf4205e990db00d561d4712cfac786015dd129d43f42",
+  "sourceSha": "02b8a1cc111b4d1b229dfc61a3c1fe95a632c34a",
+  "applicationHash": "1f237072e96e2cbc8dacdfc3fedba52c110c6d684482c3bc66d3cc8c2ea04983",
   "sourceIndex": {
     "path": "docs/guides/web/sources.json",
     "sha256": "11e7e3865b4f123805c664967ef91d2e050caa3e85fe0fbfe6000a7842176b56"
@@ -19,11 +19,11 @@
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "bed08dd246300a55f8728f5a48d04e4460986909f73d539318de6c7591865dae"
+          "sha256": "8ccea6ea66823d5f2a3af14bb1d549f4db651f4ae9877a3b6d4fa6c85191e742"
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
+          "sha256": "3b8e272e72439745f302bf7e14790707c2eacafe3ee2e7ff3bacf14eda285a7b"
         },
         {
           "path": "src/app/app/settings/page.tsx",
@@ -51,7 +51,7 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "1d1fa115b6dcda1db1e1ac719561862733b76978002af982ac1fb9897cdc2c7b"
+          "sha256": "d7a77b4d02f70da5e90d5db756ef7737743ee1276e6fbea90c71798e9c3007db"
         },
         {
           "path": "src/app/app/schedule/publish/page.tsx",
@@ -91,7 +91,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "ba23530ebdf4dcab960686aca064d8aa8514646e6e7f962f3affac3e5f7f373a"
+          "sha256": "4488a25be1c405c6adc475f5fa08f0853d6be02f03312b6fbfe68be9623af1ee"
         },
         {
           "path": "src/lib/payroll-export/service.ts",
@@ -215,7 +215,7 @@
         },
         {
           "path": "src/components/clocker-owner-copy.ts",
-          "sha256": "1dda26b6c43510ef9d8722ba4e18c00194517a92e1bffa5ae62b2d86b7a63d97"
+          "sha256": "ca87e90eb85255b5943306c0733f26a561937c6eed91e7b4571fb0646ad70e1a"
         },
         {
           "path": "src/components/clocker-roster-copy.ts",
@@ -227,7 +227,7 @@
         },
         {
           "path": ".env.example",
-          "sha256": "8ee54efccae61458e5564b4ad4fbe1a1bf6b76700fc50396df15561501ca8c1f"
+          "sha256": "f9c1b72aad2cfa06d6085974e7ec5330ebbd2326ef1409bd5779d70956646fd6"
         },
         {
           "path": "src/components/edit-location-form.tsx",
@@ -264,7 +264,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/owner.pdf",
-        "sha256": "b39a6310f7a4dabc4d71efd0a64b12f70a25501ffb4fd9fda25a4296506f4156",
+        "sha256": "874df7b6e1327feb2c47ad716b2a4cedaeb4fbf877f81dbf33fd412d2958284f",
         "pageCount": 11
       }
     },
@@ -282,7 +282,7 @@
         },
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "bed08dd246300a55f8728f5a48d04e4460986909f73d539318de6c7591865dae"
+          "sha256": "8ccea6ea66823d5f2a3af14bb1d549f4db651f4ae9877a3b6d4fa6c85191e742"
         },
         {
           "path": "src/lib/company-access/model.ts",
@@ -290,7 +290,7 @@
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
+          "sha256": "3b8e272e72439745f302bf7e14790707c2eacafe3ee2e7ff3bacf14eda285a7b"
         },
         {
           "path": "src/components/company-access/scoped-operational-views.tsx",
@@ -330,7 +330,7 @@
         },
         {
           "path": "src/components/delegated-time-correction-form.tsx",
-          "sha256": "ba23530ebdf4dcab960686aca064d8aa8514646e6e7f962f3affac3e5f7f373a"
+          "sha256": "4488a25be1c405c6adc475f5fa08f0853d6be02f03312b6fbfe68be9623af1ee"
         },
         {
           "path": "src/lib/payroll/source-coverage.ts",
@@ -399,7 +399,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/manager-lead.pdf",
-        "sha256": "f08b7d3d7a269efd7055b3aaf0f98ba790e7ea2b240aee20bc09261268758e8c",
+        "sha256": "d70a23ca4a09505a7a5a8997f818039a57a56f08820c41a1d5acdd445efa0fab",
         "pageCount": 5
       }
     },
@@ -413,7 +413,7 @@
       "evidence": [
         {
           "path": "src/lib/navigation.ts",
-          "sha256": "bed08dd246300a55f8728f5a48d04e4460986909f73d539318de6c7591865dae"
+          "sha256": "8ccea6ea66823d5f2a3af14bb1d549f4db651f4ae9877a3b6d4fa6c85191e742"
         },
         {
           "path": "src/app/activate/page.tsx",
@@ -425,11 +425,11 @@
         },
         {
           "path": "src/app/app/schedule/page.tsx",
-          "sha256": "1d1fa115b6dcda1db1e1ac719561862733b76978002af982ac1fb9897cdc2c7b"
+          "sha256": "d7a77b4d02f70da5e90d5db756ef7737743ee1276e6fbea90c71798e9c3007db"
         },
         {
           "path": "src/app/app/availability/page.tsx",
-          "sha256": "023f5bd4149ee18a208d16b6ddab02e8f13d75f46ef51937482d09f43bdc3f15"
+          "sha256": "d8ebe1e2d3f324ed414d7e46bcc3e28b48e5f3ce9765ccc50aad85296e646846"
         },
         {
           "path": "src/app/app/requests/hub/page.tsx",
@@ -457,7 +457,7 @@
         },
         {
           "path": "src/components/employee-time-panel.tsx",
-          "sha256": "7fa456a83f6614b63fb20c44520a72f41340154e53a4737062597631bc6d4014"
+          "sha256": "2e1bc452a40e5d85c7f9226dac9443e4f949341390b8ac9d914df54db502c918"
         },
         {
           "path": "src/app/app/my-pay/page.tsx",
@@ -497,7 +497,7 @@
         },
         {
           "path": "src/components/employee-b/home-b.tsx",
-          "sha256": "c42acbd9cc681483ffef2d37641aa22f00553308619a16127dfa01b602cdfc73"
+          "sha256": "1750f28fb016fb9f7bf97559ae55ba749d1e157e38efd898dfb7a957516f8ab7"
         },
         {
           "path": "src/components/access-recovery/support-reference-seam.ts",
@@ -518,7 +518,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/employee.pdf",
-        "sha256": "2ba0de74b75dbde2f9bc1cb864005f653544e1aa8d26883af6f604180eef69d7",
+        "sha256": "d3f4e6b13ff6b1dc814fc727e8c121174f2f5fbf0825fe7bdd8d4aa181eb4461",
         "pageCount": 4
       }
     },
@@ -693,7 +693,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/rondo.pdf",
-        "sha256": "bc21258f2c1c6791aa59647db6dd906bca98755f8eb977e8c9f92e5fae097a96",
+        "sha256": "833189b72adaef86e61b8af112c3d3ef9c6f31c2a2b7a2f6e5b4d1ff98542b54",
         "pageCount": 5
       }
     },
@@ -715,7 +715,7 @@
         },
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "88303dd907d6435f14e081fd308180b70fefddafbf2d427fc07e42da1bd6d84a"
+          "sha256": "d3bb207f8ee7cbab22a38362a902bae65add28c6b8a06694a48d336bc56b841d"
         },
         {
           "path": "docs/development/developer-guide.md",
@@ -727,7 +727,7 @@
         },
         {
           "path": "src/lib/company-access/operational-scope.server.ts",
-          "sha256": "e3e1b56688852c827bca464fb445dae003abfda8065dda015d16c8eaa965440e"
+          "sha256": "3b8e272e72439745f302bf7e14790707c2eacafe3ee2e7ff3bacf14eda285a7b"
         },
         {
           "path": "src/lib/payroll/native/scope.ts",
@@ -755,7 +755,7 @@
         },
         {
           "path": "src/lib/communications/service.server.ts",
-          "sha256": "e909dbd4ab581c3cf0fcd5dda2b4aef19c5ff84de2e8dc113c80f35469c2da60"
+          "sha256": "6dee730ac6b360029186ea84f188e4e8ee31099713315d865de9b02812cc715c"
         },
         {
           "path": "src/lib/owner-advisor/coverage-actions.server.ts",
@@ -763,7 +763,7 @@
         },
         {
           "path": "db/migrations/order.ts",
-          "sha256": "762e8accde3b19fc28f874a77245bfcff0a932afdb0f387c49408ed4f6f306c8"
+          "sha256": "5aa94ccb8613ebd4b22abbc7755f3a6424a77ddb2312cc6bc991958d95f84f5b"
         },
         {
           "path": "scripts/release-build.mjs",
@@ -831,7 +831,7 @@
         },
         {
           "path": "services/commerce/billing-operations.ts",
-          "sha256": "58031f2325d61f424a7b108311d2c5356ec52c9fa3eccadd8f5aabdbb595012b"
+          "sha256": "6c183af3e864d684756b1eb07e58243fbd0627027ac5468ff635e97bfcf9a5af"
         },
         {
           "path": "src/lib/payroll-export/batches.ts",
@@ -851,7 +851,7 @@
         },
         {
           "path": "src/lib/auth/session.ts",
-          "sha256": "89e01cc11d755816951120d7a49886c9c7625e3ea5eee226a697225f194754c1"
+          "sha256": "d498aa709afd5113c602b76e44f3b040ae7a9c9acc02b542d82bcebb73bc4ccb"
         },
         {
           "path": "src/lib/auth/request-destination.ts",
@@ -859,7 +859,7 @@
         },
         {
           "path": "src/proxy.ts",
-          "sha256": "169ea84a1a8a1fb55764e7923926dc83d41157d5fea25935743beb804df13cf1"
+          "sha256": "cf353194b0d41ff4acd3f3e1c972d38b66dd669bebbcd096f7d35a1ed7604e10"
         },
         {
           "path": "docs/handoffs/2026-11-16-backend-phase5-claude-contract-index.json",
@@ -947,7 +947,7 @@
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "eb8a16018e9a83b49c04b52e3d7217a739514afe5fc825f2e2ce8a8ecb307d82"
+          "sha256": "f29e854f10c77abc32a8fcec76368df9984e9054436286f7785353609af61635"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -956,7 +956,7 @@
       ],
       "pdf": {
         "path": "docs/guides/web/publication/developer.pdf",
-        "sha256": "e5856625af10f593fd0c0dff413aee847ce92d3993fa9a8a55b1710f5ec6276c",
+        "sha256": "9f2a1d2c5c8f4dd83f309ec35a62096d851f11c84ca54a7c32485582ea7ca290",
         "pageCount": 7
       }
     },
@@ -1030,7 +1030,7 @@
         },
         {
           "path": "src/lib/communications/service.server.ts",
-          "sha256": "e909dbd4ab581c3cf0fcd5dda2b4aef19c5ff84de2e8dc113c80f35469c2da60"
+          "sha256": "6dee730ac6b360029186ea84f188e4e8ee31099713315d865de9b02812cc715c"
         },
         {
           "path": "services/hosted/neon/runtime-profile.ts",
@@ -1126,11 +1126,11 @@
         },
         {
           "path": "src/lib/feature-flags.ts",
-          "sha256": "e2f3a45caa0201803bb6f8f85c41b2cdf08db19dea207ef82438c8c1bed5100f"
+          "sha256": "8efef6dda6aeb75eed3029bdf0e4f818d55e1b723cacfd3d5673329f8de79653"
         },
         {
           "path": "src/test/integration/release1-migrations.integration.ts",
-          "sha256": "eb8a16018e9a83b49c04b52e3d7217a739514afe5fc825f2e2ce8a8ecb307d82"
+          "sha256": "f29e854f10c77abc32a8fcec76368df9984e9054436286f7785353609af61635"
         },
         {
           "path": "scripts/rehearsal/2026-11-18-development-baseline.json",
@@ -1154,12 +1154,12 @@
         },
         {
           "path": ".env.example",
-          "sha256": "8ee54efccae61458e5564b4ad4fbe1a1bf6b76700fc50396df15561501ca8c1f"
+          "sha256": "f9c1b72aad2cfa06d6085974e7ec5330ebbd2326ef1409bd5779d70956646fd6"
         }
       ],
       "pdf": {
         "path": "docs/guides/web/publication/operations.pdf",
-        "sha256": "7cf781d19b2e35a38fa7c0a158bc367fb6e9b9ba9699f607e833f7be6af43e9b",
+        "sha256": "bf369cc55f9f2479f3bea5ec38825026a07b25e1fc9bd471c148f50137a61fe0",
         "pageCount": 7
       }
     }
