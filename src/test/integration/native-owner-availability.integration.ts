@@ -34,7 +34,7 @@ afterEach(async () => f?.db.dispose());
 
 type Availability = { weekStart: string; currentWeek: string; deadline: string | null; locked: boolean; timeZone: string; submitted: number;
   people: { employeeId: string; state: string; submitted: boolean; windows: { dayOfWeek: number; startTime: string }[] }[] };
-const read = async (week: string | null = null) => { const r = await readOwnerAvailability(f.owner, week, f.db.executor); expect(r.status).toBe(200); return r.body as unknown as Availability; };
+const read = async (week: string | null = null, observedAt?: Date) => { const r = await readOwnerAvailability(f.owner, week, f.db.executor, observedAt); expect(r.status).toBe(200); return r.body as unknown as Availability; };
 const deadline = (weekStart: string, at: string | null, timeZone = zone) => setOwnerAvailabilityDeadline(f.owner, { weekStart, deadline: at, timeZone }, f.db.executor);
 
 it('reads who still owes availability for a week, and sets, repeats and clears that week\'s deadline in the workplace\'s zone', async () => {
@@ -51,10 +51,14 @@ it('reads who still owes availability for a week, and sets, repeats and clears t
   expect(set).toMatchObject({ status: 200, body: { state: 'done', weekStart: next, deadline: expect.stringMatching(/Z$/) } });
   // Setting the same deadline again changes nothing.
   expect((await deadline(next, at)).body).toEqual(set.body);
-  // The next week with a deadline is now the default, and its normal pattern is carried into that week.
-  const upcoming = await read();
-  expect(upcoming).toMatchObject({ weekStart: next, deadline: (set.body as { deadline: string }).deadline, locked: false });
+  // The next week with a deadline is the default, and its normal pattern is carried into that week.
+  // Observe both sides of the saved deadline independent of the wall clock on the CI runner.
+  const savedDeadline = (set.body as { deadline: string }).deadline;
+  const cutoff = Date.parse(savedDeadline);
+  const upcoming = await read(null, new Date(cutoff - 1));
+  expect(upcoming).toMatchObject({ weekStart: next, deadline: savedDeadline, locked: false });
   expect(upcoming.people.find(p => p.employeeId === 'target')?.windows).toEqual([expect.objectContaining({ dayOfWeek: 1, startTime: '08:00' })]);
+  expect(await read(next, new Date(cutoff + 1))).toMatchObject({ weekStart: next, deadline: savedDeadline, locked: true });
   // The Owner saw another zone: refused, nothing changes.
   expect(await deadline(next, `${addDays(next, -2)}T09:00`, 'Europe/Madrid')).toEqual({ status: 409, body: { state: 'changed', reason: 'time_zone' } });
   expect((await read(next)).deadline).toBe((set.body as { deadline: string }).deadline);
