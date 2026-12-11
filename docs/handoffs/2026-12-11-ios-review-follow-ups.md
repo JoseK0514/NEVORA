@@ -81,3 +81,38 @@ Results, fictional stand-ins, Simulator, iOS 27:
 - VoiceOver on a phone: pending. These are Simulator and audit results only.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, email, billing tests and release verification. The App Store upload stays on hold.
+
+## Follow-up: independent release audit of bd8985e0a, two native issues (Dec 11, 2026)
+
+Codex's independent audit ran `bd8985e0a` (Claude's Plan and Schedule commits over Codex repair head `e6b920e9e`). Every file this change touches is identical in `bd8985e0a` and ios-nevora `b17e96739`, so the commit applies to the integrated candidate without conflicts.
+
+**1. Paused Plan in dark mode.** The app was not at fault. With the Simulator preset to Dark, the paused Plan renders dark (checked on the iPhone SE). The light screen came from the test: on iOS 27 Simulators, `XCUIDevice.shared.appearance = .dark` was dropped 3 times in 3 runs (`simctl ui appearance` read `light` throughout). In a suite run, `test3`'s tear-down also set the device back to Light before `test9` started, which undid the preset. The tests now:
+
+- set Dark and check the screen, asking again up to three times. An app that ignored the iPhone's setting still fails the check that follows.
+- cover the app's own Dark setting on the paused screen (`test10`, iPhone in Light, Appearance set to Dark from the paused screen's account section).
+- cover Puerto Rico Spanish at the largest accessibility size in light (`test11`) and dark (`test12`).
+- check that both plan rows stay inside the screen, and capture the eligibility rows in each appearance.
+
+The Spanish largest-size run found a real layout fault on the iPhone SE: "Cubre tu equipo" was fixed to one line beside Team's text, which squeezed Team's price to one letter a line and pushed the whole paused screen wider than the phone (titles cut, no right margin). At accessibility sizes the status now sits under the price and wraps (`PlanRow`, `stacksTrailing`). Default sizes are unchanged.
+
+**2. Checklists when the connection drops.** Home hid any checklist failure whose cause was "offline", on the assumption that the whole app was offline. When only the checklist read dropped and the rest of Home loaded, nothing was said. Now:
+
+- Only checklists fail, including a dropped connection: Home says "Your checklists didn’t load." with Try again. The offline wording is kept for when Home itself can't reach NEVORA.
+- A later page fails (drop or 503): the client keeps the pages that came back (`ChecklistsInterrupted`), with the cursor of the page that failed. Home says "Some of today’s checklists didn’t load. 3 loaded so far." with Try again. The list says "3 loaded so far. The rest didn’t load. Try again." and its filter counts 3. Show more carries on from the failed page, skipping any checklist already listed. A refusal, a paused workspace or a missing route still ends the whole read, as before.
+- The whole app is offline: Home now shows "You’re offline. You’re seeing what loaded at 5:26 PM." above the saved content, and the freshness line still reads "Offline · Updated …". Before, only the freshness line said so.
+
+What the client receives on a drop: the transport throws `URLError` (`networkConnectionLost` or `notConnectedToInternet`), which the client maps to `APIError.offline`. HTTP 503 maps to `.unavailable`. No response differs from the fixtures, so there is nothing for the API side.
+
+Fixture modes added to the local stand-ins (scratch `employee_stub.py` and `staff_tasks.py`, not committed): `checklists-manydrop` (first page plus two cursor pages, then a dropped connection on every later page), `alloffline` (every non-test read drops), and `mineToday` in `GET /__checklists`. `checklists-many` no longer adds its 24 tasks twice.
+
+Results, fictional stand-ins, iOS 27 Simulator:
+
+- iPhone SE (3rd generation) and iPhone 18 Pro Max: `PlanUITests` test3, test9, test10, test11 and test12 pass. `TimeUITests` test12 (HTTP 503 then Show more to the last checklist), test14 (dropped first page, then Show more to all 26), test15 (dropped later page: 3 kept, a second drop keeps 3, then resumes to all 26 with no duplicates) and test16 (whole app offline, then back online) pass.
+- After the layout fix, on the SE: test3, test6, test11 and test12 pass.
+- Swift package: 405 tests pass, including three new checklist paging cases (dropped first page, dropped page two, 503 on page two).
+- Rams quick review of the changed views: five notes, each checked against the code and left. Disabled plan rows read their reason through the combined label. Show more re-enables after any outcome. The offline glyph is the app's Phosphor icon.
+- VoiceOver on a phone: pending. Physical-device checks for real loss of signal are pending too.
+
+**App Store screenshots (iPhone with Dynamic Island, medium display slot).** Five 1206 × 2622 PNG files without transparency, iPhone 17 Simulator, status bar 9:41, fictional stand-ins: Employee Home, Schedule, Time, Owner Today and Owner Requests. They are in `reports/screens-2026-12-11-app-store/` in the UI readiness checkout (`claude/ios-employee-swiftui`). Known limit: they come from separate QA fixtures, so Employee Home shows a shift tonight while the Schedule picture shows Friday off. If the listing needs one consistent story, a dedicated screenshot fixture is a follow-up. Upload and submission stay on hold for Jose.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, signing, exact-source CI and App Store Connect.

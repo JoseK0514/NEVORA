@@ -316,15 +316,19 @@ private struct PlanRow: View {
     let selectable: Bool
     let selected: Bool
     let pick: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: pick) {
             CardRow(leading: {
                 if selectable && fits && !current { RadioMark(selected: selected).frame(width: 36, height: 36) }
                 else { RowGlyph(name: current ? "checkCircle" : "profile", tone: current ? .success : nil) }
-            }, title: title, detail: detail) {
+            }, title: title, detail: detail, stacksTrailing: true) {
+                // A status: dot and words, no pill. At accessibility sizes it sits under the price and wraps, so a long
+                // translation never pushes the screen wider than the phone (release audit, Dec 11, 2026: Spanish at the
+                // largest size on an iPhone SE).
                 if recommended && fits && !current {
-                    StatusChip(text: "Fits your team", tone: .info).fixedSize() // A status: dot and words, no pill.
+                    StatusChip(text: "Fits your team", tone: .info).fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
             }
             // No fade on a plan the team outgrew (audit, Dec 11, 2026): at 60% the reason fell under 4.5:1. The name

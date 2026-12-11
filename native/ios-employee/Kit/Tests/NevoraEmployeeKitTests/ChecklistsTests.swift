@@ -96,14 +96,49 @@ struct ChecklistsTests {
         #expect(store.moreFailed == nil)
     }
 
-    /// A failed second page on a cold start is a failure Home can name, never an empty day.
-    @Test func aFailedLaterPageIsAnErrorNotAnEmptyDay() async {
+    /// A failed second page keeps the first page's rows, says the rest didn't load, and Show more carries on from the
+    /// page that failed without listing anything twice (release audit, Dec 11, 2026). Never an empty day.
+    @Test func aFailedLaterPageKeepsWhatLoadedAndCarriesOn() async {
         let (app, transport) = signedIn()
+        let second = "33333333-3333-4333-8333-333333333333"
         transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
         transport.then("GET", Self.employee + "today/" + Self.task1, 503, #"{"state":"unavailable","reason":"read_failed"}"#)
         let store = employeeStore(app)
         await store.load()
-        #expect(store.today.error != nil)
+        #expect(store.tasks.map(\.id) == [Self.task1])
+        #expect(store.hasMore)
+        #expect(store.moreFailed == .unavailable)
+        transport.then("GET", Self.employee + "today/" + Self.task1, 200, Self.page([Self.task(), Self.task(id: second)]))
+        await store.loadMore()
+        #expect(store.tasks.map(\.id).sorted() == [Self.task1, second].sorted())
+        #expect(!store.hasMore)
+        #expect(store.moreFailed == nil)
+    }
+
+    /// The connection drops on page two: the same, with the failure named as no connection.
+    @Test func aDroppedSecondPageKeepsWhatLoaded() async {
+        let (app, transport) = signedIn()
+        let second = "33333333-3333-4333-8333-333333333333"
+        transport.then("GET", Self.employee + "today", 200, Self.page([Self.task()], nextTask: Self.task1))
+        transport.drop("GET", Self.employee + "today/" + Self.task1)
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.tasks.map(\.id) == [Self.task1])
+        #expect(store.moreFailed == .offline)
+        #expect(store.today.error == nil)
+        transport.then("GET", Self.employee + "today/" + Self.task1, 200, Self.page([Self.task(id: second)]))
+        await store.loadMore()
+        #expect(store.tasks.count == 2)
+        #expect(store.moreFailed == nil)
+    }
+
+    /// A dropped first page is a failure Home names, never an empty day.
+    @Test func aDroppedFirstPageIsAnError() async {
+        let (app, transport) = signedIn()
+        transport.drop("GET", Self.employee + "today")
+        let store = employeeStore(app)
+        await store.load()
+        #expect(store.today.error == .offline)
         #expect(store.tasks.isEmpty)
     }
 
