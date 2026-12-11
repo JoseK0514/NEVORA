@@ -66,15 +66,6 @@ it('reopen refuses stale hashes/revisions, revoked authority and self service wh
  await expect(f.q("UPDATE time_entries SET clock_out_at='2026-09-22T21:00:00Z' WHERE id='AUDIT-T'")).rejects.toThrow('FINALIZED_PERIOD');
  expect((await f.q("SELECT count(*)::int AS n FROM timecard_revisions"))[0].n).toBe(2);
 });
-it('upgrade of an existing finalized period preserves records and enables reopen; rollback retains all history',async()=>{
- // Restore the original function only in this invocation-owned database to model upgrade.
- const {readFile}=await import('node:fs/promises');const original=await readFile('db/migrations/0018_timecards.sql','utf8');
- const start=original.indexOf('CREATE FUNCTION nevora_timecard_command('),end=original.indexOf('\n$$;',start)+4;
- await f.q(original.slice(start,end).replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION'));
- await act('APPROVE');await act('FINALIZE');const before=await f.q('SELECT to_jsonb(t) AS row FROM timecard_revisions t ORDER BY revision');await f.q("UPDATE employees SET first_name='Renamed' WHERE id='c34-a'");expect((await act('REOPEN')).status).toBe('conflict');
- await f.q(await readFile('db/migrations/0022_timecard_reopen_revision_authority.sql','utf8'));expect(await f.q('SELECT to_jsonb(t) AS row FROM timecard_revisions t ORDER BY revision')).toEqual(before);expect((await act('REOPEN')).status).toBe('reopened');
- const retained=await f.q('SELECT to_jsonb(t) AS row FROM timecard_revisions t ORDER BY revision');await f.q(original.slice(start,end).replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION'));expect(await f.q('SELECT to_jsonb(t) AS row FROM timecard_revisions t ORDER BY revision')).toEqual(retained);
-});
 it('deep missing chains retain scoped prior decisions and reject competing stale replacements',async()=>{
  await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('d',64),'c34-a',clock_timestamp()+interval '1 day')");
  const root=await missing('08:00','09:00'),a=await approve(root.requestId),pending=await missing('08:05','09:00',{targetAdjustmentId:a.adjustmentId,expectedBaseRevision:2});

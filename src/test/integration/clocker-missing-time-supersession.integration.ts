@@ -262,16 +262,36 @@ describe('D2-CODEX-004 missing-time supersession', () => {
     expect(await reviewTimeCorrection(owner, reviewCommand(b.requestId), foreignWorkspace)).toEqual({ status: 'unavailable' });
   });
 
-  it('denies self-review of a supersession even for an Owner', async () => {
-    const aRequest = pending(await submitTimeCorrection(owner, missing(), f.db.executor));
-    // A second fictional Owner with its own live session provides independent review.
-    await f.q("UPDATE employees SET role='OWNER' WHERE id='c34-b'");
-    const otherOwner = proof('c34-b', 'OWNER', 'e');
-    await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('e',64),'c34-b',clock_timestamp()+interval '1 day')");
-    const a = approved(await reviewTimeCorrection(otherOwner, reviewCommand(aRequest.requestId), f.db.executor));
-    const b = pending(await submitTimeCorrection(owner, supersede(a), f.db.executor));
-    expect(await review(b.requestId)).toEqual({ status: 'blocked', reason: 'self_review' });
-    expect(await f.q('SELECT count(*)::int AS n FROM time_correction_adjustments')).toEqual([{ n: 1 }]);
+  it('applies an Owner’s own replacement immediately and records each immutable decision', async () => {
+    const original = approved(await submitTimeCorrection(owner, missing(), f.db.executor));
+    expect(original.ownChange).toBe(true);
+    const command = supersede(original);
+    const replacement = approved(await submitTimeCorrection(owner, command, f.db.executor));
+    expect(replacement.ownChange).toBe(true);
+    expect(await submitTimeCorrection(owner, command, f.db.executor)).toEqual(replacement);
+    expect(await f.q(`
+      SELECT request_id::text, actor_employee_id FROM time_correction_events
+      WHERE event_kind='APPROVED' ORDER BY request_id
+    `)).toEqual([original.requestId,replacement.requestId].sort().map(request_id => ({
+      request_id,actor_employee_id:owner.employee.id,
+    })));
+    expect(await f.q('SELECT count(*)::int AS n FROM time_correction_adjustments')).toEqual([{ n: 2 }]);
+    expect(await f.q(`
+      SELECT adjustment_id::text FROM nevora_effective_time_entries
+      WHERE employee_id=$1 AND source_kind='ADJUSTMENT'
+    `,[owner.employee.id])).toEqual([{adjustment_id:replacement.adjustmentId}]);
+  });
+
+  it('denies manual self-review of a pending replacement requested before promotion to Owner', async () => {
+    const original = await root();
+    const replacement = pending(await submitTimeCorrection(employee, supersede(original), f.db.executor));
+    await f.q("UPDATE employees SET role='OWNER' WHERE id=$1",[employee.employee.id]);
+    await f.q("INSERT INTO employee_sessions(token_hash,employee_id,expires_at) VALUES(repeat('e',64),$1,clock_timestamp()+interval '1 day')",[employee.employee.id]);
+    const promoted = proof(employee.employee.id,'OWNER','e');
+    expect(await reviewTimeCorrection(promoted,reviewCommand(replacement.requestId),f.db.executor)).toEqual({
+      status:'blocked',reason:'self_review',
+    });
+    expect(await f.q('SELECT count(*)::int AS n FROM time_correction_adjustments')).toEqual([{n:1}]);
   });
 
   it('recovers lost submit and approval responses through the exact receipt without duplicate adjustments', async () => {
