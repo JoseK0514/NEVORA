@@ -1386,6 +1386,7 @@ final class Phase2OwnerUITests: XCTestCase {
         try audit(app, "Add a Clocker tablet, errors", into: found)
 
         let name = el(app, "clocker.name")
+        XCTAssertEqual(name.label, "For example, Front counter", "The example stays the field's VoiceOver name (UI-20)")
         name.tap(); name.typeText("Front counter tablet\n")
         XCTAssertFalse(text(app, "Give the tablet a name.").exists, "Typing clears the note")
         el(app, "clocker.location").tap()
@@ -1541,6 +1542,12 @@ final class Phase2OwnerUITests: XCTestCase {
         try audit(app, "ES XXXL Add a Clocker tablet, errors", into: found)
         let name = el(app, "clocker.name")
         for _ in 0..<3 where !name.isHittable { app.swipeDown() }
+        // UI-20: the whole example, wrapped in the field (not "Por ejemplo, M…"), and still the field's VoiceOver name.
+        XCTAssertEqual(name.label, "Por ejemplo, Mostrador")
+        // Two lines push the error under the field down: about 77 pt from the field's top with one line, 130 with two.
+        let below = text(app, "Ponle un nombre a la tableta.").frame.minY - name.frame.minY
+        XCTAssertGreaterThan(below, 105, "At this size the example takes two lines (\(below) pt to the error)")
+        snapshot("cs-es-02b-name-example")
         name.tap(); name.typeText("Mostrador\n")
         let place = el(app, "clocker.location")
         for _ in 0..<3 where !place.isHittable { app.swipeUp() }

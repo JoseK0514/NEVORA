@@ -170,3 +170,11 @@ Release sequence unchanged: Development with fictional data, then the combined t
 - VoiceOver on a phone: pending.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, Kit retry logic, signing, exact-source CI and App Store Connect.
+
+## Follow-up: UI-20, Tablet name example at the largest text (Dec 12, 2026)
+
+Clocker setup, Tablet name: iOS cut the field's own placeholder to one line ("Por ejemplo, M…" on the iPhone SE in Spanish at the largest size). The field now uses the app's wrapping hint, as Note and Hours do, so the whole example shows on two lines in English and Spanish. Typing, the one-to-three-line field, Return to finish, the 60-character limit, the error and the hidden-code behaviour are unchanged; the example is still the field's VoiceOver name.
+
+Results, fictional stand-ins, my own iPhone SE Simulator (Codex's audit Simulators untouched): `Phase2OwnerUITests` test17SpanishLargestClockerSetup passes, with new checks for the example as the field's name and its second line. test15ClockerSetup passes the new English check and the whole setup flow, then fails its last audit on Owner Home's setup list ("Add your people", "Set up the Clocker", "Hide this list", contrast) after the sheet closes; that screen is not touched by this change and is open. Two earlier test17 runs stopped at the sign-in paste menu before the sheet. Rams quick review (via rules): two notes, left: the hint's meta font already scales with Dynamic Type, and the error clearing as you type is the existing validation behaviour. VoiceOver on a phone: pending.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main.
