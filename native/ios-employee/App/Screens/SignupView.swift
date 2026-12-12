@@ -32,7 +32,7 @@ struct SignupView: View {
                 case .signIn: ReadyStep { dismiss() }.stepIn()
                 }
             }
-            if let problem = signup.problem, !isFieldOnly(problem) {
+            if let problem = signup.problem, !isFieldOnly(problem), !closedShown(problem) {
                 ProblemPanel(problem: problem, step: signup.progress.step).dropIn()
             }
         }
@@ -58,13 +58,18 @@ struct SignupView: View {
 
     private var stepNumber: Int? {
         switch signup.progress.step {
-        case .email: 1
+        case .email: signup.availability == .closed ? nil : 1 // Closed: no steps to count.
         case .checkEmail: 2
         case .business: 3
         case .settingUp: 4
         case .password: 5
         case .signIn: nil
         }
+    }
+
+    /// Closed signup on the email step has its own panel in place of the form.
+    private func closedShown(_ problem: SignupError) -> Bool {
+        problem == .closed && signup.availability == .closed && signup.progress.step == .email
     }
 
     /// A problem already shown on its field needs no panel too.
@@ -92,7 +97,32 @@ private struct EmailStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            InsetNote(icon: "hourglass", title: Text("30 days free"), detail: Text("No card needed. Choose a plan any time before the trial ends."))
+            if signup.availability == .closed {
+                // Closed is the server's answer, not a failure: say so before asking for an email or consent, with a
+                // way to check again and the way to sign in (Dec 12, 2026). A failed check keeps the form and its panel.
+                StatePanel(tone: .info, icon: "prohibit", title: Text("New trials aren’t open right now."),
+                           message: Text("Try again later, or email support@thevelani.com."), actionTitle: "Check again") {
+                    await signup.loadAvailability()
+                }
+                .accessibilityIdentifier("signup.closed")
+            } else {
+                form
+            }
+            // The whole 44 pt row takes the tap, not only the words (the audit found an 18 pt target, Dec 12, 2026).
+            Button { dismiss() } label: {
+                Text("I already have an account").font(NV.Font.bodySmallStrong)
+                    .frame(maxWidth: .infinity, minHeight: NV.target).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("signup.haveAccount")
+        }
+        .onAppear { if email.isEmpty { email = signup.progress.email } }
+        .task { if signup.availability == nil { await signup.loadAvailability() } }
+        .sheet(item: $policy) { LegalSheet(slug: $0) }
+    }
+
+    @ViewBuilder private var form: some View {
+            // No card now. Billing starts only when the Owner picks a plan, on that day, not at the trial's end.
+            InsetNote(icon: "hourglass", title: Text("30 days free"), detail: Text("No card needed. If you choose a plan, billing starts that day."))
                 .card(padding: 0)
             VStack(alignment: .leading, spacing: 16) {
                 FieldBox(label: "Work email", error: emailError) {
@@ -116,12 +146,6 @@ private struct EmailStep: View {
                 .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
                 .accessibilityIdentifier("signup.privacyNote")
-            Button("I already have an account") { dismiss() }
-                .font(NV.Font.bodySmallStrong).frame(maxWidth: .infinity, minHeight: NV.target)
-        }
-        .onAppear { if email.isEmpty { email = signup.progress.email } }
-        .task { if signup.availability == nil { await signup.loadAvailability() } }
-        .sheet(item: $policy) { LegalSheet(slug: $0) }
     }
 
     private var emailError: LocalizedStringKey? {
@@ -432,26 +456,41 @@ private struct PasswordStep: View {
                 Text("You’ll sign in as \(id).").font(NV.Font.body).foregroundStyle(NV.Color.ink2)
             }
             VStack(alignment: .leading, spacing: 16) {
-                FieldBox(label: "Password") { secure($password, 0).onSubmit { focus = 1 } }
-                FieldBox(label: "Type it again") { secure($again, 1).onSubmit { Task { await finish() } } }
-                VStack(alignment: .leading, spacing: 8) {
-                    Requirement(met: long, text: Text("At least \(Self.minimum) characters"))
-                    Requirement(met: same, text: Text("Both passwords match"))
+                // Locked while Finish setup waits, which can take a few minutes (the client retries the same command):
+                // the password being saved can't change under it. A failure unlocks them with what was typed (Dec 12, 2026).
+                Group {
+                    FieldBox(label: "Password") { secure($password, 0).onSubmit { focus = 1 } }
+                    FieldBox(label: "Type it again") { secure($again, 1).onSubmit { Task { await finish() } } }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Requirement(met: long, text: Text("At least \(Self.minimum) characters"))
+                        Requirement(met: same, text: Text("Both passwords match"))
+                    }
+                    Button { show.toggle() } label: {
+                        HStack(spacing: 8) { Icon(show ? "eyeSlash" : "eye", size: 18); Text(show ? "Hide passwords" : "Show passwords") }
+                            .frame(minHeight: NV.target).contentShape(Rectangle()) // The 44 pt row takes the tap.
+                    }
+                    .font(NV.Font.bodySmallStrong).foregroundStyle(signup.working ? NV.Color.grey : NV.Color.teal)
+                    .accessibilityIdentifier("signup.showPasswords")
                 }
-                Button { show.toggle() } label: {
-                    HStack(spacing: 8) { Icon(show ? "eyeSlash" : "eye", size: 18); Text(show ? "Hide passwords" : "Show passwords") }
-                }
-                .font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.teal).frame(minHeight: NV.target)
+                .disabled(signup.working)
                 Button { Task { await finish() } } label: {
-                    CommandLabel(phase: signup.working ? .busy : .idle) { Text("Finish setup") }
+                    CommandLabel(phase: signup.working ? .busy : .idle, busyLabel: "Finishing setup") { Text("Finish setup") }
                 }
                 .buttonStyle(PrimaryButtonStyle(busy: signup.working))
                 .disabled(signup.working || !long || !same)
                 .accessibilityIdentifier("signup.finish")
-                StillWorking(busy: signup.working)
+                if signup.working {
+                    Notice(icon: "hourglass", text: Text("Finishing your company. This may take a few minutes. There’s no need to tap again."))
+                        .accessibilityIdentifier("signup.finishing")
+                        .onAppear {
+                            UIAccessibility.post(notification: .announcement,
+                                                 argument: String(localized: "Finishing your company. This may take a few minutes."))
+                        }
+                }
             }
             .card(padding: 18)
         }
+        .motion(Motion.arrive, value: signup.working)
     }
 
     private func secure(_ text: Binding<String>, _ index: Int) -> some View {
@@ -463,7 +502,7 @@ private struct PasswordStep: View {
     }
 
     private func finish() async {
-        guard password.count >= Self.minimum, password == again else { return }
+        guard !signup.working, password.count >= Self.minimum, password == again else { return }
         focus = nil
         if await signup.setPassword(password, signIn: { id, secret in await app.signIn(employeeId: id, password: secret) }) {
             password = ""; again = ""
@@ -508,12 +547,26 @@ private struct ProblemPanel: View {
         }
     }
 
+    /// From setting up on, the company may exist and the password may be saved, so no message says otherwise.
+    private var late: Bool { step == .settingUp || step == .password }
+
     private var words: (Text, Text?) {
+        if step == .password {
+            switch problem {
+            case .offline:
+                return (Text("You’re offline."), Text("Your password may already be saved. Connect, then finish setup again with the same password."))
+            case .unavailable, .outcomeUnknown, .invalid(_, nil):
+                return (Text("We couldn’t confirm your password yet."), Text("It may already be saved. Finish setup again with the same password."))
+            default: break
+            }
+        }
         switch problem {
         case .offline: return (Text("You’re offline."), Text("Connect, then try again."))
         case .closed: return (Text("New trials aren’t open right now."), Text("Try again later, or email support@thevelani.com."))
         case .limited: return (Text("Too many tries for now."), Text("Wait a few minutes, then try again."))
-        case .sessionEnded: return (Text("This signup expired."), Text("Start again with your email. Nothing was created yet."))
+        case .sessionEnded:
+            if late { return (Text("This signup expired."), Text("If you already set a password, sign in with it. If not, start again with your email.")) }
+            return (Text("This signup expired."), Text("Start again with your email. Nothing was created yet."))
         case .outcomeUnknown: return (Text("We couldn’t confirm that step."), Text("Try again. It won’t be done twice."))
         case .policiesChanged: return (Text("Our terms changed."), Text("Review them and agree again to continue."))
         case .needsReview: return (Text("Setup is paused for a check."), Text("Email support@thevelani.com and we’ll help you finish."))

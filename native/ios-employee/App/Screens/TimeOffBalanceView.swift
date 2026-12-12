@@ -195,10 +195,13 @@ struct AdjustTimeOffSheet: View {
                                 id: "adjust.direction")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hours").font(NV.Font.bodySmallStrong).foregroundStyle(NV.Color.ink)
-                    TextField(text: $hours) { Text("For example, 8") }
+                    // The hint wraps instead of iOS's one-line placeholder, which the accessibility audit read as
+                    // clipped on an iPhone SE (UI-12, Dec 12, 2026), as on the note below.
+                    TextField("", text: $hours)
                         .keyboardType(.decimalPad)
+                        .wrappingHint(Text("For example, 8"), showing: hours.isEmpty)
                         .font(NV.Font.body).foregroundStyle(NV.Color.ink).monospacedDigit()
-                        .padding(.horizontal, 14).frame(minHeight: NV.touch)
+                        .padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: NV.touch)
                         .background(NV.Color.card, in: RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: NV.Radius.field, style: .continuous).strokeBorder(NV.Color.fieldEdge))
                         .accessibilityIdentifier("adjust.hours")

@@ -380,7 +380,10 @@ struct CommandLabel<Label: View>: View {
 
     var body: some View {
         ZStack {
+            // Faded out while busy or done, so hidden from VoiceOver and the accessibility audit too: the spinner or
+            // check speaks instead (Dec 12, 2026: the audit measured the invisible words for contrast).
             label.opacity(shown == .idle ? 1 : 0).scaleEffect(shown == .idle || reduceMotion ? 1 : 0.94)
+                .accessibilityHidden(shown != .idle)
             if shown == .busy {
                 ProgressView().controlSize(.small).tint(tint).transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
                     .accessibilityLabel(Text(busyLabel))

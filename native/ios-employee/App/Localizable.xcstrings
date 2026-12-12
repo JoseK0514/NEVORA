@@ -1,6 +1,86 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Finishing setup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminando la configuración"
+          }
+        }
+      }
+    },
+    "No card needed. If you choose a plan, billing starts that day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No necesitas tarjeta. Si eliges un plan, la facturación empieza ese día."
+          }
+        }
+      }
+    },
+    "Finishing your company. This may take a few minutes. There’s no need to tap again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminando tu compañía. Puede tardar unos minutos. No tienes que tocar otra vez."
+          }
+        }
+      }
+    },
+    "Finishing your company. This may take a few minutes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminando tu compañía. Puede tardar unos minutos."
+          }
+        }
+      }
+    },
+    "Your password may already be saved. Connect, then finish setup again with the same password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que tu contraseña ya esté guardada. Conéctate y vuelve a terminar con la misma contraseña."
+          }
+        }
+      }
+    },
+    "We couldn’t confirm your password yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no pudimos confirmar tu contraseña."
+          }
+        }
+      }
+    },
+    "It may already be saved. Finish setup again with the same password.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que ya esté guardada. Vuelve a terminar con la misma contraseña."
+          }
+        }
+      }
+    },
+    "If you already set a password, sign in with it. If not, start again with your email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si ya creaste una contraseña, inicia sesión con ella. Si no, empieza de nuevo con tu correo."
+          }
+        }
+      }
+    },
     "Opening notification": {
       "localizations": {
         "es": {
@@ -7778,16 +7858,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta Cuenta de Apple no tiene una suscripción de NEVORA"
-          }
-        }
-      }
-    },
-    "No card needed. Choose a plan any time before the trial ends.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No necesitas tarjeta. Elige un plan cuando quieras antes de que termine la prueba."
           }
         }
       }

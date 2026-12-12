@@ -162,6 +162,20 @@ final class SignInUITests: XCTestCase {
                 found.lines.append("\(name) (text button measured \(String(format: "%.2f", ratio)):1 in the picture): \(issue.compactDescription) · \(element.label)")
                 return true
             }
+            // Finish setup while it waits: disabled, its words faded to zero under the spinner (CommandLabel, hidden from
+            // VoiceOver), yet the audit still measures the invisible words. Only that exact case is listed apart, as open (Dec 12, 2026).
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
+               element.label == "Finish setup", element.identifier.isEmpty || element.identifier == "signup.finish",
+               app.otherElements["signup.finishing"].exists
+                || app.staticTexts["signup.finishing"].exists, app.buttons["signup.finish"].isEnabled == false {
+                found.lines.append("\(name) (Finish setup's words faded under the spinner; open): \(issue.compactDescription)")
+                return true
+            }
+            // A long password runs past its secure field and scrolls there, as every iOS password field does.
+            if issue.auditType == .textClipped, issue.element?.elementType == .secureTextField {
+                found.lines.append("\(name) (long password scrolls in its field): \(issue.compactDescription) · \(issue.element?.identifier ?? "")")
+                return true
+            }
             // The hero wordmark is a picture, not a control, and this branch doesn't change it; at the largest text the
             // audit still measures it for a touch target. Listed apart, never counted.
             if issue.auditType == .hitRegion, issue.element?.label == "NEVORA" {
@@ -475,6 +489,114 @@ final class SignInUITests: XCTestCase {
         snapshot("signup-check-email")
         try audit(app, "Sign-up, check your email", into: found)
         report(found, "signup-check-email-audit")
+    }
+
+    /// Closed signup (Dec 12, 2026): the closed message comes first, with Check again and the way to sign in, and no
+    /// email or consent is asked for. Once trials open again, Check again brings the form.
+    func test10SignupClosed() throws {
+        let found = Found()
+        stubMode("signupclosed")
+        defer { stubMode("none") }
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-open-trial"])
+        let closed = el(app, "signup.closed")
+        XCTAssertTrue(closed.waitForExistence(timeout: 20), "Closed, said first")
+        XCTAssertTrue(app.staticTexts["New trials aren’t open right now."].exists)
+        XCTAssertFalse(app.textFields["signup.email"].exists, "No email asked for while closed")
+        XCTAssertFalse(el(app, "signup.consent").exists, "No consent asked for while closed")
+        XCTAssertFalse(el(app, "signup.problem").exists, "No second panel for the same answer")
+        XCTAssertFalse(el(app, "signup.step").exists, "No step count while closed")
+        XCTAssertTrue(app.buttons["signup.haveAccount"].isHittable, "The way to sign in")
+        sleep(1)
+        snapshot("signup-closed")
+        try audit(app, "Sign-up closed", into: found)
+        stubMode("none")
+        app.buttons["Check again"].tap()
+        XCTAssertTrue(app.textFields["signup.email"].waitForExistence(timeout: 15), "Open again: the form")
+        XCTAssertFalse(closed.exists)
+        report(found, "signup-closed-audit")
+    }
+
+    /// Finish setup can wait a few minutes (a real 202 kept it waiting; the client retries the same command, Dec 12, 2026). While it waits, both password fields
+    /// and Show passwords are locked and the screen says it's finishing. An unsure failure unlocks them, keeps what
+    /// was typed, and doesn't say the password was refused. Finishing again with the same password signs in.
+    func test11SignupFinishingLocksThePassword() throws {
+        let found = Found()
+        stubMode("signupslow")
+        defer { stubMode("none") }
+        let link = env["NEVORA_ORIGIN"]! + "/onboarding/verify?lang=en#proof=" + String(repeating: "P", count: 42) + "q"
+        // Company hosting, so the new company's address (this stand-in) is accepted for the password step.
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-nevora-companies", "-nevora-open-signup-link", link])
+        let business = app.textFields["signup.businessName"]
+        XCTAssertTrue(business.waitForExistence(timeout: 30), "The business step")
+        for (id, text) in [("signup.businessName", "Costa Café Demo"), ("signup.locationName", "Calle Loíza"),
+                           ("signup.firstName", "Ana"), ("signup.lastName", "Costa"), ("signup.phone", "7875550100")] {
+            let field = app.textFields[id]
+            for _ in 0..<6 where !field.isHittable { app.swipeUp() }
+            field.tap()
+            for _ in 0..<3 where !app.keyboards.firstMatch.waitForExistence(timeout: 4) { field.tap() }
+            field.typeText(text)
+        }
+        let id = app.textFields["signup.ownerId"]
+        if (id.value as? String) != "ANA" {
+            for _ in 0..<6 where !id.isHittable { app.swipeUp() }
+            id.tap(); id.press(forDuration: 1.0)
+            if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
+            id.typeText("ANA")
+        }
+        let create = app.buttons["signup.create"]
+        for _ in 0..<6 where !create.isHittable { app.swipeUp() }
+        create.tap()
+        let password = app.secureTextFields["signup.password"], again = app.secureTextFields["signup.again"]
+        XCTAssertTrue(password.waitForExistence(timeout: 40), "The password step")
+        let secret = try String(contentsOfFile: env["NEVORA_OWNER_PASSWORD_FILE"]!, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        UIPasteboard.general.string = secret
+        defer { UIPasteboard.general.string = "" }
+        for field in [password, again] { pasteInto(app, field) }
+        let finish = app.buttons["signup.finish"]
+        for _ in 0..<6 where !finish.isHittable { app.swipeUp() }
+        finish.tap()
+
+        let finishing = el(app, "signup.finishing")
+        XCTAssertTrue(finishing.waitForExistence(timeout: 5), "Says it's finishing")
+        XCTAssertTrue(finishing.label.contains("This may take a few minutes."), finishing.label)
+        XCTAssertFalse(password.isEnabled, "Password locked while finishing")
+        XCTAssertFalse(again.isEnabled, "Type it again locked while finishing")
+        XCTAssertFalse(app.buttons["signup.showPasswords"].isEnabled, "Show passwords locked while finishing")
+        XCTAssertFalse(finish.isEnabled, "No second Finish setup")
+        snapshot("signup-finishing")
+        try audit(app, "Sign-up finishing", into: found)
+
+        let problem = el(app, "signup.problem")
+        XCTAssertTrue(problem.waitForExistence(timeout: 30), "The unsure outcome")
+        XCTAssertTrue(app.staticTexts["We couldn’t confirm your password yet."].exists, "Unsure, not refused")
+        XCTAssertFalse(text(app, containing: "weren’t accepted").exists)
+        XCTAssertFalse(text(app, containing: "Nothing was created").exists)
+        XCTAssertTrue(password.isEnabled && again.isEnabled && app.buttons["signup.showPasswords"].isEnabled, "Unlocked again")
+        XCTAssertFalse(finishing.exists)
+        for _ in 0..<6 where !finish.isHittable { app.swipeUp() }
+        XCTAssertTrue(finish.isEnabled, "What was typed is kept")
+        sleep(1)
+        snapshot("signup-unsure")
+        try audit(app, "Sign-up unsure", into: found)
+        finish.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40), "Finishing again with the same password signs in")
+        report(found, "signup-finishing-audit")
+    }
+
+    private func pasteInto(_ app: XCUIApplication, _ field: XCUIElement) {
+        let paste = app.menuItems.matching(NSPredicate(format: "label IN {'Paste', 'Pegar'}")).firstMatch
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp() }
+            field.tap(); field.press(forDuration: 1.0)
+            if paste.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(paste.exists, "Paste menu")
+        paste.tap()
+    }
+
+    private func text(_ app: XCUIApplication, containing part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
 
     private func checkLinks(_ app: XCUIApplication, id: XCUIElement, password: XCUIElement, idHelp: XCUIElement,

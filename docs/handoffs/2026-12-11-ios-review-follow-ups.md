@@ -138,3 +138,33 @@ Results, fictional stand-ins, iOS 27 Simulator, one Simulator at a time:
 - VoiceOver on a phone: pending.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, signing, exact-source CI and App Store Connect.
+
+## Follow-up: signup finishing state and the overnight UI list (Dec 12, 2026)
+
+**Signup (UI-17), `SignupView.swift`.** UI only. Kit, the backend, billing rules and contracts are unchanged.
+
+- Password step: while Finish setup waits, both password fields, the requirement rows and Show passwords are disabled (one `.disabled(signup.working)` group), and `finish()` ignores a second call. A failure re-enables them with what was typed.
+- A finishing notice under the button: "Finishing your company. This may take a few minutes. There’s no need to tap again." VoiceOver hears "Finishing your company. This may take a few minutes." when it appears. The busy spinner is named "Finishing setup". No hard one-minute promise, per Codex's timing note (the activation worker can need several minute ticks).
+- Uncertain outcomes on the password step no longer say the password was rejected or that nothing exists. Offline: "Your password may already be saved. Connect, then finish setup again with the same password." Unavailable, unconfirmed or an invalid answer with no password reason: "We couldn’t confirm your password yet. It may already be saved. Finish setup again with the same password." An expired signup at setup or password: "If you already set a password, sign in with it. If not, start again with your email." A password the server names a reason for still says that reason.
+- Closed signup at email entry: when availability is explicitly closed, the step shows "New trials aren’t open right now." with Check again, and I already have an account, before any email or consent field, and no step count. A failed availability check keeps the form and the existing problem panel, so errors stay distinct from closed, and the open path is unchanged. Signup and the policies stay native.
+- Trial copy: "No card needed. If you choose a plan, billing starts that day." (was "Choose a plan any time before the trial ends", which read as if a charge could come at any point in the trial).
+- I already have an account and Show passwords now take the whole 44 pt row (the audit found 18 pt targets).
+- Shared `CommandLabel`: the button's words, faded out under the spinner or check, are now hidden from VoiceOver too, so a busy button no longer reads both its words and "Sending".
+- IDs kept; new IDs `signup.closed`, `signup.haveAccount`, `signup.showPasswords`, `signup.finishing`. English and Puerto Rico Spanish strings added.
+
+**Overnight observations from dbd86b4, reproduced first, iPhone SE (3rd generation), iOS 27:**
+
+- UI-12, Adjust balance `adjust.hours` clipping: reproduced (Phase2 test4 counted "Text clipped" on the empty field). Fixed: the Hours field now uses the app's wrapping hint instead of iOS's one-line placeholder, as the Note field already did. Phase2 test4 passes.
+- UI-13, History rows and Dynamic Type after scrolling: reproduced in Phase2 test1 ("History, scrolled"), but the frames the audit reports sit about 120 pt below where the rows are in the picture taken just before, the same growth artifact the test already notes for the lower third. At the largest Spanish size the date tile, names and details all scale (Phase2 test6 passes, picture `xxxl-es-04-history-scrolled`). No code change; the check still counts, so test1 still fails on it. Open as a measurement disagreement.
+- UI-14, Home test21CantWorkSaysWhoReads: not reproduced tonight. The run at about 2 AM fails earlier, at "Tomorrow's shift in the picker", because the stand-in's shifts are placed relative to the clock. To recheck in daytime hours.
+- UI-15, own time-off note and Fix saved confirmation contrast: reproduced in Phase2 test9 (three counted). Measured on the screenshots: 6.7:1 for both texts. As a test, both texts were switched to the primary ink (about 17:1); the audit still counted all three at the same frames, so the colour isn't what it measures. Moving the note 8 pt further from the button's glow made its finding drop to "full audit only" once, but the confirmation stayed. All of these changes were reverted; colours are unchanged and the check still counts. Open as a measurement disagreement.
+- UI-16, Home Time week-range contrast at the largest Spanish size: Dark (test20) passes with no contrast finding; not reproduced. Light (test21Morning) failed twice at the sign-in paste menu, before the screen, so it is unchecked tonight. No colour change.
+
+**Results, fictional stand-ins, one Simulator at a time (iPhone SE):**
+
+- `SignInUITests` test10SignupClosed and test9SignupCheckEmail pass. test11SignupFinishingLocksThePassword: the lock, the finishing notice, the uncertain-outcome panel, re-enabled fields and the final sign-in all pass. Its audit lists one finding apart, as open: the disabled Finish setup button while it waits, whose words are faded to zero under the spinner (WCAG exempts inactive controls; the words are hidden from VoiceOver). The password fields' "clipped" finding for a long password scrolling in its field is listed apart too. Every other check counts.
+- `Phase2OwnerUITests` test4 and test6 pass; test1 (UI-13) and test9 (UI-15) still fail on the audit findings above.
+- Rams quick review (via rules) of the signup changes: one note, left: Finish setup stays disabled until both rules pass, and the two live checkmarks right above it say which rule is missing (behaviour unchanged).
+- VoiceOver on a phone: pending.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, Kit retry logic, signing, exact-source CI and App Store Connect.
