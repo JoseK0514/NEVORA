@@ -178,3 +178,14 @@ Clocker setup, Tablet name: iOS cut the field's own placeholder to one line ("Po
 Results, fictional stand-ins, my own iPhone SE Simulator (Codex's audit Simulators untouched): `Phase2OwnerUITests` test17SpanishLargestClockerSetup passes, with new checks for the example as the field's name and its second line. test15ClockerSetup passes the new English check and the whole setup flow, then fails its last audit on Owner Home's setup list ("Add your people", "Set up the Clocker", "Hide this list", contrast) after the sheet closes; that screen is not touched by this change and is open. Two earlier test17 runs stopped at the sign-in paste menu before the sheet. Rams quick review (via rules): two notes, left: the hint's meta font already scales with Dynamic Type, and the error clearing as you type is the existing validation behaviour. VoiceOver on a phone: pending.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main.
+
+## Follow-up: UI-21, Write an update with Message active (Dec 12, 2026)
+
+Checked on my own iPhone SE Simulator (Codex's audit Simulators untouched), `TeamUpdatesUITests` test2, three runs:
+
+- **Position:** stable and expected. With Message focused, the form scrolls just enough to show the whole Message field above Send and its fade (the UI-1 fix: Message's bottom lands at the fade's top). That puts the "Ask them to confirm" card under the sheet's top edge, where the grabber crosses its first line. My three runs land at the same place as Codex's picture. It is the same view a person gets by scrolling the form by hand; nothing is covered that can't be scrolled back, and the toggle isn't what's being typed in.
+- **Contrast:** all three runs pass, and the compose audit counted nothing. Measured on my screenshot at that position: "Ask them to confirm" 17.3:1, "Title" 16.0:1, the typed message 17.3:1. "They tap Got it…" reads 3.8:1 by its darkest pixel, which is anti-aliasing on small text; its colour, grey #6A7176 on white, is 4.96:1, and the audit didn't flag it. Codex's run recorded Title at 1.8:1, while Title in the same picture is near-black on the canvas. The shared audit measures each element's frame at audit time against a screenshot taken just before, so that reading most likely came from an element that moved in between.
+- **Change:** no product change. The shared audit (`StubbedFeatureUITestCase.audit`) now writes the frame the audit gave next to each finding, so a counted reading can be checked against its screenshot. Nothing is excluded, and the counting rules are unchanged.
+- **Optional polish, not done:** sheets have a 28 pt fade above the pinned button but none at the top, so text scrolled up meets the grabber with a hard edge. A matching soft fade under the grabber would touch every sheet and is a design decision for Jose.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main.

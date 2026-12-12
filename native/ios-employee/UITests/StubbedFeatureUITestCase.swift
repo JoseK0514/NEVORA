@@ -151,7 +151,9 @@ class StubbedFeatureUITestCase: XCTestCase {
         let screen = app.frame
         let tabBar = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame : .null
         try app.performAccessibilityAudit { @Sendable issue in
+            // With the frame the audit gave, so a reading can be checked against the screenshot (UI-21, Dec 12, 2026).
             let what = "\(issue.compactDescription) · \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")"
+                + (issue.element.map { " at \(NSCoder.string(for: $0.frame))" } ?? "")
             let frame = issue.element?.frame ?? .null
             if issue.auditType == .contrast, let element = issue.element, element.elementType == .button, !element.isEnabled {
                 // An inactive control (Save before anything changed) is exempt from the contrast minimum (WCAG 1.4.3).
