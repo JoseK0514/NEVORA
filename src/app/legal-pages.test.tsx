@@ -85,8 +85,14 @@ describe("public policy pages", () => {
     language.lang = "es";
     const es = await render(Page);
     // The document is the same in both: the title, every heading and every paragraph, marked as English.
-    const doc = (html: string) => html.slice(html.indexOf('<article lang="en"'), html.indexOf("</article>")).replace(/>Open all<|>Abrir todo</, "><");
+    // Only the Open all control is the page's own (its words and, UI-18, its language); everything else must match.
+    const doc = (html: string) => html.slice(html.indexOf('<article lang="en"'), html.indexOf("</article>"))
+      .replace(/>Open all<|>Abrir todo</, "><").replace(/(class="pl-all__btn") lang="(en|es)"/, "$1");
     expect(doc(es)).toBe(doc(en));
+    // The control is marked with the page's language; nothing else in the document carries its own.
+    expect(es).toContain('<button type="button" class="pl-all__btn" lang="es" disabled="" aria-pressed="false">Abrir todo</button>');
+    expect(en).toContain('<button type="button" class="pl-all__btn" lang="en" disabled="" aria-pressed="false">Open all</button>');
+    for (const html of [en, es]) expect(html.slice(html.indexOf('<article lang="en"'), html.indexOf("</article>")).match(/ lang="/g)).toHaveLength(2);
     // Phase 8: on a Spanish page the title, the date line and the summary are Spanish; the date never splits.
     expect(en).toContain(`<h1 id="legal-title">${title}</h1>`);
     expect(es).toContain(`<h1 id="legal-title">${titleEs}</h1>`);

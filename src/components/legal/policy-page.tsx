@@ -75,7 +75,7 @@ export async function QuietLegalDocumentPage({ doc, returnTo, lang: requestedLan
             {questions && lang === "en" ? <li><a href="#legal-questions">{t.questions}</a></li> : null}</ul></nav>
         <div className="pl-card">
           {t.englishOnly ? <BCallout tone="teal" title={t.englishOnly.title}>{t.englishOnly.before}<a href={`mailto:${SUPPORT_EMAIL}`}><BEmail address={SUPPORT_EMAIL} /></a>{t.englishOnly.after}</BCallout> : null}
-          <article lang="en" aria-labelledby="legal-title"><PolicySections sections={sections} labels={{ openAll: t.openAll, closeAll: t.closeAll }} /></article>
+          <article lang="en" aria-labelledby="legal-title"><PolicySections sections={sections} labels={{ openAll: t.openAll, closeAll: t.closeAll, lang }} /></article>
           {questions ? <section className="pl-sec pl-questions" id="legal-questions" aria-labelledby="legal-questions-title">
             <h2 className="pl-sec__h" id="legal-questions-title">{t.questions}</h2>
             <div className="pl-sec__body"><p><a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p></div>

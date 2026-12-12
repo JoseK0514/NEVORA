@@ -56,6 +56,15 @@ describe("the sections before the page's script runs", () => {
     const es = renderToStaticMarkup(<PolicySections sections={sections} labels={{ openAll: POLICY_COPY.es.openAll, closeAll: POLICY_COPY.es.closeAll }} />);
     expect(es).toContain(">Abrir todo</button>");
   });
+  it("marks Open all with the page's language inside an English document, and only that control (UI-18)", () => {
+    const es = renderToStaticMarkup(<article lang="en"><PolicySections sections={sections}
+      labels={{ openAll: POLICY_COPY.es.openAll, closeAll: POLICY_COPY.es.closeAll, lang: "es" }} /></article>);
+    expect(es).toContain('<button type="button" class="pl-all__btn" lang="es" disabled="" aria-pressed="false">Abrir todo</button>');
+    expect(es.startsWith('<article lang="en">')).toBe(true);
+    // The English headings and text keep the document's language: no other element carries its own.
+    expect(es.match(/ lang="/g)).toHaveLength(2);
+    expect(html).not.toContain(' lang="');
+  });
   it("a pinned first section has a plain heading and carries what follows it", () => {
     const pinned = renderToStaticMarkup(<PolicySections sections={sections} labels={labels} pinFirst afterFirst={<p className="after">After</p>} />);
     expect(pinned).toContain('<h2 class="pl-sec__h" id="a-title">Heading a</h2>');

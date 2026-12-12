@@ -24,9 +24,10 @@ const subscribeHash = (changed: () => void) => {
  *   first section starts open and "Open all" opens the rest. A section the address points at (#…) starts open too.
  * - Until the page's script runs every section is open, so the document reads in full without it.
  * `pinFirst` keeps the first section open with a plain heading at every width (Account deletion's how-to and its action,
- * which arrives in `afterFirst`). */
+ * which arrives in `afterFirst`). `labels.lang` marks "Open all" / "Close all" with the page's language when they sit
+ * inside an English document (Privacy and Terms in Spanish: "Abrir todo" would otherwise inherit `lang="en"`). */
 export function PolicySections({ sections, labels, pinFirst = false, afterFirst }: {
-  sections: PolicySectionView[]; labels: { openAll: string; closeAll: string }; pinFirst?: boolean; afterFirst?: ReactNode;
+  sections: PolicySectionView[]; labels: { openAll: string; closeAll: string; lang?: string }; pinFirst?: boolean; afterFirst?: ReactNode;
 }) {
   const hydrated = useSyncExternalStore(none, () => true, () => false);
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(B_DESKTOP).matches, () => false);
@@ -37,7 +38,7 @@ export function PolicySections({ sections, labels, pinFirst = false, afterFirst 
   const plain = !hydrated || desktop;
   const all = allOpen(input);
   return <div className="pl-secs" data-plain={plain ? "" : undefined}>
-    {folding.length > 1 ? <div className="pl-all"><button type="button" className="pl-all__btn" disabled={!hydrated}
+    {folding.length > 1 ? <div className="pl-all"><button type="button" className="pl-all__btn" lang={labels.lang} disabled={!hydrated}
       aria-pressed={all && !plain} onClick={() => setChoice(toggledAll(input))}>{all && !plain ? labels.closeAll : labels.openAll}</button></div> : null}
     {sections.map((section, index) => {
       const pinned = pinFirst && index === 0, open = plain || pinned || opened.has(section.id);
