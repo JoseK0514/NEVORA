@@ -37,6 +37,10 @@ enum NV {
         /// The selected choice on the band (a day, a segment): white in light, soft white in dark, with deep teal words.
         static let bandPill = SwiftUI.Color(light: 0xFFFFFF, dark: 0xE2EEEC)
         static let bandPillInk = SwiftUI.Color(light: 0x0B6E69, dark: 0x0A5A55)
+        /// An example shown in an empty field, where it carries meaning (Tablet name): the secondary grey, readable at
+        /// 4.96:1 on white and 6.6:1 on the dark card, yet lighter than typed ink. iOS's placeholder grey read 1.72:1
+        /// (UI-22, Dec 12, 2026).
+        static let fieldHint = grey
         static let fieldEdge = SwiftUI.Color(light: 0x838A8F, dark: 0x77807E, darkContrast: 0x9AA3A1)
         static let coral = SwiftUI.Color(light: 0xFF6B5E, dark: 0xFF7A6E)
         static let amber = SwiftUI.Color(light: 0x8A4B00, dark: 0xF0B45A, darkContrast: 0xF6C77E)

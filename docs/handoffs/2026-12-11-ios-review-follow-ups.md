@@ -189,3 +189,13 @@ Checked on my own iPhone SE Simulator (Codex's audit Simulators untouched), `Tea
 - **Optional polish, not done:** sheets have a 28 pt fade above the pinned button but none at the top, so text scrolled up meets the grabber with a hard edge. A matching soft fade under the grabber would touch every sheet and is a design decision for Jose.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main.
+
+## Follow-up: UI-22, a readable Tablet name example (Dec 12, 2026)
+
+- **Change:** a scoped token, `NV.Color.fieldHint`, set to the secondary grey (#6A7176 light, #9AA3A1 dark, #B7BFBD with Increase Contrast). `wrappingHint` takes an optional colour that defaults to iOS's placeholder grey, so only the Tablet name field in `ClockerSetupSheet` uses the new token. The other eight hints are unchanged. Wrapping, Return to finish, the 60-character limit, validation, the code's privacy and the single VoiceOver name ("Por ejemplo, Mostrador") are unchanged.
+- **Contrast, from the colour values:** before, 1.74:1 on white and 2.37:1 on the dark card; after, 4.96:1 light, 6.61:1 dark, 9.11:1 dark with Increase Contrast. Typed text stays at 18.4:1, so the example still reads as an example.
+- **On the screenshots:** the example now renders the same grey as "Solo tú ves este nombre." beside it. Simulator screenshots render tokens slightly lighter than their values (#111517 ink reads #151B1E), so a pixel read of the new grey gives 3.8:1 in light; Codex's 1.72:1 reading compares with 1.5:1 by the same pixel read before. Dark reads 7.1:1.
+- **Tests on my iPhone SE (Codex's Simulators untouched):** `Phase2OwnerUITests` test17, Spanish largest text, passes in light and dark with the final build. The UI-20 check now waits for the name's error before measuring it, after one run read its frame mid-scroll. English test15 still passes its label check and still fails only on the earlier Owner Home setup-list contrast findings (open, unrelated).
+- **Rams quick review:** five notes, none applied. The token now refers to `grey` instead of repeating its values. Hex tokens instead of an asset catalogue and sentence capitalisation in a tablet name are existing project choices. The opacity-hidden hint is hidden from VoiceOver and keeps the field's height. The 12 pt padding doesn't stop the field growing; the screenshots show two lines.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main.

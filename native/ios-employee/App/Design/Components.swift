@@ -480,9 +480,10 @@ extension View {
     /// text sizes (independent review, Dec 9, 2026). Give the field an empty prompt; the hint becomes the field's
     /// VoiceOver name, as the placeholder was. The hint keeps its height while text is typed, so the field never shrinks
     /// under the person's thumb.
-    func wrappingHint(_ hint: Text, showing: Bool) -> some View {
+    /// `color` is iOS's placeholder grey unless a field asks for a readable example (`NV.Color.fieldHint`).
+    func wrappingHint(_ hint: Text, showing: Bool, color: Color = Color(uiColor: .placeholderText)) -> some View {
         ZStack(alignment: .topLeading) {
-            hint.foregroundStyle(Color(uiColor: .placeholderText))
+            hint.foregroundStyle(color)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .opacity(showing ? 1 : 0)

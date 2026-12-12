@@ -126,7 +126,7 @@ struct ClockerSetupSheet: View {
                 // example wraps too: iOS cuts a field's own placeholder to one line ("Por ejemplo, M…", UI-20, Dec 12, 2026).
                 TextField("", text: $name, axis: .vertical)
                     .lineLimit(1...3)
-                    .wrappingHint(Text("For example, Front counter"), showing: name.isEmpty)
+                    .wrappingHint(Text("For example, Front counter"), showing: name.isEmpty, color: NV.Color.fieldHint) // UI-22: readable.
                     .textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
