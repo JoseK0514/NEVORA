@@ -205,9 +205,9 @@ struct LocationSheet: View {
                     .accessibilityIdentifier("location.closedNote")
             }
             fields
-            if let location, location.active, !location.setup.isEmpty { setupCard(location) }
             if let problem { ProblemNote(problem: problem).dropIn().accessibilityIdentifier("location.problem") }
-            if !store.blockers.isEmpty { blockersCard.dropIn() }
+            // Close location sits under the fields, before the setup card: as the form's last item it straddled the
+            // pinned Save on an iPhone SE, and taps on it landed on Save's bar (release audit, Dec 12, 2026).
             if let location, location.active {
                 VStack(alignment: .leading, spacing: 8) {
                     Button(role: .destructive) { field = nil; confirmingClose = true } label: { Text("Close location") }
@@ -218,6 +218,8 @@ struct LocationSheet: View {
                         .font(NV.Font.meta).foregroundStyle(NV.Color.grey).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if !store.blockers.isEmpty { blockersCard.dropIn() }
+            if let location, location.active, !location.setup.isEmpty { setupCard(location) }
         } action: {
             if let location, !location.active {
                 Button { Task { await send(draft(active: true), kind: .reopen) } } label: {

@@ -201,10 +201,17 @@ final class OwnerSetupUITests: XCTestCase {
     private func tab(_ app: XCUIApplication, _ index: Int) { app.tabBars.firstMatch.buttons.element(boundBy: index).tap() }
 
     /// Scrolls the screen up until the element can be tapped.
+    /// Scrolls until the element can be tapped and clears a sheet's pinned bar (Save): a control under the bar's top
+    /// can report hittable while a tap lands on the bar (release audit, Dec 12, 2026).
     private func reveal(_ app: XCUIApplication, _ element: XCUIElement, _ name: String) {
         XCTAssertTrue(element.waitForExistence(timeout: 20), name)
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
-        XCTAssertTrue(element.isHittable, "\(name) on screen")
+        for _ in 0..<8 where !element.isHittable || element.frame.maxY > pinnedTop(app) { app.swipeUp() }
+        XCTAssertTrue(element.isHittable && element.frame.maxY <= pinnedTop(app), "\(name) on screen, clear of the pinned bar")
+    }
+
+    private func pinnedTop(_ app: XCUIApplication) -> CGFloat {
+        let bar = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        return bar.exists ? bar.frame.minY - 14 : .greatestFiniteMagnitude
     }
 
     private func openLocations(_ app: XCUIApplication) {
@@ -254,6 +261,10 @@ final class OwnerSetupUITests: XCTestCase {
 
         el(app, "locations.row.loc-2").tap()
         let close = el(app, "location.close")
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "Close location")
+        // Close location sits under the fields, clear of Save, before any scrolling (iPhone SE, Dec 12, 2026).
+        XCTAssertLessThanOrEqual(close.frame.maxY, pinnedTop(app), "Close location clear of Save: \(close.frame)")
+        snapshot("setup-02b-location")
         reveal(app, close, "Close location")
         XCTAssertTrue(app.staticTexts["Closing stops its Clocker tablets at once."].exists, "The tablets note sits by the button")
         close.tap()

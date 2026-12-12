@@ -64,7 +64,15 @@ final class TeamUpdatesUITests: StubbedFeatureUITestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         title.tap(); title.typeText("Inventory on Sunday")
         let body = el(app, "updates.sheet.body")
+        // While the title is typed, the Message field's first line sits above Send and its fade, ready to tap
+        // (iPhone SE, release audit, Dec 12, 2026).
+        if let top = pinnedTop(app) {
+            XCTAssertLessThanOrEqual(body.frame.minY + 44, top - 28 + 0.5, "Message clear of Send: \(body.frame) bar \(top)")
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "updates-compose-keyboard"; shot.lifetime = .keepAlways; add(shot)
         body.tap(); body.typeText("Please come in at 7 AM to count stock.")
+        usleep(700_000) // The form's 0.25 s scroll to the Message field settles before the audit reads contrast.
         try audit(app, "updates-owner-compose", into: found)
         tap(app, "updates.sheet.send")
         let alert = app.alerts.firstMatch

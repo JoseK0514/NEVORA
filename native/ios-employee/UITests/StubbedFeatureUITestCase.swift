@@ -82,11 +82,20 @@ class StubbedFeatureUITestCase: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "Signed in")
     }
 
-    /// Scrolls until the element can be tapped (the largest text pushes it below the fold).
+    /// The top of a sheet's pinned bar (Send, Save): the button's frame plus the bar's 14 pt top padding. A control
+    /// under that line can report hittable while a tap lands on the bar (release audit, Dec 12, 2026).
+    func pinnedTop(_ app: XCUIApplication) -> CGFloat? {
+        let bar = app.descendants(matching: .any).matching(identifier: "sheet.pinned").firstMatch
+        return bar.exists ? bar.frame.minY - 14 : nil
+    }
+
+    /// Scrolls until the element can be tapped (the largest text pushes it below the fold) and clears the keyboard and
+    /// any pinned bar.
     func reveal(_ app: XCUIApplication, _ element: XCUIElement) {
         var tries = 0
         let keyboard = app.keyboards.firstMatch
-        let bottom = keyboard.exists ? keyboard.frame.minY - 20 : app.frame.height - 40
+        var bottom = keyboard.exists ? keyboard.frame.minY - 20 : app.frame.height - 40
+        if let top = pinnedTop(app) { bottom = min(bottom, top) }
         while (!element.isHittable || element.frame.maxY > bottom) && tries < 8 {
             app.swipeUp(velocity: .slow); tries += 1
         }

@@ -116,3 +116,25 @@ Results, fictional stand-ins, iOS 27 Simulator:
 **App Store screenshots (iPhone with Dynamic Island, medium display slot).** Five 1206 × 2622 PNG files without transparency, iPhone 17 Simulator, status bar 9:41, fictional stand-ins: Employee Home, Schedule, Time, Owner Today and Owner Requests. They are in `reports/screens-2026-12-11-app-store/` in the UI readiness checkout (`claude/ios-employee-swiftui`). Known limit: they come from separate QA fixtures, so Employee Home shows a shift tonight while the Schedule picture shows Friday off. If the listing needs one consistent story, a dedicated screenshot fixture is a follow-up. Upload and submission stay on hold for Jose.
 
 Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, signing, exact-source CI and App Store Connect.
+
+## Follow-up: three UI issues from the Dec 12 regression (Dec 12, 2026)
+
+**1. Team Updates, Send covered the Message field on the iPhone SE.** Reproduced: with the keyboard up while typing the title, the Message field sat entirely behind the Send bar, and a tap on it landed on the bar (`test2OwnerSeesWhoConfirmedAndSendsOne` failed on the SE: "Neither element nor any descendant has keyboard focus"). The shared keep-field-visible helper (`KeepFocusedFieldVisible`) now also brings the next field's first line (up to 52 pt) above the pinned bar when it follows within 80 pt, never scrolling the field being typed in out of view. Every sheet with stacked fields gets this, not only Write an update. The test now asserts that the Message field clears Send and its fade before it taps it.
+
+**2. Locations, Save covered Close location.** Reproduced on the SE: at rest, Close location's top edge peeked under the fade and its center sat in the Save bar's padding, so a tap at the center hit the bar (`test1Locations` failed: "Close confirmation"). Close location and its tablets note now sit right under the fields, with the server's blockers under it and the setup card ("Before Fill the week can staff it") last. The tests' `reveal` helpers now require a control to clear the pinned bar's top, not only report hittable, and `test1Locations` asserts Close location is clear of Save before any scrolling.
+
+**3. Automatic dark mode.** Effective appearance checked before touching the theme. The app is not at fault, so the theme code is unchanged:
+
+- With the paused Plan screen open, `xcrun simctl ui <device> appearance dark` turned the app dark within 5 s, and it stayed dark (iPhone SE).
+- With the iPhone in Dark: Appearance set to Light turns the app light; back to Automatic turns it dark again. Dark, then Automatic, stays dark. So no stale override is left after an explicit choice.
+- On iOS 27 Simulators, `XCUIDevice.shared.appearance = .dark` is often dropped (see the Dec 11 section). If a run sets Dark that way, check the device with `xcrun simctl ui <device> appearance` before reading the screen. `PlanUITests` test9 and test12 retry and then check the screen itself.
+
+Results, fictional stand-ins, iOS 27 Simulator, one Simulator at a time:
+
+- iPhone SE (3rd generation): `OwnerSetupUITests` test1 and test6, and `TeamUpdatesUITests` test1, test2, test3 and test5 pass (test1 and test2 failed before).
+- iPhone 18 Pro Max: the same six pass. Team Updates test2 failed once in its accessibility audit, which read three texts at 1.4–1.6:1 while the form was still scrolling to the Message field. The finished screen reads at full contrast and a re-run passed. The test now waits 0.7 s for that scroll to settle before the audit, and the check itself is unchanged.
+- Regression on the SE for other forms using the same helper: Team Updates test2, Profile test1 and test3, Owner setup test5 and Time test9 pass. Profile test8 timed out at sign-in (the request went out, no tabs within 30 s) before any form; it is re-run with the next round. Phase2 test9 fails on the own-time-off note's contrast, the same finding as UI-15 in the overnight list, in a sheet this change doesn't touch; it is handled in the next round.
+- Rams quick review (via rules): four notes. One applied (fields with no size are skipped when looking for the next field). Three were left, each checked: the focus reset before the Close dialog keeps typed text, Save's disabled state was already there with inline field errors, and text-change timing is unchanged from before.
+- VoiceOver on a phone: pending.
+
+Release sequence unchanged: Development with fictional data, then the combined test, then Jose approves main. Codex owns the backend, signing, exact-source CI and App Store Connect.
